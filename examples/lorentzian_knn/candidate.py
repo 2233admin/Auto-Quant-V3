@@ -198,7 +198,9 @@ def _true_range(high: np.ndarray, low: np.ndarray, close: np.ndarray) -> np.ndar
     )
 
 
-def _adx(high: np.ndarray, low: np.ndarray, close: np.ndarray, period: int) -> np.ndarray:
+def _adx(
+    high: np.ndarray, low: np.ndarray, close: np.ndarray, period: int
+) -> np.ndarray:
     """Normalised ADX (0..1); upstream seeds previous OHLC with zero."""
 
     previous_high = np.concatenate(([0.0], high[:-1]))
@@ -246,7 +248,9 @@ def feature_matrix(
     return np.column_stack(columns)
 
 
-def volatility_filter(high: np.ndarray, low: np.ndarray, close: np.ndarray) -> np.ndarray:
+def volatility_filter(
+    high: np.ndarray, low: np.ndarray, close: np.ndarray
+) -> np.ndarray:
     tr = _true_range(high, low, close)
     recent = _rma(tr, 1)
     historical = _rma(tr, 10)
@@ -765,11 +769,15 @@ def _variant_score(variant: str):
     def score(open_, high, low, close) -> dict[str, np.ndarray]:
         if variant == "momentum-sign-4":
             value = np.full(len(close), np.nan)
-            value[LABEL_HORIZON:] = np.sign(close[LABEL_HORIZON:] - close[:-LABEL_HORIZON])
+            value[LABEL_HORIZON:] = np.sign(
+                close[LABEL_HORIZON:] - close[:-LABEL_HORIZON]
+            )
             return {"score": value}
         if variant == "rsi-threshold":
             strength = rsi(close, 14)
-            value = np.where(strength < RSI_LOWER, 1.0, np.where(strength > RSI_UPPER, -1.0, 0.0))
+            value = np.where(
+                strength < RSI_LOWER, 1.0, np.where(strength > RSI_UPPER, -1.0, 0.0)
+            )
             return {"score": np.where(np.isnan(strength), np.nan, value)}
         options = {
             "lorentzian-vote": {},
@@ -783,7 +791,9 @@ def _variant_score(variant: str):
         if variant == "lorentzian-direction":
             known = ~np.isnan(model["features"]).any(axis=1)
             return {"score": np.where(known, model["direction"], np.nan)}
-        return {"score": np.where(model["ready"], model["prediction"] / NEIGHBORS, np.nan)}
+        return {
+            "score": np.where(model["ready"], model["prediction"] / NEIGHBORS, np.nan)
+        }
 
     return score
 

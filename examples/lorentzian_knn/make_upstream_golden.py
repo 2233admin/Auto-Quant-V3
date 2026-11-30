@@ -25,10 +25,23 @@ import numpy as np
 BARS = 400
 SEED = 7
 COLUMNS = (
-    "open", "high", "low", "close",
-    "f1", "f2", "f3", "f4", "f5",
-    "yhat1", "yhat2", "prediction", "direction",
-    "buy", "sell", "volatility", "regime",
+    "open",
+    "high",
+    "low",
+    "close",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "yhat1",
+    "yhat2",
+    "prediction",
+    "direction",
+    "buy",
+    "sell",
+    "volatility",
+    "regime",
 )
 
 
@@ -41,7 +54,9 @@ def synthetic_ohlc(bars: int = BARS, seed: int = SEED) -> tuple[np.ndarray, ...]
     drift = 0.0008 * np.sin(steps / 400.0)
     returns = drift + volatility * state.standard_t(4, size=bars) / math.sqrt(2.0)
     close = 100.0 * np.exp(np.cumsum(returns))
-    open_ = np.concatenate(([100.0], close[:-1])) * np.exp(state.normal(0, 0.0005, bars))
+    open_ = np.concatenate(([100.0], close[:-1])) * np.exp(
+        state.normal(0, 0.0005, bars)
+    )
     span = np.abs(state.normal(0, 1, bars)) * volatility * close * 0.6
     high = np.maximum(open_, close) + span * state.uniform(0.1, 1.0, bars)
     low = np.minimum(open_, close) - span * state.uniform(0.1, 1.0, bars)
@@ -86,8 +101,16 @@ def main() -> None:
                 else True
             )
             values = [
-                open_[i], high[i], low[i], close[i],
-                row.f1, row.f2, row.f3, row.f4, row.f5, row.kernel,
+                open_[i],
+                high[i],
+                low[i],
+                close[i],
+                row.f1,
+                row.f2,
+                row.f3,
+                row.f4,
+                row.f5,
+                row.kernel,
                 kernel_gaussian(close, i, lag, settings.kernel_x),
             ]
             writer.writerow(

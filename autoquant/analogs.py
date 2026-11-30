@@ -116,9 +116,7 @@ def window_distances(
     count = last_end - window + 2
     if count <= 0:
         return np.empty(0), np.empty(0, dtype=bool)
-    views = np.lib.stride_tricks.sliding_window_view(
-        close[: last_end + 1], window
-    )
+    views = np.lib.stride_tricks.sliding_window_view(close[: last_end + 1], window)
     distances = np.empty(count, dtype=float)
     usable = np.empty(count, dtype=bool)
     for begin in range(0, count, _CHUNK_ROWS):
@@ -142,7 +140,11 @@ def _validate(
         ("k", k, 1, MAX_MATCHES),
         ("forwardBars", forward_bars, 1, MAX_FORWARD_BARS),
     ):
-        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or not low <= value <= high
+        ):
             _fail(value, f"analogs.{name}", f"{name} must be an integer {low}..{high}")
     if not 0 <= start <= end < len(close):
         _fail(f"{start}..{end}", "analogs.selection", "Selection lies outside the bars")
@@ -287,7 +289,9 @@ def _data_root(project: ProjectContext) -> Path:
     )
 
 
-def _base_file_key(keys: list[str], asset: str, base_interval: str | None) -> str | None:
+def _base_file_key(
+    keys: list[str], asset: str, base_interval: str | None
+) -> str | None:
     preferred = []
     if base_interval:
         preferred.append(f"ohlcv/{base_interval}/{asset}.csv")
@@ -304,7 +308,11 @@ def _run_bars_file(project: ProjectContext, run_id: str, asset: str | None):
     dataset = run.result.get("dataset") or {}
     hashes = dataset.get("sourceHashes")
     if not isinstance(hashes, dict) or not hashes:
-        _fail(run.root_dir, "analogs.dataset-unbound", "Run records no frozen dataset files")
+        _fail(
+            run.root_dir,
+            "analogs.dataset-unbound",
+            "Run records no frozen dataset files",
+        )
     universe = [a for a in dataset.get("universe") or [] if isinstance(a, str)]
     chosen = asset if asset is not None else (universe[0] if universe else None)
     if chosen is None or (universe and chosen not in universe):
@@ -312,10 +320,18 @@ def _run_bars_file(project: ProjectContext, run_id: str, asset: str | None):
     base = (dataset.get("intervalSurface") or {}).get("baseInterval")
     key = _base_file_key(sorted(hashes), chosen, base)
     if key is None:
-        _fail(run.root_dir, "analogs.dataset-asset", f"Run dataset has no base bars for {chosen}")
+        _fail(
+            run.root_dir,
+            "analogs.dataset-asset",
+            f"Run dataset has no base bars for {chosen}",
+        )
     path = confined_path(_data_root(project), key, f"dataset/{key}")
     if not path.is_file() or hash_file(path) != hashes[key]:
-        _fail(path, "analogs.dataset-changed", "Dataset file no longer matches the Run's frozen hash")
+        _fail(
+            path,
+            "analogs.dataset-changed",
+            "Dataset file no longer matches the Run's frozen hash",
+        )
     source = {
         "kind": "run",
         "runId": run.result["id"],
@@ -334,11 +350,21 @@ def _snapshot_bars_file(project: ProjectContext, asset: str | None):
     if snapshot_path.is_file():
         snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
         base = (snapshot.get("intervalSurface") or {}).get("baseInterval")
-        assets = [item for item in snapshot.get("assets") or [] if isinstance(item, dict)]
-        chosen = asset if asset is not None else (assets[0].get("symbol") if assets else None)
+        assets = [
+            item for item in snapshot.get("assets") or [] if isinstance(item, dict)
+        ]
+        chosen = (
+            asset
+            if asset is not None
+            else (assets[0].get("symbol") if assets else None)
+        )
         entry = next((item for item in assets if item.get("symbol") == chosen), None)
         if entry is None:
-            _fail(chosen, "analogs.asset", f"Asset is not in the dataset snapshot: {chosen}")
+            _fail(
+                chosen,
+                "analogs.asset",
+                f"Asset is not in the dataset snapshot: {chosen}",
+            )
         intervals = [i for i in entry.get("intervals") or [] if isinstance(i, dict)]
         record = next((i for i in intervals if i.get("interval") == base), None)
         if record is None and len(intervals) == 1:
@@ -346,19 +372,31 @@ def _snapshot_bars_file(project: ProjectContext, asset: str | None):
         relative = (record or {}).get("normalizedPath") or entry.get("normalizedPath")
         digest = (record or {}).get("normalizedHash") or entry.get("normalizedHash")
         if not isinstance(relative, str) or not isinstance(digest, str):
-            _fail(snapshot_path, "analogs.dataset-asset", f"Snapshot has no base bars for {chosen}")
+            _fail(
+                snapshot_path,
+                "analogs.dataset-asset",
+                f"Snapshot has no base bars for {chosen}",
+            )
         path = confined_path(root, relative, f"dataset/{relative}")
         if not path.is_file() or hash_file(path) != digest:
-            _fail(path, "analogs.dataset-changed", "Dataset file no longer matches its snapshot hash")
-        return chosen, path, {
-            "kind": "dataset-snapshot",
-            "runId": None,
-            "datasetId": snapshot.get("id"),
-            "datasetHash": None,
-            "path": relative,
-            "sha256": digest,
-            "verified": True,
-        }
+            _fail(
+                path,
+                "analogs.dataset-changed",
+                "Dataset file no longer matches its snapshot hash",
+            )
+        return (
+            chosen,
+            path,
+            {
+                "kind": "dataset-snapshot",
+                "runId": None,
+                "datasetId": snapshot.get("id"),
+                "datasetHash": None,
+                "path": relative,
+                "sha256": digest,
+                "verified": True,
+            },
+        )
     if asset is None:
         files = sorted(p.stem for p in (root / "ohlcv").glob("*.csv"))
         asset = files[0] if files else None
@@ -366,15 +404,19 @@ def _snapshot_bars_file(project: ProjectContext, asset: str | None):
     path = confined_path(root, relative, f"dataset/{relative}")
     if asset is None or not path.is_file():
         _fail(relative, "analogs.asset", f"Project data has no bars for asset {asset}")
-    return asset, path, {
-        "kind": "project-data",
-        "runId": None,
-        "datasetId": None,
-        "datasetHash": None,
-        "path": relative,
-        "sha256": hash_file(path),
-        "verified": False,
-    }
+    return (
+        asset,
+        path,
+        {
+            "kind": "project-data",
+            "runId": None,
+            "datasetId": None,
+            "datasetHash": None,
+            "path": relative,
+            "sha256": hash_file(path),
+            "verified": False,
+        },
+    )
 
 
 def load_bars(path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -387,7 +429,9 @@ def load_bars(path: Path) -> tuple[np.ndarray, np.ndarray]:
     if frame["date"].isna().any():
         _fail(path, "analogs.ohlcv", "Unparsable bar timestamp")
     epoch = pd.Timestamp(0, tz="UTC")
-    times = ((frame["date"] - epoch) // pd.Timedelta(milliseconds=1)).to_numpy(dtype=np.int64)
+    times = ((frame["date"] - epoch) // pd.Timedelta(milliseconds=1)).to_numpy(
+        dtype=np.int64
+    )
     if np.any(np.diff(times) <= 0):
         _fail(path, "analogs.ohlcv-order", "Bars must be strictly increasing in time")
     return times, frame["close"].to_numpy(dtype=float)
@@ -482,13 +526,21 @@ def analog_summary_text(payload: dict[str, Any]) -> str:
         lines.append(
             f"  #{item['rank']} {item['startTimestamp']} .. {item['endTimestamp']} "
             f"d={item['distance']:.4f} "
-            + ("forward excluded (reaches selection)" if final is None else f"forward {final:+.4%}")
+            + (
+                "forward excluded (reaches selection)"
+                if final is None
+                else f"forward {final:+.4%}"
+            )
         )
     hit = forward["hitRate"]
     lines.append(
         f"Forward: {forward['includedMatches']} included, "
         f"{forward['excludedReachesSelection']} excluded; hit rate "
-        + ("n/a" if hit is None or (isinstance(hit, float) and math.isnan(hit)) else f"{hit:.0%}")
+        + (
+            "n/a"
+            if hit is None or (isinstance(hit, float) and math.isnan(hit))
+            else f"{hit:.0%}"
+        )
         + ". Descriptive only; no forecast or trading authority."
     )
     return "\n".join(lines) + "\n"

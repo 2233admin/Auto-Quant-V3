@@ -111,13 +111,23 @@ class FeatureSpaceTest(unittest.TestCase):
         times, vectors, labels = fixture(n=120)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "feature-space.csv"
-            lines = ["timestamp,asset,label," + ",".join(f"feature:{f['id']}" for f in FEATURES)]
+            lines = [
+                "timestamp,asset,label,"
+                + ",".join(f"feature:{f['id']}" for f in FEATURES)
+            ]
             for t, row, label in zip(times, vectors, labels):
                 stamp = np.datetime_as_string(np.datetime64(t, "ms"), unit="s") + "Z"
-                values = ",".join("" if not math.isfinite(v) else repr(float(v)) for v in row)
+                values = ",".join(
+                    "" if not math.isfinite(v) else repr(float(v)) for v in row
+                )
                 lines.append(f"{stamp},BTC,{'' if label is None else label},{values}")
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            item = {"kind": "factor-feature-space", "path": "artifacts/feature-space.csv", "sha256": "0" * 64, "file": path}
+            item = {
+                "kind": "factor-feature-space",
+                "path": "artifacts/feature-space.csv",
+                "sha256": "0" * 64,
+                "file": path,
+            }
             project = load_project(SAMPLE)
             with mock.patch("autoquant.feature_space._artifact", return_value=item):
                 payload = load_run_feature_space(project, FACTOR, bar=100)
@@ -125,7 +135,9 @@ class FeatureSpaceTest(unittest.TestCase):
         ids = [n["index"] for n in payload["query"]["neighbours"]]
         self.assertEqual(ids, pure_reference(vectors.tolist(), 100))
         self.assertEqual(payload["points"]["count"], 120)
-        self.assertEqual(payload["neighbourSearch"]["id"], "reference-exact-lorentzian-knn-v1")
+        self.assertEqual(
+            payload["neighbourSearch"]["id"], "reference-exact-lorentzian-knn-v1"
+        )
 
 
 if __name__ == "__main__":

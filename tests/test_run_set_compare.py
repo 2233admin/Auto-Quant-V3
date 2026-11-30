@@ -43,7 +43,10 @@ def strategy_row(run_id, sharpe, headline, direction="maximize"):
     run = example_run()
     run.result["id"] = run_id
     run.result["subject"]["kind"] = "strategy"
-    run.result["objective"] = {"metric": "validation_net_sharpe", "direction": direction}
+    run.result["objective"] = {
+        "metric": "validation_net_sharpe",
+        "direction": direction,
+    }
     run.result["metrics"]["validation_net_sharpe"] = sharpe
     run.result["metrics"]["portfolio_mandate"] = {
         "implementationPolicy": {"costModel": "linear", "baseCostBps": 5}
@@ -141,7 +144,8 @@ class ProtocolSetTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            decision["differences"][0]["values"], ["bytes", "bytes", "other-bytes", "bytes"]
+            decision["differences"][0]["values"],
+            ["bytes", "bytes", "other-bytes", "bytes"],
         )
 
     def test_missing_reference_authority_names_the_reference(self):
@@ -175,9 +179,33 @@ class ProtocolSetTests(unittest.TestCase):
 class RunSetPayloadTests(unittest.TestCase):
     def test_metric_rows_declare_direction_and_display_only_marks(self):
         rows = [
-            strategy_row("a", 0.5, {"total_return": 0.1, "maximum_drawdown": -0.2, "annual_volatility": 0.1}),
-            strategy_row("b", 0.9, {"total_return": 0.3, "maximum_drawdown": -0.05, "annual_volatility": 0.3}),
-            strategy_row("c", 0.9, {"total_return": 0.2, "maximum_drawdown": -0.1, "annual_volatility": 0.2}),
+            strategy_row(
+                "a",
+                0.5,
+                {
+                    "total_return": 0.1,
+                    "maximum_drawdown": -0.2,
+                    "annual_volatility": 0.1,
+                },
+            ),
+            strategy_row(
+                "b",
+                0.9,
+                {
+                    "total_return": 0.3,
+                    "maximum_drawdown": -0.05,
+                    "annual_volatility": 0.3,
+                },
+            ),
+            strategy_row(
+                "c",
+                0.9,
+                {
+                    "total_return": 0.2,
+                    "maximum_drawdown": -0.1,
+                    "annual_volatility": 0.2,
+                },
+            ),
         ]
         payload = run_set_comparison(rows)
         self.assertEqual(payload["kind"], KIND)
@@ -186,19 +214,27 @@ class RunSetPayloadTests(unittest.TestCase):
         metrics = {m["metric"]: m for m in payload["metrics"]}
         self.assertEqual(
             list(metrics),
-            ["validation_net_sharpe", "netTotalReturn", "maxDrawdown", "annualVolatility"],
+            [
+                "validation_net_sharpe",
+                "netTotalReturn",
+                "maxDrawdown",
+                "annualVolatility",
+            ],
         )
         objective = metrics["validation_net_sharpe"]
         self.assertEqual(objective["direction"], "higher")
         self.assertEqual((objective["best"], objective["worst"]), ([1, 2], [0]))
         self.assertTrue(objective["focal"])
         self.assertEqual(metrics["netTotalReturn"]["values"], [0.1, 0.3, 0.2])
-        self.assertEqual((metrics["maxDrawdown"]["best"], metrics["maxDrawdown"]["worst"]), ([1], [0]))
+        self.assertEqual(
+            (metrics["maxDrawdown"]["best"], metrics["maxDrawdown"]["worst"]),
+            ([1], [0]),
+        )
         volatility = metrics["annualVolatility"]
         self.assertIsNone(volatility["direction"])
         self.assertEqual((volatility["best"], volatility["worst"]), ([], []))
         text = json.dumps(payload).lower()
-        for word in ("winner", "score", "rank\""):
+        for word in ("winner", "score", 'rank"'):
             self.assertNotIn(word, text)
 
     def test_minimized_objective_marks_the_lowest_value_best(self):
@@ -208,14 +244,20 @@ class RunSetPayloadTests(unittest.TestCase):
         self.assertEqual((objective["best"], objective["worst"]), ([1], [0]))
 
     def test_equal_or_single_values_are_not_marked(self):
-        rows = [strategy_row(i, v, {}) for i, v in (("a", 0.4), ("b", 0.4), ("c", None))]
+        rows = [
+            strategy_row(i, v, {}) for i, v in (("a", 0.4), ("b", 0.4), ("c", None))
+        ]
         objective = run_set_comparison(rows)["metrics"][0]
         self.assertEqual(objective["values"], [0.4, 0.4, None])
         self.assertEqual((objective["best"], objective["worst"]), ([], []))
 
     def test_factor_rows_gate_test_audit_and_never_mark_it(self):
         rows = [row("a"), row("b"), row("c")]
-        audits = {"a": {"meanRankIc": 0.3}, "b": {"meanRankIc": 0.1}, "c": {"meanRankIc": 0.2}}
+        audits = {
+            "a": {"meanRankIc": 0.3},
+            "b": {"meanRankIc": 0.1},
+            "c": {"meanRankIc": 0.2},
+        }
         ics = {"a": 0.02, "b": 0.05, "c": 0.01}
         payload = run_set_comparison(
             rows, factor_loader=lambda r: explorer(ics[r["id"]], audit=audits[r["id"]])
@@ -225,7 +267,10 @@ class RunSetPayloadTests(unittest.TestCase):
         audit = [m for m in payload["metrics"] if m["scope"] == "test-audit"]
         self.assertEqual(len(validation), 6)
         ic = validation[0]
-        self.assertEqual((ic["metric"], ic["best"], ic["worst"], ic["focal"]), ("meanRankIc", [1], [2], True))
+        self.assertEqual(
+            (ic["metric"], ic["best"], ic["worst"], ic["focal"]),
+            ("meanRankIc", [1], [2], True),
+        )
         # A two-sided p-value would mark a strongly negative IC "best".
         p_value = next(m for m in validation if m["metric"] == "hacNormalPValue")
         self.assertEqual((p_value["direction"], p_value["best"]), (None, []))
@@ -241,13 +286,17 @@ class RunSetPayloadTests(unittest.TestCase):
             factor_loader=lambda r: explorer(
                 0.02,
                 role="hidden" if r["id"] == "c" else "visible-diagnostic",
-                audit={"meanRankIc": 987654.321} if r["id"] == "c" else {"meanRankIc": 0.1},
+                audit={"meanRankIc": 987654.321}
+                if r["id"] == "c"
+                else {"meanRankIc": 0.1},
                 test_spread=987654.321 if r["id"] == "c" else 1.5,
             ),
         )
         self.assertFalse(any(m["scope"] == "test-audit" for m in payload["metrics"]))
         self.assertNotIn("987654.321", json.dumps(payload))
-        self.assertEqual([p["split"] for p in payload["factors"][2]["points"]], ["validation"])
+        self.assertEqual(
+            [p["split"] for p in payload["factors"][2]["points"]], ["validation"]
+        )
 
     def test_refusal_publishes_reasons_without_metrics_or_factor_reads(self):
         rows = [row("a"), row("b"), row("c")]
@@ -260,13 +309,25 @@ class RunSetPayloadTests(unittest.TestCase):
         self.assertEqual(payload["status"], "not-comparable")
         self.assertEqual(payload["metrics"], [])
         self.assertNotIn("factors", payload)
-        self.assertEqual(payload["runDifferences"][1]["differences"][0]["field"], "datasetHash")
+        self.assertEqual(
+            payload["runDifferences"][1]["differences"][0]["field"], "datasetHash"
+        )
 
     def test_trial_families_group_runs_and_list_unresolved_runs(self):
         rows = [row("a"), row("b"), row("c")]
         states = {
-            "a": {"id": "tf-1", "deskTrialCount": 7, "memberProjects": ["p", "q"], "trialCountAssumption": "x"},
-            "b": {"id": "tf-1", "deskTrialCount": 7, "memberProjects": ["p", "q"], "trialCountAssumption": "x"},
+            "a": {
+                "id": "tf-1",
+                "deskTrialCount": 7,
+                "memberProjects": ["p", "q"],
+                "trialCountAssumption": "x",
+            },
+            "b": {
+                "id": "tf-1",
+                "deskTrialCount": 7,
+                "memberProjects": ["p", "q"],
+                "trialCountAssumption": "x",
+            },
             "c": None,
         }
         payload = run_set_comparison(rows, family_of=lambda r: states[r["id"]])
@@ -274,7 +335,13 @@ class RunSetPayloadTests(unittest.TestCase):
             payload["trialFamilies"],
             {
                 "families": [
-                    {"id": "tf-1", "deskTrialCount": 7, "memberProjects": ["p", "q"], "countAssumption": "x", "runs": [0, 1]}
+                    {
+                        "id": "tf-1",
+                        "deskTrialCount": 7,
+                        "memberProjects": ["p", "q"],
+                        "countAssumption": "x",
+                        "runs": [0, 1],
+                    }
                 ],
                 "unresolvedRuns": [2],
             },
@@ -291,7 +358,12 @@ class BackwardCompatibilityTests(unittest.TestCase):
             {
                 "status": "not-comparable",
                 "differences": [
-                    {"field": "datasetHash", "reason": "different", "a": "bytes", "b": "other"}
+                    {
+                        "field": "datasetHash",
+                        "reason": "different",
+                        "a": "bytes",
+                        "b": "other",
+                    }
                 ],
             },
         )
@@ -302,13 +374,23 @@ class BackwardCompatibilityTests(unittest.TestCase):
         b["id"] = "run-b"
         b["protocol"]["datasetId"] = "other-data"
         payload = comparison_payload(
-            snapshot([a, b]), {"project": ["p"], "a": [a["id"]], "b": [b["id"]]}, ".", None
+            snapshot([a, b]),
+            {"project": ["p"], "a": [a["id"]], "b": [b["id"]]},
+            ".",
+            None,
         )
         self.assertEqual(set(payload), {"kind", "status", "differences", "a", "b"})
         self.assertEqual(payload["kind"], "autoquant-run-comparison")
         self.assertEqual(
             payload["differences"],
-            [{"field": "datasetId", "reason": "different", "a": "dataset", "b": "other-data"}],
+            [
+                {
+                    "field": "datasetId",
+                    "reason": "different",
+                    "a": "dataset",
+                    "b": "other-data",
+                }
+            ],
         )
         same = comparison_payload(
             snapshot([a]), {"project": ["p"], "a": [a["id"]], "b": [a["id"]]}, ".", None
@@ -349,8 +431,11 @@ class RunSetSurfaceTests(unittest.TestCase):
 
     def test_cli_json_and_studio_read_one_core_payload(self):
         result = run_cli(
-            "run", "compare", str(self.workspace.root_dir),
-            "--project", "factor-project",
+            "run",
+            "compare",
+            str(self.workspace.root_dir),
+            "--project",
+            "factor-project",
             *[arg for run in self.runs for arg in ("--run", run)],
             "--json",
         )
@@ -360,7 +445,10 @@ class RunSetSurfaceTests(unittest.TestCase):
         # The synthetic Study records no split or horizon authority.
         self.assertEqual(cli["status"], "not-comparable")
         self.assertEqual(
-            [[d["field"] for d in item["differences"]] for item in cli["runDifferences"]],
+            [
+                [d["field"] for d in item["differences"]]
+                for item in cli["runDifferences"]
+            ],
             [["splitWindows", "horizon"], ["splitWindows", "horizon"]],
         )
         self.assertEqual(cli["metrics"], [])
@@ -393,8 +481,11 @@ class RunSetSurfaceTests(unittest.TestCase):
         for count in (1, 5):
             with self.subTest(count=count):
                 result = run_cli(
-                    "run", "compare", str(self.workspace.root_dir),
-                    *["--run", self.runs[0]] * count, "--json",
+                    "run",
+                    "compare",
+                    str(self.workspace.root_dir),
+                    *["--run", self.runs[0]] * count,
+                    "--json",
                 )
                 self.assertEqual(result.returncode, 2, result.stdout)
                 error = json.loads(result.stdout)["error"]
@@ -402,12 +493,19 @@ class RunSetSurfaceTests(unittest.TestCase):
 
     def test_cli_text_lists_refused_fields_per_run(self):
         result = run_cli(
-            "run", "compare", str(self.workspace.root_dir),
-            "--run", self.runs[0], "--run", f"factor-project/{self.runs[1]}",
+            "run",
+            "compare",
+            str(self.workspace.root_dir),
+            "--run",
+            self.runs[0],
+            "--run",
+            f"factor-project/{self.runs[1]}",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Run comparison: not-comparable · 2 Runs", result.stdout)
-        self.assertIn("B vs A: splitWindows (missing), horizon (missing)", result.stdout)
+        self.assertIn(
+            "B vs A: splitWindows (missing), horizon (missing)", result.stdout
+        )
         self.assertIn("Desk trial family", result.stdout)
 
 

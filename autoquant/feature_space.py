@@ -241,7 +241,11 @@ def load_run_feature_space(
         "projectId": project.manifest.id,
         "runId": run.result["id"],
     }
-    item = _artifact(run, FEATURE_SPACE_ARTIFACT) if run.result.get("status") == "succeeded" else None
+    item = (
+        _artifact(run, FEATURE_SPACE_ARTIFACT)
+        if run.result.get("status") == "succeeded"
+        else None
+    )
     if item is None:
         return {
             **base,
@@ -255,7 +259,11 @@ def load_run_feature_space(
     frame = pd.read_csv(item["file"], dtype=str, keep_default_na=False)
     feature_columns = [c for c in frame.columns if c.startswith("feature:")]
     if not feature_columns or not {"timestamp", "asset", "label"} <= set(frame.columns):
-        _fail(item["file"], "feature-space.columns", "Feature-space artifact columns invalid")
+        _fail(
+            item["file"],
+            "feature-space.columns",
+            "Feature-space artifact columns invalid",
+        )
     assets = sorted(set(frame["asset"]))
     chosen = asset if asset is not None else assets[0]
     if chosen not in assets:
@@ -268,12 +276,17 @@ def load_run_feature_space(
         keep = [_split_of(t, bounds) != "test" for t in times]
         frame = frame[keep]
         times = [t for t, k in zip(times, keep) if k]
-    vectors = frame[feature_columns].apply(pd.to_numeric, errors="coerce").to_numpy(float)
+    vectors = (
+        frame[feature_columns].apply(pd.to_numeric, errors="coerce").to_numpy(float)
+    )
     space = build_feature_space(
         times,
         vectors,
         [_label(v) for v in frame["label"]],
-        [{"id": c.removeprefix("feature:"), "label": c.removeprefix("feature:")} for c in feature_columns],
+        [
+            {"id": c.removeprefix("feature:"), "label": c.removeprefix("feature:")}
+            for c in feature_columns
+        ],
         bar=bar,
     )
     return {
@@ -282,6 +295,10 @@ def load_run_feature_space(
         "asset": chosen,
         "assets": assets,
         "testVisible": visible,
-        "source": {"kind": item["kind"], "path": item["path"], "sha256": item["sha256"]},
+        "source": {
+            "kind": item["kind"],
+            "path": item["path"],
+            "sha256": item["sha256"],
+        },
         **space,
     }

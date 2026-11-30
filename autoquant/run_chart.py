@@ -131,7 +131,9 @@ def _dataset_file(project: ProjectContext, run: RunContext, asset: str):
         "project/directories/data",
     )
     candidates = sorted(
-        key for key in hashes if isinstance(key, str) and key.split("/")[-1] == f"{asset}.csv"
+        key
+        for key in hashes
+        if isinstance(key, str) and key.split("/")[-1] == f"{asset}.csv"
     )
     interval = None
     if len(candidates) > 1:
@@ -139,11 +141,25 @@ def _dataset_file(project: ProjectContext, run: RunContext, asset: str):
         snapshot = "ohlcv/snapshot.json"
         if snapshot in hashes:
             snapshot_path = confined_path(data_root, snapshot, f"dataset/{snapshot}")
-            if not snapshot_path.is_file() or hash_file(snapshot_path) != hashes[snapshot]:
-                _fail(snapshot_path, "run-chart.dataset-changed", "Dataset snapshot no longer matches the Run's frozen hash")
-            surface = json.loads(snapshot_path.read_text(encoding="utf-8")).get("intervalSurface") or {}
+            if (
+                not snapshot_path.is_file()
+                or hash_file(snapshot_path) != hashes[snapshot]
+            ):
+                _fail(
+                    snapshot_path,
+                    "run-chart.dataset-changed",
+                    "Dataset snapshot no longer matches the Run's frozen hash",
+                )
+            surface = (
+                json.loads(snapshot_path.read_text(encoding="utf-8")).get(
+                    "intervalSurface"
+                )
+                or {}
+            )
             interval = surface.get("baseInterval")
-        preferred = f"ohlcv/{interval}/{asset}.csv" if interval else f"ohlcv/{asset}.csv"
+        preferred = (
+            f"ohlcv/{interval}/{asset}.csv" if interval else f"ohlcv/{asset}.csv"
+        )
         candidates = [key for key in candidates if key == preferred] or candidates
     if len(candidates) != 1:
         _fail(
@@ -171,12 +187,17 @@ def _bars(path: Path) -> tuple[dict[str, list[Any]], str]:
     if frame["date"].isna().any():
         _fail(path, "run-chart.ohlcv", "Unparsable bar timestamp")
     first = next(
-        (c for c in raw.columns if str(c).strip().lower() in {"date", "datetime", "timestamp", "time"}),
+        (
+            c
+            for c in raw.columns
+            if str(c).strip().lower() in {"date", "datetime", "timestamp", "time"}
+        ),
         None,
     )
     basis = (
         "date"
-        if first is not None and raw[first].astype(str).str.fullmatch(DATE_ONLY.pattern).all()
+        if first is not None
+        and raw[first].astype(str).str.fullmatch(DATE_ONLY.pattern).all()
         else "instant"
     )
     epoch = pd.Timestamp(0, tz="UTC")
@@ -213,7 +234,10 @@ def _portfolio_signal(run, asset, index, hidden):
     item = _artifact(run, "portfolio-decisions")
     if item is None:
         return None
-    frame = _read_rows(item["file"], ("timestamp", "asset", "factor", "signal_state", "executed_weight"))
+    frame = _read_rows(
+        item["file"],
+        ("timestamp", "asset", "factor", "signal_state", "executed_weight"),
+    )
     frame = frame[frame["asset"] == asset]
     size = len(index)
     factor: list[float | None] = [None] * size
@@ -268,7 +292,9 @@ def _factor_values(run, asset, index, hidden, declared):
         "source": _source(item),
         "reason": None,
         "factor": column("factor"),
-        "state": column("state", to_state) if "state" in frame.columns else [None] * size,
+        "state": column("state", to_state)
+        if "state" in frame.columns
+        else [None] * size,
         "stateBasis": "state" if "state" in frame.columns else None,
         "executedWeight": None,
     }
@@ -287,10 +313,20 @@ def _validation_pairs(run, asset, index, hidden):
     if item is None:
         return None
     document = json.loads(item["file"].read_text(encoding="utf-8"))
-    rows = [r for r in document.get("rows") or [] if isinstance(r, dict) and r.get("asset") == asset]
+    rows = [
+        r
+        for r in document.get("rows") or []
+        if isinstance(r, dict) and r.get("asset") == asset
+    ]
     size = len(index)
     factor: list[float | None] = [None] * size
-    times = _times(pd.Series([r.get("timestamp") for r in rows], dtype=object), item["file"]) if rows else []
+    times = (
+        _times(
+            pd.Series([r.get("timestamp") for r in rows], dtype=object), item["file"]
+        )
+        if rows
+        else []
+    )
     for time, row in zip(times, rows):
         position = index.get(time)
         if position is not None and position not in hidden:
@@ -303,7 +339,9 @@ def _validation_pairs(run, asset, index, hidden):
         "reason": "Validation split only: the Factor Judge publishes per-bar factor values for the selection split.",
         "factor": factor,
         # A factor published only as directions (+1/-1/0) is itself the regime.
-        "state": [None if v is None else int(v) for v in factor] if directions else None,
+        "state": [None if v is None else int(v) for v in factor]
+        if directions
+        else None,
         "stateBasis": "factor-direction" if directions else None,
         "executedWeight": None,
     }
@@ -353,7 +391,9 @@ def _markers(run, asset, bounds, hidden_split):
         if row["left_censored"] != "True" and row["entry_timestamp"]:
             items.append(
                 {
-                    "time": _times(pd.Series([row["entry_timestamp"]]), item["file"])[0],
+                    "time": _times(pd.Series([row["entry_timestamp"]]), item["file"])[
+                        0
+                    ],
                     "kind": "entry",
                     "side": row["side"],
                     "action": row["entry_action"],
@@ -373,7 +413,12 @@ def _markers(run, asset, bounds, hidden_split):
                 }
             )
     items.sort(key=lambda m: (m["time"], m["kind"] != "exit", m["episodeId"]))
-    return {"status": "published", "source": _source(item), "reason": None, "items": items}
+    return {
+        "status": "published",
+        "source": _source(item),
+        "reason": None,
+        "items": items,
+    }
 
 
 def _equity(run, bounds, hidden_split):
@@ -421,12 +466,24 @@ def build_run_chart(
         or isinstance(max_bars, bool)
         or not MIN_CHART_BARS <= max_bars <= MAX_CHART_BARS
     ):
-        _fail(max_bars, "run-chart.max-bars", f"maxBars must be {MIN_CHART_BARS}..{MAX_CHART_BARS}")
+        _fail(
+            max_bars,
+            "run-chart.max-bars",
+            f"maxBars must be {MIN_CHART_BARS}..{MAX_CHART_BARS}",
+        )
     run = load_run(project, run_id)
     if run.result.get("status") != "succeeded":
-        _fail(run.root_dir, "run-chart.run-status", "Price chart requires a successful Run")
+        _fail(
+            run.root_dir,
+            "run-chart.run-status",
+            "Price chart requires a successful Run",
+        )
     protocol = protocol_of(run)
-    universe = [a for a in (run.result.get("dataset") or {}).get("universe") or [] if isinstance(a, str)]
+    universe = [
+        a
+        for a in (run.result.get("dataset") or {}).get("universe") or []
+        if isinstance(a, str)
+    ]
     if not universe:
         _fail(run.root_dir, "run-chart.universe", "Run dataset declares no universe")
     chosen = asset if asset is not None else universe[0]
@@ -537,7 +594,9 @@ def build_run_chart_pair(
     if run_a == run_b and project_a.manifest.id == project_b.manifest.id:
         decision = {
             "status": "not-comparable",
-            "differences": [{"field": "runId", "reason": "same-run", "a": run_a, "b": run_b}],
+            "differences": [
+                {"field": "runId", "reason": "same-run", "a": run_a, "b": run_b}
+            ],
         }
     payload: dict[str, Any] = {
         "schemaVersion": RUN_CHART_SCHEMA_VERSION,

@@ -3139,9 +3139,7 @@ def _run_compare_text(payload: dict[str, Any]) -> str:
             fields = ", ".join(
                 f"{d['field']} ({d['reason']})" for d in item["differences"]
             )
-            lines.append(
-                f"  {letters[item['run']]} vs A: {fields or 'same authority'}"
-            )
+            lines.append(f"  {letters[item['run']]} vs A: {fields or 'same authority'}")
     else:
         lines.append(
             "Metrics (best/worst per row are display-only; no overall winner):"
@@ -3304,9 +3302,14 @@ def _run_chart(args: argparse.Namespace) -> CommandResult:
         if payload["status"] == "comparable":
             text = chart_summary(payload["a"]) + chart_summary(payload["b"])
         else:
-            text = "Not comparable; differing fields: " + ", ".join(
-                f"{item['field']} ({item['reason']})" for item in payload["differences"]
-            ) + "\n"
+            text = (
+                "Not comparable; differing fields: "
+                + ", ".join(
+                    f"{item['field']} ({item['reason']})"
+                    for item in payload["differences"]
+                )
+                + "\n"
+            )
     return CommandResult("run.chart", payload, text, project_context(project), [])
 
 
@@ -3326,8 +3329,12 @@ def _run_feature_space(args: argparse.Namespace) -> CommandResult:
             + f" ({payload['neighbourSearch']['id']})\n"
         )
     else:
-        text = f"Feature space: {payload['runId']} · not published · {payload['reason']}\n"
-    return CommandResult("run.feature-space", payload, text, project_context(project), [])
+        text = (
+            f"Feature space: {payload['runId']} · not published · {payload['reason']}\n"
+        )
+    return CommandResult(
+        "run.feature-space", payload, text, project_context(project), []
+    )
 
 
 def _run_report(args: argparse.Namespace) -> CommandResult:

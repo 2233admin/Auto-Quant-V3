@@ -87,11 +87,19 @@ def planted_fixture(seed: int, variant: str, noise: float):
     rng = np.random.default_rng(10_000 + seed)
     steps = rng.normal(0.0, 0.01, BARS)
     motif = _motif(rng, WINDOW)
-    slots = np.sort(rng.choice(np.arange(2, (BARS - 200) // (2 * WINDOW)), COPIES - 1, replace=False))
+    slots = np.sort(
+        rng.choice(
+            np.arange(2, (BARS - 200) // (2 * WINDOW)), COPIES - 1, replace=False
+        )
+    )
     starts = [int(slot * 2 * WINDOW) for slot in slots] + [BARS - WINDOW - 100]
     for position in starts:
         scale = rng.uniform(0.5, 2.0)
-        path = _warp(motif, 0.08) if variant == "warp" and position != starts[-1] else motif
+        path = (
+            _warp(motif, 0.08)
+            if variant == "warp" and position != starts[-1]
+            else motif
+        )
         increments = np.diff(path) * scale
         increments = increments + rng.normal(0.0, noise * 0.01 * scale, WINDOW - 1)
         if variant == "spikes" and position != starts[-1]:
@@ -127,7 +135,12 @@ def runtime(distance: str, width: int) -> float:
     for _ in range(3):
         began = time.perf_counter()
         analogs.search_analogs(
-            close, BARS - width - 24, BARS - 25, k=10, forward_bars=24, distance=distance
+            close,
+            BARS - width - 24,
+            BARS - 25,
+            k=10,
+            forward_bars=24,
+            distance=distance,
         )
         samples.append(time.perf_counter() - began)
     return float(np.median(samples))
@@ -141,7 +154,8 @@ def main() -> int:
     table = {"recallAt5": {}, "runtimeSeconds": {}}
     for distance in DISTANCES:
         table["recallAt5"][distance] = {
-            f"{variant}-{noise}": recall(distance, variant, noise) for variant, noise in cases
+            f"{variant}-{noise}": recall(distance, variant, noise)
+            for variant, noise in cases
         }
         table["runtimeSeconds"][distance] = {
             f"w{width}": runtime(distance, width) for width in (32, 128)

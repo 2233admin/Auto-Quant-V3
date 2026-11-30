@@ -25,7 +25,9 @@ def random_walk(bars: int, seed: int) -> np.ndarray:
     return 100 * np.exp(np.cumsum(rng.normal(0.0, 0.01, bars)))
 
 
-def planted(bars: int, window: int, starts: list[int], noise: float, seed: int) -> np.ndarray:
+def planted(
+    bars: int, window: int, starts: list[int], noise: float, seed: int
+) -> np.ndarray:
     rng = np.random.default_rng(seed)
     steps = rng.normal(0.0, 0.01, bars)
     motif = rng.normal(0.0, 0.01, window - 1)
@@ -38,7 +40,9 @@ def planted(bars: int, window: int, starts: list[int], noise: float, seed: int) 
 
 
 def load_candidate(variant: str):
-    spec = importlib.util.spec_from_file_location(f"analog_candidate_{variant}", CANDIDATE)
+    spec = importlib.util.spec_from_file_location(
+        f"analog_candidate_{variant}", CANDIDATE
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.VARIANT = variant
@@ -50,7 +54,9 @@ class AnalogSearchTests(unittest.TestCase):
         close = random_walk(3000, seed=1)
         first = analogs.search_analogs(close, 2500, 2531, k=8, forward_bars=12)
         second = analogs.search_analogs(close.copy(), 2500, 2531, k=8, forward_bars=12)
-        self.assertEqual(json.dumps(first, sort_keys=True), json.dumps(second, sort_keys=True))
+        self.assertEqual(
+            json.dumps(first, sort_keys=True), json.dumps(second, sort_keys=True)
+        )
 
     def test_no_match_uses_a_bar_at_or_after_selection_start(self) -> None:
         rng = np.random.default_rng(7)
@@ -85,7 +91,7 @@ class AnalogSearchTests(unittest.TestCase):
             self.assertEqual(result["forward"]["excludedReachesSelection"], excluded)
             future = close.copy()
             future[end + 1 :] = rng.uniform(1, 1000, len(close) - end - 1)
-            future[start:end + 1] = close[start:end + 1]
+            future[start : end + 1] = close[start : end + 1]
             replayed = analogs.search_analogs(
                 future, start, end, k=k, forward_bars=horizon, distance=distance
             )
@@ -96,14 +102,23 @@ class AnalogSearchTests(unittest.TestCase):
         close = planted(4000, window, starts, noise=0.05, seed=3)
         for distance in sorted(analogs.ROW_DISTANCES):
             result = analogs.search_analogs(
-                close, starts[-1], starts[-1] + window - 1, k=4, forward_bars=5, distance=distance
+                close,
+                starts[-1],
+                starts[-1] + window - 1,
+                k=4,
+                forward_bars=5,
+                distance=distance,
             )
             found = sorted(item["endIndex"] for item in result["matches"])
-            self.assertEqual(found, [start + window - 1 for start in starts[:-1]], distance)
+            self.assertEqual(
+                found, [start + window - 1 for start in starts[:-1]], distance
+            )
 
     def test_ties_break_by_earlier_end_bar(self) -> None:
         period = 20
-        close = 100 + np.tile(np.sin(np.linspace(0, 2 * np.pi, period, endpoint=False)), 30)
+        close = 100 + np.tile(
+            np.sin(np.linspace(0, 2 * np.pi, period, endpoint=False)), 30
+        )
         result = analogs.search_analogs(close, 500, 519, k=3, forward_bars=1)
         self.assertEqual([item["endIndex"] for item in result["matches"]], [19, 39, 59])
 
@@ -180,7 +195,9 @@ class AnalogFactorCandidateTests(unittest.TestCase):
         close = random_walk(1500, seed=5)
         frame = pd.DataFrame(
             {
-                "timestamp": pd.date_range("2024-01-01", periods=len(close), freq="h", tz="UTC"),
+                "timestamp": pd.date_range(
+                    "2024-01-01", periods=len(close), freq="h", tz="UTC"
+                ),
                 "open": close,
                 "high": close * 1.001,
                 "low": close * 0.999,
@@ -223,7 +240,8 @@ class AnalogFactorCandidateTests(unittest.TestCase):
             pool = [
                 c
                 for c in range(0, len(z), stride)
-                if query - gap - module.LOOKBACK_BARS + 1 <= c <= query - gap and usable[c]
+                if query - gap - module.LOOKBACK_BARS + 1 <= c <= query - gap
+                and usable[c]
             ]
             picks: list[int] = []
             for _score, c in sorted((-(z[query] @ z[c]), c) for c in pool):
@@ -231,7 +249,11 @@ class AnalogFactorCandidateTests(unittest.TestCase):
                     picks.append(c)
                 if len(picks) == module.NEIGHBOURS:
                     break
-            expected = np.mean(by_window[picks]) if len(picks) >= module.MIN_MATCHES else np.nan
+            expected = (
+                np.mean(by_window[picks])
+                if len(picks) >= module.MIN_MATCHES
+                else np.nan
+            )
             actual = fast[query + window - 1]
             if np.isnan(expected):
                 self.assertTrue(np.isnan(actual), query)

@@ -33,8 +33,12 @@ def add_analog_parser(subcommands, json_argument) -> None:
         help="search this Run's hash-verified frozen bars (default: Project dataset snapshot)",
     )
     parser.add_argument("--asset")
-    parser.add_argument("--start", required=True, help="selection start timestamp (ISO-8601)")
-    parser.add_argument("--end", required=True, help="selection end timestamp (ISO-8601)")
+    parser.add_argument(
+        "--start", required=True, help="selection start timestamp (ISO-8601)"
+    )
+    parser.add_argument(
+        "--end", required=True, help="selection end timestamp (ISO-8601)"
+    )
     parser.add_argument(
         "--k", type=int, default=DEFAULT_MATCHES, metavar=f"1..{MAX_MATCHES}"
     )

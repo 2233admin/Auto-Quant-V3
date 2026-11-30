@@ -57,26 +57,43 @@ class RunChartTest(unittest.TestCase):
         chart = build_run_chart(self.project, PORTFOLIO, asset="ALPHA")
         self.assertEqual(chart["lane"], "Portfolio")
         artifacts = self.root / "runs" / PORTFOLIO / "artifacts"
-        decisions = [r for r in _rows(artifacts / "portfolio-decisions.csv") if r["asset"] == "ALPHA"]
+        decisions = [
+            r
+            for r in _rows(artifacts / "portfolio-decisions.csv")
+            if r["asset"] == "ALPHA"
+        ]
         index = {t: i for i, t in enumerate(chart["bars"]["time"])}
         by_day = {r["timestamp"]: r for r in decisions}
         for day, row in by_day.items():
             position = index[_ms(day)]
-            self.assertEqual(chart["signal"]["state"][position], int(row["signal_state"]))
-            self.assertEqual(chart["signal"]["executedWeight"][position], float(row["executed_weight"]))
-        episodes = [r for r in _rows(artifacts / "position-episodes.csv") if r["asset"] == "ALPHA"]
+            self.assertEqual(
+                chart["signal"]["state"][position], int(row["signal_state"])
+            )
+            self.assertEqual(
+                chart["signal"]["executedWeight"][position],
+                float(row["executed_weight"]),
+            )
+        episodes = [
+            r
+            for r in _rows(artifacts / "position-episodes.csv")
+            if r["asset"] == "ALPHA"
+        ]
         expected = sum(r["left_censored"] != "True" for r in episodes) + sum(
             bool(r["exit_timestamp"]) for r in episodes
         )
         self.assertEqual(len(chart["markers"]["items"]), expected)
-        self.assertTrue(all(m["kind"] in {"entry", "exit"} for m in chart["markers"]["items"]))
+        self.assertTrue(
+            all(m["kind"] in {"entry", "exit"} for m in chart["markers"]["items"])
+        )
         # Equity compounds the published net return exactly as the Portfolio
         # explorer's netGrowth does.
         growth, expected_path = 1.0, []
         for row in _rows(artifacts / "daily-portfolio.csv"):
             growth *= 1.0 + float(row["net_return"])
             expected_path.append((_ms(row["timestamp"]), growth))
-        self.assertEqual(list(zip(chart["equity"]["time"], chart["equity"]["value"])), expected_path)
+        self.assertEqual(
+            list(zip(chart["equity"]["time"], chart["equity"]["value"])), expected_path
+        )
 
     def test_factor_run_reports_unpublished_layers_without_filling_them(self) -> None:
         chart = build_run_chart(self.project, FACTOR)
@@ -85,7 +102,11 @@ class RunChartTest(unittest.TestCase):
             self.assertEqual(chart[layer]["status"], "not-published")
             self.assertTrue(chart[layer]["reason"])
         self.assertIsNone(chart["signal"]["factor"])
-        components = json.loads((self.root / "runs" / FACTOR / "artifacts" / "factor-components.json").read_text(encoding="utf-8"))
+        components = json.loads(
+            (
+                self.root / "runs" / FACTOR / "artifacts" / "factor-components.json"
+            ).read_text(encoding="utf-8")
+        )
         self.assertEqual(
             [c["id"] for c in chart["components"]["declared"]],
             [c["id"] for c in components["evidence"]["components"]],
@@ -98,22 +119,58 @@ class RunChartTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "factor-validation-pairs.json"
             rows = [
-                {"timestamp": "2024-12-20", "asset": "ALPHA", "factor": 1.0, "outcome": 0.01},
-                {"timestamp": "2024-12-23", "asset": "ALPHA", "factor": -1.0, "outcome": 0.0},
-                {"timestamp": "2024-12-23", "asset": "BRAVO", "factor": 0.0, "outcome": 0.0},
+                {
+                    "timestamp": "2024-12-20",
+                    "asset": "ALPHA",
+                    "factor": 1.0,
+                    "outcome": 0.01,
+                },
+                {
+                    "timestamp": "2024-12-23",
+                    "asset": "ALPHA",
+                    "factor": -1.0,
+                    "outcome": 0.0,
+                },
+                {
+                    "timestamp": "2024-12-23",
+                    "asset": "BRAVO",
+                    "factor": 0.0,
+                    "outcome": 0.0,
+                },
             ]
-            path.write_text(json.dumps({"schemaVersion": 1, "split": "validation", "horizon": 1, "rows": rows}), encoding="utf-8")
-            item = {"kind": "factor-validation-pairs", "path": "artifacts/factor-validation-pairs.json", "sha256": "0" * 64, "file": path}
+            path.write_text(
+                json.dumps(
+                    {
+                        "schemaVersion": 1,
+                        "split": "validation",
+                        "horizon": 1,
+                        "rows": rows,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            item = {
+                "kind": "factor-validation-pairs",
+                "path": "artifacts/factor-validation-pairs.json",
+                "sha256": "0" * 64,
+                "file": path,
+            }
 
             def artifact(run, kind):
-                return item if kind == "factor-validation-pairs" else original(run, kind)
+                return (
+                    item if kind == "factor-validation-pairs" else original(run, kind)
+                )
 
             with mock.patch("autoquant.run_chart._artifact", side_effect=artifact):
                 chart = build_run_chart(self.project, FACTOR, asset="ALPHA")
         signal = chart["signal"]
         self.assertEqual(signal["status"], "published")
         self.assertEqual(signal["stateBasis"], "factor-direction")
-        published = {t: v for t, v in zip(chart["bars"]["time"], signal["factor"]) if v is not None}
+        published = {
+            t: v
+            for t, v in zip(chart["bars"]["time"], signal["factor"])
+            if v is not None
+        }
         self.assertEqual(published, {_ms("2024-12-20"): 1.0, _ms("2024-12-23"): -1.0})
         self.assertEqual([s for s in signal["state"] if s is not None], [1, -1])
 
@@ -137,7 +194,9 @@ class RunChartTest(unittest.TestCase):
             path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
             with self.assertRaises(AutoQuantValidationError) as raised:
                 build_run_chart(load_project(root), PORTFOLIO, asset="ALPHA")
-            self.assertEqual(raised.exception.issues[0].code, "run-chart.dataset-changed")
+            self.assertEqual(
+                raised.exception.issues[0].code, "run-chart.dataset-changed"
+            )
 
     def test_window_keeps_latest_bars_and_rejects_unknown_asset(self) -> None:
         chart = build_run_chart(self.project, PORTFOLIO, max_bars=100)
@@ -158,16 +217,31 @@ class RunChartTest(unittest.TestCase):
         self.assertNotIn("bars", refused["a"])
         same = build_run_chart_pair(self.project, PORTFOLIO, self.project, PORTFOLIO)
         self.assertEqual(same["differences"][0]["reason"], "same-run")
-        paired = build_run_chart_pair(self.project, PORTFOLIO, self.project, PORTFOLIO_TWIN, asset="DELTA")
+        paired = build_run_chart_pair(
+            self.project, PORTFOLIO, self.project, PORTFOLIO_TWIN, asset="DELTA"
+        )
         self.assertEqual(paired["status"], "comparable")
         self.assertEqual(paired["a"]["asset"], paired["b"]["asset"])
         self.assertEqual(paired["a"]["bars"], paired["b"]["bars"])
 
     def test_cli_and_studio_emit_the_same_payload(self) -> None:
-        direct = json.loads(json.dumps(build_run_chart(self.project, PORTFOLIO, asset="ECHO")))
+        direct = json.loads(
+            json.dumps(build_run_chart(self.project, PORTFOLIO, asset="ECHO"))
+        )
         out = io.StringIO()
         with redirect_stdout(out):
-            code = main(["run", "chart", str(self.root), "--run", PORTFOLIO, "--asset", "ECHO", "--json"])
+            code = main(
+                [
+                    "run",
+                    "chart",
+                    str(self.root),
+                    "--run",
+                    PORTFOLIO,
+                    "--asset",
+                    "ECHO",
+                    "--json",
+                ]
+            )
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out.getvalue())["data"], direct)
         server = create_studio_server(self.root, port=0)
@@ -180,7 +254,9 @@ class RunChartTest(unittest.TestCase):
                 self.assertEqual(json.loads(response.read()), direct)
             url = f"{base}/api/v1/run-chart?project=sample-research-desk&id={PORTFOLIO}&b={FACTOR}"
             with urlopen(url, timeout=30) as response:
-                self.assertEqual(json.loads(response.read())["status"], "not-comparable")
+                self.assertEqual(
+                    json.loads(response.read())["status"], "not-comparable"
+                )
         finally:
             server.shutdown()
             server.server_close()
@@ -189,7 +265,9 @@ class RunChartTest(unittest.TestCase):
 def _ms(day: str) -> int:
     from datetime import datetime, timezone
 
-    return int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    return int(
+        datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp() * 1000
+    )
 
 
 if __name__ == "__main__":

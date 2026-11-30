@@ -166,9 +166,7 @@ def compare_protocol_set(protocols, identities=None):
                 }
             ]
         else:
-            differences = compare_protocols(reference, protocols[index])[
-                "differences"
-            ]
+            differences = compare_protocols(reference, protocols[index])["differences"]
         run_differences.append({"run": index, "differences": differences})
     union = []
     for field in ("runId", *FIELDS):

@@ -555,8 +555,12 @@ def coinbase_candles_body(uri: str, *, omitted: frozenset[int] = frozenset()) ->
 
     query = urllib.parse.parse_qs(urllib.parse.urlparse(uri).query)
     step = int(query["granularity"][0])
-    first = int(datetime.fromisoformat(query["start"][0].replace("Z", "+00:00")).timestamp())
-    last = int(datetime.fromisoformat(query["end"][0].replace("Z", "+00:00")).timestamp())
+    first = int(
+        datetime.fromisoformat(query["start"][0].replace("Z", "+00:00")).timestamp()
+    )
+    last = int(
+        datetime.fromisoformat(query["end"][0].replace("Z", "+00:00")).timestamp()
+    )
     rows = [
         # [time, low, high, open, close, volume]
         [time_, 99.0, 106.0, 100.0 + (time_ // step) % 5, 101.0, 2.5]
@@ -789,7 +793,9 @@ class WorkspaceSkillTests(unittest.TestCase):
             audit = json.loads((quarter / "provider-audit.json").read_text())
             grid = audit["assets"]["BTC"]["gridReconciliation"]
             self.assertEqual((grid["expectedBars"], grid["missingBars"]), (96, 0))
-            self.assertTrue((quarter / audit["assets"]["BTC"]["requests"][0]["rawPath"]).is_file())
+            self.assertTrue(
+                (quarter / audit["assets"]["BTC"]["requests"][0]["rawPath"]).is_file()
+            )
 
             daily = root / "daily"
             run_crypto_route(
@@ -846,7 +852,9 @@ class WorkspaceSkillTests(unittest.TestCase):
 
             # 2023-03-24-style outage: a truncated zero-trade placeholder bar
             # (closeTime 12:39:41) followed by an omitted hour.
-            outage_open = int(datetime(2023, 3, 24, 12, tzinfo=timezone.utc).timestamp() * 1000)
+            outage_open = int(
+                datetime(2023, 3, 24, 12, tzinfo=timezone.utc).timestamp() * 1000
+            )
 
             def outage(uri: str):
                 body = binance_klines_body(
@@ -975,8 +983,12 @@ class WorkspaceSkillTests(unittest.TestCase):
             self.assertTrue(uris[0].startswith("https://api.binance.us/api/v3/klines?"))
             package = json.loads((output / "dataset-package.json").read_text())
             jsonschema.validate(package, OHLCV_DATASET_PACKAGE_JSON_SCHEMA)
-            self.assertEqual(package["provider"]["name"], "binance-us-spot-public-klines")
-            self.assertEqual((package["schemaVersion"], package["baseInterval"]), (3, "4h"))
+            self.assertEqual(
+                package["provider"]["name"], "binance-us-spot-public-klines"
+            )
+            self.assertEqual(
+                (package["schemaVersion"], package["baseInterval"]), (3, "4h")
+            )
             self.assertEqual(len(pd.read_csv(output / "BTC.csv")), 180)
 
     def test_coinbase_maps_newest_first_fields_and_keeps_omissions_absent(
@@ -1056,7 +1068,9 @@ class WorkspaceSkillTests(unittest.TestCase):
             grid = audit["assets"]["BTC"]["gridReconciliation"]
             self.assertEqual((grid["expectedBars"], grid["missingBars"]), (720, 1))
             receipt = audit["assets"]["BTC"]["requests"][0]
-            self.assertEqual(receipt["responseGeneratedAt"], "2026-11-30T07:59:48+00:00")
+            self.assertEqual(
+                receipt["responseGeneratedAt"], "2026-11-30T07:59:48+00:00"
+            )
 
             aligned = root / "aligned"
             with self.assertRaisesRegex(SystemExit, "cannot form the requested"):
@@ -3578,7 +3592,11 @@ def compute_factor(panel: pd.DataFrame) -> pd.Series:
                             "priceAdjustment": "raw",
                             "provider": {"name": side},
                             "assets": [
-                                {"symbol": "BTC", "currency": currency, "path": "BTC.csv"}
+                                {
+                                    "symbol": "BTC",
+                                    "currency": currency,
+                                    "path": "BTC.csv",
+                                }
                             ],
                         }
                     ),

@@ -154,7 +154,9 @@ def analog_arrays(close: np.ndarray, variant: str = VARIANT) -> dict[str, np.nda
     outside = ~band
     pad = -low
     strided = z[::stride]
-    candidates = np.zeros((pad + blocks * BLOCK_ROWS // stride + width, window), dtype=np.float32)
+    candidates = np.zeros(
+        (pad + blocks * BLOCK_ROWS // stride + width, window), dtype=np.float32
+    )
     candidates[pad : pad + len(strided)] = strided
     candidate_ok = np.zeros(len(candidates), dtype=bool)
     candidate_ok[pad : pad + len(strided)] = usable[::stride]
@@ -164,10 +166,14 @@ def analog_arrays(close: np.ndarray, variant: str = VARIANT) -> dict[str, np.nda
     for block in range(blocks):
         first = block * BLOCK_ROWS
         base = first // stride + low + pad
-        similarity = queries[first : first + BLOCK_ROWS] @ candidates[base : base + width].T
+        similarity = (
+            queries[first : first + BLOCK_ROWS] @ candidates[base : base + width].T
+        )
         similarity[outside] = -np.inf
         similarity[:, ~candidate_ok[base : base + width]] = -np.inf
-        top = np.sort(np.argpartition(-similarity, shortlist - 1, axis=1)[:, :shortlist], axis=1)
+        top = np.sort(
+            np.argpartition(-similarity, shortlist - 1, axis=1)[:, :shortlist], axis=1
+        )
         values = np.take_along_axis(similarity, top, axis=1)
         order = np.argsort(-values, axis=1, kind="stable")
         top = np.take_along_axis(top, order, axis=1)
@@ -191,12 +197,18 @@ def analog_arrays(close: np.ndarray, variant: str = VARIANT) -> dict[str, np.nda
         if not ready.any():
             continue
         taken = np.arange(k)[None, :] < filled[ready][:, None]
-        chosen = np.where(taken, label_by_window[np.where(taken, picks[ready], 0)], np.nan)
+        chosen = np.where(
+            taken, label_by_window[np.where(taken, picks[ready], 0)], np.nan
+        )
         bar = first + rows[ready] + window - 1
         out["analog_forecast_mean"][bar] = np.nanmean(chosen, axis=1)
         out["analog_forecast_median"][bar] = np.nanmedian(chosen, axis=1)
-        out["analog_hit_rate"][bar] = np.nansum(chosen > 0, axis=1) / filled[ready] - 0.5
-        out["analog_similarity"][bar] = np.nanmean(picked_values[ready], axis=1) / window
+        out["analog_hit_rate"][bar] = (
+            np.nansum(chosen > 0, axis=1) / filled[ready] - 0.5
+        )
+        out["analog_similarity"][bar] = (
+            np.nanmean(picked_values[ready], axis=1) / window
+        )
     return out
 
 
@@ -210,7 +222,9 @@ def usable_rows(usable: np.ndarray, first: int, count: int) -> np.ndarray:
 def compute_factor_components(panel: pd.DataFrame) -> pd.DataFrame:
     """Per-asset analog statistics aligned to the panel index."""
 
-    frame = pd.DataFrame(index=panel.index, columns=list(FACTOR_COMPONENTS), dtype=float)
+    frame = pd.DataFrame(
+        index=panel.index, columns=list(FACTOR_COMPONENTS), dtype=float
+    )
     for _asset, rows in panel.groupby("asset", sort=False):
         arrays = analog_arrays(rows["close"].to_numpy(dtype=float))
         for name, values in arrays.items():
@@ -223,7 +237,7 @@ def compute_factor(panel: pd.DataFrame) -> pd.Series:
 
     values = pd.Series(np.nan, index=panel.index, dtype=float)
     for _asset, rows in panel.groupby("asset", sort=False):
-        values.loc[rows.index] = analog_arrays(
-            rows["close"].to_numpy(dtype=float)
-        )["analog_forecast_mean"]
+        values.loc[rows.index] = analog_arrays(rows["close"].to_numpy(dtype=float))[
+            "analog_forecast_mean"
+        ]
     return values.rename("analog_forecast")

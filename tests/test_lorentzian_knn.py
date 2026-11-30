@@ -48,7 +48,12 @@ def walk(bars: int, seed: int, persistence: float = 0.0) -> tuple[np.ndarray, ..
     close = 100.0 * np.exp(np.cumsum(returns))
     open_ = np.concatenate(([100.0], close[:-1]))
     span = np.abs(state.normal(0, 1, bars)) * 0.004 * close
-    return open_, np.maximum(open_, close) + span, np.minimum(open_, close) - span, close
+    return (
+        open_,
+        np.maximum(open_, close) + span,
+        np.minimum(open_, close) - span,
+        close,
+    )
 
 
 def panel_from(frames: dict[str, tuple[np.ndarray, ...]]) -> pd.DataFrame:
@@ -74,7 +79,9 @@ def panel_from(frames: dict[str, tuple[np.ndarray, ...]]) -> pd.DataFrame:
             )
         )
     panel = pd.concat(parts, ignore_index=True)
-    return panel.sort_values(["timestamp", "asset"], kind="stable").reset_index(drop=True)
+    return panel.sort_values(["timestamp", "asset"], kind="stable").reset_index(
+        drop=True
+    )
 
 
 def score(ohlc: tuple[np.ndarray, ...], **options) -> np.ndarray:
@@ -133,7 +140,9 @@ class UpstreamParityTest(unittest.TestCase):
             )
 
     def test_upstream_window_mode_reproduces_upstream_port(self) -> None:
-        self.assert_matches_golden(LC.lorentzian_frame(*self.ohlc, upstream_window=True))
+        self.assert_matches_golden(
+            LC.lorentzian_frame(*self.ohlc, upstream_window=True)
+        )
 
     def test_causal_mode_equals_upstream_within_max_bars_back(self) -> None:
         self.assertLess(len(self.ohlc[0]), LC.MAX_BARS_BACK)
@@ -144,7 +153,9 @@ class UpstreamParityTest(unittest.TestCase):
 
         def compute(panel: pd.DataFrame, upstream_window: bool) -> pd.Series:
             features = LC.feature_matrix(
-                panel["high"].to_numpy(), panel["low"].to_numpy(), panel["close"].to_numpy()
+                panel["high"].to_numpy(),
+                panel["low"].to_numpy(),
+                panel["close"].to_numpy(),
             )
             labels = LC.upstream_labels(panel["close"].to_numpy())
             votes, _ = LC.approximate_votes(
@@ -155,7 +166,9 @@ class UpstreamParityTest(unittest.TestCase):
         panel = panel_from({"SYN": self.ohlc})
         for upstream_window, expected in ((True, "factor.lookahead"), (False, None)):
             module = types.ModuleType("upstream_window_probe")
-            module.compute_factor = lambda frame, flag=upstream_window: compute(frame, flag)
+            module.compute_factor = lambda frame, flag=upstream_window: compute(
+                frame, flag
+            )
             if expected is None:
                 evaluate_factor(module, panel)
                 continue
@@ -177,9 +190,13 @@ class CausalityTest(unittest.TestCase):
         panel = panel_from({"AAA": walk(2200, 1), "BBB": walk(2100, 2)})
         evaluation = evaluate_factor(load_candidate(), panel)
         self.assertEqual(len(evaluation.causality_cuts), 3)
-        self.assertEqual(list(evaluation.components.values.columns), list(LC.FACTOR_COMPONENTS))
+        self.assertEqual(
+            list(evaluation.components.values.columns), list(LC.FACTOR_COMPONENTS)
+        )
         self.assertGreater(float(evaluation.values.notna().mean()), 0.95)
-        self.assertTrue(set(evaluation.values.dropna().unique()) <= {k / 8 for k in range(-8, 9)})
+        self.assertTrue(
+            set(evaluation.values.dropna().unique()) <= {k / 8 for k in range(-8, 9)}
+        )
 
     def test_every_variant_satisfies_the_runtime_contract(self) -> None:
         panel = panel_from({"AAA": walk(420, 3)})
@@ -220,7 +237,9 @@ class LabelAlignmentCanaryTest(unittest.TestCase):
             ohlc = walk(800, seed)
             honest, leaked = (
                 rank_ic(
-                    score(ohlc, label_mode="forward", search="exact", label_shift=shift),
+                    score(
+                        ohlc, label_mode="forward", search="exact", label_shift=shift
+                    ),
                     ohlc[3],
                     4,
                 )
@@ -243,7 +262,9 @@ class PlaceboTest(unittest.TestCase):
         for seed in (1, 2, 3):
             ohlc = walk(1500, seed, persistence=-0.15)
             real.append(rank_ic(score(ohlc, search="exact"), ohlc[3], 4))
-            placebo.append(rank_ic(score(ohlc, search="exact", placebo=True), ohlc[3], 4))
+            placebo.append(
+                rank_ic(score(ohlc, search="exact", placebo=True), ohlc[3], 4)
+            )
         self.assertGreater(min(real), 0.15)
         self.assertLess(max(abs(value) for value in placebo), 0.1)
 
