@@ -270,7 +270,6 @@ def _ms(day: str) -> int:
     )
 
 
-
 class BaseBarsKeyTests(unittest.TestCase):
     def test_study_owned_multi_interval_dataset_resolves_base_interval(self) -> None:
         keys = [
