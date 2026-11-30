@@ -292,15 +292,11 @@ def _data_root(project: ProjectContext) -> Path:
 def _base_file_key(
     keys: list[str], asset: str, base_interval: str | None
 ) -> str | None:
-    preferred = []
-    if base_interval:
-        preferred.append(f"ohlcv/{base_interval}/{asset}.csv")
-    preferred.append(f"ohlcv/{asset}.csv")
-    for key in preferred:
-        if key in keys:
-            return key
-    matches = [key for key in keys if key.split("/")[-1] == f"{asset}.csv"]
-    return matches[0] if len(matches) == 1 else None
+    # Shared with the price chart so Study-owned `studies/<id>/ohlcv/` datasets
+    # resolve the same way as Project-root `ohlcv/` datasets.
+    from .run_chart import base_bars_key
+
+    return base_bars_key(keys, asset, base_interval)
 
 
 def _run_bars_file(project: ProjectContext, run_id: str, asset: str | None):

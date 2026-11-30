@@ -15,7 +15,7 @@ from unittest import mock
 from urllib.request import urlopen
 
 from autoquant.cli import main
-from autoquant.run_chart import build_run_chart, build_run_chart_pair
+from autoquant.run_chart import base_bars_key, build_run_chart, build_run_chart_pair
 from autoquant.run_compare import compare_protocols, protocol_of
 from autoquant.runs import load_run
 from autoquant.studio import create_studio_server
@@ -268,6 +268,28 @@ def _ms(day: str) -> int:
     return int(
         datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp() * 1000
     )
+
+
+
+class BaseBarsKeyTests(unittest.TestCase):
+    def test_study_owned_multi_interval_dataset_resolves_base_interval(self) -> None:
+        keys = [
+            "studies/s1/ohlcv/snapshot.json",
+            "studies/s1/ohlcv/1h/BTC.csv",
+            "studies/s1/ohlcv/4h/BTC.csv",
+        ]
+        self.assertEqual(
+            base_bars_key(keys, "BTC", "1h"), "studies/s1/ohlcv/1h/BTC.csv"
+        )
+
+    def test_project_root_dataset_still_resolves(self) -> None:
+        keys = ["ohlcv/snapshot.json", "ohlcv/1h/BTC.csv", "ohlcv/4h/BTC.csv"]
+        self.assertEqual(base_bars_key(keys, "BTC", "4h"), "ohlcv/4h/BTC.csv")
+        self.assertEqual(base_bars_key(["ohlcv/BTC.csv"], "BTC", None), "ohlcv/BTC.csv")
+
+    def test_ambiguous_without_base_interval_is_unresolved(self) -> None:
+        keys = ["studies/s1/ohlcv/1h/BTC.csv", "studies/s1/ohlcv/4h/BTC.csv"]
+        self.assertIsNone(base_bars_key(keys, "BTC", None))
 
 
 if __name__ == "__main__":

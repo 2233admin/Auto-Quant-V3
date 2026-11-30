@@ -116,6 +116,43 @@ def _read_rows(path: Path, columns: tuple[str, ...]) -> pd.DataFrame:
     return frame
 
 
+def _ohlcv_namespace(key: str) -> str | None:
+    """Return the `.../ohlcv` directory a dataset key lives under, if any.
+
+    Project-root datasets live under `ohlcv/`; Study-owned datasets live under
+    `studies/<study-id>/ohlcv/`.
+    """
+    parts = key.split("/")
+    for index in range(len(parts) - 2, -1, -1):
+        if parts[index] == "ohlcv":
+            return "/".join(parts[: index + 1])
+    return None
+
+
+def base_bars_key(keys: list[str], asset: str, base_interval: str | None) -> str | None:
+    """Pick the frozen base-interval bars file for one asset in any namespace."""
+    name = f"{asset}.csv"
+    candidates = [key for key in keys if key.split("/")[-1] == name]
+    if base_interval:
+        interval_hits = [
+            key
+            for key in candidates
+            if (namespace := _ohlcv_namespace(key)) is not None
+            and key == f"{namespace}/{base_interval}/{name}"
+        ]
+        if len(interval_hits) == 1:
+            return interval_hits[0]
+    flat_hits = [
+        key
+        for key in candidates
+        if (namespace := _ohlcv_namespace(key)) is not None
+        and key == f"{namespace}/{name}"
+    ]
+    if len(flat_hits) == 1:
+        return flat_hits[0]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def _dataset_file(project: ProjectContext, run: RunContext, asset: str):
     dataset = run.result.get("dataset") or {}
     hashes = dataset.get("sourceHashes")
@@ -130,16 +167,22 @@ def _dataset_file(project: ProjectContext, run: RunContext, asset: str):
         project.manifest.directories["data"],
         "project/directories/data",
     )
-    candidates = sorted(
-        key
-        for key in hashes
-        if isinstance(key, str) and key.split("/")[-1] == f"{asset}.csv"
-    )
+    keys = sorted(key for key in hashes if isinstance(key, str))
+    candidates = [key for key in keys if key.split("/")[-1] == f"{asset}.csv"]
     interval = None
     if len(candidates) > 1:
         # A multi-interval snapshot names its decision (base) interval; draw that one.
-        snapshot = "ohlcv/snapshot.json"
-        if snapshot in hashes:
+        interval = (dataset.get("intervalSurface") or {}).get("baseInterval")
+        snapshots = sorted(
+            {
+                f"{namespace}/snapshot.json"
+                for namespace in (_ohlcv_namespace(key) for key in candidates)
+                if namespace is not None
+            }
+            & set(keys)
+        )
+        if interval is None and len(snapshots) == 1:
+            snapshot = snapshots[0]
             snapshot_path = confined_path(data_root, snapshot, f"dataset/{snapshot}")
             if (
                 not snapshot_path.is_file()
@@ -157,10 +200,8 @@ def _dataset_file(project: ProjectContext, run: RunContext, asset: str):
                 or {}
             )
             interval = surface.get("baseInterval")
-        preferred = (
-            f"ohlcv/{interval}/{asset}.csv" if interval else f"ohlcv/{asset}.csv"
-        )
-        candidates = [key for key in candidates if key == preferred] or candidates
+        chosen = base_bars_key(keys, asset, interval)
+        candidates = [chosen] if chosen is not None else candidates
     if len(candidates) != 1:
         _fail(
             run.root_dir,
