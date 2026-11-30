@@ -1,7 +1,7 @@
 import { equityPositions, extent, finite, formatTime, indexAtOrBefore, lineEnvelope, minMaxColumns, stateRuns, timeTicks, type RunChart, type View } from './chartModel'
 
 /** Colours resolved from Studio tokens (canvas cannot read CSS variables itself). */
-export type Palette = { text: string; muted: string; faint: string; grid: string; line: string; positive: string; negative: string; bg: string; font: string }
+export type Palette = { text: string; muted: string; faint: string; grid: string; line: string; positive: string; negative: string; bg: string; font: string; accent: string }
 
 export function readPalette(element: Element): Palette {
   const style = getComputedStyle(element)
@@ -9,7 +9,7 @@ export function readPalette(element: Element): Palette {
   return {
     text: v('--text', '#ececec'), muted: v('--muted', '#9b9b9b'), faint: v('--faint', '#808080'), grid: v('--grid', '#2a2a2a'), line: v('--line-strong', '#383838'),
     positive: v('--sign-positive', '#e06a82'), negative: v('--sign-negative', '#5bd0a0'), bg: v('--bg', '#080808'),
-    font: v('--font-mono', 'ui-monospace, monospace'),
+    font: v('--font-mono', 'ui-monospace, monospace'), accent: v('--signal', '#6ea8fe'),
   }
 }
 
@@ -215,4 +215,52 @@ export function drawPrice(ctx: CanvasRenderingContext2D, chart: RunChart, view: 
     ctx.fillText(formatTime(chart.bars.time[i], chart.dataset.timeBasis), x, layout.axis + 6)
   }
   return layout
+}
+
+/**
+ * Analog overlay on the price pane: the brushed selection (accent band), every Core match window (outlined, ranked by
+ * Core) and, for matches Core summarized, the forward bars that followed (dashed). Draws positions only; no evidence.
+ */
+export function drawAnalogOverlay(
+  ctx: CanvasRenderingContext2D,
+  layout: Layout,
+  view: View,
+  p: Palette,
+  overlay: { selection: { i0: number; i1: number } | null; windows: { id: number; i0: number; i1: number; forwardTo: number | null; onChart: boolean }[]; active: number | null },
+) {
+  const price = layout.panes[0]
+  const left = (i: number) => xOf(layout, view, i - 0.5)
+  const right = (i: number) => xOf(layout, view, i + 0.5)
+  ctx.save()
+  ctx.beginPath(); ctx.rect(layout.left, 0, layout.right - layout.left, layout.height); ctx.clip()
+  ctx.font = `10px ${p.font}`
+  ctx.textBaseline = 'top'
+  ctx.textAlign = 'left'
+  if (overlay.selection) {
+    const x0 = left(overlay.selection.i0), x1 = right(overlay.selection.i1)
+    ctx.fillStyle = alpha(p.accent, 0.16)
+    ctx.fillRect(x0, price.top, Math.max(1, x1 - x0), price.height)
+    ctx.strokeStyle = p.accent
+    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(price.top) + 0.5, Math.max(1, Math.round(x1 - x0)), Math.round(price.height))
+  }
+  for (const w of overlay.windows) {
+    if (!w.onChart || w.i1 < view.start - 1 || w.i0 > view.end) continue
+    const on = overlay.active === w.id
+    const x0 = left(w.i0), x1 = right(w.i1)
+    ctx.fillStyle = alpha(p.text, on ? 0.14 : 0.06)
+    ctx.fillRect(x0, price.top, Math.max(1, x1 - x0), price.height)
+    ctx.strokeStyle = on ? p.text : p.muted
+    ctx.lineWidth = on ? 1.5 : 1
+    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(price.top) + 0.5, Math.max(1, Math.round(x1 - x0)), Math.round(price.height))
+    if (w.forwardTo !== null && w.forwardTo > w.i1) {
+      const f1 = right(w.forwardTo)
+      ctx.setLineDash([3, 3])
+      ctx.strokeRect(Math.round(x1) + 0.5, Math.round(price.top) + 0.5, Math.max(1, Math.round(f1 - x1)), Math.round(price.height))
+      ctx.setLineDash([])
+    }
+    ctx.lineWidth = 1
+    ctx.fillStyle = on ? p.text : p.muted
+    ctx.fillText(`#${w.id}`, x0 + 3, price.top + 3)
+  }
+  ctx.restore()
 }

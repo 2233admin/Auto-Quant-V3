@@ -300,6 +300,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
     { label: <><Icon name="params" />{uiText("Parameters")}</>, onClick: () => setParamsOpen(true), title: uiText("Show the parameters of the Study and the Run") },
     { label: <><Icon name="folder" />{uiText("Open Project")}</>, href: routeHref({ view: 'project', id: project.id }) },
     ...(run?.id ? [{ label: <><Icon name="doc" />{uiText("Run summary")}</>, href: routeHref({ view: 'run', id: project.id, run: run.id }) }] : []),
+    ...(run?.id ? [{ label: <><Icon name="analysis" />{uiText("Strategy report")}</>, href: routeHref({ view: 'report', id: project.id, run: run.id }) }] : []),
     exportButton,
   ]
 
