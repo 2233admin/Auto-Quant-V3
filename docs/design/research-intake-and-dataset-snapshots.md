@@ -333,6 +333,35 @@ subset, align, fill, transform, convert adjustment, or resolve a conflict.
 Core validates the V6 manifest and bytes independently; the audit remains
 disclosed evidence rather than privileged intake authority.
 
+### TradingView chart-export adapter
+
+`autoquant/tradingview_csv.py` (`python -m autoquant.tradingview_csv`)
+converts TradingView "Export chart data" CSV files into one V3 continuous
+24/7 UTC package that then goes through ordinary strict intake. Every rule
+below is part of the contract:
+
+- TradingView `time` labels the bar open. The adapter labels each bar by
+  its close, `open + interval`. That is exact only for continuous 24/7
+  markets, so session markets are out of scope.
+- UNIX-second and offset-qualified ISO exports produce byte-identical bars.
+  Naive timestamps, millisecond epochs, and mixed formats are refused.
+- Columns other than OHLCV are indicator plots. They are dropped and
+  disclosed in the conversion audit, never carried as data.
+- The last bar is dropped and disclosed when it closes after the declared
+  export time, has missing OHLC values, or the export time is unknown.
+- Each of the following is refused, and a refusal writes no partial output:
+  - duplicate, out-of-order, or off-boundary bars;
+  - gaps;
+  - an interval mismatch;
+  - missing or NaN volume;
+  - misaligned assets;
+  - an occupied output directory.
+- Raw input bytes are kept under the package's `raw/` directory with a
+  conversion audit.
+
+Exports whose volume is NaN on every row cannot form a V2 or V3 package and
+would need V5. That route is not implemented.
+
 ## Validation and normalization
 
 Before any Project is visible, Core:
