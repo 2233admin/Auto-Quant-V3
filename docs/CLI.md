@@ -533,6 +533,8 @@ aq study inspect <path> --study ID [--project ID] [--json]
 aq run execute <path> --study ID [--project ID] [--json]
 aq run list <path> [--study ID] [--project ID] [--json]
 aq run show <path> --run ID [--project ID] [--json]
+aq run compare <path> --run [PROJECT/]ID --run [PROJECT/]ID \
+  [--run ...] [--project ID] [--json]
 aq run factor <path> --run ID \
   [--points 180] [--project ID] [--json]
 aq run portfolio <path> --run ID \
@@ -638,6 +640,17 @@ selects a latest Run implicitly and does not accept multiple upstream Runs.
 freezes inputs, runs the Python Judge under its timeout, and atomically
 publishes one immutable Run whether the Judge succeeds or fails. `run list`
 and `run show` verify terminal file hashes before returning evidence.
+
+`run compare` reads two to four verified Runs (`--run` repeated; the first is
+the reference, `PROJECT/RUN` names another Project's Run) and publishes the
+same `autoquant-run-set-comparison` payload Studio renders. Any authority
+difference refuses the set; each later Run lists the exact fields that differ
+from the reference with the two-Run reason words. A comparable set returns one
+value per Run for every metric row, the declared direction, and best/worst
+indices that are display-only: there is no overall winner or combined score.
+The payload also carries the desk trial count of each compared family. One or
+five `--run` values are a usage error (exit 2). See
+[[docs/design/run-comparability]].
 
 `run portfolio` is the bounded decision-explorer projection for a successful
 Portfolio Lab Run. Core verifies the immutable Run and its report, daily path,

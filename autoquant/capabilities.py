@@ -998,6 +998,24 @@ CLI_COMMANDS = [
         [PATH_ARGUMENT, PROJECT_ARGUMENT, RUN_ARGUMENT, JSON_ARGUMENT],
     ),
     descriptor(
+        "run.compare",
+        "aq run compare <path> --run [PROJECT/]ID --run [PROJECT/]ID [--run ...] [--project ID] [--json]",
+        "Compare 2-4 verified Runs only under the same evaluation authority; refusal lists the differing fields per Run, and per-row best/worst marks are display-only with no overall winner.",
+        "read-only",
+        [
+            PATH_ARGUMENT,
+            PROJECT_ARGUMENT,
+            argument(
+                "run",
+                "option",
+                "string",
+                True,
+                "Repeat 2-4 times; RUN or PROJECT/RUN; the first Run is the reference.",
+            ),
+            JSON_ARGUMENT,
+        ],
+    ),
+    descriptor(
         "run.factor",
         "aq run factor <path> --run ID [--points 40..400] [--project ID] [--json]",
         "Project one verified Factor Run into bounded IC, decay, quantile, stability, and style diagnostics.",

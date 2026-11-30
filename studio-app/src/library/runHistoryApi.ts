@@ -12,17 +12,37 @@ export type HistoryRun = {
   testAuditVisible: boolean; protocol: Protocol
 }
 export type HistoryPage = { rows: HistoryRun[]; total: number; diagnostics: { message: string }[] }
+/** One Run's reason against the reference Run A, exactly as the two-Run check words it. */
 export type Difference = { field: string; reason: string; a: unknown; b: unknown }
+/** One differing field across the set: every Run's value and the Runs that lack or differ from the reference. */
+export type FieldDifference = { field: string; reason: string; values: unknown[]; runs: number[] }
 export type FactorComparison = {
   protocol: { testRole?: string }; summary: { validation: RankSummary; testAudit?: RankSummary | null }
   points: FactorCumulativePoint[]
 }
-export type Comparison = {
-  status: 'comparable' | 'not-comparable'; differences: Difference[]
-  a: HistoryRun; b: HistoryRun; factors?: [FactorComparison, FactorComparison]
+/** Core metric row; best/worst are display-only marks by the declared direction, never a selection. */
+export type SetMetric = {
+  metric: string; source: 'objective' | 'validationHeadline' | 'factorSummary'; scope: 'validation' | 'test-audit'
+  direction: 'higher' | 'lower' | null; values: (number | null)[]; best: number[]; worst: number[]; focal: boolean
 }
+export type TrialFamily = { id: string; deskTrialCount: number; memberProjects: string[]; countAssumption: string; runs: number[] }
+/** `autoquant-run-set-comparison`: two to four Runs, the first is the reference; Core decides, Studio renders. */
+export type Comparison = {
+  kind?: string; status: 'comparable' | 'not-comparable'; reference?: number
+  runs: HistoryRun[]; differences: FieldDifference[]; runDifferences: { run: number; differences: Difference[] }[]
+  metrics: SetMetric[]; factors?: FactorComparison[]; markAuthority?: string
+  trialFamilies: { families: TrialFamily[]; unresolvedRuns: number[] } | null
+}
+export const MIN_COMPARE = 2
+export const MAX_COMPARE = 4
+export const RUN_LETTERS = ['A', 'B', 'C', 'D'] as const
 export const runKey = (r: HistoryRun) => `${r.project.id}/${r.id}`
-export const compareUrl = (a: HistoryRun, b: HistoryRun) => `/api/v1/run-compare?${new URLSearchParams({ project: a.project.id, a: a.id, projectB: b.project.id, b: b.id })}`
+/** Same Core endpoint for two to four Runs: one `project` per `run`, in order. */
+export function compareUrl(runs: { project: string; run: string }[]) {
+  const params = new URLSearchParams()
+  for (const r of runs) { params.append('project', r.project); params.append('run', r.run) }
+  return `/api/v1/run-compare?${params}`
+}
 
 /** Hide a previous response immediately when its request identity changes. */
 export function useRead<T>(url: string | undefined) {

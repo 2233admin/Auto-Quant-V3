@@ -1118,8 +1118,9 @@ class AgentCliTests(unittest.TestCase):
         summary_run = run_cli("capabilities", "--summary", "--json")
         self.assertEqual(summary_run.returncode, 0, summary_run.stderr)
         # Each public command adds about 200 bytes; raised from 15,000 when
-        # run.chart, run.feature-space, run.report and analogs landed (15,839).
-        self.assertLess(len(summary_run.stdout.encode()), 16_000)
+        # run.chart, run.feature-space, run.report, run.compare and analogs
+        # landed (16,048).
+        self.assertLess(len(summary_run.stdout.encode()), 16_500)
         summary = json_output(summary_run)["data"]
         self.assertTrue(summary["summary"])
         self.assertEqual(
@@ -1181,6 +1182,7 @@ class AgentCliTests(unittest.TestCase):
                 "run.execute",
                 "run.list",
                 "run.show",
+                "run.compare",
                 "run.factor",
                 "run.chart",
                 "run.feature-space",

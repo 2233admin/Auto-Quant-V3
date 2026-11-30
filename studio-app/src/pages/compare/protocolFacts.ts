@@ -5,7 +5,7 @@ import { testVisible, TEST_HIDDEN_NOTE } from '../testGate'
 /** One side of one fact: `text` is the single readable line, `full` the complete value for hover, copy and expansion. */
 export type FactValue = { text: string; full: string; hash: boolean }
 export type FactState = 'Same' | 'Different' | 'Missing' | 'Intended change'
-export type FactRow = { key: string; label: string; a: FactValue; b: FactValue; state: FactState }
+export type FactRow = { key: string; label: string; values: FactValue[]; state: FactState }
 
 type Obj = Record<string, unknown>
 const obj = (value: unknown): Obj | undefined => value && typeof value === 'object' && !Array.isArray(value) ? value as Obj : undefined
@@ -65,26 +65,27 @@ export function objectiveText(objective: unknown): string {
 
 const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
 
-/** Test visibility for one side: the comparison's factor payload when present, otherwise the server's same two-part flag. */
-export function sideTestVisible(c: Comparison, side: 0 | 1): boolean {
+/** Test visibility for one Run: the comparison's factor payload when present, otherwise the server's same two-part flag. */
+export function sideTestVisible(c: Comparison, side: number): boolean {
   const factor = c.factors?.[side]
   if (factor) return testVisible(factor.protocol, factor.summary)
-  const run = side === 0 ? c.a : c.b
+  const run = c.runs[side]
   return testVisible({ testRole: run.testAuditVisible ? 'visible-diagnostic' : undefined }, { testAudit: run.testAuditVisible || null })
 }
 
-/** One readable row per protocol fact, in reading order; the Core comparison payload is not altered. */
+/** One readable row per protocol fact, in reading order, one value per Run; the Core comparison payload is not altered. */
 export function protocolFactRows(c: Comparison): FactRow[] {
   const missing = new Set(c.differences.filter(d => d.reason === 'missing').map(d => d.field))
-  const show = [sideTestVisible(c, 0), sideTestVisible(c, 1)]
+  const show = c.runs.map((_, i) => sideTestVisible(c, i))
   const p = (run: HistoryRun) => run.protocol
   const study = (run: HistoryRun) => obj(p(run).study) ?? {}
   const rows: FactRow[] = []
-  const add = (key: string, label: string, field: string, pick: (run: HistoryRun, side: 0 | 1) => { raw: unknown; value: FactValue }) => {
-    const [x, y] = [pick(c.a, 0), pick(c.b, 1)]
-    const state: FactState = field === 'sourceHash' ? (same(x.raw, y.raw) ? 'Same' : 'Intended change')
-      : !same(x.raw, y.raw) ? 'Different' : missing.has(field) ? 'Missing' : 'Same'
-    rows.push({ key, label: uiText(label), a: x.value, b: y.value, state })
+  const add = (key: string, label: string, field: string, pick: (run: HistoryRun, side: number) => { raw: unknown; value: FactValue }) => {
+    const picked = c.runs.map((run, i) => pick(run, i))
+    const allSame = picked.every(x => same(x.raw, picked[0].raw))
+    const state: FactState = field === 'sourceHash' ? (allSame ? 'Same' : 'Intended change')
+      : !allSame ? 'Different' : missing.has(field) ? 'Missing' : 'Same'
+    rows.push({ key, label: uiText(label), values: picked.map(x => x.value), state })
   }
   const field = (name: string, format: (value: unknown, run: HistoryRun) => string) => (run: HistoryRun) => ({ raw: p(run)[name], value: plain(p(run)[name], format(p(run)[name], run)) })
   const hashOf = (name: string) => (run: HistoryRun) => ({ raw: study(run)[name], value: hashValue(study(run)[name]) })
@@ -97,7 +98,7 @@ export function protocolFactRows(c: Comparison): FactRow[] {
   add('study.dependenciesHash', 'Dependencies hash', 'study', hashOf('dependenciesHash'))
   add('datasetId', 'Dataset id', 'datasetId', field('datasetId', v => v == null ? NONE : String(v)))
   add('datasetHash', 'Dataset hash', 'datasetHash', run => ({ raw: p(run).datasetHash, value: hashValue(p(run).datasetHash) }))
-  // Comparison stays on the full windows (Core checked them); only the displayed text is gated per side.
+  // Comparison stays on the full windows (Core checked them); only the displayed text is gated per Run.
   add('splitWindows', 'Split windows', 'splitWindows', (run, side) => ({ raw: p(run).splitWindows,
     value: { text: splitWindowsText(p(run).splitWindows, show[side]), full: splitWindowsText(p(run).splitWindows, show[side], '\n'), hash: false } }))
   add('horizon', 'Research horizon', 'horizon', field('horizon', horizonText))
@@ -108,5 +109,5 @@ export function protocolFactRows(c: Comparison): FactRow[] {
 }
 
 /** Hover note for a split-window value whose test window is hidden on that side. */
-export const hiddenTestNote = (c: Comparison, side: 0 | 1) => sideTestVisible(c, side) ? undefined : uiText(TEST_HIDDEN_NOTE)
+export const hiddenTestNote = (c: Comparison, side: number) => sideTestVisible(c, side) ? undefined : uiText(TEST_HIDDEN_NOTE)
 export const highlighted = (row: FactRow) => row.state === 'Different' || row.state === 'Missing'

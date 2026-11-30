@@ -8,7 +8,7 @@ export type Route =
   | { view: 'run'; id: string; run: string }
   | { view: 'chart'; id: string; run: string; b?: string; asset?: string }
   | { view: 'features'; id: string; run: string; bar?: number }
-  | { view: 'compare'; id: string; a?: string; b?: string; projectB?: string }
+  | { view: 'compare'; id: string; a?: string; b?: string; projectB?: string; c?: string; projectC?: string; d?: string; projectD?: string }
   | { view: 'factor'; id: string; study?: string; run?: string }
   | { view: 'portfolio'; id: string }
   | { view: 'strategy'; id: string }
@@ -66,7 +66,8 @@ export function parseRoute(search: string, pathname = '/'): Route {
   if (p.get('view') === 'compare' && projectParam) {
     const a = p.get('a')
     const b = p.get('b')
-    return { view: 'compare', id: projectParam, ...(a ? { a } : {}), ...(b ? { b } : {}), ...(p.get('projectB') ? { projectB: p.get('projectB')! } : {}) }
+    const extra = Object.fromEntries((['c', 'projectC', 'd', 'projectD'] as const).flatMap((k) => (p.get(k) ? [[k, p.get(k)!]] : [])))
+    return { view: 'compare', id: projectParam, ...(a ? { a } : {}), ...(b ? { b } : {}), ...(p.get('projectB') ? { projectB: p.get('projectB')! } : {}), ...extra }
   }
   if (p.get('view') === 'factor' && id) {
     const study = p.get('study')
@@ -105,6 +106,7 @@ export function routeHref(route: Route): string {
     if (route.a) params.set('a', route.a)
     if (route.b) params.set('b', route.b)
     if (route.projectB) params.set('projectB', route.projectB)
+    for (const k of ['c', 'projectC', 'd', 'projectD'] as const) if (route[k]) params.set(k, route[k]!)
     return `/?${params}`
   }
   if (route.view === 'event-study') return `/projects/${encodeURIComponent(route.id)}/event-study`

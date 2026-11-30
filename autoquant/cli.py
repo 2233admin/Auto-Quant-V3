@@ -257,6 +257,10 @@ from .workspace import (
     set_default_project,
 )
 from .version import current_version
+from .run_compare import MAX_SET_RUNS, MIN_SET_RUNS
+from .run_history import history_row
+from .run_set_compare import run_set_comparison
+from .trial_families import family_state
 from .trial_gate import TRIAL_COMMANDS, gated
 from .handoff import RESEARCH_HANDOFF_JSON_SCHEMA
 from .desk_commands import (
@@ -855,6 +859,22 @@ def build_parser() -> RaisingArgumentParser:
     run_show.add_argument("--run", required=True)
     run_show.set_defaults(command_id="run.show")
     _json_argument(run_show)
+
+    run_compare = run_actions.add_parser(
+        "compare",
+        help="compare 2-4 verified Runs only under the same evaluation authority",
+    )
+    run_compare.add_argument("path")
+    run_compare.add_argument("--project")
+    run_compare.add_argument(
+        "--run",
+        action="append",
+        required=True,
+        metavar="[PROJECT/]RUN",
+        help="repeat 2-4 times; the first Run is the reference",
+    )
+    run_compare.set_defaults(command_id="run.compare")
+    _json_argument(run_compare)
 
     run_factor = run_actions.add_parser(
         "factor",
@@ -3046,6 +3066,113 @@ def _run_show(args: argparse.Namespace) -> CommandResult:
         project_context(project),
         _run_artifacts(run),
     )
+
+
+RUN_LETTERS = "ABCD"
+
+
+def _run_compare(args: argparse.Namespace) -> CommandResult:
+    if not MIN_SET_RUNS <= len(args.run) <= MAX_SET_RUNS:
+        raise CliUsageError(
+            f"--run must be given {MIN_SET_RUNS} to {MAX_SET_RUNS} times; "
+            f"got {len(args.run)}"
+        )
+    base = _selected_project(args)
+    projects = {base.manifest.id: base}
+    runs = []
+    owners = {}
+    for item in args.run:
+        project_id, _, run_id = item.rpartition("/")
+        project_id = project_id or base.manifest.id
+        if project_id not in projects:
+            projects[project_id] = load_project(
+                resolve_project_directory(args.path, project_id)
+            )
+        run = load_run(projects[project_id], run_id)
+        runs.append(run)
+        owners[(run.result["project"]["id"], run.result["id"])] = projects[project_id]
+    workspace_root = (
+        Path(args.path) if (Path(args.path) / WORKSPACE_MANIFEST).is_file() else None
+    )
+    families: dict[tuple[str, str], Any] = {}
+
+    def family_of(row: dict[str, Any]) -> Any:
+        key = (row["project"]["id"], row["studyId"])
+        project = owners.get((row["project"]["id"], row["id"]))
+        if key not in families:
+            families[key] = family_state(project, key[1]) if project else None
+        return families[key]
+
+    payload = run_set_comparison(
+        [history_row(run) for run in runs],
+        factor_loader=lambda row: load_factor_diagnostics(
+            owners[(row["project"]["id"], row["id"])],
+            row["id"],
+            point_limit=DEFAULT_FACTOR_POINTS,
+            workspace_root=workspace_root,
+        ),
+        family_of=family_of,
+    )
+    return CommandResult(
+        "run.compare",
+        payload,
+        _run_compare_text(payload),
+        project_context(base),
+        [item for run in runs for item in _run_artifacts(run)[:1]],
+    )
+
+
+def _run_compare_text(payload: dict[str, Any]) -> str:
+    letters = RUN_LETTERS
+    lines = [
+        f"Run comparison: {payload['status']} · {len(payload['runs'])} Runs · "
+        "reference A"
+    ]
+    for index, row in enumerate(payload["runs"]):
+        lines.append(
+            f"{letters[index]}: {row['project']['id']}/{row['id']} · "
+            f"Study {row['studyId']} · source {row['sourceHash'][:12]}"
+        )
+    if payload["status"] != "comparable":
+        lines.append("Refused: evaluation authority differs; no metric is ranked.")
+        for item in payload["runDifferences"]:
+            fields = ", ".join(
+                f"{d['field']} ({d['reason']})" for d in item["differences"]
+            )
+            lines.append(
+                f"  {letters[item['run']]} vs A: {fields or 'same authority'}"
+            )
+    else:
+        lines.append(
+            "Metrics (best/worst per row are display-only; no overall winner):"
+        )
+        for row in payload["metrics"]:
+            values = "  ".join(
+                f"{letters[i]}={'n/a' if v is None else format(v, '.4g')}"
+                for i, v in enumerate(row["values"])
+            )
+            marks = ""
+            if row["best"] or row["worst"]:
+                marks = (
+                    f"  [best {''.join(letters[i] for i in row['best'])}; "
+                    f"worst {''.join(letters[i] for i in row['worst'])}]"
+                )
+            lines.append(
+                f"  {row['scope']} {row['metric']} "
+                f"({row['direction'] or 'no direction'}): {values}{marks}"
+            )
+    families = payload["trialFamilies"] or {"families": [], "unresolvedRuns": []}
+    for family in families["families"]:
+        lines.append(
+            f"Desk trial family {family['id']}: {family['deskTrialCount']} trials "
+            f"· Runs {''.join(letters[i] for i in family['runs'])}"
+        )
+    if families["unresolvedRuns"]:
+        lines.append(
+            "Desk trial family unavailable for Runs "
+            + "".join(letters[i] for i in families["unresolvedRuns"])
+        )
+    return "\n".join(lines) + "\n"
 
 
 def _run_factor(args: argparse.Namespace) -> CommandResult:
@@ -6424,6 +6551,8 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         return _run_list(args)
     if args.command_id == "run.show":
         return _run_show(args)
+    if args.command_id == "run.compare":
+        return _run_compare(args)
     if args.command_id == "run.factor":
         return _run_factor(args)
     if args.command_id == "run.portfolio":
