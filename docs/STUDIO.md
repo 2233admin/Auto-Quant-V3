@@ -158,10 +158,62 @@ with play, pause, step and speed controls. At the cursor the chart receives only
 bars, signals, markers, components and equity at or before that bar; values are
 cut, never recomputed. With motion off or reduced, playback is step by step.
 
-The same payload is available without Studio:
+**Similar earlier windows.** On a single-Run chart, Shift-drag across the
+price pane (or focus the chart and press `[` then `]` at two bars, or type a
+start and end in the side panel) to select a range. Studio sends the range to
+`GET /api/v1/run-analogs`, the `aq analogs --run` payload, and draws Core's
+matches on the chart (outlined and numbered by Core's rank, with the forward
+bars dashed) beside a panel with the median forward path, its interquartile
+band, the share of paths ending higher and each match's distance. Clicking a
+match brings it into view (eased only when motion plays). The panel copy says
+what the evidence is: earlier history with no forecast, selection or trading
+authority. During replay a range cannot extend past the cursor, and a result
+whose selection lies after the cursor is hidden. Every match ends before the
+selection starts; Core owns the search ([[plans/similar-pattern-analogs]]).
+
+A trade-list link from the strategy report opens the chart on that episode
+(`&at=ENTRY&to=EXIT`).
+
+The same payloads are available without Studio:
 
 ```bash
 aq run chart . --project P --run RUN [--asset A] [--compare RUN_B] --json
+aq analogs . --project P --run RUN --asset A --start S --end E [--k N] [--forward-bars H] [--distance D] --json
+```
+
+## Strategy report
+
+Open `?view=report&project=P&id=RUN[&split=train|validation|test]` (the
+**Strategy report** action on the Portfolio page, or the link on the Price and
+signal page of a Portfolio Run) to read one Portfolio Run's strategy report.
+Studio draws `GET /api/v1/run-report`, the exact `aq run report --json`
+payload, and recomputes nothing. The header states how many reconciliation
+checks passed. Tabs:
+
+- **Performance**: headline numbers, cumulative P&L (net, gross, Mandate
+  benchmark) with a percent or regular (reference-NAV currency) scale,
+  drawdown and run-up beneath it, decision-bar excursion bars for the
+  episodes on the current trade-list page, and the gross/net/benchmark layer
+  table.
+- **Trades analysis**: the complete-episode histogram with mean and median,
+  win/loss/flat, streaks, all/long/short columns and weekday, month and hour
+  tables.
+- **Run-ups and drawdowns**: Core's close-to-close tables with depth,
+  duration and recovery.
+- **Periodic returns**: day to year, with the benchmark comparison and
+  correlation.
+- **Trade list**: one page of episodes with paging, a CSV export served from
+  `GET /api/v1/run-report/episodes.csv` (the same bytes as `aq run report
+  --episodes-csv`), and a link from each episode to the price chart.
+
+A section Core marks unavailable (a legacy Run without episodes, an hour table
+on date-only bars, intrabar excursions, Deflated Sharpe outside validation)
+says so with Core's reason code. Test-split numbers are drawn only when the
+Run publishes its test audit as a visible diagnostic. See
+[[docs/design/strategy-report]].
+
+```bash
+aq run report . --project P --run RUN [--split S] [--page N] [--page-size N] --json
 ```
 
 ## Feature space
@@ -941,6 +993,12 @@ The HTTP projection exposes only:
   (the `aq run chart` payload)
 - `GET /api/v1/run-feature-space?project=P&id=RUN[&bar=N][&asset=A]`
   (the `aq run feature-space` payload)
+- `GET /api/v1/run-report?project=P&id=RUN[&split=S][&page=N][&pageSize=N][&points=N]`
+  (the `aq run report` payload)
+- `GET /api/v1/run-report/episodes.csv?project=P&id=RUN[&split=S]`
+  (the `aq run report --episodes-csv` bytes)
+- `GET /api/v1/run-analogs?project=P&id=RUN&start=S&end=E[&asset=A][&k=N][&forwardBars=N][&distance=D]`
+  (the `aq analogs` payload)
 
 There is no arbitrary file, shell, command, mutation, Experiment, or promotion
 endpoint. Browser responses use a restrictive Content Security Policy and do

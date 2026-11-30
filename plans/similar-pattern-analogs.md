@@ -54,8 +54,9 @@ neighbour code this needs.
 - [x] On a fixture with planted repeats, the planted windows rank first.
 - [x] The analog factor is compared with a shuffled-history placebo on BTC
       hourly, with rank-IC by horizon recorded.
-- [ ] CLI JSON and Studio share one Core contract, and Studio copy is
-      bilingual. (CLI done; Studio is phase 2.)
+- [x] CLI JSON and Studio share one Core contract, and Studio copy is
+      bilingual. `GET /api/v1/run-analogs` returns the `aq analogs --json`
+      data; a Python test asserts route == CLI.
 
 ## Work
 
@@ -63,14 +64,13 @@ neighbour code this needs.
       one by planted-repeat recall and by runtime at 35,000 bars, and record
       the numbers.
 - [x] Build the search and the forward-path summary with tests.
-- [ ] Add the CLI command and the Studio route. (CLI `aq analogs` done;
-      Studio GET route is phase 2.)
-- [ ] Add range brushing to the price chart, with match and band overlays.
-      (Phase 2.)
+- [x] Add the CLI command and the Studio route.
+- [x] Add range brushing to the price chart, with match and band overlays.
 - [x] Build the analog-forecast factor candidate and run the Judge with the
       placebo.
-- [ ] Update documentation and audit completion. (`docs/CLI.md`, a
-      `docs/design/` contract, and the design map are not yet written.)
+- [ ] Update documentation and audit completion. ([[docs/CLI]] and
+      [[docs/STUDIO]] are written; a `docs/design/` contract and the design
+      map entry are not.)
 
 ## Findings and decisions
 
@@ -157,6 +157,36 @@ neighbour code this needs.
   KEEP because its validation IC is higher; it is a control and must not be
   promoted. Its validation IC at 24 bars does not hold on test or train.
   Studio must present analog paths as descriptive history, not a forecast.
+- 2026-11-30 — Phase 2, Studio. `GET /api/v1/run-analogs` is in
+  `serve_charts` (`autoquant/studio_charts.py`): `id` is the Run (absent
+  means the snapshot), plus `asset`, `start`, `end`, `k`, `forwardBars` and
+  `distance`. On a single-Run price chart, Shift-drag selects a range; the
+  keyboard alternatives are `[` then `]` on the focused chart and the
+  start/end fields in the side panel. A completed brush requests at once.
+  The request sends the bar's session date for date bars and the UTC
+  instant otherwise (`analogQuery`). Studio places Core's matches by bar
+  time (`analogOverlay`); the overlay id is Core's `rank`, and a match
+  outside a truncated chart window keeps its id and is marked off-chart.
+  Nothing is searched, ranked or summarized in the browser; a selection
+  below Core's 3-bar minimum shows Core's refusal.
+- 2026-11-30 — Replay: a brush is clamped to the replay cursor, and a result
+  whose selection ends after the cursor is hidden (`searchVisibleAt`). Every
+  match and included forward path already ends before the selection start.
+  Click-to-jump eases the view over 220 ms only while Studio motion plays;
+  with reduced motion the view moves at once, and any wheel, drag or key
+  input interrupts the easing.
+- 2026-11-30 — Copy says what the evidence is: earlier windows and what
+  followed them, history and not a forecast, with Core's no-forecast,
+  no-selection and no-trading authority. Each match shows Core's distance
+  with "lower distance means a closer shape"; Studio derives no similarity
+  score.
+- 2026-11-30 — Live check on the local Run
+  `run-20261130T085518708778Z-6520ffbfa3cb` (`lorentzian-knn-btc-1h`, not
+  committed): a desktop Shift-drag over 2026-11-24 23:00..2026-11-27 11:00
+  (61 bars) compared 32,132 earlier windows; 10 matches, all summarized,
+  60% of paths ended higher over 24 bars, median end +0.27%. Clicking match
+  #1 brought 2026-05-22 20:00..2026-05-25 08:00 and its forward bars into
+  view. Screenshots: `D:\tmp\aq-studio-shots\phase2\analogs-*.png`.
 
 ## Verification
 
@@ -189,6 +219,33 @@ neighbour code this needs.
   updating the expected list.
 - Full suite not run (host memory limit).
 
+Phase 2, Windows, `.venv` Python 3.11 and pnpm, one heavy process at a time:
+
+- `python -X utf8 -m unittest
+  tests.test_strategy_report.StrategyReportSampleDeskTests.test_studio_route_serves_the_cli_report_and_csv_bytes
+  tests.test_analogs.AnalogSearchTests.test_studio_route_serves_the_cli_payload`:
+  exit 0, 2 tests in 248 s. `GET /api/v1/run-report` (split, page 2, page
+  size 20, 60 points) equals `aq run report --json` data, and the episode
+  CSV route returns the same bytes as `--episodes-csv`.
+- `python -X utf8 -m unittest tests.test_strategy_report tests.test_analogs
+  tests.test_run_chart`: exit 0, 40 tests in 161.5 s.
+- `python -X utf8 -m unittest
+  tests.test_studio.StudioObservationTests.test_http_server_exposes_only_fixed_read_only_routes_and_headers`:
+  exit 0.
+- `pnpm run typecheck`, `pnpm run test:ui` (183 tests, 0 failures),
+  `pnpm run check:i18n` (0 raw strings, 0 missing entries) and
+  `pnpm run build`: exit 0 each.
+- `python -X utf8 scripts/check_doc_links.py`: exit 0, 4418 links.
+- `uvx ruff@0.15.21 format --check .` and `ruff check` on the touched
+  Python files: exit 0.
+- Browser: `aq studio serve . --port 8799` with headless Chrome over CDP,
+  desktop 1440 px and narrow 390 px, English and Chinese, no page errors,
+  no horizontal overflow at 390 px; `curl` of the CSV route returned
+  `text/csv` with 70 validation rows plus the header.
+- Not run: the full unittest suite (host memory limit).
+- Screenshots: `D:\tmp\aq-studio-shots\phase2\analogs-*.png` (local
+  `lorentzian-knn-btc-1h` Run, Shift-drag then click-to-jump).
+
 ## Progress log
 
 - 2026-11-30 — Plan created.
@@ -196,6 +253,10 @@ neighbour code this needs.
   `aq analogs` CLI, causal factor candidate, and BTC analog-versus-placebo
   Runs. Studio route, range brushing, bilingual copy, and documentation
   remain (phase 2).
+- 2026-11-30 — Phase 2 on branch `plans/ai-edge-phase2`: Studio GET route,
+  chart brushing with keyboard alternatives, match overlay, forward-band
+  side panel, bilingual copy, route and UI tests, [[docs/STUDIO]] and
+  [[docs/CLI]] sections, screenshots. A design contract remains.
 
 ## Completion
 
