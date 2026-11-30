@@ -1,6 +1,6 @@
 # Immutable Run history and comparability
 
-Status: implemented for issue #6.
+Status: implemented for issue #6; two-to-four Run sets for issue #60.
 
 Related: [[docs/STUDIO]], [[docs/design/studio-information-architecture]],
 [[docs/design/session-decision-matrix]], and
@@ -46,6 +46,40 @@ instances retain their source restriction.
 on the server. Refusal publishes facts and reasons without delta rows or figures;
 selecting the same exact Run twice is also refused. Source ownership is explicit
 for both Runs. Neither endpoint executes research or changes evidence.
+
+## Two to four Runs (issue #60)
+
+`autoquant/run_set_compare.py` owns the set comparison that CLI JSON
+(`aq run compare`) and Studio (`GET /api/v1/run-compare?project=P&run=A&run=B…`,
+one `project` per `run` or one shared) read as one payload,
+`autoquant-run-set-comparison`. The set holds two to four Runs; one or five is
+rejected. The first Run is the reference. `compare_protocol_set` checks every
+later Run with the unchanged pairwise `compare_protocols(reference, run)`, so
+`runDifferences` lists, per Run, exactly the fields that differ and the same
+`different`/`missing` reason words; a two-Run set repeats the two-Run decision.
+A Run repeated in the set is refused as `same-run` at that position. The
+field-level `differences` union gives every Run's value and the Runs whose own
+authority is missing or whose value differs from the reference. Any difference
+refuses the whole set: no metric row, mark or figure is published.
+
+A comparable set publishes `metrics`: one row per measure with each Run's
+value, a declared `direction` (`higher`, `lower` or none) and `best`/`worst`
+Run indices. The objective row follows `objective.direction`; returns, the
+non-positive drawdown, rank IC, ICIR, HAC t and hit rate are `higher`.
+Volatility, observation counts and the two-sided HAC p-value carry no
+direction and are never marked. Equal values and rows with fewer than two
+finite values are not marked. Test-audit rows require every Run to pass the
+audit gate, keep their direction and are never marked. Marks are
+`markAuthority: display-only`: there is no overall winner, aggregate score or
+cross-row ranking, and selection stays validation-only through the fixed Judge
+and Experiment verdicts ([[docs/design/research-selection-integrity]]).
+
+`trialFamilies` puts the desk trial count beside the numbers: for each
+distinct desk family among the compared Runs, `family_state` supplies
+`deskTrialCount` and the Runs it covers; Runs outside a Workspace or without a
+question fingerprint are `unresolvedRuns`
+([[docs/design/desk-trial-families]]). The two-Run `?a=&b=` payload and the
+Python `compare_protocols`/`compare_runs` output are unchanged.
 
 History's numeric headline is an explicitly validation-scoped objective; unknown
 scope and non-finite values are unavailable. Factor comparison allow-lists only

@@ -6,14 +6,15 @@ import { DataTable } from './DataTable'
 import { Empty, PageHead } from './parts'
 import { dayOf } from './data'
 import { emptyFilters, matchesRun, RunFilters } from './RunFilters'
-import { compareUrl, runKey, useHistory, useRead, type Comparison } from './runHistoryApi'
+import { compareUrl, MAX_COMPARE, MIN_COMPARE, runKey, useHistory, useRead, type Comparison } from './runHistoryApi'
 import { runColumns, runEdge } from './runColumns'
 import { compareReason } from '../pages/compare/comparisonCopy'
+import { slotsRoute } from '../pages/compare/compareRoute'
 
 export function CompareSelection({ count, decision, error, onCompare }: { count: number; decision?: Comparison; error?: string; onCompare: () => void }) {
   const reason = compareReason(count, decision, error)
   return <div className="lib-bar">
-    <button className="abtn abtn--primary" disabled={count !== 2 || decision?.status !== 'comparable'} aria-describedby="compare-reason" onClick={onCompare}>{uiText('Compare 2 Runs')}</button>
+    <button className="abtn abtn--primary" disabled={count < MIN_COMPARE || count > MAX_COMPARE || decision?.status !== 'comparable'} aria-describedby="compare-reason" onClick={onCompare}>{count >= MIN_COMPARE && count <= MAX_COMPARE ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
     <span id="compare-reason" role="status" className="small muted">{reason}</span>
   </div>
 }
@@ -26,15 +27,16 @@ export function RunHistory({ workspace, go, projectId, lane, revision }: { works
   const [picked, setPicked] = useState<string[]>([])
   const rows = scopedRuns(history.rows, projectId, lane)
   const shown = rows.filter(r => matchesRun(r, filters))
-  const two = picked.map(k => rows.find(r => runKey(r) === k)).filter(r => !!r)
-  const check = useRead<Comparison>(two.length === 2 ? compareUrl(two[0], two[1]) : undefined)
+  const chosen = picked.map(k => rows.find(r => runKey(r) === k)).filter(r => !!r).map(r => ({ project: r.project.id, run: r.id }))
+  const inRange = chosen.length >= MIN_COMPARE && chosen.length <= MAX_COMPARE
+  const check = useRead<Comparison>(inRange ? compareUrl(chosen) : undefined)
   const toggle = (k: string) => setPicked(prev => prev.includes(k) ? prev.filter(x => x !== k) : [...prev, k])
   const openCompare = () => {
-    if (two.length === 2) go(routeHref({ view: 'compare', id: two[0].project.id, a: two[0].id, b: two[1].id, projectB: two[1].project.id }))
+    if (inRange) go(routeHref(slotsRoute(chosen[0].project, chosen)))
   }
   const href = (r: typeof rows[number]) => routeHref({ view: 'run', id: r.project.id, run: r.id })
   return <div className="pg run-history">
-    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={uiText(projectId ? 'Portfolio Runs in this Project over time. Select two to check their evaluation baseline before comparing.' : 'Every immutable Run across objects and lanes. Select two Runs with the same evaluation baseline.')} />
+    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={uiText(projectId ? 'Portfolio Runs in this Project over time. Select two to four to check their evaluation baseline before comparing.' : 'Every immutable Run across objects and lanes. Select two to four Runs with the same evaluation baseline.')} />
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
     {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
     {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics; verified Runs remain listed.')}</summary><p>{history.warnings}</p></details>}

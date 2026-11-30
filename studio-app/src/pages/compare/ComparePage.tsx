@@ -2,28 +2,34 @@ import type { ProjectSnapshot } from '../../api'
 import { uiText } from '../../i18n'
 import { routeHref } from '../../route'
 import { RunSelect } from '../run/RunSelect'
-import { useRead, type Comparison } from '../../library/runHistoryApi'
-import { compareReason } from './comparisonCopy'
-import { ComparisonResults, ProtocolFacts } from './ComparisonResults'
+import { compareUrl, MAX_COMPARE, MIN_COMPARE, useRead, type Comparison } from '../../library/runHistoryApi'
+import { compareReason, runLabel } from './comparisonCopy'
+import { compareSlots, slotsRoute, type Picks, type Slot } from './compareRoute'
+import { ComparisonResults, ProtocolFacts, RefusalReasons, TrialCount } from './ComparisonResults'
 import '../run/run.css'
 import './compare.css'
 
-export function ComparePage({ project, a, b, projectB, go }: { project: ProjectSnapshot; a?: string; b?: string; projectB?: string; go: (href: string) => void }) {
-  const url = a && b ? `/api/v1/run-compare?${new URLSearchParams({ project: project.id, a, b, projectB: projectB ?? project.id })}` : undefined
+export function ComparePage({ project, go, ...picks }: Picks & { project: ProjectSnapshot; go: (href: string) => void }) {
+  const slots = compareSlots(project.id, picks)
+  const chosen = slots.filter((s): s is Required<Slot> => !!s.run)
+  const url = chosen.length >= MIN_COMPARE && chosen.length <= MAX_COMPARE ? compareUrl(chosen) : undefined
   const read = useRead<Comparison>(url)
-  const set = (next: { a?: string; b?: string }) => go(routeHref({ view: 'compare', id: project.id, a, b, projectB, ...next }))
+  const set = (index: number, run: string) => go(routeHref(slotsRoute(project.id, slots.map((s, i) => i === index ? { project: project.id, run: run || undefined } : s))))
+  // Show the next empty picker only after every earlier slot is filled.
+  const visible = slots.slice(0, Math.min(MAX_COMPARE, Math.max(MIN_COMPARE, chosen.length + 1)))
   return <div className="pg">
-    <header className="pg-head cmp-head"><h1>{uiText('Compare two Runs')}</h1>
-      <p className="small muted">{uiText('Read-only development evidence. A difference is not independent confirmation or promotion authority.')}</p>
+    <header className="pg-head cmp-head"><h1>{uiText('Compare Runs')}</h1>
+      <p className="small muted">{uiText('Read-only development evidence for two to four Runs. A difference is not independent confirmation or promotion authority.')}</p>
       <div className="cmp-pick">
-        <RunSelect bar label={uiText('Baseline (A)')} runs={project.runs} value={a} onChange={id => set({ a: id })} />
-        {projectB && projectB !== project.id ? <p className="mono small">{projectB} / {b}</p> : <RunSelect bar label={uiText('Subject (B)')} runs={project.runs} value={b} onChange={id => set({ b: id })} />}
+        {visible.map((s, i) => s.project !== project.id
+          ? <p key={i} className="mono small">{runLabel(i)}: {s.project} / {s.run}</p>
+          : <RunSelect key={i} bar label={runLabel(i)} runs={project.runs} value={s.run} allowEmpty={i >= MIN_COMPARE} onChange={id => set(i, id)} />)}
       </div>
     </header>
-    <p className="basis small" role={read?.error ? 'alert' : 'status'}>{compareReason(a && b ? 2 : 0, read?.data, read?.error)}</p>
+    <p className="basis small" role={read?.error ? 'alert' : 'status'}>{compareReason(chosen.length, read?.data, read?.error)}</p>
     {read?.data && <>
-      <div className="cmp-identities">{[read.data.a, read.data.b].map((r, i) => <div key={i}><strong>{uiText(i === 0 ? 'Baseline (A)' : 'Subject (B)')}</strong><p translate="no">{r.project.name} · {r.studyId}</p><p className="mono small">{r.id}</p></div>)}</div>
-      {read.data.status === 'comparable' && <ComparisonResults comparison={read.data} />}
+      <div className="cmp-identities">{read.data.runs.map((r, i) => <div key={i}><strong>{runLabel(i)}</strong><p translate="no">{r.project.name} · {r.studyId}</p><p className="mono small">{r.id}</p></div>)}</div>
+      {read.data.status === 'comparable' ? <ComparisonResults comparison={read.data} /> : <><RefusalReasons comparison={read.data} /><TrialCount comparison={read.data} /></>}
       <ProtocolFacts comparison={read.data} />
     </>}
   </div>

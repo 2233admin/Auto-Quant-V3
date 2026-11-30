@@ -1179,6 +1179,7 @@ class AgentCliTests(unittest.TestCase):
                 "run.execute",
                 "run.list",
                 "run.show",
+                "run.compare",
                 "run.factor",
                 "run.portfolio",
                 "run.book-risk",

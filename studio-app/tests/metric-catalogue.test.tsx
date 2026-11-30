@@ -119,7 +119,9 @@ const pages = () => {
   const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'q', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
   return {
     'Full factor tear sheet': renderToStaticMarkup(<FactorTearSheet study={tearStudy()} />),
-    'Custom Run comparison': renderToStaticMarkup(<ComparisonResults comparison={{ status: 'comparable', differences: [], a: { primaryMetric: 'validation_custom', primaryValue: 0.1 } as HistoryRun, b: { primaryMetric: 'validation_custom', primaryValue: 0.2 } as HistoryRun } as Comparison} />),
+    'Custom Run comparison': renderToStaticMarkup(<ComparisonResults comparison={{ status: 'comparable', differences: [], runDifferences: [{ run: 1, differences: [] }], trialFamilies: null,
+      runs: [{ primaryMetric: 'validation_custom', primaryValue: 0.1 } as HistoryRun, { primaryMetric: 'validation_custom', primaryValue: 0.2 } as HistoryRun],
+      metrics: [{ metric: 'validation_custom', source: 'objective', scope: 'validation', direction: 'higher', values: [0.1, 0.2], best: [1], worst: [0], focal: true }] } as Comparison} />),
     'Factor answer card': renderToStaticMarkup(<IdeaVerdict project={project} idea={idea} study={sealed} run={runRow} job={null} busy="" />),
     'Factor workbench': renderToStaticMarkup(<>
       <StatChips label="Headline" stats={factorStats(s.summary.validation, 1, adjustment)} />

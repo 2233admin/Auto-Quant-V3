@@ -93,8 +93,9 @@ search Run/Study/subject/metric/Project/source identities and sort table columns
 History loads bounded pages rather than fetching every Project's diagnostic tree.
 Workspace diagnostics remain available alongside verified measurements.
 
-Select exactly two Runs to enable **Compare 2 Runs**. A visible reason explains
-an incomplete selection, pending verification or every differing protocol field.
+Select two to four Runs to enable **Compare N Runs**. A visible reason explains
+an incomplete selection, pending verification or, per Run, every protocol field
+that differs from the first (reference) Run.
 The server requires matching object kind, lane, exact Study authority, dataset
 identity and bytes, split windows, horizon, cost policy and objective. Different
 candidate sources are allowed. Missing authority refuses comparison. Old Runs
@@ -109,6 +110,17 @@ are highlighted even on a refused comparison. Test values require the published
 audit and visible-diagnostic role; test metric pairs require both Runs to pass the
 gate. Comparison is read-only development evidence, without selection, promotion
 or trading authority. See [[docs/design/run-comparability]].
+
+`?view=compare&project=P&a=A&b=B[&c=C][&d=D]` (with optional `projectB`,
+`projectC`, `projectD` owners) compares up to four Runs in one column each.
+Every metric row names its declared direction and marks the best and worst
+value for display only; there is no overall winner or combined score, and
+volatility, observation counts and the two-sided HAC p-value are not marked.
+Two Runs keep the subject-minus-baseline delta column. Cumulative group curves
+overlay all Runs: grey for the reference, one accent for subjects, dashed for C
+and dotted for D. The desk trial count of the compared family sits above the
+table. A refused set lists, per Run, the fields that differ from Baseline (A)
+and still shows the trial count and every protocol value.
 
 ## Research directions and the knowledge library
 

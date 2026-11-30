@@ -159,7 +159,7 @@ export default function App() {
       ) : route.view === 'run' ? (
         <RunPage project={project.project} runId={route.run} go={go} />
       ) : route.view === 'compare' ? (
-        <ComparePage project={project.project} a={route.a} b={route.b} projectB={route.projectB} go={go} />
+        <ComparePage project={project.project} a={route.a} b={route.b} projectB={route.projectB} c={route.c} projectC={route.projectC} d={route.d} projectD={route.projectD} go={go} />
       ) : route.view === 'portfolio' || route.view === 'strategy' ? (
         <StrategyPage key={project.project.id} project={project.project} go={go} />
       ) : route.view === 'bookrisk' ? (
