@@ -8,7 +8,7 @@ import { fieldLabel } from '../compare/comparisonCopy'
 import { RunSelect } from '../run/RunSelect'
 import { otherLaneOf } from '../run/runTypes'
 import { AnalogPanel, type AnalogLoad } from './AnalogPanel'
-import { analogOverlay, analogQuery, DEFAULT_ANALOG_PARAMS, searchVisibleAt, type AnalogParams, type AnalogSearch, type Brush } from './analogs'
+import { analogOverlay, analogQuery, DEFAULT_ANALOG_PARAMS, searchForAsset, searchVisibleAt, type AnalogParams, type AnalogSearch, type Brush } from './analogs'
 import { formatTime, indexAtOrBefore, sliceToCursor, type ChartDifference, type RunChart, type RunChartPair } from './chartModel'
 import { PriceChart, type AnalogLayer, type Focus } from './PriceChart'
 import './chart.css'
@@ -152,7 +152,10 @@ function useAnalogs(projectId: string, runId: string, chart: RunChart | undefine
       .catch((reason: unknown) => { if (!controller.signal.aborted) setLoad({ state: 'error', message: reason instanceof ApiError || reason instanceof Error ? reason.message : String(reason) }) })
   }, [chart, projectId, runId])
   useEffect(() => () => pending.current?.abort(), [])
-  const clear = () => { pending.current?.abort(); setBrush(null); setLoad({ state: 'idle' }); setActive(null) }
+  const clear = useCallback(() => { pending.current?.abort(); setBrush(null); setLoad({ state: 'idle' }); setActive(null) }, [])
+  // The page is keyed by Run, not asset: a brush and result from another asset or dataset must not carry over.
+  const identity = chart ? `${chart.runId}|${chart.asset}|${chart.dataset.path}` : null
+  useEffect(() => clear(), [identity, clear])
   return { brush, setBrush, params, setParams, load, active, setActive, request, clear }
 }
 
@@ -170,7 +173,8 @@ export function RunChartPage({ project, runId, b, asset, at, to, go }: { project
   const analogs = useAnalogs(project.id, runId, single)
   const cursorTime = replay && lead ? lead.bars.time[replay.cursor] : null
   const cursor = replay ? replay.cursor : null
-  const search = searchVisibleAt(analogs.load.state === 'ready' ? analogs.load.payload : null, cursorTime)
+  const result = searchForAsset(analogs.load.state === 'ready' ? analogs.load.payload : null, single?.asset)
+  const search = searchVisibleAt(result, cursorTime)
   const shownBrush = analogs.brush && (cursor === null || analogs.brush.i1 <= cursor) ? analogs.brush : null
   const layer = useMemo<AnalogLayer | null>(() => {
     if (!single) return null
@@ -237,7 +241,7 @@ export function RunChartPage({ project, runId, b, asset, at, to, go }: { project
           />
         )}
       </div>
-      {single && analogs.load.state === 'ready' && !search && <p className="small muted">{uiText('The replay cursor is before the selected range, so the analog result is hidden.')}</p>}
+      {single && result && !search &&<p className="small muted">{uiText('The replay cursor is before the selected range, so the analog result is hidden.')}</p>}
     </div>
   )
 }

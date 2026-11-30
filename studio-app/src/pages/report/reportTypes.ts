@@ -6,7 +6,8 @@
 export type Split = 'train' | 'validation' | 'test'
 export const REPORT_SPLITS: readonly Split[] = ['train', 'validation', 'test']
 
-export type Unavailable = { status: 'unavailable' | 'not-applicable'; reason: string }
+/** A section with no value. `unsupported` is what selection adjustment publishes (statistics null) when the evidence cannot justify it. */
+export type Unavailable = { status: 'unavailable' | 'not-applicable' | 'unsupported'; reason: string }
 
 export type PerformanceLayer = {
   totalReturn?: number | null
@@ -209,7 +210,7 @@ export type StrategyReport = {
 }
 
 export const isUnavailable = (value: unknown): value is Unavailable =>
-  !!value && typeof value === 'object' && ((value as Unavailable).status === 'unavailable' || (value as Unavailable).status === 'not-applicable')
+  !!value && typeof value === 'object' && ['unavailable', 'not-applicable', 'unsupported'].includes((value as Unavailable).status)
 
 /** Test-split numbers are drawn only when the Run publishes its test audit as a visible diagnostic (the rule everywhere in Studio). */
 export const testVisibleIn = (report: StrategyReport) => report.selection.testRole === 'visible-diagnostic'

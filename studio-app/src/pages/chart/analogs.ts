@@ -108,4 +108,7 @@ export function analogOverlay(times: readonly number[], search: AnalogSearch): {
 }
 
 /** A Core result stays on screen only while its whole selection is at or before the replay cursor. */
-export const searchVisibleAt = (search: AnalogSearch | null, cursorTime: number | null) => (search && (cursorTime === null || search.selection.endTime <= cursorTime) ? search : null)
+/** A result belongs to the chart only when Core searched the asset the chart shows. */
+export const searchForAsset = (search: AnalogSearch | null, asset: string | undefined) => (search && search.asset === asset ? search : null)
+
+export const searchVisibleAt =(search: AnalogSearch | null, cursorTime: number | null) => (search && (cursorTime === null || search.selection.endTime <= cursorTime) ? search : null)

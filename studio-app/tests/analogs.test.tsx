@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { setLanguage } from '../src/i18n'
 import { AnalogPanel } from '../src/pages/chart/AnalogPanel'
-import { analogOverlay, analogQuery, boundOf, DEFAULT_ANALOG_PARAMS, normalizeBrush, searchVisibleAt, type AnalogSearch } from '../src/pages/chart/analogs'
+import { analogOverlay, analogQuery, boundOf, DEFAULT_ANALOG_PARAMS, normalizeBrush, searchForAsset, searchVisibleAt, type AnalogSearch } from '../src/pages/chart/analogs'
 import type { RunChart } from '../src/pages/chart/chartModel'
 import { PriceChart } from '../src/pages/chart/PriceChart'
 // `aq analogs . --project sample-research-desk --run run-20260802T024637192531Z-c704a397cdb5 --asset ALPHA
@@ -73,6 +73,10 @@ test('a result before the replay cursor stays; one past it is hidden', () => {
   assert.equal(searchVisibleAt(search, null), search)
   assert.equal(searchVisibleAt(search, search.selection.endTime), search)
   assert.equal(searchVisibleAt(search, search.selection.endTime - DAY), null)
+  // A result searched on another asset never belongs to the chart now shown.
+  assert.equal(searchForAsset(search, search.asset), search)
+  assert.equal(searchForAsset(search, search.asset + '-OTHER'), null)
+  assert.equal(searchForAsset(null, search.asset), null)
 })
 
 test('the panel frames analog paths as history in both languages and lists Core matches', () => {
