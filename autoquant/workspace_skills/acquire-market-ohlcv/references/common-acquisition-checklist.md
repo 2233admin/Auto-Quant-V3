@@ -41,8 +41,9 @@
 For an overlapping sample, compare dates, row counts, split/dividend regions,
 OHLC returns, volume scale, latest completed date, and missing observations.
 Explain differences; do not average conflicting providers.
-Use numerical comparison only for compatible adjustment claims. Use explicit
-coverage-only comparison for incompatible raw/adjusted packages.
+Use numerical comparison only for compatible adjustment claims and the same
+quote currency. Use explicit coverage-only comparison for incompatible
+raw/adjusted packages or different quote currencies such as USDT and USD.
 
 When an independently attempted provider command fails, preserve the standard
 route-failure audit through `scripts/run_route_attempt.py`; do not handwrite a

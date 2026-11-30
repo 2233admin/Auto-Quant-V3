@@ -1,5 +1,5 @@
 {
-  "bundleSha256": "2bb8cc022837ae07b377c6692f374db322f6e9366d1827437aff8ca76e486b82",
+  "bundleSha256": "af0ba4e40f3f57fb5550d90cee8a4cb73cc016188f062ccf3f487d3c6bd42b1a",
   "discoveryRoots": [
     ".agents/skills",
     ".claude/skills"
@@ -12,7 +12,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "15ce783e5119f555a74dbc86245baaa4b12afb341f5e8ff2a5a23baa5850d063"
+          "sha256": "1f91acc7fea1ab2299fe685cb058be3608d9f4e84607573df0290c04980eb077"
         },
         {
           "path": "agents/openai.yaml",
@@ -24,7 +24,11 @@
         },
         {
           "path": "references/common-acquisition-checklist.md",
-          "sha256": "7f22d010d48ef8c13edb43a4ea5baf537b0353daf1cee34ae906ac1d36330087"
+          "sha256": "c0885ba84bd00c07b7151a12f3fc88f65fa6557a7bd32a79515a986707fd5535"
+        },
+        {
+          "path": "references/crypto-spot.md",
+          "sha256": "8c6442caff3b53cc175cea32bcf021a770b028eae2b06897267c77440ff2441e"
         },
         {
           "path": "references/eu-equity-venues.md",
@@ -82,7 +86,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "bef735bf8da159f7b37e071c1dde2738fb9197534644857f7716fbb7bcf1120d"
+          "sha256": "3a437449b81c6e21ed49d6a7316933cbbe5a79de9b27bc0f3ae459bf5b9bd7b3"
         },
         {
           "path": "agents/openai.yaml",
@@ -90,14 +94,56 @@
         },
         {
           "path": "references/assets-format.md",
-          "sha256": "2071da80b46a096e74b73cef9b8eb2b9f6fdf42b31d8befaa9648a837dab7609"
+          "sha256": "dfb9cc8ae1e7577d8bc45ead9907d790231e7bfd9d9a992e9a1ce01e26bd9e1c"
         },
         {
           "path": "scripts/fetch_binance_hourly.py",
-          "sha256": "1649517996d12730967b44826563af8343ef26f37d640d898b65eab73febed98"
+          "sha256": "2a4affb08d9a5ebe0cf448ce6350efeeff5160191ca92afe771c880c7c239848"
         }
       ],
       "id": "fetch-binance-ohlcv"
+    },
+    {
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "1717286aacf806899741cb32d6c420868fa58644b2e531eacbe5231b2f8a34a1"
+        },
+        {
+          "path": "agents/openai.yaml",
+          "sha256": "8ae4c7f97bfdb8735234ca186e610a42d3fd4eb85dc6c9103afdf6af0f6f54be"
+        },
+        {
+          "path": "references/provider-route.md",
+          "sha256": "25ffb4d9abab51222a17f158972af45b833312f2ec1460228dc1664005dc7bd4"
+        },
+        {
+          "path": "scripts/fetch_binanceus_klines.py",
+          "sha256": "b464bccd79e05c0127e8e10fa991bec466124861b1b40a71c43f9c6c626e04e5"
+        }
+      ],
+      "id": "fetch-binanceus-ohlcv"
+    },
+    {
+      "files": [
+        {
+          "path": "SKILL.md",
+          "sha256": "f47d66ec655591e6e65e24b6552e4819683adc3956f96de17739dcfd0873535b"
+        },
+        {
+          "path": "agents/openai.yaml",
+          "sha256": "26cc8cad388f0dd4182b9f56f187135128b2ec5176c862313720e9cda0d8ce5d"
+        },
+        {
+          "path": "references/provider-route.md",
+          "sha256": "9eca0f153d9d5dc6cc63c962c0f8e49297302a7272fc7ad859381fd9e7c21d95"
+        },
+        {
+          "path": "scripts/fetch_coinbase_candles.py",
+          "sha256": "f9bc28949ea7b3674ad5be753205ecbc7726151b33158f4c515667b2c2add719"
+        }
+      ],
+      "id": "fetch-coinbase-ohlcv"
     },
     {
       "files": [
@@ -428,7 +474,7 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a8dcce80d24de366c8eb20e3e04ff6f90baaef432b41f8c17432f49ad507bf2f"
+          "sha256": "049805911164a3df22ff5db696bd3d4cf45a3bab2d80a116ba5a510f3cec4005"
         },
         {
           "path": "agents/openai.yaml",
@@ -444,7 +490,7 @@
         },
         {
           "path": "scripts/compare_ohlcv_packages.py",
-          "sha256": "258515f401a7f18a7b549e74abf25937ed36b39d422a3f9159474a9804f0eaa0"
+          "sha256": "6ea74db40100b25d26f57c43866bf28a50fbf54ea65d0618fbcd67b6555d890d"
         },
         {
           "path": "scripts/compose_observed_packages.py",

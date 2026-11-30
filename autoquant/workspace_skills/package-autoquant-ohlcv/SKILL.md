@@ -38,13 +38,16 @@ aq-python scripts/compare_ohlcv_packages.py \
   --write-audit /absolute/path/source-comparison.json
 ```
 
-Require the same price-adjustment claim for a numerical comparison. Inspect
-date coverage, latest common observation, price differences, volume ratios,
-and each provider's raw audit before choosing a route. Agreement does not turn
-two unofficial sources into venue authority.
+Require the same price-adjustment claim for a numerical comparison. The
+script also refuses a numerical comparison when a common symbol declares
+different currencies in the two packages (for example USDT and USD). Inspect
+date coverage, latest common observation, price differences and their
+`relativeDifferenceBps` p50/p99/max, volume ratios, and each provider's raw
+audit before choosing a route. Agreement does not turn two unofficial sources
+into venue authority.
 
-When adjustment claims differ, compare coverage only and preserve the
-incompatibility explicitly:
+When adjustment or currency claims differ, compare coverage only and
+preserve the incompatibility explicitly:
 
 ```bash
 aq-python scripts/compare_ohlcv_packages.py \

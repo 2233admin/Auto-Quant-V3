@@ -32,6 +32,7 @@ friction, but they do not silently satisfy that gate.
 | `vn-dual-source-v1` | VNDIRECT raw + Yahoo split-adjusted → selected VNDIRECT V4 → Factor Project | passed with distinct contracts and disclosed provider anomalies | two routes, strict intake, and fresh-worker handoff pass; venue authority remains |
 | `xpar-dual-source-v1` | official Euronext XPAR raw + Yahoo split-adjusted → selected Euronext V4 → Factor Project | passed for named XPAR venue | two routes, strict official intake, and fresh-worker handoff pass; other EU venues remain |
 | `crypto-binance-v1` | Binance Spot exact closed UTC hourly V2 package | passed | executable provider-Skill smoke; crypto is outside the first equity coverage matrix |
+| `crypto-dual-source-v1` | BTC/ETH `1h` and `1d`, Coinbase USD + Binance.US USD numeric pair, Binance USDT coverage peer, Kraken spot check → V2/V3/V5 → strict Factor intake | passed with disclosed provider halts and Binance.US dispersion | framework-developer trial; two same-quote routes, raw pages, strict intake; no fresh-worker handoff yet |
 
 ### Fresh installed-wheel handoffs
 
@@ -489,3 +490,152 @@ package hash is
 `3a6fe25a9129a3dbbe10960378ca85a9086e6777f2c68f16834f9a844d740158`;
 the package audit confirmed a 3,600-second grid, no missing rows, and no
 zero-volume observations.
+
+### Crypto spot dual-source trial
+
+Date: 2026-11-30. Plan: [[plans/crypto-exchange-ohlcv-routes]].
+Framework-developer execution from the repository Workspace; no
+fresh-worker handoff yet.
+
+Request: BTC and ETH spot, one year of completed bars. `1h` closes
+2025-11-30T01:00Z through 2026-11-30T00:00Z (8,760 expected per asset);
+`1d` closes 2025-12-01T00:00Z through 2026-11-30T00:00Z (365). Retrieved
+2026-11-30 08:37–08:49 UTC. Every provider command ran through
+`run_route_attempt.py`. Staging lives under `staging/market-data/` (ignored,
+not committed): 41 dated API probes with headers and an `index.tsv` of
+time, status, SHA-256 and URI in `crypto-route-probes-2026-11-30/`, one
+directory per dataset id below, the executed runner scripts and logs, and
+`crypto-field-trial-comparisons/` with the comparison audits and the
+`analyze_field_trial.py` summary. The trial made about 270 public requests.
+
+#### Measured provider contracts
+
+| Property | Binance Spot | Binance.US | Coinbase Exchange |
+| --- | --- | --- | --- |
+| Pair and quote | `BTCUSDT`, USDT | `BTCUSD`, USD | `BTC-USD`, USD |
+| Rows per request | 1,000 (a larger `limit` is silently capped) | 1,000 (same) | 301 (`(end - start) / granularity` ≤ 300, both ends inclusive); 350 without a range |
+| Time label | open, ms; `closeTime` = open + interval − 1 ms | same | bucket start, s |
+| Order | ascending | ascending | newest first; row is `[time, low, high, open, close, volume]` |
+| Granularities used | `15m`, `1h`, `4h`, `1d` | same | `15m`, `1h`, `1d`; `4h` and `2h` return HTTP 400 |
+| Forming last bar | returned | returned | returned, behind a 300 s shared cache (`Cache-Control: public, max-age=300`, `Age`) |
+| No-trade bar | zero-trade row flat at prior close | same (54 of 300 BTCUSD minutes) | omitted (BTC-GBP: 133 of 301 minutes present) |
+| Halt or maintenance | 2023-03-24: 12:00 hour ends 12:39:41, 13:00 absent | 2026-08-31: 03:00 hour ends 03:56:00, opens 04:00–12:00 absent | 2026-05-08: BTC-USD opens 02:00–06:00 absent; ETH-USD five zero-volume flat rows |
+| Rate headers | `x-mbx-used-weight-1m`, 2 per request | same; 6,000 per minute | none; Cloudflare cache headers |
+
+Binance.US did not share Binance's 2023-03-24 outage: it is a separate venue.
+A recheck of Coinbase `BTC-USD` on 2026-11-30 returned the same 2026-05-08
+omission at `1h` and an empty `1m` window, so the gap is persistent provider
+history, not a transient page.
+
+#### Grid reconciliation
+
+| Dataset id | Panel | Asset | Expected | Actual | Absent | Placeholders | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `crypto-coinbase-1h-aligned-v1` | aligned | BTC | 8,760 | 8,755 | 5 | 0 | provider failure |
+| | | ETH | 8,760 | 8,760 | 0 | 5 | (would pass) |
+| `crypto-binanceus-1h-aligned-v1` | aligned | BTC / ETH | 8,760 | 8,751 | 9 | 9 / 110 | provider failure (truncated bar and gap) |
+| `crypto-binance-1h-aligned-v1` | aligned V2 | BTC, ETH | 8,760 | 8,760 | 0 | 0 | package |
+| `crypto-coinbase-1h-observed-v1` | V5 | BTC / ETH | 8,760 | 8,755 / 8,760 | 5 / 0 | 0 / 5 | package |
+| `crypto-binanceus-1h-observed-v1` | V5, `--drop-truncated-bars` | BTC / ETH | 8,760 | 8,750 | 10 | 9 / 110 | package |
+| `crypto-binance-1h-observed-v1` | V5 | BTC, ETH | 8,760 | 8,760 | 0 | 0 | package |
+| `crypto-{coinbase,binanceus,binance}-1d-observed-v1` | V5 | BTC, ETH | 365 | 365 | 0 | 0 | package |
+| `crypto-binance-4h-aligned-v1` | aligned V3 | BTC, ETH | 2,190 | 2,190 | 0 | 0 | package |
+
+Gap list: Coinbase BTC-USD closes 2026-05-08T03:00Z–07:00Z (5 bars).
+Binance.US BTCUSD and ETHUSD close 2026-08-31T04:00Z (truncated at 03:56,
+dropped by the explicit policy) and closes 05:00Z–13:00Z (9 bars). Binance
+Spot: none in the year. Placeholders are zero-trade or zero-volume rows flat
+at the prior close; they stay in the packages and are counted.
+
+The aligned failures are the intended behavior: each wrote
+`provider-failure.json` with raw pages and missing ranges, the wrapper wrote
+`route-failure.json` with exit 1, and no package exists. The same windows
+were then re-acquired observed-only.
+
+#### Numerical comparison (same quote, USD)
+
+Coinbase against Binance.US with the packaging comparison; close difference
+is |a − b| / max(|a|, |b|) in basis points.
+
+| Asset, interval | Common bars | p50 | p99 | max (close) | Coinbase/Binance.US median volume |
+| --- | --- | --- | --- | --- | --- |
+| BTC `1h` | 8,745 | 3.39 | 31.58 | 70.61 (2026-03-11T15:00Z) | 735× |
+| ETH `1h` | 8,750 | 4.85 | 42.33 | 105.64 (2026-02-17T08:00Z) | 433× |
+| BTC `1d` | 365 | 3.20 | 28.32 | 40.95 (2026-01-05) | 488× |
+| ETH `1d` | 365 | 4.77 | 34.53 | 46.77 (2026-03-22) | 274× |
+
+Binance Spot USDT was compared with Coinbase in coverage-only mode: 8,755
+common BTC hours (the five Binance-only hours are the Coinbase halt), 8,760
+ETH hours, and 365 common days for each asset. Before this change the
+comparison script also accepted a numerical USDT-versus-USD comparison of the
+same packages and emitted price differences; it now refuses with
+`packages quote common symbols in different currencies (BTC, ETH); compare
+with --mode coverage-only`.
+
+#### Kraken spot check
+
+Kraken public OHLC (`XBTUSD`, `ETHUSD`) returns only the latest 720 committed
+bars plus the forming one, so the `1h` sample covers closes
+2026-10-31T09:00Z–2026-11-30T00:00Z (712 bars) and the `1d` sample covers the
+whole trial year. Kraken had no gap and no zero-volume row in either sample.
+Close differences in bps (p50 / p99 / max):
+
+| Sample | Coinbase vs Kraken | Binance.US vs Kraken | Coinbase vs Binance.US |
+| --- | --- | --- | --- |
+| BTC `1h` | 0.79 / 4.23 / 18.66 | 2.36 / 11.13 / 15.61 | 2.97 / 12.57 / 15.32 |
+| ETH `1h` | 0.88 / 5.93 / 11.99 | 2.38 / 12.65 / 30.20 | 2.69 / 13.19 / 29.49 |
+| BTC `1d` | 0.90 / 4.27 / 10.68 | 2.84 / 27.90 / 42.36 | 3.20 / 28.32 / 40.95 |
+| ETH `1d` | 0.94 / 6.21 / 30.07 | 4.75 / 35.53 / 50.68 | 4.77 / 34.53 / 46.77 |
+
+The excess dispersion belongs to Binance.US: it sits as far from Kraken as
+from Coinbase, while Coinbase and Kraken agree three to four times more
+tightly.
+
+#### Route-pair decision
+
+For numerical dual-source comparison of USD crypto spot, use Coinbase
+Exchange as the anchor and Binance.US as the installed peer. It is the only
+installed same-quote pair, and it shared 8,745 of 8,760 BTC hours and 8,750
+ETH hours. Set its disagreement threshold from the measured quantiles (about
+32 bps BTC and 42 bps ETH at the `1h` p99), not from zero, and treat a breach
+as a Binance.US liquidity question first. Binance Spot stays a coverage and
+freshness peer because it quotes USDT. Coinbase and Kraken measured as the
+tighter pair (p50 0.8–0.9 bps, p99 4–6 bps), but Kraken's public OHLC cannot
+supply a year of `1h` history, so it stays a spot check until a full-history
+Kraken route exists.
+
+#### Intake
+
+Every package passed `audit_ohlcv_package.py`. Strict intake ran in a
+throwaway Workspace outside the repository with `--template ohlcv-factor-lab`,
+BTC as the long-only prediction asset and ETH as context:
+
+| Project | Package schema and SHA-256 | Snapshot hash | `aq validate` |
+| --- | --- | --- | --- |
+| `coinbase-btc-1h` | V5 `f0b9b2db08e2245166a8728743f57d88df253370fcc0cb4f259be68934274719` | `339212b4f5c61a29ebf7b8380335e466f9d6c3b4cece6c70e3d471078e89c004` | valid |
+| `coinbase-btc-1d` | V5 `6ca100405c2784a54b964b1edc5ecac8bba4f46c3b43cbdcc82c9be6fe2709b4` | `a571cfa9182adbae13ea16127187653f6906af17dd1ec5239c1629797f419544` | valid |
+| `binance-btc-1h-v2` | V2 `5c0633662534bdf3309eadb1b272a9d3ebf56803d3865d29f0eeb7c4d4fc454d` | `9cfc131240e49a32c2f09760927a7a6641d9d06e3425233767f8064712f358dd` | valid |
+| `binance-btc-4h-v3` | V3 `ab21c303cd44363bacca5d41af7d5444af045053d42bb13c386c0d0cb1abe6a6` | `ff28d715c608c8887a93ed4dd9d2312f6070209470c074f682261b74fa9ee1ae` | valid |
+
+The Coinbase request hashes were
+`7ddec4d79ae6b77301764b13d64d3ca1ae78e9836a9fa4402ba45ab3058d4e2f` (`1h`)
+and `f6b4dd1e9b6f9071b5b4c0ec5f39bc8709bfabe364427d53941ab15fd0f580dd`
+(`1d`). Other package hashes: Binance.US `1h` V5
+`9a6efcf085358f38a4b08807c2fc6263be1d105d98c2eb023dcfea9a0757cdc8`,
+Binance `1h` V5
+`a299a42aa1e248dbf79482b645aa4eae65aa0c2536a317ea11bc6178852f8b81`,
+Binance.US `1d` V5
+`b7a9cfbd8c45786341c1fc735164d6677c4dec46385be5bcac2dab8f8d856a7f`,
+Binance `1d` V5
+`e39d4857b61916173c75bc1ee2e4fd4eb745aa41808fd4ea9401422be8338fa8`.
+No Run, Session, or research claim was made.
+
+#### Friction
+
+- The first runner passed a relative `.venv/Scripts/aq-python.exe` inside the
+  wrapped command. On Windows the wrapper could not launch it and wrote six
+  `route-failure.json` records with exit 127; absolute paths fixed it. Those
+  records are kept under `crypto-field-trial-launch-failures/`. The Skill
+  examples already use `aq-python` from `PATH` with absolute script paths.
+- The aligned `1h` year failed on two of three routes. Observed-only V5 was
+  the truthful package for those routes; it is Factor-only.

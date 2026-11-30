@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -501,7 +503,610 @@ def yahoo_intraday_payload(
     }
 
 
+CRYPTO_STEP_SECONDS = {"15m": 900, "1h": 3_600, "4h": 14_400, "1d": 86_400}
+
+
+class FrozenUtcNow(datetime):
+    """Fixed retrieval clock so two fixture runs can be compared byte for byte."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 30, 8, 30, tzinfo=timezone.utc)
+
+
+def binance_klines_body(
+    uri: str,
+    *,
+    omitted_opens: frozenset[int] = frozenset(),
+    truncated_opens: frozenset[int] = frozenset(),
+) -> bytes:
+    """Answer one Binance-style K-line page in ascending open-time order."""
+
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(uri).query)
+    step = CRYPTO_STEP_SECONDS[query["interval"][0]] * 1000
+    cursor = int(query["startTime"][0])
+    rows: list[list[object]] = []
+    while cursor <= int(query["endTime"][0]) and len(rows) < int(query["limit"][0]):
+        if cursor not in omitted_opens:
+            price = 100 + (cursor // step) % 7
+            close_time = cursor + (step // 2 if cursor in truncated_opens else step - 1)
+            rows.append(
+                [
+                    cursor,
+                    f"{price:.8f}",
+                    f"{price + 2:.8f}",
+                    f"{price - 1:.8f}",
+                    f"{price + 1:.8f}",
+                    "0.00000000" if cursor in truncated_opens else "12.50000000",
+                    close_time,
+                    "1.0",
+                    0 if cursor in truncated_opens else 9,
+                    "1.0",
+                    "1.0",
+                    "0",
+                ]
+            )
+        cursor += step
+    return json.dumps(rows).encode()
+
+
+def coinbase_candles_body(uri: str, *, omitted: frozenset[int] = frozenset()) -> bytes:
+    """Answer one Coinbase-style inclusive window, newest candle first."""
+
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(uri).query)
+    step = int(query["granularity"][0])
+    first = int(datetime.fromisoformat(query["start"][0].replace("Z", "+00:00")).timestamp())
+    last = int(datetime.fromisoformat(query["end"][0].replace("Z", "+00:00")).timestamp())
+    rows = [
+        # [time, low, high, open, close, volume]
+        [time_, 99.0, 106.0, 100.0 + (time_ // step) % 5, 101.0, 2.5]
+        for time_ in range(first, last + step, step)
+        if time_ not in omitted
+    ]
+    return json.dumps(rows[::-1]).encode()
+
+
+def fixture_attempts(body: bytes, headers: dict[str, str] | None = None) -> list[dict]:
+    return [
+        {
+            "attempt": 1,
+            "attemptedAt": "2026-11-30T08:30:00+00:00",
+            "status": 200,
+            "headers": headers or {},
+            "bodyBytes": len(body),
+            "bodySha256": hashlib.sha256(body).hexdigest(),
+        }
+    ]
+
+
+def run_crypto_route(route, argv: list[str], fetch) -> None:
+    with (
+        mock.patch.object(route, "fetch_bytes", side_effect=fetch),
+        mock.patch.object(route, "datetime", FrozenUtcNow),
+        mock.patch.object(route.time, "sleep", lambda _: None),
+        mock.patch.object(sys, "argv", argv),
+        contextlib.redirect_stdout(io.StringIO()),
+    ):
+        route.main()
+
+
 class WorkspaceSkillTests(unittest.TestCase):
+    def test_binance_default_hourly_mode_keeps_v2_shape_and_raw_is_opt_in(
+        self,
+    ) -> None:
+        binance = load_script(
+            "autoquant_skill_binance_v2",
+            SKILLS / "fetch-binance-ohlcv" / "scripts" / "fetch_binance_hourly.py",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "assets.json"
+            assets.write_text(
+                json.dumps(
+                    [
+                        {
+                            "symbol": "BTC",
+                            "providerSymbol": "BTCUSDT",
+                            "venue": "BINANCE-SPOT",
+                            "currency": "USDT",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            def argv(output: Path, *extra: str) -> list[str]:
+                return [
+                    "fetch_binance_hourly.py",
+                    "--output",
+                    str(output),
+                    "--assets",
+                    str(assets),
+                    "--dataset-id",
+                    "btc-hourly",
+                    "--start-close",
+                    "2026-01-01T01:00:00Z",
+                    "--end-close",
+                    "2026-02-20T00:00:00Z",
+                    "--terms",
+                    "fixture",
+                    *extra,
+                ]
+
+            def fetch(uri: str):
+                body = binance_klines_body(uri)
+                return body, fixture_attempts(body)
+
+            run_crypto_route(binance, argv(root / "plain"), fetch)
+            run_crypto_route(binance, argv(root / "raw", "--retain-raw"), fetch)
+
+            plain = root / "plain"
+            self.assertEqual(
+                sorted(path.name for path in plain.iterdir()),
+                ["BTC.csv", "dataset-package.json", "provider-audit.json"],
+            )
+            package = json.loads((plain / "dataset-package.json").read_text())
+            self.assertEqual(package["schemaVersion"], 2)
+            self.assertEqual(package["baseInterval"], "1h")
+            self.assertEqual(
+                package["featureIntervals"],
+                ["3h", "4h", "6h", "12h", "1d"],
+            )
+            self.assertEqual(package["version"], "2026-01-01T01:00Z_2026-02-20T00:00Z")
+            jsonschema.validate(package, OHLCV_DATASET_PACKAGE_JSON_SCHEMA)
+            audit = json.loads((plain / "provider-audit.json").read_text())
+            self.assertEqual(
+                set(audit["assets"]["BTC"]),
+                {
+                    "pages",
+                    "providerRows",
+                    "outputRows",
+                    "duplicateRowsDropped",
+                    "zeroVolumeRows",
+                    "firstClose",
+                    "lastClose",
+                    "providerSymbol",
+                    "declaredVenue",
+                    "declaredCurrency",
+                    "csvPath",
+                    "csvSha256",
+                },
+            )
+            self.assertEqual(audit["assets"]["BTC"]["pages"], 2)
+            self.assertEqual(audit["assets"]["BTC"]["outputRows"], 1200)
+            self.assertEqual(
+                audit["timestampTransformation"],
+                "Binance open time plus one nominal hour; output means bar close",
+            )
+
+            raw = root / "raw"
+            for name in ("dataset-package.json", "BTC.csv"):
+                self.assertEqual(
+                    (plain / name).read_bytes(),
+                    (raw / name).read_bytes(),
+                )
+            raw_audit = json.loads((raw / "provider-audit.json").read_text())
+            pages = raw_audit["assets"]["BTC"]["requests"]
+            self.assertEqual(len(pages), 2)
+            self.assertEqual(
+                file_sha256(raw / pages[0]["rawPath"]),
+                pages[0]["rawSha256"],
+            )
+
+            with (
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        *argv(root / "forming")[:9],
+                        "--end-close",
+                        "2026-11-30T09:00:00Z",
+                        "--terms",
+                        "fixture",
+                    ],
+                ),
+                mock.patch.object(binance, "datetime", FrozenUtcNow),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaises(SystemExit):
+                    binance.main()
+            self.assertFalse((root / "forming").exists())
+
+    def test_binance_intervals_emit_v3_or_v5_and_reject_outage_placeholders(
+        self,
+    ) -> None:
+        binance = load_script(
+            "autoquant_skill_binance_intervals",
+            SKILLS / "fetch-binance-ohlcv" / "scripts" / "fetch_binance_hourly.py",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "assets.json"
+            assets.write_text(
+                json.dumps(
+                    [
+                        {
+                            "symbol": symbol,
+                            "providerSymbol": f"{symbol}USDT",
+                            "venue": "BINANCE-SPOT",
+                            "currency": "USDT",
+                        }
+                        for symbol in ("BTC", "ETH")
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            def argv(output: Path, interval: str, start: str, end: str, *extra):
+                return [
+                    "fetch_binance_hourly.py",
+                    "--output",
+                    str(output),
+                    "--assets",
+                    str(assets),
+                    "--dataset-id",
+                    f"crypto-{interval}",
+                    "--start-close",
+                    start,
+                    "--end-close",
+                    end,
+                    "--interval",
+                    interval,
+                    "--terms",
+                    "fixture",
+                    *extra,
+                ]
+
+            def fetch(uri: str):
+                body = binance_klines_body(uri)
+                return body, fixture_attempts(body)
+
+            quarter = root / "quarter-hour"
+            run_crypto_route(
+                binance,
+                argv(
+                    quarter,
+                    "15m",
+                    "2026-03-01T00:15:00Z",
+                    "2026-03-02T00:00:00Z",
+                    "--feature-intervals",
+                    "1d,1h,4h",
+                ),
+                fetch,
+            )
+            package = json.loads((quarter / "dataset-package.json").read_text())
+            jsonschema.validate(package, OHLCV_DATASET_PACKAGE_JSON_SCHEMA)
+            self.assertEqual(package["schemaVersion"], 3)
+            self.assertEqual(package["baseInterval"], "15m")
+            self.assertEqual(package["featureIntervals"], ["1h", "4h", "1d"])
+            self.assertEqual(
+                package["aggregation"]["method"],
+                "complete-continuous-utc-midnight-bar-close-v2",
+            )
+            frame = pd.read_csv(quarter / "BTC.csv")
+            self.assertEqual(len(frame), 96)
+            self.assertEqual(frame["timestamp"].iloc[0], "2026-03-01T00:15:00Z")
+            audit = json.loads((quarter / "provider-audit.json").read_text())
+            grid = audit["assets"]["BTC"]["gridReconciliation"]
+            self.assertEqual((grid["expectedBars"], grid["missingBars"]), (96, 0))
+            self.assertTrue((quarter / audit["assets"]["BTC"]["requests"][0]["rawPath"]).is_file())
+
+            daily = root / "daily"
+            run_crypto_route(
+                binance,
+                argv(
+                    daily,
+                    "1d",
+                    "2026-03-02T00:00:00Z",
+                    "2026-03-31T00:00:00Z",
+                    "--panel",
+                    "observed-only",
+                ),
+                fetch,
+            )
+            package = json.loads((daily / "dataset-package.json").read_text())
+            jsonschema.validate(package, OHLCV_DATASET_PACKAGE_JSON_SCHEMA)
+            self.assertEqual(package["schemaVersion"], 5)
+            self.assertEqual(package["baseInterval"], "1d")
+            self.assertEqual(package["assets"][0]["assetClass"], "crypto")
+            self.assertEqual(len(pd.read_csv(daily / "ETH.csv")), 30)
+
+            for bad_argv, message in (
+                (
+                    argv(
+                        root / "bad",
+                        "1d",
+                        "2026-03-02T00:00:00Z",
+                        "2026-03-03T00:00:00Z",
+                        "--feature-intervals",
+                        "1d",
+                    ),
+                    "no continuous 1d base",
+                ),
+                (
+                    argv(
+                        root / "bad",
+                        "4h",
+                        "2026-03-01T04:00:00Z",
+                        "2026-03-02T00:00:00Z",
+                        "--feature-intervals",
+                        "6h",
+                    ),
+                    "not a multiple of 4h",
+                ),
+            ):
+                stderr = io.StringIO()
+                with (
+                    mock.patch.object(sys, "argv", bad_argv),
+                    contextlib.redirect_stderr(stderr),
+                ):
+                    with self.assertRaises(SystemExit):
+                        binance.main()
+                self.assertIn(message, stderr.getvalue())
+
+            # 2023-03-24-style outage: a truncated zero-trade placeholder bar
+            # (closeTime 12:39:41) followed by an omitted hour.
+            outage_open = int(datetime(2023, 3, 24, 12, tzinfo=timezone.utc).timestamp() * 1000)
+
+            def outage(uri: str):
+                body = binance_klines_body(
+                    uri,
+                    omitted_opens=frozenset({outage_open + 3_600_000}),
+                    truncated_opens=frozenset({outage_open}),
+                )
+                return body, fixture_attempts(body)
+
+            failed = root / "outage"
+            with self.assertRaisesRegex(SystemExit, "cannot form the requested"):
+                run_crypto_route(
+                    binance,
+                    argv(
+                        failed,
+                        "1h",
+                        "2023-03-24T01:00:00Z",
+                        "2023-03-25T00:00:00Z",
+                        "--panel",
+                        "observed-only",
+                    ),
+                    outage,
+                )
+            failure = json.loads((failed / "provider-failure.json").read_text())
+            self.assertFalse(failure["packageCreated"])
+            self.assertFalse((failed / "dataset-package.json").exists())
+            issues = {issue["code"] for issue in failure["failures"][0]["issues"]}
+            self.assertEqual(issues, {"provider.close-time-contract"})
+            grid = failure["failures"][0]["gridReconciliation"]
+            self.assertEqual(grid["missingBars"], 1)
+            self.assertEqual(grid["zeroTradeFlatPlaceholderRows"], 0)
+            self.assertEqual(grid["zeroTradeRows"], 1)
+            self.assertEqual(
+                grid["missingRanges"],
+                [
+                    {
+                        "firstMissingClose": "2023-03-24T14:00:00Z",
+                        "lastMissingClose": "2023-03-24T14:00:00Z",
+                        "bars": 1,
+                    }
+                ],
+            )
+
+            dropped = root / "outage-dropped"
+            run_crypto_route(
+                binance,
+                argv(
+                    dropped,
+                    "1h",
+                    "2023-03-24T01:00:00Z",
+                    "2023-03-25T00:00:00Z",
+                    "--panel",
+                    "observed-only",
+                    "--drop-truncated-bars",
+                ),
+                outage,
+            )
+            package = json.loads((dropped / "dataset-package.json").read_text())
+            self.assertEqual(package["schemaVersion"], 5)
+            frame = pd.read_csv(dropped / "BTC.csv")
+            self.assertEqual(len(frame), 22)
+            self.assertNotIn("2023-03-24T13:00:00Z", set(frame["timestamp"]))
+            audit = json.loads((dropped / "provider-audit.json").read_text())
+            grid = audit["assets"]["BTC"]["gridReconciliation"]
+            self.assertEqual(grid["missingBars"], 2)
+            self.assertEqual(
+                [item["nominalClose"] for item in grid["truncatedBarsDropped"]],
+                ["2023-03-24T13:00:00Z"],
+            )
+            self.assertTrue(audit["request"]["dropTruncatedBars"])
+
+    def test_binanceus_route_is_a_distinct_provider_with_v3_output(self) -> None:
+        route = load_script(
+            "autoquant_skill_binanceus",
+            SKILLS / "fetch-binanceus-ohlcv" / "scripts" / "fetch_binanceus_klines.py",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "assets.json"
+            assets.write_text(
+                json.dumps(
+                    [
+                        {
+                            "symbol": "BTC",
+                            "providerSymbol": "BTCUSD",
+                            "venue": "BINANCE-US-SPOT",
+                            "currency": "USD",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            uris: list[str] = []
+
+            def fetch(uri: str):
+                uris.append(uri)
+                body = binance_klines_body(uri)
+                return body, fixture_attempts(body)
+
+            output = root / "out"
+            run_crypto_route(
+                route,
+                [
+                    "fetch_binanceus_klines.py",
+                    "--output",
+                    str(output),
+                    "--assets",
+                    str(assets),
+                    "--dataset-id",
+                    "btc-usd-4h",
+                    "--start-close",
+                    "2026-03-01T04:00:00Z",
+                    "--end-close",
+                    "2026-03-31T00:00:00Z",
+                    "--interval",
+                    "4h",
+                    "--panel",
+                    "aligned",
+                    "--feature-intervals",
+                    "12h,1d",
+                    "--terms",
+                    "fixture",
+                ],
+                fetch,
+            )
+            self.assertTrue(uris[0].startswith("https://api.binance.us/api/v3/klines?"))
+            package = json.loads((output / "dataset-package.json").read_text())
+            jsonschema.validate(package, OHLCV_DATASET_PACKAGE_JSON_SCHEMA)
+            self.assertEqual(package["provider"]["name"], "binance-us-spot-public-klines")
+            self.assertEqual((package["schemaVersion"], package["baseInterval"]), (3, "4h"))
+            self.assertEqual(len(pd.read_csv(output / "BTC.csv")), 180)
+
+    def test_coinbase_maps_newest_first_fields_and_keeps_omissions_absent(
+        self,
+    ) -> None:
+        coinbase = load_script(
+            "autoquant_skill_coinbase",
+            SKILLS / "fetch-coinbase-ohlcv" / "scripts" / "fetch_coinbase_candles.py",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "assets.json"
+            assets.write_text(
+                json.dumps(
+                    [
+                        {
+                            "symbol": "BTC",
+                            "providerSymbol": "BTC-USD",
+                            "venue": "COINBASE-EXCHANGE",
+                            "currency": "USD",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            missing_open = int(datetime(2026, 3, 5, 6, tzinfo=timezone.utc).timestamp())
+            served = {"date": "Mon, 30 Nov 2026 08:00:00 GMT", "age": "12"}
+            uris: list[str] = []
+
+            def fetch(uri: str):
+                uris.append(uri)
+                body = coinbase_candles_body(uri, omitted=frozenset({missing_open}))
+                return body, fixture_attempts(body, served)
+
+            def argv(output: Path, panel: str, *extra: str) -> list[str]:
+                return [
+                    "fetch_coinbase_candles.py",
+                    "--output",
+                    str(output),
+                    "--assets",
+                    str(assets),
+                    "--dataset-id",
+                    "btc-usd-1h",
+                    "--start-close",
+                    "2026-03-01T01:00:00Z",
+                    "--end-close",
+                    "2026-03-31T00:00:00Z",
+                    "--interval",
+                    "1h",
+                    "--panel",
+                    panel,
+                    *extra,
+                    "--terms",
+                    "fixture",
+                ]
+
+            observed = root / "observed"
+            run_crypto_route(coinbase, argv(observed, "observed-only"), fetch)
+            self.assertEqual(len(uris), 3)
+            self.assertIn("start=2026-03-01T00%3A00%3A00Z", uris[0])
+            self.assertIn("end=2026-03-13T11%3A00%3A00Z", uris[0])
+            self.assertIn("start=2026-03-13T12%3A00%3A00Z", uris[1])
+            package = json.loads((observed / "dataset-package.json").read_text())
+            jsonschema.validate(package, OHLCV_DATASET_PACKAGE_JSON_SCHEMA)
+            self.assertEqual(package["schemaVersion"], 5)
+            frame = pd.read_csv(observed / "BTC.csv")
+            self.assertEqual(len(frame), 719)
+            self.assertTrue(frame["timestamp"].is_monotonic_increasing)
+            self.assertNotIn("2026-03-05T07:00:00Z", set(frame["timestamp"]))
+            first_open = int(datetime(2026, 3, 1, tzinfo=timezone.utc).timestamp())
+            first = frame.iloc[0]
+            self.assertEqual(
+                (first["open"], first["high"], first["low"], first["close"]),
+                (100.0 + (first_open // 3600) % 5, 106.0, 99.0, 101.0),
+            )
+            audit = json.loads((observed / "provider-audit.json").read_text())
+            grid = audit["assets"]["BTC"]["gridReconciliation"]
+            self.assertEqual((grid["expectedBars"], grid["missingBars"]), (720, 1))
+            receipt = audit["assets"]["BTC"]["requests"][0]
+            self.assertEqual(receipt["responseGeneratedAt"], "2026-11-30T07:59:48+00:00")
+
+            aligned = root / "aligned"
+            with self.assertRaisesRegex(SystemExit, "cannot form the requested"):
+                run_crypto_route(
+                    coinbase,
+                    argv(aligned, "aligned", "--feature-intervals", "4h,1d"),
+                    fetch,
+                )
+            failure = json.loads((aligned / "provider-failure.json").read_text())
+            self.assertEqual(
+                failure["failures"][0]["issues"][0]["missingRanges"],
+                [
+                    {
+                        "firstMissingClose": "2026-03-05T07:00:00Z",
+                        "lastMissingClose": "2026-03-05T07:00:00Z",
+                        "bars": 1,
+                    }
+                ],
+            )
+            self.assertFalse((aligned / "dataset-package.json").exists())
+
+            stale = {"date": "Mon, 30 Nov 2026 08:00:00 GMT", "age": "300"}
+
+            def cached(uri: str):
+                body = coinbase_candles_body(uri)
+                return body, fixture_attempts(body, stale)
+
+            cached_output = root / "cached"
+            cached_argv = argv(cached_output, "observed-only")
+            cached_argv[8] = "2026-11-30T07:00:00Z"
+            cached_argv[10] = "2026-11-30T08:00:00Z"
+            with self.assertRaisesRegex(SystemExit, "cannot form the requested"):
+                run_crypto_route(coinbase, cached_argv, cached)
+            failure = json.loads((cached_output / "provider-failure.json").read_text())
+            self.assertEqual(
+                failure["failures"][0]["issues"][0]["code"],
+                "provider.cached-forming-bar",
+            )
+
+            four_hour = argv(root / "four-hour", "aligned", "--feature-intervals", "1d")
+            four_hour[12] = "4h"
+            stderr = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", four_hour),
+                contextlib.redirect_stderr(stderr),
+            ):
+                with self.assertRaises(SystemExit):
+                    coinbase.main()
+            self.assertIn("no 4h granularity", stderr.getvalue())
+
     def test_route_attempt_preserves_standard_failure_without_false_success(
         self,
     ) -> None:
@@ -536,6 +1141,8 @@ class WorkspaceSkillTests(unittest.TestCase):
             "acquire-market-ohlcv",
             "acquire-openalice-bars",
             "fetch-binance-ohlcv",
+            "fetch-binanceus-ohlcv",
+            "fetch-coinbase-ohlcv",
             "fetch-daum-ohlcv",
             "fetch-eastmoney-ohlcv",
             "fetch-euronext-ohlcv",
@@ -1193,7 +1800,7 @@ def compute_factor(panel: pd.DataFrame) -> pd.Series:
             workspace = initialize_workspace(Path(directory) / "new")
             verified = verify_materialized_workspace_skills(workspace.root_dir)
             self.assertTrue((workspace.root_dir / WORKSPACE_SKILLS_MANIFEST).is_file())
-            self.assertEqual(len(verified["skills"]), 17)
+            self.assertEqual(len(verified["skills"]), 19)
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "adopted"
@@ -2927,3 +3534,89 @@ def compute_factor(panel: pd.DataFrame) -> pd.Series:
                 {"left": "raw", "right": "provider-adjusted"},
             )
             self.assertNotIn("prices", coverage["assets"]["AAPL"])
+
+    def test_package_comparison_reports_bps_and_refuses_cross_currency_numbers(
+        self,
+    ) -> None:
+        comparison = load_script(
+            "autoquant_skill_compare_currency",
+            SKILLS
+            / "package-autoquant-ohlcv"
+            / "scripts"
+            / "compare_ohlcv_packages.py",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {}
+            for side, currency, closes in (
+                ("coinbase", "USD", [100.0, 200.0, 300.0]),
+                ("binanceus", "USD", [100.01, 200.0, 300.3]),
+                ("binance", "USDT", [100.0, 200.0, 300.0]),
+            ):
+                side_root = root / side
+                side_root.mkdir()
+                pd.DataFrame(
+                    {
+                        "timestamp": [
+                            "2026-11-28T00:00:00Z",
+                            "2026-11-29T00:00:00Z",
+                            "2026-11-30T00:00:00Z",
+                        ],
+                        "open": closes,
+                        "high": [value + 5 for value in closes],
+                        "low": [value - 5 for value in closes],
+                        "close": closes,
+                        "volume": [1.0, 1.0, 1.0],
+                    }
+                ).to_csv(side_root / "BTC.csv", index=False)
+                path = side_root / "dataset-package.json"
+                path.write_text(
+                    json.dumps(
+                        {
+                            "kind": "autoquant-ohlcv-dataset-package",
+                            "id": side,
+                            "priceAdjustment": "raw",
+                            "provider": {"name": side},
+                            "assets": [
+                                {"symbol": "BTC", "currency": currency, "path": "BTC.csv"}
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                paths[side] = path
+            audit = comparison.compare(
+                paths["coinbase"],
+                paths["binanceus"],
+                price_atol=0.0,
+                price_rtol=0.0,
+                volume_atol=0.0,
+                volume_rtol=0.0,
+            )
+            close = audit["assets"]["BTC"]["prices"]["close"]["relativeDifferenceBps"]
+            self.assertAlmostEqual(close["max"], 0.3 / 300.3 * 10_000)
+            self.assertAlmostEqual(close["p50"], 0.01 / 100.01 * 10_000)
+            self.assertEqual(
+                audit["assets"]["BTC"]["currencyClaims"],
+                {"left": "USD", "right": "USD"},
+            )
+            with self.assertRaisesRegex(ValueError, "different currencies"):
+                comparison.compare(
+                    paths["binance"],
+                    paths["coinbase"],
+                    price_atol=0.0,
+                    price_rtol=0.0,
+                    volume_atol=0.0,
+                    volume_rtol=0.0,
+                )
+            coverage = comparison.compare(
+                paths["binance"],
+                paths["coinbase"],
+                price_atol=0.0,
+                price_rtol=0.0,
+                volume_atol=0.0,
+                volume_rtol=0.0,
+                mode="coverage-only",
+            )
+            self.assertFalse(coverage["pricesCompared"])
+            self.assertEqual(coverage["assets"]["BTC"]["overlapRows"], 3)
