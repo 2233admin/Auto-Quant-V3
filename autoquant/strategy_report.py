@@ -792,3 +792,423 @@ def report_text(report: dict[str, Any]) -> str:
             f"Episode CSV: {report['export']['path']} ({report['export']['rows']} rows)"
         )
     return "\n".join(lines) + "\n"
+
+
+def _schema_object(required: list[str], properties: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": required,
+        "properties": properties,
+    }
+
+
+_NUMBER_OR_NULL = {"type": ["number", "null"]}
+_INTEGER_OR_NULL = {"type": ["integer", "null"]}
+_SHA256 = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+_SPLIT = {"enum": list(SPLITS)}
+_NO_VALUE = _schema_object(
+    ["status", "reason"],
+    {
+        "status": {"enum": ["unavailable", "not-applicable", "unsupported"]},
+        "reason": {"type": "string", "minLength": 1},
+    },
+)
+_EPISODE_BOOLEAN_FIELDS = {"leftCensored", "rightCensored", "complete"}
+_EPISODE_STRING_FIELDS = {
+    "id",
+    "split",
+    "role",
+    "asset",
+    "side",
+    "entryTimestamp",
+    "lastEarningTimestamp",
+    "exitTimestamp",
+    "entryAction",
+    "exitAction",
+}
+
+
+def _episode_field_schema(name: str) -> dict[str, Any]:
+    if name in _EPISODE_BOOLEAN_FIELDS:
+        return {"type": "boolean"}
+    if name in {"lastEarningTimestamp", "exitTimestamp"}:
+        # Empty in the artifact for a right-censored episode (`_episode_value`).
+        return {"type": ["string", "null"]}
+    if name in _EPISODE_STRING_FIELDS:
+        return {"type": "string"}
+    if name == "decisionBars":
+        return {"type": "integer", "minimum": 0}
+    return {"type": "number"}
+
+
+_EPISODE_ROW = _schema_object(
+    list(EPISODE_LIST_FIELDS.values()),
+    {name: _episode_field_schema(name) for name in EPISODE_LIST_FIELDS.values()},
+)
+_SUMMARY_SPLIT_FIELDS = [
+    "netTotalReturn",
+    "netSharpe",
+    "maximumDrawdown",
+    "calmar",
+    "recoveryFactor",
+    "omega",
+    "benchmarkTotalReturn",
+    "benchmarkDailyCorrelation",
+    "completeEpisodes",
+    "winRate",
+    "profitFactor",
+    "expectancy",
+    "longestLossStreak",
+]
+_SUMMARY_SPLIT = _schema_object(
+    _SUMMARY_SPLIT_FIELDS,
+    {
+        name: _INTEGER_OR_NULL
+        if name in {"completeEpisodes", "longestLossStreak"}
+        else _NUMBER_OR_NULL
+        for name in _SUMMARY_SPLIT_FIELDS
+    },
+)
+_DEFLATED_SHARPE = {
+    "type": "object",
+    "required": [
+        "split",
+        "status",
+        "reason",
+        "method",
+        "source",
+        "family",
+        "passes",
+        "statistics",
+        "verdictAuthority",
+    ],
+    "properties": {
+        "split": {"const": "validation"},
+        "status": {"type": "string", "minLength": 1},
+        "reason": {"type": ["string", "null"]},
+        "method": {"type": ["string", "null"]},
+        "source": {"const": "selection-adjusted-research-evidence"},
+        "family": {
+            "type": "object",
+            "required": [
+                "id",
+                "ledgerHash",
+                "uniqueSourceTrials",
+                "inheritedSourceTrials",
+                "deskInheritedTrials",
+                "effectiveTrials",
+                "successfulSharpeTrials",
+            ],
+            "properties": {
+                "effectiveTrials": {"type": "integer", "minimum": 0},
+                "deskInheritedTrials": {"type": "integer", "minimum": 0},
+            },
+        },
+        "passes": {"type": ["boolean", "null"]},
+        "statistics": {"type": ["object", "null"]},
+        "verdictAuthority": {"const": "diagnostic-only"},
+    },
+}
+_METRIC = {
+    "type": "object",
+    "required": ["value", "source"],
+    "properties": {"value": _NUMBER_OR_NULL, "source": {"type": "string"}},
+}
+_SPLIT_REPORT = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "role",
+        "rows",
+        "performance",
+        "curve",
+        "drawdowns",
+        "runups",
+        "periodicReturns",
+        "benchmark",
+        "tradeAnalysis",
+        "metrics",
+    ],
+    "properties": {
+        "role": {"type": "string", "minLength": 1},
+        "rows": {"type": "integer", "minimum": 0},
+        "performance": {
+            "type": "object",
+            "required": ["gross", "net", "benchmark", "source"],
+            "properties": {
+                "gross": {"type": "object"},
+                "net": {"type": "object"},
+                "benchmark": {"anyOf": [_NO_VALUE, {"type": "object"}]},
+            },
+        },
+        "curve": {
+            "type": "object",
+            "required": ["pointLimit", "sampledRows", "totalRows", "points"],
+            "properties": {"points": {"type": "array", "items": {"type": "object"}}},
+        },
+        "drawdowns": {"type": "object"},
+        "runups": {"type": "object"},
+        "periodicReturns": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": list(m.PERIODS),
+            "properties": {period: {"type": "object"} for period in m.PERIODS},
+        },
+        "benchmark": _schema_object(
+            [
+                "totalReturn",
+                "dailyCorrelation",
+                "beta",
+                "activeAnnualReturn",
+                "trackingError",
+                "informationRatio",
+            ],
+            {
+                name: _NUMBER_OR_NULL
+                for name in [
+                    "totalReturn",
+                    "dailyCorrelation",
+                    "beta",
+                    "activeAnnualReturn",
+                    "trackingError",
+                    "informationRatio",
+                ]
+            },
+        ),
+        "tradeAnalysis": {
+            "anyOf": [
+                _NO_VALUE,
+                {
+                    "type": "object",
+                    "required": [
+                        "status",
+                        "population",
+                        "histogram",
+                        "streaks",
+                        "calendar",
+                        "columns",
+                        "censoredSegments",
+                    ],
+                    "properties": {
+                        "status": {"enum": ["available", "no-positions"]},
+                        "population": {"const": "complete-episodes"},
+                    },
+                },
+            ]
+        },
+        "metrics": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "omega",
+                "calmar",
+                "recoveryFactor",
+                "profitFactor",
+                "expectancy",
+                "deflatedSharpe",
+                "excursion",
+            ],
+            "properties": {
+                "omega": _METRIC,
+                "calmar": _METRIC,
+                "recoveryFactor": _METRIC,
+                "profitFactor": _METRIC,
+                "expectancy": _METRIC,
+                "deflatedSharpe": {"anyOf": [_NO_VALUE, _DEFLATED_SHARPE]},
+                "excursion": {
+                    "type": "object",
+                    "required": ["resolution", "unit", "intrabarPrice"],
+                    "properties": {"intrabarPrice": _NO_VALUE},
+                },
+            },
+        },
+    },
+}
+
+STRATEGY_REPORT_JSON_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "AutoQuant one-Run strategy report (aq run report --json)",
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "schemaVersion",
+        "kind",
+        "method",
+        "authority",
+        "selectionAuthority",
+        "tradingAuthority",
+        "run",
+        "artifacts",
+        "selection",
+        "benchmark",
+        "scale",
+        "splits",
+        "episodes",
+        "export",
+        "reconciliation",
+        "summary",
+    ],
+    "properties": {
+        "schemaVersion": {"const": SCHEMA_VERSION},
+        "kind": {"const": STRATEGY_REPORT_KIND},
+        "method": {"const": STRATEGY_REPORT_METHOD},
+        "authority": {"const": "context-only"},
+        "selectionAuthority": {"const": "none"},
+        "tradingAuthority": {"const": "none"},
+        "run": {
+            "type": "object",
+            "required": ["id", "studyId", "status", "datasetHash", "inputHash"],
+            "properties": {"id": {"type": "string", "minLength": 1}},
+        },
+        "artifacts": {
+            "type": "object",
+            "additionalProperties": _schema_object(
+                ["path", "sha256"],
+                {"path": {"type": "string", "minLength": 1}, "sha256": _SHA256},
+            ),
+        },
+        "selection": {
+            "type": "object",
+            "required": ["selectionSplit", "testRole", "testEntersSelection", "splits"],
+            "properties": {
+                "selectionSplit": {"const": "validation"},
+                "testEntersSelection": {"const": False},
+            },
+        },
+        "benchmark": {
+            "type": "object",
+            "required": ["kind", "asset", "source", "weights"],
+            "properties": {
+                "weights": {
+                    "type": "object",
+                    "additionalProperties": {"type": "number"},
+                }
+            },
+        },
+        "scale": _schema_object(
+            ["percent", "regular", "referenceNav"],
+            {
+                "percent": {"const": "growth-minus-one"},
+                "regular": {"const": "reference-nav-currency"},
+                "referenceNav": {"type": "number", "exclusiveMinimum": 0},
+            },
+        ),
+        "splits": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": list(SPLITS),
+            "properties": {name: _SPLIT_REPORT for name in SPLITS},
+        },
+        "episodes": {
+            "anyOf": [
+                _NO_VALUE,
+                _schema_object(
+                    [
+                        "split",
+                        "page",
+                        "pageSize",
+                        "pages",
+                        "totalRows",
+                        "order",
+                        "rows",
+                    ],
+                    {
+                        "split": {"anyOf": [_SPLIT, {"type": "null"}]},
+                        "page": {"type": "integer", "minimum": 1},
+                        "pageSize": {"type": "integer", "minimum": 1, "maximum": 500},
+                        "pages": {"type": "integer", "minimum": 1},
+                        "totalRows": {"type": "integer", "minimum": 0},
+                        "order": {"const": "artifact-order"},
+                        "rows": {"type": "array", "items": _EPISODE_ROW},
+                    },
+                ),
+            ]
+        },
+        "export": {
+            "anyOf": [
+                {"type": "null"},
+                {
+                    "type": "object",
+                    "required": ["path", "rows", "split", "sha256", "columns"],
+                    "properties": {
+                        "rows": {"type": "integer", "minimum": 0},
+                        "sha256": _SHA256,
+                        "columns": {"const": "position-episodes-artifact-verbatim"},
+                    },
+                },
+            ]
+        },
+        "reconciliation": _schema_object(
+            ["passed", "tolerance", "checks"],
+            {
+                "passed": {"type": "boolean"},
+                "tolerance": {"type": "number"},
+                "checks": {
+                    "type": "array",
+                    "items": _schema_object(
+                        [
+                            "split",
+                            "check",
+                            "observed",
+                            "reference",
+                            "absoluteError",
+                            "passed",
+                        ],
+                        {
+                            "split": _SPLIT,
+                            "check": {"type": "string", "minLength": 1},
+                            "observed": {"type": "number"},
+                            "reference": {"type": "number"},
+                            "absoluteError": {"type": "number", "minimum": 0},
+                            "passed": {"type": "boolean"},
+                        },
+                    ),
+                },
+            },
+        ),
+        "summary": _schema_object(
+            [
+                "kind",
+                "schemaVersion",
+                "runId",
+                "authority",
+                "tradingAuthority",
+                "selectionSplit",
+                "reconciled",
+                "validation",
+                "test",
+                "deflatedSharpe",
+            ],
+            {
+                "kind": {"const": STRATEGY_REPORT_SUMMARY_KIND},
+                "schemaVersion": {"const": 1},
+                "runId": {"type": "string", "minLength": 1},
+                "authority": {"const": "context-only"},
+                "tradingAuthority": {"const": "none"},
+                "selectionSplit": {"const": "validation"},
+                "reconciled": {"type": "boolean"},
+                "validation": _SUMMARY_SPLIT,
+                "test": _SUMMARY_SPLIT,
+                "deflatedSharpe": _schema_object(
+                    [
+                        "status",
+                        "probability",
+                        "expectedMaximumAnnualizedSharpe",
+                        "effectiveTrials",
+                        "deskInheritedTrials",
+                        "passes",
+                    ],
+                    {
+                        "status": {"type": "string", "minLength": 1},
+                        "probability": _NUMBER_OR_NULL,
+                        "expectedMaximumAnnualizedSharpe": _NUMBER_OR_NULL,
+                        "effectiveTrials": {"type": "integer", "minimum": 0},
+                        "deskInheritedTrials": {"type": "integer", "minimum": 0},
+                        "passes": {"type": ["boolean", "null"]},
+                    },
+                ),
+            },
+        ),
+    },
+}

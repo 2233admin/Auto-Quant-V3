@@ -148,6 +148,14 @@ and the Studio surfaces that draw it.
   exact command list in `tests/test_cli.py` are shared, and that list is
   already out of sync with the uncommitted `run.chart` and
   `run.feature-space` commands.
+- 2026-11-30 — Closed: `aq capabilities` lists `run.report` (added with the
+  CLI integration), and `aq schema strategy-report` emits
+  `STRATEGY_REPORT_JSON_SCHEMA` (`autoquant/strategy_report.py`). It pins the
+  top level, authority constants, summary, episode rows, reconciliation
+  checks and split section keys; deep tables stay open objects. Tests
+  validate the sample report, the CSV-export report, a legacy-shape report
+  and an `unsupported` Deflated Sharpe, and refuse a changed
+  `tradingAuthority`.
 - 2026-11-30 — The report JSON for the sample Run is about 275 KB, mostly
   daily periodic rows and curves. The campaign summary is under 2.5 KB.
 - 2026-11-30 — Phase 2. The Studio routes sit in `serve_charts`

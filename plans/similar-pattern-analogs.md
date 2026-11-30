@@ -68,9 +68,10 @@ neighbour code this needs.
 - [x] Add range brushing to the price chart, with match and band overlays.
 - [x] Build the analog-forecast factor candidate and run the Judge with the
       placebo.
-- [ ] Update documentation and audit completion. ([[docs/CLI]] and
-      [[docs/STUDIO]] are written; a `docs/design/` contract and the design
-      map entry are not.)
+- [x] Update documentation and audit completion: [[docs/CLI]],
+      [[docs/STUDIO]], the design contract
+      [[docs/design/similar-pattern-analogs]] with its design-map entry in
+      `AGENTS.md`, and `aq schema analog-search`.
 
 ## Findings and decisions
 
@@ -257,6 +258,12 @@ Phase 2, Windows, `.venv` Python 3.11 and pnpm, one heavy process at a time:
   chart brushing with keyboard alternatives, match overlay, forward-band
   side panel, bilingual copy, route and UI tests, [[docs/STUDIO]] and
   [[docs/CLI]] sections, screenshots. A design contract remains.
+- 2026-11-30 — Design contract [[docs/design/similar-pattern-analogs]] and
+  design-map entry; `ANALOG_SEARCH_JSON_SCHEMA` behind
+  `aq schema analog-search`, validated against the CLI payload and the
+  null-summary shape in `tests/test_analogs.py`. Review fix: the chart drops
+  a result searched on another asset and clears on Run, asset or dataset
+  change.
 
 ## Completion
 

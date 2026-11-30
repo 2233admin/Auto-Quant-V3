@@ -7,6 +7,7 @@ import json
 import unittest
 from pathlib import Path
 
+import jsonschema
 import numpy as np
 import pandas as pd
 
@@ -188,6 +189,17 @@ class AnalogSearchTests(unittest.TestCase):
             self.assertLess(item["endTime"], start)
         self.assertEqual(len(data["forward"]["median"]), 6)
         self.assertEqual(data["authority"]["trading"], "none")
+        jsonschema.validate(data, analogs.ANALOG_SEARCH_JSON_SCHEMA)
+        # A search whose every match reaches the selection has null summaries.
+        empty = dict(data, matches=[], forward=analogs.forward_summary([], 5))
+        jsonschema.validate(empty, analogs.ANALOG_SEARCH_JSON_SCHEMA)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main(["schema", "analog-search", "--json"]), 0)
+        schema = json.loads(output.getvalue())["data"]["schema"]
+        self.assertEqual(
+            schema, json.loads(json.dumps(analogs.ANALOG_SEARCH_JSON_SCHEMA))
+        )
 
     def test_studio_route_serves_the_cli_payload(self) -> None:
         import threading

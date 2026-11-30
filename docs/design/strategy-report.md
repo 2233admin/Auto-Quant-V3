@@ -27,7 +27,10 @@ fixed Judge.
 - Pure statistics: `autoquant/strategy_report_metrics.py`
 - Campaign feedback hook: `campaign_report_summary` in
   `autoquant/local_research.py`, called from `autoquant/research.py`
-- CLI: `aq run report` in `autoquant/cli.py`
+- CLI: `aq run report` in `autoquant/cli.py`; listed by `aq capabilities` as
+  `run.report`
+- JSON Schema: `STRATEGY_REPORT_JSON_SCHEMA` in `autoquant/strategy_report.py`,
+  emitted by `aq schema strategy-report`
 - Studio routes: `GET /api/v1/run-report` and
   `GET /api/v1/run-report/episodes.csv` in `autoquant/studio_charts.py`
   (episode CSV bytes from `episode_csv_bytes`, the same writer as
@@ -173,8 +176,6 @@ person reads. A Run without a verifiable Portfolio report carries
 
 ## Known limits
 
-- `aq capabilities` and `aq schema` do not yet list `run.report` or a report
-  JSON schema.
 - Hour tables need intraday decision bars.
 - Studio excursion bars cover the episodes on the current trade-list page,
   not every episode of the split.

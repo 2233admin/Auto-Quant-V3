@@ -41,6 +41,8 @@ aq schema session-decision-matrix --json
 aq schema candidate-preflight --json
 aq schema candidate-check-output --json
 aq schema candidate-check-result --json
+aq schema strategy-report --json
+aq schema analog-search --json
 ```
 
 `aq --version` is the stable concise package-version probe. `aq version

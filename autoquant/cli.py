@@ -452,6 +452,8 @@ def build_parser() -> RaisingArgumentParser:
             "dossier-status",
             "studio-snapshot",
             "research-handoff",
+            "strategy-report",
+            "analog-search",
         ],
     )
     schema.set_defaults(command_id="schema")
@@ -6438,6 +6440,8 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "study",
             "studio-snapshot",
             "research-handoff",
+            "strategy-report",
+            "analog-search",
             "workspace",
         ]
         if args.kind is None:
@@ -6493,6 +6497,14 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "studio-snapshot": STUDIO_SNAPSHOT_JSON_SCHEMA,
             "research-handoff": RESEARCH_HANDOFF_JSON_SCHEMA,
         }
+        if args.kind == "strategy-report":
+            from .strategy_report import STRATEGY_REPORT_JSON_SCHEMA
+
+            schemas["strategy-report"] = STRATEGY_REPORT_JSON_SCHEMA
+        elif args.kind == "analog-search":
+            from .analogs import ANALOG_SEARCH_JSON_SCHEMA
+
+            schemas["analog-search"] = ANALOG_SEARCH_JSON_SCHEMA
         schema = schemas.get(args.kind) or workspace_schema_for(args.kind)
         return CommandResult(
             "schema",
