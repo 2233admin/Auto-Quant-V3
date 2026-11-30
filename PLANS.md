@@ -54,6 +54,8 @@ invariants live in `docs/design/`.
 | [[plans/lorentzian-knn-temporal-factor]] | Add a causal Lorentzian-distance KNN direction factor with declared components that passes the unchanged Factor Judge. | 2026-11-30 |
 | [[plans/crypto-exchange-ohlcv-routes]] | Acquire BTC/ETH spot OHLCV at 15m-1d from two independent exchange routes through one crypto market reference. | 2026-11-30 |
 | [[plans/studio-price-signal-chart]] | Show Run candlesticks with factor regimes, component overlays, trade markers and equity, comparable under same authority. | 2026-11-30 |
+| [[plans/similar-pattern-analogs]] | Find causal historical analogs of a selected bar window, show what followed, and test an analog-forecast factor. | 2026-11-30 |
+| [[plans/strategy-report]] | Publish one reconciled strategy report per Portfolio Run for Studio readers and campaign feedback. | 2026-11-30 |
 
 ## Paused plans
 
