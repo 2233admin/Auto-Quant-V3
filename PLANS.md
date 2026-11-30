@@ -20,6 +20,7 @@ invariants live in `docs/design/`.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/lorentzian-knn-temporal-factor]] | Add a causal Lorentzian-distance KNN direction factor with declared components that passes the unchanged Factor Judge. | 2026-11-30 |
 | [[plans/panda-style-chat-intake]] | Open Studio into a chat workspace with task-grouped templates, six intake fields, read-only-safe send, and result summaries that link to full evidence. | 2026-11-23 |
 | [[plans/shinka-panda-intake]] | A template plus only the meaning-changing questions turn a rough quant idea into a Shinka experiment whose plan is frozen before the first trial. | 2026-11-23 |
 | [[plans/local-research-presets]] | Extract quoted candidates and run local-model preset selection through the fixed Session Judge and trial gate. | 2026-11-21 |
@@ -51,7 +52,6 @@ invariants live in `docs/design/`.
 | [[plans/order-native-execution-risk-metrics]] | Add trade/protection and extended portfolio-risk metrics, plus RL evidence extensions, from fill-based evidence. | 2026-08-19 |
 | [[plans/order-native-studio-cli-parity-regression]] | Bring Studio/CLI/Report/Dossier to parity, prove standalone and host-delegated scenarios end to end, and close the series. | 2026-08-19 |
 | [[plans/tiered-test-feedback]] | Provide sub-minute first feedback while retaining explicit integration and complete scientific release gates. | 2026-08-21 |
-| [[plans/lorentzian-knn-temporal-factor]] | Add a causal Lorentzian-distance KNN direction factor with declared components that passes the unchanged Factor Judge. | 2026-11-30 |
 | [[plans/crypto-exchange-ohlcv-routes]] | Acquire BTC/ETH spot OHLCV at 15m-1d from two independent exchange routes through one crypto market reference. | 2026-11-30 |
 | [[plans/studio-price-signal-chart]] | Show Run candlesticks with factor regimes, component overlays, trade markers and equity, comparable under same authority. | 2026-11-30 |
 | [[plans/similar-pattern-analogs]] | Find causal historical analogs of a selected bar window, show what followed, and test an analog-forecast factor. | 2026-11-30 |
