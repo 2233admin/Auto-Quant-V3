@@ -2594,6 +2594,10 @@ def _handler(
                     head_only,
                 ):
                     return
+                from .studio_charts import serve_charts
+
+                if serve_charts(self, path, directory, project_id, head_only):
+                    return
                 from .studio_research import serve_research
 
                 if serve_research(self, path, directory, project_id, head_only):

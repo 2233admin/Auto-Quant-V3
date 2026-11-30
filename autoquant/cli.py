@@ -171,6 +171,11 @@ from .orientation import (
     build_agent_work_brief,
 )
 from .research_agenda import RESEARCH_AGENDA_JSON_SCHEMA
+from .run_chart import (
+    DEFAULT_CHART_BARS as RUN_CHART_DEFAULT_BARS,
+    MAX_CHART_BARS as RUN_CHART_MAX_BARS,
+    MIN_CHART_BARS as RUN_CHART_MIN_BARS,
+)
 from .portfolio_explorer import (
     DEFAULT_PORTFOLIO_POINTS,
     MAX_PORTFOLIO_POINTS,
@@ -343,6 +348,9 @@ def build_parser() -> RaisingArgumentParser:
 
     add_data_parser(subcommands, _json_argument)
     add_desk_parsers(subcommands, _json_argument)
+    from .analog_commands import add_analog_parser
+
+    add_analog_parser(subcommands, _json_argument)
 
     candidate = subcommands.add_parser(
         "candidate", help="inspect or save confined candidate source"
@@ -881,6 +889,65 @@ def build_parser() -> RaisingArgumentParser:
     )
     run_portfolio.set_defaults(command_id="run.portfolio")
     _json_argument(run_portfolio)
+
+    run_report = run_actions.add_parser(
+        "report",
+        help="project one verified Portfolio Run into its read-only strategy report",
+    )
+    run_report.add_argument("path")
+    run_report.add_argument("--project")
+    run_report.add_argument("--run", required=True)
+    run_report.add_argument(
+        "--points",
+        type=int,
+        choices=range(MIN_PORTFOLIO_POINTS, MAX_PORTFOLIO_POINTS + 1),
+        default=DEFAULT_PORTFOLIO_POINTS,
+        metavar=f"{MIN_PORTFOLIO_POINTS}..{MAX_PORTFOLIO_POINTS}",
+    )
+    run_report.add_argument("--split", choices=["train", "validation", "test"])
+    run_report.add_argument("--page", type=int, default=1)
+    run_report.add_argument("--page-size", type=int, default=50, metavar="1..500")
+    run_report.add_argument(
+        "--episodes-csv",
+        type=Path,
+        help="write the verified episode rows (optionally one split) to a new CSV",
+    )
+    run_report.set_defaults(command_id="run.report")
+    _json_argument(run_report)
+
+    run_chart = run_actions.add_parser(
+        "chart",
+        help="project one verified Run onto its frozen price bars",
+    )
+    run_chart.add_argument("path")
+    run_chart.add_argument("--project")
+    run_chart.add_argument("--run", required=True)
+    run_chart.add_argument("--asset")
+    run_chart.add_argument(
+        "--compare",
+        metavar="RUN",
+        help="second Run of the same Project; refused unless same evaluation authority",
+    )
+    run_chart.add_argument(
+        "--max-bars",
+        type=int,
+        default=RUN_CHART_DEFAULT_BARS,
+        metavar=f"{RUN_CHART_MIN_BARS}..{RUN_CHART_MAX_BARS}",
+    )
+    run_chart.set_defaults(command_id="run.chart")
+    _json_argument(run_chart)
+
+    run_feature_space = run_actions.add_parser(
+        "feature-space",
+        help="project one Run's feature vectors, labels and causal neighbours",
+    )
+    run_feature_space.add_argument("path")
+    run_feature_space.add_argument("--project")
+    run_feature_space.add_argument("--run", required=True)
+    run_feature_space.add_argument("--asset")
+    run_feature_space.add_argument("--bar", type=int)
+    run_feature_space.set_defaults(command_id="run.feature-space")
+    _json_argument(run_feature_space)
 
     run_book_risk = run_actions.add_parser(
         "book-risk",
@@ -3086,6 +3153,71 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
             )
             for kind, item in diagnostics["artifacts"].items()
         ],
+    )
+
+
+def _run_chart(args: argparse.Namespace) -> CommandResult:
+    from .run_chart import build_run_chart, build_run_chart_pair, chart_summary
+
+    project = _selected_project(args)
+    if args.compare is None:
+        payload = build_run_chart(
+            project, args.run, asset=args.asset, max_bars=args.max_bars
+        )
+        text = chart_summary(payload)
+    else:
+        payload = build_run_chart_pair(
+            project,
+            args.run,
+            project,
+            args.compare,
+            asset=args.asset,
+            max_bars=args.max_bars,
+        )
+        if payload["status"] == "comparable":
+            text = chart_summary(payload["a"]) + chart_summary(payload["b"])
+        else:
+            text = "Not comparable; differing fields: " + ", ".join(
+                f"{item['field']} ({item['reason']})" for item in payload["differences"]
+            ) + "\n"
+    return CommandResult("run.chart", payload, text, project_context(project), [])
+
+
+def _run_feature_space(args: argparse.Namespace) -> CommandResult:
+    from .feature_space import load_run_feature_space
+
+    project = _selected_project(args)
+    payload = load_run_feature_space(project, args.run, asset=args.asset, bar=args.bar)
+    if payload["status"] == "published":
+        query = payload["query"]
+        text = (
+            f"Feature space: {payload['runId']} · asset {payload['asset']} · "
+            f"{payload['points']['count']} points · placement "
+            f"{payload['placement']['method']}\n"
+            f"Bar {query['index']}: neighbours "
+            + ", ".join(str(item["index"]) for item in query["neighbours"])
+            + f" ({payload['neighbourSearch']['id']})\n"
+        )
+    else:
+        text = f"Feature space: {payload['runId']} · not published · {payload['reason']}\n"
+    return CommandResult("run.feature-space", payload, text, project_context(project), [])
+
+
+def _run_report(args: argparse.Namespace) -> CommandResult:
+    from .strategy_report import build_strategy_report, report_text
+
+    project = _selected_project(args)
+    report = build_strategy_report(
+        project,
+        args.run,
+        point_limit=args.points,
+        page=args.page,
+        page_size=args.page_size,
+        split=args.split,
+        episodes_csv=args.episodes_csv,
+    )
+    return CommandResult(
+        "run.report", report, report_text(report), project_context(project), []
     )
 
 
@@ -6245,6 +6377,10 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         register_owning_workspace(_selected_project(args))
     if args.command_id in DESK_COMMANDS:
         return run_desk_command(args, _selected_project, CommandResult)
+    if args.command_id == "analogs":
+        from .analog_commands import run_analog_command
+
+        return run_analog_command(args, _selected_project, CommandResult)
     if args.command_id in CREATION_COMMANDS:
         handler = {
             "project.create": _project_create,
@@ -6292,6 +6428,12 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         return _run_factor(args)
     if args.command_id == "run.portfolio":
         return _run_portfolio(args)
+    if args.command_id == "run.report":
+        return _run_report(args)
+    if args.command_id == "run.chart":
+        return _run_chart(args)
+    if args.command_id == "run.feature-space":
+        return _run_feature_space(args)
     if args.command_id == "run.book-risk":
         return _run_book_risk(args)
     if args.command_id == "run.event-study":

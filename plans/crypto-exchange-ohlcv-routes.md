@@ -1,6 +1,6 @@
 # Crypto exchange OHLCV routes
 
-- Status: `proposed`
+- Status: `active`
 - Updated: `2026-11-30`
 - Issue: https://github.com/2233admin/Auto-Quant-V3/issues/54
 - Related design: [[docs/design/agent-native-market-data-acquisition]].

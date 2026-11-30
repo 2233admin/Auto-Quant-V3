@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .local_research import LocalResearchPlan
+from .local_research import LocalResearchPlan, campaign_report_summary
 from .shell_launch import kill_process_tree, launch_shell_command
 from .sessions import (
     EXPERIMENT_ID,
@@ -825,6 +825,9 @@ def run_campaign(
                         "expectedEffect": response["expected_effect"],
                         "experimentId": experiment.result["id"],
                         "verdict": verdict,
+                        "reportSummary": campaign_report_summary(
+                            project, experiment.result["candidate"].get("runId")
+                        ),
                     }
                 )
                 if local_plan is not None:

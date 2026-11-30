@@ -1,6 +1,6 @@
 # Similar pattern analogs
 
-- Status: `proposed`
+- Status: `active`
 - Updated: `2026-11-30`
 - Issue: https://github.com/2233admin/Auto-Quant-V3/issues/57
 - Related design: [[docs/design/ohlcv-factor-lab]] and

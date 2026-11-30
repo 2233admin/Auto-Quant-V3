@@ -306,6 +306,8 @@ export function RunPage({ project, runId, go }: { project: ProjectSnapshot; runI
       <nav className="rp-links" aria-label={uiText("Related pages")}>
         <a href={factorHref}>{uiText("Full Factor evidence")}</a>
         <a href={routeHref({ view: 'compare', id: project.id, a: runId })}>{uiText("Compare")}</a>
+        <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText("Price and signal")}</a>
+        <a href={routeHref({ view: 'features', id: project.id, run: runId })}>{uiText("Feature space")}</a>
         <a href={routeHref({ view: 'project', id: project.id })}>{uiText("Open Project")}</a>
       </nav>
       {fe && <MetadataTree study={fe.run.studyId} run={fe.run.id} dataset={fe.dataset.id} window={uiTemplate("{0} to {1}", [day(fe.protocol.splits.splits.validation.start), day(fe.protocol.splits.splits.validation.end)])} />}

@@ -110,6 +110,68 @@ audit and visible-diagnostic role; test metric pairs require both Runs to pass t
 gate. Comparison is read-only development evidence, without selection, promotion
 or trading authority. See [[docs/design/run-comparability]].
 
+## Price and signal chart
+
+Open `?view=chart&project=P&id=RUN` (the **Price and signal** link on a Run page)
+to read one Run on its own frozen bars. Core re-hashes the Run's dataset file
+against the RunResult identity and refuses the chart when the bytes changed
+(`run-chart.dataset-changed`). A multi-interval snapshot is drawn at its base
+interval. The page draws:
+
+- candlesticks of the frozen OHLCV bars, with split boundaries;
+- regime shading from the published signal state (+1 long, −1 short; flat is
+  unshaded): a Portfolio Run's `signal_state`, or a Factor Run's factor when
+  it is published only as directions;
+- the published factor score and any published component series in a second
+  pane, and the declared component names;
+- executed-position entries (▲ long, ▼ short) and exits (×) from
+  `position-episodes.csv`;
+- compounded net equity from `daily-portfolio.csv` in a linked pane.
+
+A layer the Run did not publish says so with Core's reason; Studio never fills
+one in. Factor Runs publish per-bar factor values for the validation split only
+(`factor-validation-pairs.json`). Test-split evidence is withheld until the Run
+publishes a visible test audit, as everywhere else.
+
+Wheel or `+`/`−` zooms, drag or Page Up/Page Down pans, arrow keys move the
+readout bar and Home resets. The canvas keeps every pixel column's exact
+high/low envelope, so no extreme disappears when many bars share a pixel
+([[plans/studio-price-signal-chart]] records the measurement). Choose **Side by
+side with** (or the link on a comparable Compare page) to draw two Runs on the
+same bars; Core uses the same comparability rule as Compare and otherwise lists
+every differing field.
+
+**Replay bars** steps through the Run bar by bar from a chosen UTC start bar,
+with play, pause, step and speed controls. At the cursor the chart receives only
+bars, signals, markers, components and equity at or before that bar; values are
+cut, never recomputed. With motion off or reduced, playback is step by step.
+
+The same payload is available without Studio:
+
+```bash
+aq run chart . --project P --run RUN [--asset A] [--compare RUN_B] --json
+```
+
+## Feature space
+
+Open `?view=features&project=P&id=RUN` to see a Run's feature vectors as a 3D
+point cloud coloured by the label that followed each bar (up, down, flat).
+The selected bar and the neighbours Core chose for it glow and are joined by
+lines; the table under the view lists the same ids, distances and labels and is
+the fallback when WebGL is unavailable. Click a point or enter a bar to ask Core
+for that bar's neighbours. Drag orbits, the wheel zooms, and camera presets move
+smoothly only when Studio motion plays.
+
+Core owns every number: vectors and labels from the Run's
+`factor-feature-space` artifact, a PCA placement, and a causal neighbour search
+under the Lorentzian distance (`j + horizon <= t`). No current Judge publishes
+that artifact yet, so Runs report `not-published` until the Lorentzian factor
+does ([[plans/feature-space-point-cloud]]). `three` loads only on this view.
+
+```bash
+aq run feature-space . --project P --run RUN [--bar N] --json
+```
+
 ## Research directions and the knowledge library
 
 A Project may carry a Shinka research direction in `<project>/research/` and the
@@ -863,6 +925,10 @@ The HTTP projection exposes only:
 - `GET /assets/studio.js`
 - `GET /api/v1/health`
 - `GET /api/v1/snapshot`
+- `GET /api/v1/run-chart?project=P&id=RUN[&b=RUN_B][&asset=A][&maxBars=N]`
+  (the `aq run chart` payload)
+- `GET /api/v1/run-feature-space?project=P&id=RUN[&bar=N][&asset=A]`
+  (the `aq run feature-space` payload)
 
 There is no arbitrary file, shell, command, mutation, Experiment, or promotion
 endpoint. Browser responses use a restrictive Content Security Policy and do

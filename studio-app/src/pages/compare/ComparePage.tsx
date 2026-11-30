@@ -23,6 +23,7 @@ export function ComparePage({ project, a, b, projectB, go }: { project: ProjectS
     <p className="basis small" role={read?.error ? 'alert' : 'status'}>{compareReason(a && b ? 2 : 0, read?.data, read?.error)}</p>
     {read?.data && <>
       <div className="cmp-identities">{[read.data.a, read.data.b].map((r, i) => <div key={i}><strong>{uiText(i === 0 ? 'Baseline (A)' : 'Subject (B)')}</strong><p translate="no">{r.project.name} · {r.studyId}</p><p className="mono small">{r.id}</p></div>)}</div>
+      {read.data.status === 'comparable' && a && b && (!projectB || projectB === project.id) && <p className="small"><a href={routeHref({ view: 'chart', id: project.id, run: a, b })}>{uiText('Price and signal side by side')}</a></p>}
       {read.data.status === 'comparable' && <ComparisonResults comparison={read.data} />}
       <ProtocolFacts comparison={read.data} />
     </>}

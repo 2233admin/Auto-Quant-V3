@@ -537,6 +537,9 @@ aq run factor <path> --run ID \
   [--points 180] [--project ID] [--json]
 aq run portfolio <path> --run ID \
   [--points 180] [--project ID] [--json]
+aq run report <path> --run ID \
+  [--points 180] [--split train|validation|test] [--page 1] \
+  [--page-size 50] [--episodes-csv FILE] [--project ID] [--json]
 aq run book-risk <path> --run ID \
   [--points 80] [--project ID] [--json]
 aq run event-study <path> --run ID \
@@ -708,6 +711,38 @@ Runs without the paired metric and artifact remain readable and return
 `--points` defaults to 180 and is bounded to 40–400; full history is
 reconciled before deterministic sampling. The operation has no live account
 or trading authority.
+
+`run report` returns the `autoquant-strategy-report` for one Portfolio Run
+that `run portfolio` can verify: per-split Judge performance layers with a
+derived benchmark layer, growth and P&L curves, close-to-close drawdown and
+run-up tables, day-to-year periodic returns with benchmark correlation,
+complete-episode trade analysis (histogram, streaks, weekday/month/hour,
+all/long/short), Omega, Calmar, recovery factor, profit factor, expectancy,
+the validation Deflated Sharpe with the desk trial count, and one page of
+the episode list. Every derived total is reconciled to the Run within `1e-9`
+or the command fails. `--episodes-csv` writes the verified artifact rows to a
+new file outside the Run. The JSON `summary` block is the same object
+campaign feedback carries; see [[docs/design/strategy-report]].
+
+`run chart` projects one Run onto the frozen price bars named by its
+RunResult dataset hashes, re-hashed on every read. It adds whatever the lane
+published: Portfolio signal state, executed weights, episode entry and exit
+markers and net growth; Factor validation values, with a direction regime
+when they are all in {+1, -1, 0}. Test-split layers are withheld unless the
+test audit is visible. `--compare` returns two Runs side by side only under
+the same evaluation authority and otherwise refuses with the differing
+fields. Studio serves the same object at `GET /api/v1/run-chart`.
+
+`run feature-space` returns a Run's per-bar feature vectors, labels, a
+deterministic 3D placement (PCA by default), and the causal neighbours of
+one bar. It reads the `factor-feature-space` artifact; a Run without it
+answers `not-published`. Studio serves it at `GET /api/v1/run-feature-space`.
+
+`analogs` finds the earlier non-overlapping windows of one asset most
+similar to a selection, using only windows whose forward bars end before the
+selection starts. It summarizes what followed them as a median path, an
+interquartile band and a hit rate. It is descriptive evidence with no
+forecast, selection or trading authority; see [[plans/similar-pattern-analogs]].
 
 `run book-risk` is the strict read-only projection for a successful
 `ohlcv-book-risk-lab` Run. Core verifies the frozen baseline and hypothetical

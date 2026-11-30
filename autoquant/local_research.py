@@ -335,6 +335,24 @@ class LocalResearchPlan:
         ), self.options[preset].values
 
 
+def campaign_report_summary(project: Any, run_id: Any) -> dict[str, Any]:
+    """Strategy-report summary of one measured Run for campaign feedback.
+
+    The Researcher reads the same Core numbers a person reads. A Run without a
+    verified Portfolio report yields an explicit unavailable reason.
+    """
+
+    if not isinstance(run_id, str):
+        return dict(status="unavailable", reason="no-measured-run")
+    from .strategy_report import build_strategy_report
+
+    try:
+        report = build_strategy_report(project, run_id)
+    except AutoQuantValidationError as error:
+        return dict(status="unavailable", reason=error.issues[0].code)
+    return dict(status="available", **report["summary"])
+
+
 _FEATURE_KEYS = ("id", "name", "kind", "grain", "evidenceLine", "rule", "inputs", "gap")
 
 
