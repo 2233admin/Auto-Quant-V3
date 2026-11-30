@@ -56,6 +56,7 @@ invariants live in `docs/design/`.
 | [[plans/studio-price-signal-chart]] | Show Run candlesticks with factor regimes, component overlays, trade markers and equity, comparable under same authority. | 2026-11-30 |
 | [[plans/similar-pattern-analogs]] | Find causal historical analogs of a selected bar window, show what followed, and test an analog-forecast factor. | 2026-11-30 |
 | [[plans/strategy-report]] | Publish one reconciled strategy report per Portfolio Run for Studio readers and campaign feedback. | 2026-11-30 |
+| [[plans/feature-space-point-cloud]] | Draw a Run's real feature vectors as a three.js shader point cloud with Core-exact neighbour highlights. | 2026-11-30 |
 
 ## Paused plans
 
