@@ -1,11 +1,14 @@
-"""Read-only Studio routes for the Run price chart and the feature-space cloud.
+"""Read-only Studio routes for one Run's chart-like evidence.
 
-Both routes return the exact Core payloads that ``aq run chart`` and
-``aq run feature-space`` print; Studio draws them and computes nothing.
+Each JSON route returns the exact Core payload that its CLI command prints
+(``aq run chart``, ``aq run feature-space``, ``aq run report`` and
+``aq analogs``); Studio draws them and computes nothing. The episode CSV route
+serves the same bytes that ``aq run report --episodes-csv`` writes.
 """
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -14,6 +17,9 @@ from .workspace import AutoQuantValidationError, ProjectContext, ValidationIssue
 
 RUN_CHART_PATH = "/api/v1/run-chart"
 FEATURE_SPACE_PATH = "/api/v1/run-feature-space"
+RUN_REPORT_PATH = "/api/v1/run-report"
+RUN_REPORT_CSV_PATH = "/api/v1/run-report/episodes.csv"
+RUN_ANALOGS_PATH = "/api/v1/run-analogs"
 _SAFE = ("/", "\\", "..")
 
 
@@ -95,12 +101,75 @@ def feature_space_payload(directory, project_id, query) -> dict[str, Any]:
     )
 
 
+def run_report_payload(directory, project_id, query) -> dict[str, Any]:
+    from .strategy_report import (
+        DEFAULT_PAGE_SIZE,
+        DEFAULT_REPORT_POINTS,
+        build_strategy_report,
+    )
+
+    project = resolve_studio_project(directory, _one(query, "project"), project_id)
+    return build_strategy_report(
+        project,
+        _one(query, "id"),
+        point_limit=_int(query, "points", DEFAULT_REPORT_POINTS),
+        page=_int(query, "page", 1),
+        page_size=_int(query, "pageSize", DEFAULT_PAGE_SIZE),
+        split=_one(query, "split", required=False),
+    )
+
+
+def run_report_csv(directory, project_id, query) -> bytes:
+    from .strategy_report import episode_csv_bytes
+
+    project = resolve_studio_project(directory, _one(query, "project"), project_id)
+    return episode_csv_bytes(
+        project, _one(query, "id"), split=_one(query, "split", required=False)
+    )
+
+
+def run_analogs_payload(directory, project_id, query) -> dict[str, Any]:
+    from .analogs import (
+        DEFAULT_DISTANCE,
+        DEFAULT_FORWARD_BARS,
+        DEFAULT_MATCHES,
+        build_analog_search,
+    )
+
+    project = resolve_studio_project(directory, _one(query, "project"), project_id)
+    return build_analog_search(
+        project,
+        start=_one(query, "start"),
+        end=_one(query, "end"),
+        run_id=_one(query, "id", required=False),
+        asset=_one(query, "asset", required=False),
+        k=_int(query, "k", DEFAULT_MATCHES),
+        forward_bars=_int(query, "forwardBars", DEFAULT_FORWARD_BARS),
+        distance=_one(query, "distance", required=False) or DEFAULT_DISTANCE,
+    )
+
+
+_JSON_ROUTES = {
+    RUN_CHART_PATH: run_chart_payload,
+    FEATURE_SPACE_PATH: feature_space_payload,
+    RUN_REPORT_PATH: run_report_payload,
+    RUN_ANALOGS_PATH: run_analogs_payload,
+}
+
+
 def serve_charts(
     handler: Any, path: str, directory: Path, project_id: str | None, head_only: bool
 ) -> bool:
-    if path not in {RUN_CHART_PATH, FEATURE_SPACE_PATH}:
-        return False
     query = parse_qs(urlsplit(handler.path).query)
+    if path == RUN_REPORT_CSV_PATH:
+        body = run_report_csv(directory, project_id, query)
+        handler._send(
+            HTTPStatus.OK, "text/csv; charset=utf-8", body, head_only=head_only
+        )
+        return True
+    build = _JSON_ROUTES.get(path)
+    if build is None:
+        return False
     requested = (query.get("project") or [None])[0]
     other = (query.get("projectB") or [requested])[0]
     # A cross-Project pair watches the whole Workspace, not one Project.
@@ -112,6 +181,5 @@ def serve_charts(
         else None
     )
     key = (path, tuple(sorted((k, tuple(v)) for k, v in query.items())))
-    build = run_chart_payload if path == RUN_CHART_PATH else feature_space_payload
     handler._cached(key, scope, lambda: build(directory, project_id, query), head_only)
     return True

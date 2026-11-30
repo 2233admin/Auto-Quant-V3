@@ -387,6 +387,74 @@ class StrategyReportSampleDeskTests(unittest.TestCase):
             {"status": "unavailable", "reason": "portfolio.run-kind"},
         )
 
+    def test_studio_route_serves_the_cli_report_and_csv_bytes(self) -> None:
+        import io
+        import threading
+        from contextlib import redirect_stdout
+        from urllib.parse import urlencode
+        from urllib.request import urlopen
+
+        from autoquant.cli import main
+        from autoquant.studio import create_studio_server
+
+        out = io.StringIO()
+        with redirect_stdout(out), tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "episodes.csv"
+            code = main(
+                [
+                    "run",
+                    "report",
+                    str(DESK),
+                    "--run",
+                    self.run_id,
+                    "--split",
+                    "validation",
+                    "--page",
+                    "2",
+                    "--page-size",
+                    "20",
+                    "--points",
+                    "60",
+                    "--json",
+                ]
+            )
+            self.assertEqual(code, 0)
+            build_strategy_report(
+                self.project, self.run_id, split="test", episodes_csv=target
+            )
+            exported = target.read_bytes()
+        cli = json.loads(out.getvalue())["data"]
+        server = create_studio_server(ROOT, port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            query = urlencode(
+                {
+                    "project": "sample-research-desk",
+                    "id": self.run_id,
+                    "split": "validation",
+                    "page": 2,
+                    "pageSize": 20,
+                    "points": 60,
+                }
+            )
+            with urlopen(f"{base}/api/v1/run-report?{query}", timeout=120) as response:
+                self.assertEqual(json.loads(response.read()), cli)
+            query = urlencode(
+                {"project": "sample-research-desk", "id": self.run_id, "split": "test"}
+            )
+            url = f"{base}/api/v1/run-report/episodes.csv?{query}"
+            with urlopen(url, timeout=120) as response:
+                self.assertTrue(response.headers["Content-Type"].startswith("text/csv"))
+                self.assertEqual(response.read(), exported)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(cli["episodes"]["split"], "validation")
+        self.assertEqual(cli["episodes"]["page"], 2)
+        self.assertEqual(cli["splits"]["validation"]["curve"]["pointLimit"], 60)
+
 
 class StrategyReportMetricTests(unittest.TestCase):
     def test_omega_recovery_and_trade_conventions(self) -> None:

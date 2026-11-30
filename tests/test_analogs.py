@@ -189,6 +189,67 @@ class AnalogSearchTests(unittest.TestCase):
         self.assertEqual(len(data["forward"]["median"]), 6)
         self.assertEqual(data["authority"]["trading"], "none")
 
+    def test_studio_route_serves_the_cli_payload(self) -> None:
+        import threading
+        from urllib.parse import urlencode
+        from urllib.request import urlopen
+
+        from autoquant.studio import create_studio_server
+
+        run = "run-20260802T024637192531Z-c704a397cdb5"
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(
+                [
+                    "analogs",
+                    str(ROOT),
+                    "--project",
+                    "sample-research-desk",
+                    "--run",
+                    run,
+                    "--asset",
+                    "BRAVO",
+                    "--start",
+                    "2025-03-03",
+                    "--end",
+                    "2025-03-28",
+                    "--k",
+                    "4",
+                    "--forward-bars",
+                    "7",
+                    "--distance",
+                    "lorentzian",
+                    "--json",
+                ]
+            )
+        self.assertEqual(code, 0)
+        cli = json.loads(output.getvalue())["data"]
+        server = create_studio_server(ROOT, port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            query = urlencode(
+                {
+                    "project": "sample-research-desk",
+                    "id": run,
+                    "asset": "BRAVO",
+                    "start": "2025-03-03",
+                    "end": "2025-03-28",
+                    "k": 4,
+                    "forwardBars": 7,
+                    "distance": "lorentzian",
+                }
+            )
+            url = f"http://127.0.0.1:{server.server_port}/api/v1/run-analogs?{query}"
+            with urlopen(url, timeout=60) as response:
+                self.assertEqual(json.loads(response.read()), cli)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(cli["source"]["kind"], "run")
+        self.assertEqual(cli["parameters"]["distance"], "lorentzian")
+        self.assertEqual([item["rank"] for item in cli["matches"]], [1, 2, 3, 4])
+
 
 class AnalogFactorCandidateTests(unittest.TestCase):
     def panel(self) -> pd.DataFrame:

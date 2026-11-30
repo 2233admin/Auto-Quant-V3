@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import math
 import statistics
 from pathlib import Path
@@ -502,27 +503,70 @@ def _episode_page(
     }
 
 
+def _episode_csv_text(raw: list[dict[str, str]], split: str | None) -> str:
+    rows = [row for row in raw if split is None or row["split"] == split]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=list(POSITION_EPISODE_COLUMNS))
+    writer.writeheader()
+    writer.writerows(rows)
+    return buffer.getvalue()
+
+
 def _write_episode_csv(
     destination: Path, raw: list[dict[str, str]], split: str | None, run: RunContext
 ) -> dict[str, Any]:
     target = destination.expanduser().absolute()
     if target.resolve().is_relative_to(run.root_dir.resolve()):
         _fail(target, "strategy-report.export", "Export cannot write inside the Run")
-    rows = [row for row in raw if split is None or row["split"] == split]
     try:
         with target.open("x", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(POSITION_EPISODE_COLUMNS))
-            writer.writeheader()
-            writer.writerows(rows)
+            handle.write(_episode_csv_text(raw, split))
     except OSError:
         _fail(target, "strategy-report.export", "Cannot create a new episode CSV")
     return {
         "path": str(target),
-        "rows": len(rows),
+        "rows": sum(1 for row in raw if split is None or row["split"] == split),
         "split": split,
         "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
         "columns": "position-episodes-artifact-verbatim",
     }
+
+
+def _raw_episodes(paths: dict[str, Path]) -> list[dict[str, str]] | None:
+    episode_path = paths.get(POSITION_EPISODE_ARTIFACT_KIND)
+    if episode_path is None:
+        return None
+    _parse_position_episodes(episode_path)
+    _, rows = _read_csv(
+        episode_path,
+        required=set(POSITION_EPISODE_COLUMNS),
+        maximum_rows=MAX_EPISODE_ROWS,
+    )
+    return rows
+
+
+def episode_csv_bytes(
+    project: ProjectContext, run_id: str, *, split: str | None = None
+) -> bytes:
+    """The verified episode rows as exactly the bytes ``--episodes-csv`` writes.
+
+    Studio serves these for download; nothing is written anywhere.
+    """
+
+    if split is not None and split not in SPLITS:
+        _fail(
+            "split", "strategy-report.split", "split must be train, validation, or test"
+        )
+    load_portfolio_diagnostics(project, run_id, point_limit=MIN_PORTFOLIO_POINTS)
+    paths, _ = _artifact_paths(load_run(project, run_id))
+    raw = _raw_episodes(paths)
+    if raw is None:
+        _fail(
+            run_id,
+            "strategy-report.export",
+            "legacy-run-without-position-episodes",
+        )
+    return _episode_csv_text(raw, split).encode("utf-8")
 
 
 def build_strategy_report(
@@ -574,15 +618,7 @@ def build_strategy_report(
         )
         for row in decisions
     }
-    episode_path = paths.get(POSITION_EPISODE_ARTIFACT_KIND)
-    raw_episodes: list[dict[str, str]] | None = None
-    if episode_path is not None:
-        _parse_position_episodes(episode_path)
-        _, raw_episodes = _read_csv(
-            episode_path,
-            required=set(POSITION_EPISODE_COLUMNS),
-            maximum_rows=MAX_EPISODE_ROWS,
-        )
+    raw_episodes = _raw_episodes(paths)
     episodes = (
         [
             {field: _episode_value(row, field) for field in POSITION_EPISODE_COLUMNS}
