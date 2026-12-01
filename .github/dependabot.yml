@@ -1,0 +1,32 @@
+# Dependabot only proposes minor and patch bumps; major upgrades are planned by hand
+# (a cross-major bump such as pillow 11 -> 13 in #25 was opened unreviewed).
+# Merged by the k-atana merge bot once its gate is green (k-atana #2607).
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: /studio-app
+    schedule:
+      interval: weekly
+    groups:
+      studio-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
