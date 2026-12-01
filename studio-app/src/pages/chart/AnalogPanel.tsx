@@ -101,9 +101,11 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
               <li key={m.rank} data-match={m.rank}>
                 <button type="button" className={`an-match${active === m.rank ? ' is-active' : ''}`} aria-pressed={active === m.rank} onClick={() => onJump(m.rank)}>
                   <span className="mono">#{m.rank}</span>
-                  <span className="mono" translate="no">{formatTime(m.startTime, basis)} – {formatTime(m.endTime, basis)}</span>
-                  <span className="num">{uiTemplate('distance {0}', [m.distance.toFixed(3)])}</span>
-                  <span className="num">{m.forward.status === 'included' ? uiTemplate('after: {0}', [pct(m.forward.finalReturn)]) : uiText('after: reaches the selection')}</span>
+                  <span className="mono an-range" translate="no"><span>{formatTime(m.startTime, basis)}</span> – <span>{formatTime(m.endTime, basis)}</span></span>
+                  <span className="an-facts">
+                    <span className="num">{uiTemplate('distance {0}', [m.distance.toFixed(3)])}</span>
+                    <span className="num">{m.forward.status === 'included' ? uiTemplate('after: {0}', [pct(m.forward.finalReturn)]) : uiText('after: reaches the selection')}</span>
+                  </span>
                 </button>
               </li>
             ))}
