@@ -2606,6 +2606,11 @@ def _handler(
 
                 if serve_evolution(self, path, directory, project_id, head_only):
                     return
+                from .studio_openalice import OPENALICE_HANDOFF_PATH, openalice_handoff
+
+                if path == OPENALICE_HANDOFF_PATH:
+                    self._json(HTTPStatus.OK, openalice_handoff(), head_only=head_only)
+                    return
                 if path == "/api/v1/health":
                     body = json.dumps(
                         {
