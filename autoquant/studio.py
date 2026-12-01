@@ -2805,6 +2805,31 @@ def _handler(
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+    def prewarm_projects() -> None:
+        """Build every Project payload once, so the first visit reads a warm cache.
+
+        A cold Project build verifies and parses every Run and can take seconds;
+        the Projects list asks for all of them at once. Failures are left for
+        the request that hits them to report.
+        """
+        try:
+            projects = _resolve_source(directory, project_id)[3]
+        except AutoQuantValidationError:
+            return
+        for project in projects:
+            pid = project.manifest.id
+            try:
+                cache.get(
+                    ("project", pid),
+                    pid,
+                    lambda pid=pid: build_project_snapshot(
+                        directory, pid, project_id=project_id
+                    ),
+                )
+            except Exception:  # noqa: BLE001 - a request reports it later
+                continue
+
+    StudioHandler.prewarm_projects = staticmethod(prewarm_projects)  # type: ignore[attr-defined]
     return StudioHandler
 
 
@@ -2914,6 +2939,11 @@ def serve_studio(
             args=(url,),
             daemon=True,
         ).start()
+    threading.Thread(
+        target=server.RequestHandlerClass.prewarm_projects,  # type: ignore[attr-defined]
+        name="studio-prewarm",
+        daemon=True,
+    ).start()
     try:
         server.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:

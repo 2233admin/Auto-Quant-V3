@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Iterator, Protocol
 
-from .runs import list_runs, load_run
+from .runs import list_runs, load_run, run_read_memo
 from .selection import build_research_family, family_trial_count, inheritance_projection
 from .sessions import (
     SessionContext,
@@ -1320,6 +1320,12 @@ class ActionService:
         return trial
 
     def catalog(self, project_id: str | None = None) -> dict[str, Any]:
+        # One catalog verifies each immutable Run once, not once per Session
+        # and Study gate that reads it.
+        with run_read_memo():
+            return self._catalog(project_id)
+
+    def _catalog(self, project_id: str | None) -> dict[str, Any]:
         projects = self._load_projects()
         if project_id is not None and project_id not in projects:
             raise _validation(
