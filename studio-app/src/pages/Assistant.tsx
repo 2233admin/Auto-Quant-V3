@@ -319,8 +319,9 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
 
   const lastMessage = session?.messages[session.messages.length - 1]
   useEffect(() => {
-    if (follow.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight
-  }, [lastMessage?.id, lastMessage?.content, session?.status])
+    // Follow the newest message in a conversation; the empty template list starts at its top.
+    if (thread.current) thread.current.scrollTop = session && follow.current ? thread.current.scrollHeight : session ? thread.current.scrollTop : 0
+  }, [lastMessage?.id, lastMessage?.content, session?.status, session])
 
   const providers = index?.providers ?? []
   const selectedProvider = providers.find((item) => item.id === (session?.provider ?? provider))
@@ -421,7 +422,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
   return (
     <div className={'assistant' + (drawer ? ' assistant--drawer' : '')}>
       <header className="assistant-head">
-        <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Assistant', '研究助手')}</h1><p>{t('Research with your local agent.', '与本地智能体一起开展研究。')}</p></div><span className="mk" aria-hidden="true" translate="no">ASSISTANT</span></div>
+        <div className="assistant-title"><Icon name="assistant" /><div><h1 translate="no">OpenAlice</h1><p>{t('Research with OpenAlice. AutoQuant is the research tool it works through.', '与 OpenAlice 一起研究；AutoQuant 是它使用的研究工具。')}</p></div><span className="mk" aria-hidden="true" translate="no">OPENALICE · AUTOQUANT</span></div>
         <label htmlFor={providerField}>{t('Local agent', '本地智能体')}
           <select id={providerField} value={session?.provider ?? provider} disabled={busy || !index} onChange={(event) => newChat(event.target.value)}>
             {!providers.some((item) => item.id === (session?.provider ?? provider)) && <option value={session?.provider ?? provider}>{t('Choose an agent', '选择智能体')}</option>}
