@@ -61,8 +61,9 @@
 .an-kv dt { color: var(--muted); }
 .an-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .an-matches { display: grid; gap: 2px; margin: var(--space-2) 0; padding: 0; list-style: none; max-height: 22rem; overflow: auto; }
-.an-match { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--space-2); width: 100%; padding: var(--space-1) var(--space-2); border: var(--rule) solid transparent; background: none; color: var(--text); font: var(--type-small); text-align: left; cursor: pointer; }
-.an-range > span { white-space: nowrap; }
+.an-match { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-2); width: 100%; padding: var(--space-1) var(--space-2); border: var(--rule) solid transparent; background: none; color: var(--text); font: var(--type-small); text-align: left; cursor: pointer; }
+/* Each endpoint wraps as a unit; it breaks inside only when one endpoint is wider than the row. */
+.an-range > span { display: inline-block; max-width: 100%; }
 .an-facts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 var(--space-3); color: var(--muted); }
 .an-match .num { font-variant-numeric: tabular-nums; }
 .an-match:hover { background: var(--hover); }
