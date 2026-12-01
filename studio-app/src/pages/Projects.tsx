@@ -30,7 +30,7 @@ function verdictOf(r: Row) {
   if (latest.status !== 'succeeded') return uiText("Could not be tested")
   if (r.snap?.factorExplorer?.run.id !== latest.id) return uiText("No current Factor conclusion")
   const exactLeader = r.snap.sessions.find(s => s.session?.leader?.runId === latest.id)
-  return ideaVerdict(r.snap.factorExplorer, exactLeader?.selectionIntegrity?.selectionAdjustment?.passes)
+  return uiText(ideaVerdict(r.snap.factorExplorer, exactLeader?.selectionIntegrity?.selectionAdjustment?.passes))
 }
 
 const hrefOf = (r: Row) => r.p.studies.length === 1 && r.p.studies[0].id === 'ohlcv-factor-quality' ? `${routeHref({ view: 'factor', id: r.p.id })}&idea=1` : routeHref({ view: 'project', id: r.p.id })

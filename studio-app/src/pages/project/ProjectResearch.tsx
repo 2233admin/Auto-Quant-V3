@@ -236,15 +236,16 @@ export function projectHeadline(project: ProjectSnapshot): { tone: 'bad' | 'ok';
   const exps = idx >= 0 ? (project.sessions[idx].experiments ?? []) : []
   const last = exps.length ? exps.reduce((a, b) => (b.sequence > a.sequence ? b : a)) : null
   const parts: string[] = []
-  if (review?.detail) parts.push(review.detail.replace(/\.$/, ''))
+  // Translate each server sentence before joining: the joined line is never a catalogue key.
+  if (review?.detail) parts.push(uiValue(review.detail).replace(/[.。]$/, ''))
   if (last) {
     const head = last.hypothesis.split(':')[0].trim()
-    const id = head.length <= 12 ? head : `Trial ${last.sequence}`
-    const held = last.verdict === 'KEEP' ? 'held' : last.verdict === 'CRASH' ? 'crashed' : 'did not hold'
+    const id = head.length <= 12 ? head : uiTemplate('Trial {0}', [last.sequence])
+    const held = uiText(last.verdict === 'KEEP' ? 'held' : last.verdict === 'CRASH' ? 'crashed' : 'did not hold')
     parts.push(`${id} ${held} (${last.verdict})`)
   }
-  if (parts.length === 0) parts.push(`${project.studies.length} Study, ${project.runs.length} Runs, no Experiment yet`)
-  const why = [review?.label, review?.next, review?.boundary].filter((v): v is string => !!v)
+  if (parts.length === 0) parts.push(uiTemplate('{0} Study, {1} Runs, no Experiment yet', [project.studies.length, project.runs.length]))
+  const why = [review?.label, review?.next, review?.boundary].filter((v): v is string => !!v).map((v) => uiValue(v))
   return { tone: bad ? 'bad' : 'ok', word: bad ? 'Needs attention' : 'Verified', text: parts.join('; '), why }
 }
 

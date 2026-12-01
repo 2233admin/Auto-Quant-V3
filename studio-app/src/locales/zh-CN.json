@@ -3393,5 +3393,19 @@
   "Sunday": "周日",
   "Flat (zero net)": "持平（净值为零）",
   "Gross and net are the Judge's published values; the benchmark layer is derived from the Mandate benchmark with the same Core metrics.": "毛收益与净收益是评判器发布的数值；基准层由委托基准按同一套 Core 指标推导。",
-  "The CSV holds the verified position-episode rows of this split, byte for byte what this command writes:": "CSV 是该数据划分已校验的持仓段行，与下面这条命令写出的文件逐字节一致："
+  "The CSV holds the verified position-episode rows of this split, byte for byte what this command writes:": "CSV 是该数据划分已校验的持仓段行，与下面这条命令写出的文件逐字节一致：",
+  "Copy a complete dataset package directory, including its manifest and referenced CSV files. No data is downloaded or invented by Studio.": "复制完整的数据包目录，包括清单和它引用的 CSV 文件。Studio 不会下载或编造任何数据。",
+  "Inspect the stale Session authority before any candidate edit.": "修改候选代码前，先检查已过期的会话依据。",
+  "Start governed delegated research for Factor quality.": "为因子质量研究启动受管控的委托研究。",
+  "Installed Harness differs from the Session baseline": "已安装的 Harness 与会话基线不一致",
+  "The active Session no longer matches fixed Project authority and is not writable.": "当前会话已与项目锁定的依据不一致，不能再写入。",
+  "Validation raw candidate rank IC is non-positive; style neutralization and blending cannot rescue the first missing edge.": "验证集上候选因子的原始秩 IC 不为正；风格中性化和混合无法补回缺失的基础优势。",
+  "CURRENT EVIDENCE STALE": "当前证据已过期",
+  "held": "成立",
+  "did not hold": "未成立",
+  "{0} Study, {1} Runs, no Experiment yet": "{0} 个研究，{1} 次运行，还没有实验",
+  "fixed Study authority · no trading authority": "依据为锁定的研究 · 无交易权限",
+  "validation selects · visible test audits · no trading authority": "用验证集选择 · 测试集仅用于审计 · 无交易权限",
+  "no selection evidence · no trading authority": "没有选择证据 · 无交易权限",
+  "candidate frozen · no selection · no automatic promotion · no trading authority": "候选已冻结 · 不做选择 · 不自动晋级 · 无交易权限"
 }
