@@ -98,12 +98,15 @@ class ActionError(Exception):
         code: str,
         message: str,
         issues: list[ValidationIssue] | None = None,
+        context: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
         self.issues = issues or []
+        # Structured facts a caller needs to act on the refusal (never secrets).
+        self.context = context
 
 
 def _now() -> str:
@@ -692,6 +695,12 @@ START_ID = "session.start"
 CHECK_ID = "session.check"
 SAVE_ID = "candidate.save"
 BUILD_ID = "strategy.build"
+DECLARE_ID = "family.declare"
+DECLARE_TIMEOUT_SECONDS = 2 * 60
+DECLARE_WRITES = (
+    "Appends the caller's answer to the Workspace trial-family ledger. "
+    "Declarations are append-only and trials already counted cannot be moved."
+)
 START_TIMEOUT_SECONDS = 15 * 60
 CHECK_TIMEOUT_SECONDS = 10 * 60
 START_WRITES = (
@@ -743,6 +752,13 @@ ACTION_SPECS: dict[str, dict[str, Any]] = {
         "classification": "writes-immutable-evidence",
         "writes": START_WRITES,
         "command": "aq session start",
+        "second": True,
+    },
+    DECLARE_ID: {
+        "label": "Declare trial family",
+        "classification": "writes-immutable-evidence",
+        "writes": DECLARE_WRITES,
+        "command": "aq family declare",
         "second": True,
     },
     CHECK_ID: {
@@ -816,6 +832,36 @@ def validate_start_params(params: Any) -> dict[str, str]:
             )
         clean["request"] = request
     return clean
+
+
+def validate_declare_params(params: Any) -> dict[str, str]:
+    from .trial_families import FAMILY_ID
+
+    params = _params_object(params, {"study", "sameFamily", "newHypothesis"})
+    study = params.get("study")
+    if not isinstance(study, str) or len(study) > 64 or not STUDY_ID.fullmatch(study):
+        raise _validation(
+            "params/study",
+            "schema.study-id",
+            "study must be a Study id (lowercase letters, digits, dashes)",
+        )
+    same = params.get("sameFamily")
+    new = params.get("newHypothesis")
+    if (same is None) == (new is not True):
+        raise _validation(
+            "params",
+            "schema.declaration",
+            "give exactly one of sameFamily (a family id) or newHypothesis: true",
+        )
+    if same is not None:
+        if not isinstance(same, str) or not FAMILY_ID.fullmatch(same):
+            raise _validation(
+                "params/sameFamily",
+                "schema.family-id",
+                "sameFamily must be a family id",
+            )
+        return {"study": study, "sameFamily": same}
+    return {"study": study, "newHypothesis": "true"}
 
 
 def validate_save_params(params: Any) -> dict[str, str]:
@@ -1101,6 +1147,7 @@ class ActionService:
             EVALUATE_ID: float(EVALUATE_TIMEOUT_SECONDS),
             START_ID: float(START_TIMEOUT_SECONDS),
             CHECK_ID: float(CHECK_TIMEOUT_SECONDS),
+            DECLARE_ID: float(DECLARE_TIMEOUT_SECONDS),
             **(timeouts or {}),
         }
         self.audit = ActionAudit(root, self.token_id)
@@ -1526,7 +1573,7 @@ class ActionService:
         action_id = body.get("actionId")
         if action_id == BUILD_ID:
             return self._strategy().prepare_build(self, body)
-        if action_id not in {EVALUATE_ID, START_ID, CHECK_ID}:
+        if action_id not in {EVALUATE_ID, START_ID, CHECK_ID, DECLARE_ID}:
             raise ActionError(
                 404, "studio.unknown-action", f"Unknown action: {action_id!r}"
             )
@@ -1545,6 +1592,25 @@ class ActionService:
                 self._argv(pid, params, confirm_trial),
                 evaluation.fingerprint,
                 evaluation.trial,
+            )
+        if action_id == DECLARE_ID:
+            params = validate_declare_params(body.get("params"))
+            if params["study"] not in self._study_ids(project):
+                raise _validation(
+                    "params/study", "study.missing", f"Unknown Study: {params['study']}"
+                )
+            argv = self._base_argv("family", "declare", pid) + [
+                "--study",
+                params["study"],
+            ]
+            argv += (
+                ["--same-family", params["sameFamily"]]
+                if "sameFamily" in params
+                else ["--new-hypothesis"]
+            )
+            argv.append("--json")
+            return Prepared(
+                project, action_id, params, argv, self._fingerprint(project), None
             )
         if action_id == CHECK_ID:
             params = validate_check_params(body.get("params"))
@@ -1871,6 +1937,7 @@ def failure(error: ActionError) -> dict[str, Any]:
             "code": error.code,
             "message": error.message,
             "issues": [issue.to_dict() for issue in error.issues],
+            **({"context": error.context} if error.context is not None else {}),
         },
     }
 
@@ -1889,6 +1956,23 @@ def _studio_trial_gate(project: ProjectContext, study_id: str) -> bool:
         state = gate_state(project, study_id)
     except CliCommandError as error:
         raise ActionError(409, error.code, str(error)) from error
+    if (
+        state is not None
+        and state["refusal"] == "trial-gate.family-declaration-required"
+    ):
+        # The answer is caller-owned: hand back what Studio needs to ask it
+        # (family.declare records it through the same Core command).
+        raise ActionError(
+            409,
+            state["refusal"],
+            f"Study {study_id} may repeat an earlier trial family; declare whether "
+            "it is the same hypothesis or a new one before spending a trial",
+            context={
+                "studyId": study_id,
+                "familyId": state["familyId"],
+                "possibleRelatedFamilies": state["possibleRelatedFamilies"],
+            },
+        )
     if state is not None and state["refusal"] is not None:
         raise ActionError(
             409,

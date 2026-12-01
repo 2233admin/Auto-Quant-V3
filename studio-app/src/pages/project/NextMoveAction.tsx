@@ -80,7 +80,7 @@ export function NextMoveAction({ project, action }: { project: ProjectSnapshot; 
         ) : (
           <>
             <button type="button" className="abtn abtn--primary" disabled={!bootstrap} onClick={() => setOpen(true)}>{target.label}</button>
-            {!bootstrap && <span className="small muted"> {uiText('Read-only session: actions are off.')}</span>}
+            {actions?.state.mode === 'off' && <span className="small muted"> {uiText('Read-only session: actions are off.')}</span>}
           </>
         )}
       </p>

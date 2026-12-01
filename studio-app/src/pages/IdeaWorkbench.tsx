@@ -18,6 +18,7 @@ import { candidateExpression, DEFAULT_QUANTILES, expressionSource, intakeParams 
 import { QuantileSelect } from './QuantileSelect'
 import { SessionRecovery } from './FactorEditorState'
 import { STATE_COPY } from '../components/stateCopy'
+import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from '../actions/FamilyDeclaration'
 import './factorEdit.css'
 import './ideas.css'
 
@@ -47,6 +48,9 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  // A session.start refused for an undeclared trial family: ask the caller-owned question instead of showing the code.
+  const [declare, setDeclare] = useState<RelatedFamily[] | null>(null)
+  const failStart = (e: unknown) => { const families = relatedFamilies(e); setDeclare(families); setError(families ? '' : errorText(e)) }
   const [preview, setPreview] = useState<Preview | null>(null)
   const [second, setSecond] = useState(false)
   const [job, setJob] = useState<Job | null>(null)
@@ -131,7 +135,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
         setPreview(await previewAction(b, sessionId ? 'experiment.evaluate' : 'session.start', project.id,
           sessionId ? { session: sessionId, hypothesis: note.trim() } : { study: STUDY }))
       }
-    } catch (e) { setError(errorText(e)) }
+    } catch (e) { failStart(e) }
     finally { setBusy('') }
   }
   const launch = async () => {
@@ -174,7 +178,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     if (!b || busyReason) return
     setBusy('Preparing a fresh Session…'); setError(''); setSecond(false)
     try { setPreview(await previewAction(b, 'session.start', project.id, { study: STUDY })) }
-    catch (e) { setError(errorText(e)) } finally { setBusy('') }
+    catch (e) { failStart(e) } finally { setBusy('') }
   }
   const assetCount = (idea?.request?.factorPolicy.predictionAssets ?? evidence?.predictionUniverse.predictionAssets ?? []).length
   const currentIntegrity = session?.selectionIntegrity
@@ -205,6 +209,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
           </section>
           {frozen && <label className="idea-trial-note"><input aria-label={uiText("What changes in this trial?")} placeholder={uiText("What changes in this trial?")} value={note} minLength={8} maxLength={500} readOnly={!b || !doc?.editable || !!busyReason} onChange={e => setNote(e.target.value)} /><span className="small muted">{note.length}/500</span></label>}
         </>}
+        {declare && b && <FamilyDeclaration bootstrap={b} projectId={project.id} studyId={STUDY} families={declare} onDeclared={() => { setDeclare(null); void restart() }} />}
         {error && <details open><summary className="sig">{uiText("Action needs attention")}</summary><pre className="cmd small" role="alert">{error}</pre></details>}
       </div>
       {editorTab === 'history' && <div className="idea-history" role="tabpanel" aria-label={uiText("History")}><h2 className="set-title">{runs.length}{uiText(" immutable Runs")}</h2>{runs.length ? <ol>{runs.map((r, i) => <li key={r.id}><button className="linklike" onClick={() => setSelectedRun(r.id)}>{uiText("Trial ")}{runs.length - i} · {uiValue(r.status)}</button><p className="small muted">{r.startedAt}</p><a className="small" href={routeHref({ view: 'run', id: project.id, run: r.id })}>{r.id}</a></li>)}</ol> : <p className="small muted">{uiText("No trials yet. Preflight alone creates no Run.")}</p>}</div>}

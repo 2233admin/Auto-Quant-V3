@@ -3414,5 +3414,16 @@
   "Show Reports": "查看报告",
   "Start research Session": "启动研究会话",
   "Continue in the Factor workbench": "在因子工作台继续",
-  "Command line": "命令行"
+  "Command line": "命令行",
+  "Is this the same hypothesis as an earlier trial family?": "这和已有的试验家族是同一个假设吗？",
+  "This Study tests the same data scope as the trial family below. If it repeats that hypothesis, its trials are counted together with the earlier ones; if it asks something new, it gets its own family. Only you can answer this; Core records the answer and it cannot be changed later.": "这个研究检验的数据范围与下面的试验家族相同。如果是在重复那个假设，它的试验会和之前的合并计数；如果问的是新问题，它会单独成为一个家族。这个问题只有你能回答；Core 会记录你的答案，之后不能更改。",
+  "Your answer": "你的回答",
+  "Same hypothesis as {0}": "与 {0} 是同一个假设",
+  "A new hypothesis: count it in its own family": "新假设：单独计数",
+  "I understand the declaration is append-only.": "我明白声明只能追加，不能撤回。",
+  "Recording…": "正在记录…",
+  "Record declaration": "记录声明",
+  "preview the declaration": "预览声明",
+  "record the declaration": "记录声明",
+  "Appends the caller's answer to the Workspace trial-family ledger. Declarations are append-only and trials already counted cannot be moved.": "把你的回答追加到工作区的试验家族账本。声明只能追加，已计数的试验不能移动。"
 }
