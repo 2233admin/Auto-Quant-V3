@@ -1,0 +1,119 @@
+/* Panda alignment layer (2026-12-01). The owner named PandaAI (QUBE) as the visual reference for components and
+   Chinese typesetting; see docs/design/pandaai-frontend-study.md section 2 for the measured values used here.
+   Only the look is aligned: no Panda feature, page structure or flow is copied. Loaded after direction-h.css and
+   the batch-2 layers, so it overrides their decoration (section bars with hatch, uppercase micro-labels, chamfers,
+   oblique headings). Corner shape is one token, --pa-radius-*, so the square / rounded choice is a one-line edit. */
+
+:root {
+  /* Corner radius. Panda: 21.6 on containers and pills, 16.8 on metric tiles, 7.2 on menu options.
+     Square (direction H) is the default until the owner chooses; set these to the Panda values to round. */
+  --pa-radius-pill: 0px;
+  --pa-radius-card: 0px;
+  --pa-radius-tile: 0px;
+  --pa-radius-option: 0px;
+  --radius-control: var(--pa-radius-pill);
+  --radius-float: var(--pa-radius-card);
+}
+
+:root,
+[data-theme='dark'] {
+  /* Panda surfaces: card one step above the ground, control fill white 4.5%, container border white 10%,
+     control border white 15%, segmented/selected fill oklch(0.269). Neutral greys only, as before. */
+  --pa-card: #141414;
+  --pa-control: rgb(255 255 255 / 0.045);
+  --pa-border: rgb(255 255 255 / 0.10);
+  --pa-border-control: rgb(255 255 255 / 0.15);
+  --pa-seg-on: #e5e5e5;
+  --pa-seg-on-text: #141414;
+}
+
+[data-theme='light'] {
+  --pa-card: #ffffff;
+  --pa-control: rgb(0 0 0 / 0.035);
+  --pa-border: rgb(0 0 0 / 0.10);
+  --pa-border-control: rgb(0 0 0 / 0.16);
+  --pa-seg-on: #171717;
+  --pa-seg-on-text: #f4f4f4;
+}
+
+/* ---- Type: upright headings ----
+   Smiley Sans is an oblique-only face, so every Chinese heading and every Latin Project name in a heading leaned.
+   Panda sets titles upright at 600 (page 18/600, card 14/600). CJK takes no tracking. */
+:root {
+  --font-heading: var(--font-sans);
+  --type-section: 600 14px/20px var(--font-sans);
+  --type-page-title: 600 18px/26px var(--font-sans);
+  --type-verdict: 600 24px/32px var(--font-sans);
+}
+#root .crumbs .is-here { font-family: var(--font-sans); font-weight: 600; }
+#root .wb-title-copy h1 { letter-spacing: 0; }
+#root .wb-title-type, #root .library-end { letter-spacing: 0; }
+#root .adialog-head h2 { font-weight: 600; }
+
+/* ---- Decoration Panda does not have: uppercase micro-labels, barcode, hatch, row and nav indices ---- */
+#root .mkw, #root .sec-bar-micro, #root .library-title .mk, #root .wb-title-card .mkw { display: none; }
+#root .floating-shell .nav-idx { display: none; }
+#root .library-list--factor .library-name > a::before, #root .library-list--strategy .library-name > a::before { content: none; }
+/* Rail tagline: sentence case and light tracking so "AutoQuant V3 Research Desk" fits the 232px rail. */
+#root .brand-text small { font: var(--type-label); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Section header: Panda card title (14/600, no fill, no hatch), one hairline under it ---- */
+#root .sec-bar { background: transparent; color: var(--text); padding: 0; min-height: 32px; border-bottom: 1px solid var(--pa-border); }
+#root .sec-bar::after { content: none; }
+#root .sec-bar > svg.icon { color: var(--muted); }
+#root .sec-bar-title, #root .sec-bar h1, #root .sec-bar h2, #root .sec-bar h3, #root .sec-bar strong { color: var(--text); }
+#root .wb-metric-h { padding: 0; }
+#root .library-title.sec-bar { height: 56px; padding: 0 var(--space-4); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .library-title h1 { color: var(--text); }
+
+/* Quiet buttons stay borderless, except where the page already outlines them as Panda's outline action buttons. */
+/* ---- Buttons: 32 tall in toolbars, 12/500 label; primary is a light fill, no chamfer, no sweep ---- */
+#root .abtn { border-color: var(--pa-border-control); border-radius: var(--pa-radius-pill); background: var(--pa-control); }
+#root .abtn--quiet { background: transparent; border-color: transparent; }
+#root .library-toolbar .abtn--quiet, #root .library-view .abtn--quiet, #root .wb-actions--start .abtn--quiet, #root .wb-resultbar .abtn--quiet, #root .idea-action-chips .abtn--quiet { border-color: var(--pa-border-control); background: var(--pa-control); }
+#root .abtn--primary, #root .floating-shell .abtn--primary { clip-path: none; border-radius: var(--pa-radius-pill); background: var(--pa-seg-on); border-color: var(--pa-seg-on); color: var(--pa-seg-on-text); }
+#root .abtn--primary::after { content: none; }
+#root .abtn--primary:hover:not(:disabled), #root .wb-actions .abtn--primary:hover:not([aria-disabled='true']) { background: var(--pa-seg-on); opacity: 0.9; }
+#root .abtn--primary:disabled { background: transparent; border-color: var(--pa-border-control); color: var(--faint); }
+#root .floating-shell .rail-new { border-color: var(--pa-border-control); border-radius: var(--pa-radius-pill); background: var(--pa-control); }
+#root .ch { clip-path: none; border-radius: var(--pa-radius-card); }
+#root .ch::after { content: none; }
+
+/* ---- Inputs and selects: control fill, control border ---- */
+#root .library-toolbar input, #root .library-toolbar select, #root .adialog select, #root .adialog textarea, #root .adialog input[type='text'], #root .adialog input[type='search'] {
+  border-color: var(--pa-border-control); border-radius: var(--pa-radius-pill); background: var(--pa-control); }
+#root .adialog textarea { border-radius: var(--pa-radius-tile); }
+#root input[type='checkbox'], #root input[type='radio'] { accent-color: var(--text); }
+
+/* ---- Segmented controls: one bordered group, 2px inset, active item light fill with dark text ---- */
+#root .seg, #root .library-filter, #root .library-density { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--pa-border-control); border-radius: var(--pa-radius-pill); background: var(--pa-control); height: auto; }
+#root .seg button, #root .library-filter button, #root .factor-facets .library-filter button, #root .library-density button { height: 26px; padding: 0 var(--space-3); border: 0; border-radius: var(--pa-radius-pill); background: transparent; color: var(--muted); font: var(--type-small); font-weight: 500; }
+#root .seg button[aria-pressed='true'], #root .seg button.is-on, #root .library-filter button[aria-pressed='true'], #root .factor-facets .library-filter button[aria-pressed='true'], #root .library-density button[aria-pressed='true'] { background: var(--pa-seg-on); color: var(--pa-seg-on-text); font-weight: 500; }
+#root .library-filter button span { font: var(--type-small); letter-spacing: 0; }
+#root .library-filter button[aria-pressed='true'] span { color: inherit; opacity: 0.7; }
+#root .library-density button { min-height: 26px; border-right: 0; }
+#root .library-filter.mo-hl--tabs::before, #root .library-filter.mo-hl::after { display: none; }
+
+/* ---- Section nav on long pages: Panda segmented pill strip ---- */
+#root .secnav ul { gap: 2px; padding: 2px; border-color: var(--pa-border-control); border-radius: var(--pa-radius-pill); background: var(--pa-control); }
+#root .secnav a { border-radius: var(--pa-radius-pill); }
+#root .secnav a[aria-current='location'] { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
+
+/* ---- Dialogs, popovers: card fill, container border ---- */
+#root .modal, #root .adialog, #root .palette, #root .info-body, #root .term-pop { border-color: var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .adialog-head, #root .adialog-foot { border-color: var(--pa-border); }
+#root .family-option { border-color: var(--pa-border); border-radius: var(--pa-radius-tile); }
+#root .family-option:has(input:checked) { border-color: var(--pa-border-control); background: var(--pa-control); }
+
+/* ---- Library list sits in a card like Panda's result cards ---- */
+#root .library-list { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+
+/* ---- Tables: Panda result table. Header 12 muted regular, a hairline between rows, cells aligned to the top line
+   so a two-line name and a one-line verdict start on the same baseline. Row names are plain 600, underline on hover. */
+#root .tbl thead th, #root .lib-tbl thead th { font: var(--type-small); color: var(--muted); border-bottom: 1px solid var(--pa-border); }
+#root .tbl tbody td, #root .tbl tbody th, #root .lib-tbl tbody td, #root .lib-tbl tbody th { border-bottom: 1px solid var(--pa-border); }
+#root .idea-table .lib-tbl tbody td, #root .idea-table .lib-tbl tbody th[scope='row'] { vertical-align: top; padding-block: var(--space-3); }
+#root .tbl th[scope='row'] a, #root .lib-tbl th[scope='row'] a { font-weight: 600; text-decoration: none; }
+#root .tbl th[scope='row'] a:hover, #root .lib-tbl th[scope='row'] a:hover { text-decoration: underline; }
+#root .library-table thead th { font: var(--type-small); }
+#root .idea-table .lib-tbl th[scope='row'] { white-space: normal; line-break: strict; }

@@ -285,7 +285,9 @@ export function IcByHorizonPlot({ study, width: W, height: H, labelledBy, label 
                         <line x1={cx - 5} x2={cx + 5} y1={wLo} y2={wLo} />
                       </g>
                     ))}
-                  {b.mean !== null && (
+                  {/* A value label is about 48px wide; when the bars are closer than that, only the selection split
+                      keeps its label so neighbours do not overprint. Every value stays in the data table below. */}
+                  {b.mean !== null && (slot >= 52 || split === 'validation') && (
                     <text x={cx} y={labelY} textAnchor="middle" className="val">
                       {ic4(b.mean)}
                     </text>
