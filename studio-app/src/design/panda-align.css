@@ -45,7 +45,7 @@
 #root .floating-shell .nav-idx { display: none; }
 #root .library-list--factor .library-name > a::before, #root .library-list--strategy .library-name > a::before { content: none; }
 /* Rail tagline: sentence case and light tracking so "AutoQuant V3 Research Desk" fits the 232px rail. */
-#root .brand-text small { font: var(--type-label); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .brand-text small { font: 400 11px/16px var(--font-sans); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Section header: Panda card title (14/600, no fill, no hatch), one hairline under it ---- */
 #root .sec-bar { background: transparent; color: var(--text); padding: 0; min-height: 32px; border-bottom: 1px solid var(--pa-border); }
@@ -106,3 +106,28 @@
 
 /* ---- Workbench action rows: Panda result-bar and pane-head actions are 28 tall (toolbars on library pages stay 32) ---- */
 #root .wb-resultbar .abtn, #root .wb-pane-head .abtn { min-height: 28px; height: 28px; }
+
+/* ---- Density (owner feedback 2026-12-01: "排版还是太挤，再对齐一下 Panda 的密度") ----
+   Measured on the live PandaAI pages (1440x900): panes pad 12 with 12 between children; result cards pad 12 and
+   sit 12 apart; list cards pad 16; prose 14/20, secondary 12/16-18, labels 12 (10 on metric tiles).
+   Chinese needs more leading than Panda's Latin-tuned 1.43, so body is 14/22 (1.57) and small 12/20 (1.67);
+   labels move from 11/16 to 12/18 because 11px CJK is the main source of the cramped look. */
+:root {
+  --type-body: 400 14px/22px var(--font-sans);
+  --type-nav: 400 14px/22px var(--font-sans);
+  --type-small: 400 12px/20px var(--font-sans);
+  --type-label: 400 12px/18px var(--font-sans);
+  --type-label-mono: 400 12px/18px var(--font-mono);
+  --size-body: 14px;
+  --size-label: 12px;
+  --pa-pane-pad: var(--space-3);
+  --pa-card-pad: var(--space-3) var(--space-4);
+  --pa-card-gap: var(--space-3);
+}
+/* Result sections become cards, like Panda's result cards: container border, card fill, 12 apart. */
+#root .wb-tabpanel > section, #root .pg > section.sec, #root .cols > section.sec {
+  margin-top: var(--pa-card-gap); padding: var(--pa-card-pad); border: 1px solid var(--pa-border); background: var(--pa-card); }
+#root .wb-tabpanel > section:first-child { margin-top: 0; }
+#root .pg { row-gap: var(--pa-card-gap); }
+#root .cols { gap: var(--pa-card-gap); }
+#root .wb-tabpanel > section > .sec-bar, #root .pg > section.sec > h2, #root .cols > section.sec > h2 { margin-top: 0; }
