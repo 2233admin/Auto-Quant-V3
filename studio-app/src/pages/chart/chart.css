@@ -47,6 +47,8 @@
 /* Both Run pickers share one width and show their label, so "side by side with" reads as its own choice. */
 .pg .pc-controls .runsel { flex: 1 1 18rem; max-width: 28rem; min-width: 0; margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); }
 .pg .pc-controls .runsel .sr-only { position: static; width: auto; height: auto; clip: auto; overflow: visible; font: var(--type-small); color: var(--muted); white-space: nowrap; }
+/* Core's component labels are data in the project's own words: one per line, not a run-on sentence. */
+.pc-components { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .pc-page .rp-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: var(--space-2); font: var(--type-small); }
 /* Similar-pattern analogs: the chart and its side panel. */
 .pc-with-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-4); align-items: start; }
