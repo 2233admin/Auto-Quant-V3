@@ -172,7 +172,7 @@ function Performance({ report, s, episodes, scale, onScale }: { report: Strategy
         {ex.completeEpisodes && <><dt>{uiText('Largest MFE / deepest MAE')}</dt><dd className="num">{fmtPct(ex.completeEpisodes.largestMfe, 3)} / {fmtPct(ex.completeEpisodes.deepestMae, 3)}</dd></>}
       </dl>
       <Unavailable what={uiText('Intrabar price excursion')} reason={ex.intrabarPrice.reason} />
-      <h3 className="rpt-h3">{uiText('Performance by layer')}</h3>
+      <h2 className="rpt-h3">{uiText('Performance by layer')}</h2>
       <PerformanceTable s={s} />
     </div>
   )
@@ -238,7 +238,7 @@ function Trades({ s }: { s: SplitReport }) {
       <ChartCard title={uiText('Net contribution per complete episode')} subtitle={uiTemplate('{0} bins; dashed line is the mean, dotted line the median.', [ta.histogram.binCount])} minHeight={220} icon="analysis">
         {({ width, height }) => <TradeHistogram histogram={ta.histogram} width={width} height={height} />}
       </ChartCard>
-      <h3 className="rpt-h3">{uiText('All, long and short')}</h3>
+      <h2 className="rpt-h3">{uiText('All, long and short')}</h2>
       <div className="tablewrap">
         <table className="tbl rpt-tbl rpt-compact" data-table="trade-columns">
           <thead><tr><th scope="col">{uiText('Measure')}</th><th scope="col" className="r">{uiText('All')}</th><th scope="col" className="r">{uiText('Long')}</th><th scope="col" className="r">{uiText('Short')}</th></tr></thead>
@@ -250,7 +250,7 @@ function Trades({ s }: { s: SplitReport }) {
         </table>
       </div>
       <p className="small muted">{uiTemplate('Censored segments ({0}, net {1}) stay out of every win, loss and streak figure.', [ta.censoredSegments.segments, pc(ta.censoredSegments.netContribution)])}</p>
-      <h3 className="rpt-h3">{uiText('By entry time (UTC)')}</h3>
+      <h2 className="rpt-h3">{uiText('By entry time (UTC)')}</h2>
       <div className="rpt-grid2">
         <CalendarTable title={uiText('Weekday')} rows={ta.calendar.weekday} bucket={(b) => uiText(WEEKDAY[String(b)] ?? String(b))} />
         <CalendarTable title={uiText('Month')} rows={ta.calendar.month} bucket={(b) => String(b).padStart(2, '0')} />
@@ -270,7 +270,7 @@ function ExtremeTableView({ title, t }: { title: string; t: ExtremeTable }) {
   ]
   return (
     <section className="rpt-stack" aria-label={title}>
-      <h3 className="rpt-h3">{title}</h3>
+      <h2 className="rpt-h3">{title}</h2>
       <StatChips stats={summary} label={title} />
       <div className="tablewrap">
         <table className="tbl rpt-tbl">
