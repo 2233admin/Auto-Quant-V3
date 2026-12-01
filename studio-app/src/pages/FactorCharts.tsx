@@ -301,8 +301,8 @@ export function IcByHorizonPlot({ study, width: W, height: H, labelledBy, label 
                 </g>
               )
             })}
-            <text x={gx + gw / 2} y={H - 10} textAnchor="middle" className="grp">
-              {row.horizon}{uiText("-bar horizon")}{row.horizon === primary ? uiText(" · primary") : ''}
+            <text x={gx + gw / 2} y={H - 10} textAnchor="middle" className="grp" fontWeight={row.horizon === primary ? 600 : undefined}>
+              {uiTemplate('{0}-bar', [row.horizon])}{row.horizon === primary ? ` · ${uiText('primary')}` : ''}
             </text>
           </g>
         )
