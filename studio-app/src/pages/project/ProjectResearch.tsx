@@ -7,6 +7,7 @@ import { routeHref } from '../../route'
 import { Info } from '../../components/Info'
 import { useFitWidth } from '../../design/useFitWidth'
 import { vocab } from '../../research/words'
+import { NextMoveAction } from './NextMoveAction'
 
 const NA = (text: string) => <p className="pj-na">{uiText("Not available: ")}{uiValue(text)}</p>
 
@@ -634,11 +635,7 @@ export function NextMoveBlock({ project }: { project: ProjectSnapshot }) {
       {action?.description ? (
         <>
           <p>{uiValue(action.description)}</p>
-          {action.display && (
-            <pre className="cmd mono" translate="no">
-              {action.display}
-            </pre>
-          )}
+          <NextMoveAction project={project} action={action} />
         </>
       ) : (
         !review?.label && <p className="pj-na">{uiText("Not available: the Agent Work Brief recommends no action.")}</p>

@@ -3407,5 +3407,12 @@
   "fixed Study authority · no trading authority": "依据为锁定的研究 · 无交易权限",
   "validation selects · visible test audits · no trading authority": "用验证集选择 · 测试集仅用于审计 · 无交易权限",
   "no selection evidence · no trading authority": "没有选择证据 · 无交易权限",
-  "candidate frozen · no selection · no automatic promotion · no trading authority": "候选已冻结 · 不做选择 · 不自动晋级 · 无交易权限"
+  "candidate frozen · no selection · no automatic promotion · no trading authority": "候选已冻结 · 不做选择 · 不自动晋级 · 无交易权限",
+  "Show this Session": "查看这个会话",
+  "Show the Study": "查看研究",
+  "Open this Run": "打开这次运行",
+  "Show Reports": "查看报告",
+  "Start research Session": "启动研究会话",
+  "Continue in the Factor workbench": "在因子工作台继续",
+  "Command line": "命令行"
 }
