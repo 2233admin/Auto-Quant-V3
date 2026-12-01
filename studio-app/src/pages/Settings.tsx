@@ -6,6 +6,7 @@ import { actionCall, errorCopy } from '../actions/client'
 import { CopyButton } from '../actions/CopyButton'
 import type { Catalog, CatalogAction } from '../actions/types'
 import { Loading } from '../components/States'
+import { useReservedRows } from '../components/reserve'
 import { Glyph } from '../design/icons'
 import { PageHead } from '../library/parts'
 import { Notice } from '../Notice'
@@ -57,6 +58,7 @@ function ActionsSection({ workspace }: { workspace: WorkspaceSummary }) {
   const t = (en: string, zh: string) => translate(language, en, zh)
   const catalog = useActionCatalog()
   const on = !!workspace.actions?.enabled
+  const reserved = useReservedRows('settings-actions', catalog.state === 'ready' ? catalog.actions.length : null, 6)
   const root = workspace.source.rootDir
   return (
     <section className="set-sec" aria-labelledby="set-actions">
@@ -79,7 +81,12 @@ function ActionsSection({ workspace }: { workspace: WorkspaceSummary }) {
           [t('Audit log', '审计日志'), auditPath(root), true],
         ]}
       />
-      {on && catalog.state === 'loading' && <Loading label={uiText("Loading…")} minHeight={60} />}
+      {on && catalog.state === 'loading' && (
+        // Same markup as the real rows, filled with blanks, so the sections below do not move when the catalog arrives.
+        <ul className="set-actions is-reserve" aria-hidden="true">
+          {Array.from({ length: reserved }, (_, i) => <li key={i}><span>{' '}</span><span className="faint small">{' '}</span></li>)}
+        </ul>
+      )}
       {on && catalog.state === 'error' && <Notice kind="error" label={uiText("Error")} title={uiText("Could not load the action catalog.")} subtitle={catalog.error} />}
       {on && catalog.state === 'ready' && (
         <ul className="set-actions" aria-label={uiText("Available actions")}>
@@ -135,8 +142,10 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
   const t = (en: string, zh: string) => translate(language, en, zh)
   if (!workspace) {
     return (
-      <div className="pg">
-        <Loading label={uiText("Loading…")} minHeight={240} />
+      // The loaded page's container and head, so neither the width nor the title moves when the workspace arrives.
+      <div className="settings-page">
+        <PageHead icon="settings" micro="SETTINGS" title={t('Settings', '设置')} lede={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
+        <Loading label={uiText("Loading…")} minHeight={640} />
       </div>
     )
   }

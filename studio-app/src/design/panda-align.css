@@ -131,3 +131,21 @@
 #root .pg { row-gap: var(--pa-card-gap); }
 #root .cols { gap: var(--pa-card-gap); }
 #root .wb-tabpanel > section > .sec-bar, #root .pg > section.sec > h2, #root .cols > section.sec > h2 { margin-top: 0; }
+
+/* ---- Layout stability (2026-12-02): placeholders that are exactly the size of what they stand in for ---- */
+/* flex like the real row: a block bar with a top margin collapsed through the list and made each row 40px, not 32. */
+#root .railitem.is-reserve { display: flex; align-items: center; }
+#root .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--pa-control); }
+#root .lib-scrollhint.is-idle { visibility: hidden; }
+/* The next-move action column keeps one width whatever the catalog reply says ("checking…" vs a two-line reason). */
+@media (min-width: 1101px) { #root .pj-next { grid-template-columns: minmax(0, 1fr) 320px; } #root .pj-next-act { max-width: none; } }
+/* Filter selects took the width of their longest option, so they widened when the run list arrived and pushed the
+   date fields sideways. Each select has one width; long option text is cut by the control. */
+#root .lib-filters select { width: 11em; text-overflow: ellipsis; }
+/* The OpenAlice note line is reserved while the link loads, so the folded local agent below does not move. */
+#root .oa-handoff .oa-note.is-reserve { min-height: 1lh; }
+#root .updated.is-loading { display: inline-grid; cursor: default; }
+#root .updated.is-loading > * { grid-area: 1 / 1; }
+#root .updated-ghost { display: inline-flex; gap: var(--space-1); visibility: hidden; }
+#root .updated-label { justify-self: end; }
+/* Studio is desktop-only (2026-12-02): no rule in this layer targets a phone width; tests/desktop-only.test.tsx checks it. */
