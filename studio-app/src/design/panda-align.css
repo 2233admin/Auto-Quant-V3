@@ -103,3 +103,6 @@
 #root .tbl th[scope='row'] a:hover, #root .lib-tbl th[scope='row'] a:hover { text-decoration: underline; }
 #root .library-table thead th { font: var(--type-small); }
 #root .idea-table .lib-tbl th[scope='row'] { white-space: normal; line-break: strict; }
+
+/* ---- Workbench action rows: Panda result-bar and pane-head actions are 28 tall (toolbars on library pages stay 32) ---- */
+#root .wb-resultbar .abtn, #root .wb-pane-head .abtn { min-height: 28px; height: 28px; }
