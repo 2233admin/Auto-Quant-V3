@@ -1,4 +1,10 @@
 {
+  "Research conversations run in OpenAlice. It works through AutoQuant, and keeps approvals and the Inbox.": "研究对话在 OpenAlice 中进行。它通过 AutoQuant 做研究，审批和收件箱也在 OpenAlice。",
+  "Open in OpenAlice": "在 OpenAlice 中打开",
+  "No default AutoQuant desk is set in OpenAlice yet; the link opens its AutoQuant page.": "OpenAlice 还没有设置默认的 AutoQuant 工作区，链接会打开它的 AutoQuant 页面。",
+  "Using the default OpenAlice port. Set AQ_OPENALICE_URL if OpenAlice runs elsewhere.": "使用的是 OpenAlice 默认端口。OpenAlice 运行在其他地址时，请设置 AQ_OPENALICE_URL。",
+  "If the page does not open, start OpenAlice first:": "页面打不开时，先启动 OpenAlice：",
+  "Local agent (developer fallback)": "本地智能体（开发者备用）",
   "Analyze this Run": "分析这次运行",
   "Clear filters": "清除筛选",
   "Clear selection": "清除选择",
