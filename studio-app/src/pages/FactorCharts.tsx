@@ -333,7 +333,7 @@ export function IcByHorizonCard({
       title={uiText("Rank IC by horizon and split")}
       info={
         <>
-          <p>{IC_BY_HORIZON_DESC}</p>
+          <p>{uiText(IC_BY_HORIZON_DESC)}</p>
           <p>
             <IcByHorizonNote study={study} />
           </p>
@@ -361,7 +361,7 @@ export function IcByHorizon({ study, hero }: { study: FactorDiagnostics; hero?: 
       title={uiText("Rank IC by horizon and split")}
       plotRef={plotRef}
       short={uiText(IC_BY_HORIZON_SHORT)}
-      desc={IC_BY_HORIZON_DESC}
+      desc={uiText(IC_BY_HORIZON_DESC)}
       legend={<IcByHorizonLegend study={study} />}
       note={<IcByHorizonNote study={study} />}
       table={<IcByHorizonTable study={study} />}
