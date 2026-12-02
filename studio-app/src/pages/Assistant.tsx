@@ -1,5 +1,5 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { WorkspaceSummary } from '../api'
 import { ACTIONS_OFF_COPY, useActions } from '../actions/ActionsContext'
 import { actionCall, errorCopy } from '../actions/client'
@@ -12,6 +12,7 @@ import { BeforeAfterView, confirmationTable } from './assistant/BeforeAfter'
 import { TurnCards } from './assistant/ResultCard'
 import { refsByTurn, runRefsOf } from './assistant/resultModel'
 import { useProjectSnapshots, type SnapshotLoad } from './assistant/useProjectSnapshots'
+import { OpenAliceHandoff } from './assistant/OpenAliceHandoff'
 
 type Provider = { id: string; label: string; available: boolean; reason?: string | null }
 type SessionStatus = 'idle' | 'running' | 'awaiting-confirmation' | 'cancelled' | 'error'
@@ -319,8 +320,9 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
 
   const lastMessage = session?.messages[session.messages.length - 1]
   useEffect(() => {
-    if (follow.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight
-  }, [lastMessage?.id, lastMessage?.content, session?.status])
+    // Follow the newest message in a conversation; the empty template list starts at its top.
+    if (thread.current) thread.current.scrollTop = session && follow.current ? thread.current.scrollHeight : session ? thread.current.scrollTop : 0
+  }, [lastMessage?.id, lastMessage?.content, session?.status, session])
 
   const providers = index?.providers ?? []
   const selectedProvider = providers.find((item) => item.id === (session?.provider ?? provider))
@@ -421,7 +423,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
   return (
     <div className={'assistant' + (drawer ? ' assistant--drawer' : '')}>
       <header className="assistant-head">
-        <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Assistant', '研究助手')}</h1><p>{t('Research with your local agent.', '与本地智能体一起开展研究。')}</p></div><span className="mk" aria-hidden="true" translate="no">ASSISTANT</span></div>
+        <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Local agent', '本地智能体')}</h1><p>{t('A local Claude Code or Codex session for development. Research conversations belong in OpenAlice.', '用于开发调试的本地 Claude Code 或 Codex 会话。研究对话请在 OpenAlice 中进行。')}</p></div><span className="mk" aria-hidden="true" translate="no">LOCAL AGENT</span></div>
         <label htmlFor={providerField}>{t('Local agent', '本地智能体')}
           <select id={providerField} value={session?.provider ?? provider} disabled={busy || !index} onChange={(event) => newChat(event.target.value)}>
             {!providers.some((item) => item.id === (session?.provider ?? provider)) && <option value={session?.provider ?? provider}>{t('Choose an agent', '选择智能体')}</option>}
@@ -530,8 +532,23 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
   )
 }
 
+/** OpenAlice first; the local Claude Code / Codex surface stays available, folded, as a developer fallback. */
+function LocalAgentFallback({ children }: { children: ReactNode }) {
+  return (
+    <details className="oa-local">
+      <summary>{uiText('Local agent (developer fallback)')}</summary>
+      {children}
+    </details>
+  )
+}
+
 export function AssistantPage({ workspace }: { workspace: WorkspaceSummary | null; go?: (href: string) => void }) {
-  return <AssistantSurface workspace={workspace} />
+  return (
+    <div className="pg oa-page">
+      <OpenAliceHandoff />
+      <LocalAgentFallback><AssistantSurface workspace={workspace} /></LocalAgentFallback>
+    </div>
+  )
 }
 
 export function AssistantDrawer({ workspace, context, onClose }: {
@@ -550,7 +567,8 @@ export function AssistantDrawer({ workspace, context, onClose }: {
   return (
     <dialog ref={dialog} className="assistant-drawer" aria-labelledby={title} onCancel={(event) => { event.preventDefault(); onClose() }}>
       <div className="assistant-drawer-head"><h2 id={title}>{language === 'zh' ? `向助手询问这个${context.page === 'portfolio' ? '策略' : '因子'}` : uiTemplate("Ask Assistant about this {0}", [context.page === 'portfolio' ? 'strategy' : 'factor'])}</h2><button type="button" className="abtn" onClick={onClose}>{translate(language, 'Close', '关闭')}</button></div>
-      <AssistantSurface workspace={workspace} context={context} drawer />
+      <OpenAliceHandoff />
+      <LocalAgentFallback><AssistantSurface workspace={workspace} context={context} drawer /></LocalAgentFallback>
     </dialog>
   )
 }

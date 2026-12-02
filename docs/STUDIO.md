@@ -1029,7 +1029,14 @@ metric grid) and the `?view=kit` gallery are described in
 
 ## Assistant (in development)
 
-The developing Assistant page and current-object drawer use local authenticated
+The assistant is OpenAlice. The Assistant page and the current-object drawer
+open OpenAlice's AutoQuant desk in a new tab: the link uses `AQ_OPENALICE_URL`
+when set, else OpenAlice's configured web port, else 47331, and the default
+AutoQuant desk from OpenAlice's preferences (else its AutoQuant page). Start
+OpenAlice with `openalice up` first. A Studio hosted by OpenAlice shows no
+assistant. See [[docs/design/studio-assistant]].
+
+Folded under it, a developer fallback uses local authenticated
 Claude Code/Codex adapters, persistent conversations and inspectable aq actions.
 They require local actions to be enabled. No provider API key is collected.
 

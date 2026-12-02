@@ -11,12 +11,15 @@ export class ActionHttpError extends Error {
   status: number
   code: string
   issues: Issue[]
-  constructor(kind: FailureKind, status: number, code: string, message: string, issues: Issue[] = []) {
+  /** Structured facts the server returns so a refusal can be acted on (for example the trial families to declare against). */
+  context: Record<string, unknown> | undefined
+  constructor(kind: FailureKind, status: number, code: string, message: string, issues: Issue[] = [], context?: Record<string, unknown>) {
     super(message)
     this.kind = kind
     this.status = status
     this.code = code
     this.issues = issues
+    this.context = context
   }
 }
 
@@ -63,7 +66,7 @@ export async function actionCall<T>(
     if (!response.ok || payload?.ok === false) {
       const code: string = payload?.error?.code ?? `http.${response.status}`
       const message: string = payload?.error?.message ?? `${response.status} ${response.statusText}`
-      throw new ActionHttpError(classify(response.status, code), response.status, code, message, payload?.error?.issues ?? [])
+      throw new ActionHttpError(classify(response.status, code), response.status, code, message, payload?.error?.issues ?? [], payload?.error?.context)
     }
     return payload.data as T
   } catch (reason) {

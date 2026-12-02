@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { uiTemplate, uiText } from '../../i18n'
 import { ANALOG_DISTANCES, type AnalogParams, type AnalogSearch, type Brush } from './analogs'
 import { finite, formatTime, indexAtOrBefore, type RunChart } from './chartModel'
@@ -64,6 +65,13 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
     onBrush({ i0: Math.min(next.i0, next.i1), i1: Math.max(next.i0, next.i1) })
   }
   const search = load.state === 'ready' ? load.payload : null
+  // The panel scrolls on its own; bring a fresh result into view instead of leaving it below the form.
+  const resultRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = resultRef.current
+    const panel = el?.closest('.an-panel')
+    if (search && el && panel instanceof HTMLElement && el.offsetParent === panel) panel.scrollTop = Math.max(0, el.offsetTop - 8)
+  }, [search])
   return (
     <aside className="an-panel" aria-label={uiText('Similar earlier windows')}>
       <h2>{uiText('Similar earlier windows')}</h2>
@@ -86,7 +94,7 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
       {load.state === 'loading' && <p className="small muted" aria-live="polite">{uiText('Searching earlier bars…')}</p>}
       {load.state === 'error' && <p className="small an-error" role="alert">{load.message}</p>}
       {search && (
-        <div className="an-result" aria-live="polite">
+        <div className="an-result" aria-live="polite" ref={resultRef}>
           <p className="small muted">{uiTemplate('{0} earlier windows of {1} bars compared ({2} unusable); {3}.', [search.candidates.windows, search.parameters.windowBars, search.candidates.unusable, uiText(DISTANCE_LABEL[search.parameters.distance] ?? search.parameters.distance)])}</p>
           <h3>{uiTemplate('What followed, over {0} bars', [search.parameters.forwardBars])}</h3>
           <ForwardBand forward={search.forward} />
@@ -101,9 +109,11 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
               <li key={m.rank} data-match={m.rank}>
                 <button type="button" className={`an-match${active === m.rank ? ' is-active' : ''}`} aria-pressed={active === m.rank} onClick={() => onJump(m.rank)}>
                   <span className="mono">#{m.rank}</span>
-                  <span className="mono" translate="no">{formatTime(m.startTime, basis)} – {formatTime(m.endTime, basis)}</span>
-                  <span className="num">{uiTemplate('distance {0}', [m.distance.toFixed(3)])}</span>
-                  <span className="num">{m.forward.status === 'included' ? uiTemplate('after: {0}', [pct(m.forward.finalReturn)]) : uiText('after: reaches the selection')}</span>
+                  <span className="mono an-range" translate="no"><span>{formatTime(m.startTime, basis)}</span> – <span>{formatTime(m.endTime, basis)}</span></span>
+                  <span className="an-facts">
+                    <span className="num">{uiTemplate('distance {0}', [m.distance.toFixed(3)])}</span>
+                    <span className="num">{m.forward.status === 'included' ? uiTemplate('after: {0}', [pct(m.forward.finalReturn)]) : uiText('after: reaches the selection')}</span>
+                  </span>
                 </button>
               </li>
             ))}

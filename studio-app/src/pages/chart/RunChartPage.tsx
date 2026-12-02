@@ -46,7 +46,7 @@ export function LayerStatus({ chart }: { chart: RunChart }) {
         )
       })}
       {chart.components.declared.length > 0 && (
-        <div><dt>{uiText('Declared components')}</dt><dd translate="no">{chart.components.declared.map((c) => c.label ?? c.id).join(' · ')}</dd></div>
+        <div><dt>{uiText('Declared components')}</dt><dd translate="no" lang="und"><ul className="pc-components">{chart.components.declared.map((c) => <li key={c.id} title={c.id}>{c.label ?? c.id}</li>)}</ul></dd></div>
       )}
     </dl>
   )

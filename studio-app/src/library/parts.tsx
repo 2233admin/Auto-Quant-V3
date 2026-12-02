@@ -45,14 +45,10 @@ export function PageHead({ title, lede, info, icon = 'runs', micro }: { title: s
 
 /** Honest status of the per-Project fetches behind a list. */
 export function LoadNote({ all }: { all: Loaded[] }) {
-  const { loading, failed } = loadState(all)
-  if (loading === 0 && failed === 0) return null
-  return (
-    <>
-      {failed > 0 && <Notice kind="error" label={uiText("Error")} title={uiTemplate("{0} could not be loaded.", [plural(failed, 'Project')])} subtitle={uiText("Their rows are missing from this list.")} />}
-      {loading > 0 && <p className="muted small lib-loading" role="status"><span className="st-spin" aria-hidden="true" />{uiText("Loading ")}{plural(loading, 'Project')}…</p>}
-    </>
-  )
+  // Progress is shown by the list's own placeholder: a status line here appeared and vanished above the list, moving it.
+  const { failed } = loadState(all)
+  if (failed === 0) return null
+  return <Notice kind="error" label={uiText("Error")} title={uiTemplate("{0} could not be loaded.", [plural(failed, 'Project')])} subtitle={uiText("Their rows are missing from this list.")} />
 }
 
 /** One toolbar control. The label is read by screen readers and shown only when `visible` (the control's own first option says what it filters). */

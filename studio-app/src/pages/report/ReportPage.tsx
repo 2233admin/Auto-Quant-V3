@@ -93,7 +93,7 @@ function PerformanceTable({ s }: { s: SplitReport }) {
   return (
     <>
       <div className="tablewrap">
-        <table className="tbl rpt-tbl">
+        <table className="tbl rpt-tbl rpt-compact">
           <thead><tr><th scope="col">{uiText('Measure')}</th>{layers.map(([name]) => <th key={name} scope="col" className="r">{uiText(name)}</th>)}</tr></thead>
           <tbody>
             {LAYER_ROWS.map(([key, label, f]) => (
@@ -172,7 +172,7 @@ function Performance({ report, s, episodes, scale, onScale }: { report: Strategy
         {ex.completeEpisodes && <><dt>{uiText('Largest MFE / deepest MAE')}</dt><dd className="num">{fmtPct(ex.completeEpisodes.largestMfe, 3)} / {fmtPct(ex.completeEpisodes.deepestMae, 3)}</dd></>}
       </dl>
       <Unavailable what={uiText('Intrabar price excursion')} reason={ex.intrabarPrice.reason} />
-      <h3 className="rpt-h3">{uiText('Performance by layer')}</h3>
+      <h2 className="rpt-h3">{uiText('Performance by layer')}</h2>
       <PerformanceTable s={s} />
     </div>
   )
@@ -206,7 +206,7 @@ const WEEKDAY: Record<string, string> = { Monday: 'Monday', Tuesday: 'Tuesday', 
 function CalendarTable({ title, rows, bucket }: { title: string; rows: CalendarRow[]; bucket: (b: string | number) => string }) {
   return (
     <div className="tablewrap">
-      <table className="tbl rpt-tbl">
+      <table className="tbl rpt-tbl rpt-compact">
         <caption className="small muted">{title}</caption>
         <thead><tr><th scope="col">{uiText('Bucket')}</th><th scope="col" className="r">{uiText('Episodes')}</th><th scope="col" className="r">{uiText('Win rate')}</th><th scope="col" className="r">{uiText('Net contribution')}</th><th scope="col" className="r">{uiText('Mean')}</th></tr></thead>
         <tbody>
@@ -238,9 +238,9 @@ function Trades({ s }: { s: SplitReport }) {
       <ChartCard title={uiText('Net contribution per complete episode')} subtitle={uiTemplate('{0} bins; dashed line is the mean, dotted line the median.', [ta.histogram.binCount])} minHeight={220} icon="analysis">
         {({ width, height }) => <TradeHistogram histogram={ta.histogram} width={width} height={height} />}
       </ChartCard>
-      <h3 className="rpt-h3">{uiText('All, long and short')}</h3>
+      <h2 className="rpt-h3">{uiText('All, long and short')}</h2>
       <div className="tablewrap">
-        <table className="tbl rpt-tbl" data-table="trade-columns">
+        <table className="tbl rpt-tbl rpt-compact" data-table="trade-columns">
           <thead><tr><th scope="col">{uiText('Measure')}</th><th scope="col" className="r">{uiText('All')}</th><th scope="col" className="r">{uiText('Long')}</th><th scope="col" className="r">{uiText('Short')}</th></tr></thead>
           <tbody>
             {COLUMN_ROWS.map(([key, label, f]) => (
@@ -250,7 +250,7 @@ function Trades({ s }: { s: SplitReport }) {
         </table>
       </div>
       <p className="small muted">{uiTemplate('Censored segments ({0}, net {1}) stay out of every win, loss and streak figure.', [ta.censoredSegments.segments, pc(ta.censoredSegments.netContribution)])}</p>
-      <h3 className="rpt-h3">{uiText('By entry time (UTC)')}</h3>
+      <h2 className="rpt-h3">{uiText('By entry time (UTC)')}</h2>
       <div className="rpt-grid2">
         <CalendarTable title={uiText('Weekday')} rows={ta.calendar.weekday} bucket={(b) => uiText(WEEKDAY[String(b)] ?? String(b))} />
         <CalendarTable title={uiText('Month')} rows={ta.calendar.month} bucket={(b) => String(b).padStart(2, '0')} />
@@ -270,7 +270,7 @@ function ExtremeTableView({ title, t }: { title: string; t: ExtremeTable }) {
   ]
   return (
     <section className="rpt-stack" aria-label={title}>
-      <h3 className="rpt-h3">{title}</h3>
+      <h2 className="rpt-h3">{title}</h2>
       <StatChips stats={summary} label={title} />
       <div className="tablewrap">
         <table className="tbl rpt-tbl">
@@ -320,7 +320,7 @@ function Periodic({ s, period, onPeriod }: { s: SplitReport; period: Period; onP
       <StatChips stats={stats} label={uiText('Periodic returns')} scope={uiText(period[0].toUpperCase() + period.slice(1))} />
       {t.benchmarkCorrelation === null && <p className="small muted">{uiText('Correlation needs at least three periods with variance; Core publishes none here.')}</p>}
       <div className="tablewrap rpt-tall">
-        <table className="tbl rpt-tbl" data-period={period}>
+        <table className="tbl rpt-tbl rpt-compact" data-period={period}>
           <thead><tr><th scope="col">{uiText('Period')}</th><th scope="col" className="r">{uiText('Bars')}</th><th scope="col" className="r">{uiText('Strategy')}</th><th scope="col" className="r">{uiText('Benchmark')}</th><th scope="col" className="r">{uiText('Active')}</th></tr></thead>
           <tbody>
             {t.rows.map((r) => <tr key={r.period}><th scope="row" className="mono">{r.period}</th><td className="r num">{int(r.bars)}</td><td className="r num">{pc(r.return)}</td><td className="r num">{pc(r.benchmarkReturn)}</td><td className="r num">{pc(r.activeReturn)}</td></tr>)}
@@ -403,7 +403,7 @@ export function ReportBody({ report, projectId, runId, split, tab, onTab, scale 
   const panels: Record<ReportTab, ReactNode> = {
     performance: <Performance report={report} s={s} episodes={episodes} scale={scale} onScale={onScale} />,
     trades: <Trades s={s} />,
-    extremes: <div className="rpt-grid2"><ExtremeTableView title={uiText('Run-ups')} t={s.runups} /><ExtremeTableView title={uiText('Drawdowns')} t={s.drawdowns} /></div>,
+    extremes: <div className="rpt-grid2 rpt-grid-wide"><ExtremeTableView title={uiText('Run-ups')} t={s.runups} /><ExtremeTableView title={uiText('Drawdowns')} t={s.drawdowns} /></div>,
     periodic: <Periodic s={s} period={period} onPeriod={onPeriod} />,
     list: <TradeList report={report} projectId={projectId} runId={runId} split={split} onPage={onPage} onPageSize={onPageSize} />,
   }

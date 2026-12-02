@@ -172,6 +172,13 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .is-compact .wb-fact dd.mono { font-family: var(--font-mono); font-size: var(--size-small); }
 @container (max-width: 279px) { .is-compact .wb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* ---- Run tools: the analysis views of the Run on show ---- */
+.wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; }
+.wb-tools-label { font: var(--type-label); color: var(--muted); margin-right: var(--space-1); }
+.wb-tools .abtn { display: inline-flex; align-items: center; padding: 0 var(--space-3); border: var(--rule) solid var(--line-strong); color: var(--text); text-decoration: none; }
+.wb-tools .abtn:hover { background: var(--hover); }
+.wb-tools .abtn:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+
 /* ---- Stat chips: headline numbers beside the Run selector ---- */
 .wb-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; min-width: 0; font: var(--type-small); }
 .wb-stats-scope { font: var(--type-label); }
