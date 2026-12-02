@@ -1,6 +1,5 @@
 /* Factor and Strategy libraries, direction B: an aligned list on the ground, one row per object, hairlines between
    rows, numbers right-aligned in tabular mono, one strong rule under the toolbar. Tokens only. */
-.floating-shell .main:has(.object-library) > .top { display: none; }
 .floating-shell .page:has(.object-library) { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .floating-shell .object-library { display: block; padding: var(--space-6) var(--space-8) var(--space-8); max-width: none; }
 
@@ -42,7 +41,9 @@
 .library-row { cursor: pointer; }
 .library-row:hover > * { background: var(--hover); }
 .library-name { display: table-cell; min-width: 0; }
-.library-name a { display: block; color: var(--text); text-decoration: none; font: var(--type-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A comfortable row already spans several lines, so the name wraps instead of hiding its distinguishing tail. */
+.library-name a { display: block; color: var(--text); text-decoration: none; font: var(--type-body); font-weight: 600; overflow-wrap: anywhere; }
+.library-list[data-density='compact'] .library-name a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .library-name a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .library-sub .development-tag { margin-left: 0; }

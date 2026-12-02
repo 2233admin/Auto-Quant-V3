@@ -285,7 +285,9 @@ export function IcByHorizonPlot({ study, width: W, height: H, labelledBy, label 
                         <line x1={cx - 5} x2={cx + 5} y1={wLo} y2={wLo} />
                       </g>
                     ))}
-                  {b.mean !== null && (
+                  {/* A value label is about 48px wide; when the bars are closer than that, only the selection split
+                      keeps its label so neighbours do not overprint. Every value stays in the data table below. */}
+                  {b.mean !== null && (slot >= 52 || split === 'validation') && (
                     <text x={cx} y={labelY} textAnchor="middle" className="val">
                       {ic4(b.mean)}
                     </text>
@@ -301,8 +303,8 @@ export function IcByHorizonPlot({ study, width: W, height: H, labelledBy, label 
                 </g>
               )
             })}
-            <text x={gx + gw / 2} y={H - 10} textAnchor="middle" className="grp">
-              {row.horizon}{uiText("-bar horizon")}{row.horizon === primary ? uiText(" · primary") : ''}
+            <text x={gx + gw / 2} y={H - 10} textAnchor="middle" className="grp" fontWeight={row.horizon === primary ? 600 : undefined}>
+              {uiTemplate('{0}-bar', [row.horizon])}{row.horizon === primary ? ` · ${uiText('primary')}` : ''}
             </text>
           </g>
         )
@@ -331,7 +333,7 @@ export function IcByHorizonCard({
       title={uiText("Rank IC by horizon and split")}
       info={
         <>
-          <p>{IC_BY_HORIZON_DESC}</p>
+          <p>{uiText(IC_BY_HORIZON_DESC)}</p>
           <p>
             <IcByHorizonNote study={study} />
           </p>
@@ -359,7 +361,7 @@ export function IcByHorizon({ study, hero }: { study: FactorDiagnostics; hero?: 
       title={uiText("Rank IC by horizon and split")}
       plotRef={plotRef}
       short={uiText(IC_BY_HORIZON_SHORT)}
-      desc={IC_BY_HORIZON_DESC}
+      desc={uiText(IC_BY_HORIZON_DESC)}
       legend={<IcByHorizonLegend study={study} />}
       note={<IcByHorizonNote study={study} />}
       table={<IcByHorizonTable study={study} />}

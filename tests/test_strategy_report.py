@@ -20,9 +20,14 @@ from autoquant.research import run_campaign
 from autoquant.runs import load_run
 from autoquant.selection import ResearchFamily
 from autoquant.sessions import start_session
+import jsonschema
+
+from autoquant.cli import main
 from autoquant.strategy_report import (
+    STRATEGY_REPORT_JSON_SCHEMA,
     build_strategy_report,
     deflated_sharpe_block,
+    report_summary,
 )
 from autoquant.studies import create_study, hash_file
 from autoquant.workspace import AutoQuantValidationError, load_project
@@ -336,6 +341,7 @@ class StrategyReportSampleDeskTests(unittest.TestCase):
             ]
             self.assertEqual(read_csv(target), raw)
             self.assertEqual(report["export"]["rows"], len(raw))
+            jsonschema.validate(report, STRATEGY_REPORT_JSON_SCHEMA)
             page = report["episodes"]
             self.assertEqual((page["page"], page["totalRows"]), (2, len(raw)))
             self.assertEqual(
@@ -350,6 +356,43 @@ class StrategyReportSampleDeskTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(AutoQuantValidationError, "page must be"):
             build_strategy_report(self.project, self.run_id, page=99)
+
+    def test_report_matches_the_published_json_schema(self) -> None:
+        import contextlib
+        import copy
+        import io
+
+        jsonschema.validate(self.report, STRATEGY_REPORT_JSON_SCHEMA)
+        # The no-value shapes Core publishes: a legacy Run without episodes and
+        # selection adjustment that the evidence cannot support.
+        legacy = copy.deepcopy(self.report)
+        reason = "legacy-run-without-position-episodes"
+        legacy["episodes"] = {"status": "unavailable", "reason": reason}
+        for split in legacy["splits"].values():
+            split["tradeAnalysis"] = {"status": "unavailable", "reason": reason}
+            split["metrics"]["profitFactor"]["value"] = None
+            split["metrics"]["expectancy"]["value"] = None
+        validation = legacy["splits"]["validation"]["metrics"]["deflatedSharpe"]
+        validation.update(
+            status="unsupported",
+            reason="non-reproducible-research-family",
+            method=None,
+            passes=None,
+            statistics=None,
+        )
+        legacy["summary"] = report_summary(legacy)
+        jsonschema.validate(legacy, STRATEGY_REPORT_JSON_SCHEMA)
+        tampered = copy.deepcopy(self.report)
+        tampered["tradingAuthority"] = "advisory"
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(tampered, STRATEGY_REPORT_JSON_SCHEMA)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main(["schema", "strategy-report", "--json"]), 0)
+        self.assertEqual(
+            json.loads(output.getvalue())["data"]["schema"],
+            json.loads(json.dumps(STRATEGY_REPORT_JSON_SCHEMA)),
+        )
 
     def test_fabricated_benchmark_fails_closed(self) -> None:
         from autoquant import strategy_report
@@ -386,6 +429,74 @@ class StrategyReportSampleDeskTests(unittest.TestCase):
             campaign_report_summary(self.project, factor_run),
             {"status": "unavailable", "reason": "portfolio.run-kind"},
         )
+
+    def test_studio_route_serves_the_cli_report_and_csv_bytes(self) -> None:
+        import io
+        import threading
+        from contextlib import redirect_stdout
+        from urllib.parse import urlencode
+        from urllib.request import urlopen
+
+        from autoquant.cli import main
+        from autoquant.studio import create_studio_server
+
+        out = io.StringIO()
+        with redirect_stdout(out), tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "episodes.csv"
+            code = main(
+                [
+                    "run",
+                    "report",
+                    str(DESK),
+                    "--run",
+                    self.run_id,
+                    "--split",
+                    "validation",
+                    "--page",
+                    "2",
+                    "--page-size",
+                    "20",
+                    "--points",
+                    "60",
+                    "--json",
+                ]
+            )
+            self.assertEqual(code, 0)
+            build_strategy_report(
+                self.project, self.run_id, split="test", episodes_csv=target
+            )
+            exported = target.read_bytes()
+        cli = json.loads(out.getvalue())["data"]
+        server = create_studio_server(ROOT, port=0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = f"http://127.0.0.1:{server.server_port}"
+            query = urlencode(
+                {
+                    "project": "sample-research-desk",
+                    "id": self.run_id,
+                    "split": "validation",
+                    "page": 2,
+                    "pageSize": 20,
+                    "points": 60,
+                }
+            )
+            with urlopen(f"{base}/api/v1/run-report?{query}", timeout=120) as response:
+                self.assertEqual(json.loads(response.read()), cli)
+            query = urlencode(
+                {"project": "sample-research-desk", "id": self.run_id, "split": "test"}
+            )
+            url = f"{base}/api/v1/run-report/episodes.csv?{query}"
+            with urlopen(url, timeout=120) as response:
+                self.assertTrue(response.headers["Content-Type"].startswith("text/csv"))
+                self.assertEqual(response.read(), exported)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual(cli["episodes"]["split"], "validation")
+        self.assertEqual(cli["episodes"]["page"], 2)
+        self.assertEqual(cli["splits"]["validation"]["curve"]["pointLimit"], 60)
 
 
 class StrategyReportMetricTests(unittest.TestCase):

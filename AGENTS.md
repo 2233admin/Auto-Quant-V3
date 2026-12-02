@@ -606,6 +606,10 @@ Read the relevant linked document before changing a subsystem:
   drawdowns, periodic returns, benchmark, Deflated Sharpe with the desk trial
   count, reconciliation, and campaign summary:
   [[docs/design/strategy-report]]
+- Similar-pattern analog search over one asset's frozen bars: causal
+  non-overlapping matches, distance seam, forward-path median/IQR/hit rate,
+  and descriptive-only authority:
+  [[docs/design/similar-pattern-analogs]]
 - Verified baseline/candidate/leader comparison, metric preferences,
   validation-only non-dominance, and Studio decision matrix:
   [[docs/design/session-decision-matrix]]

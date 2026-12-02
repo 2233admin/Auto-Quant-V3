@@ -21,6 +21,7 @@ import { AllocationPage } from './pages/allocation/Allocation'
 import { RlPage } from './pages/rl/Rl'
 import { RunPage } from './pages/run/RunPage'
 import { RunChartPage } from './pages/chart/RunChartPage'
+import { ReportPage } from './pages/report/ReportPage'
 import { FeatureSpacePage } from './pages/features/FeatureSpacePage'
 import { routeHref, routeProjectId } from './route'
 import { isLibraryRoute, LIBRARY_TITLE, LibraryPage } from './library/Library'
@@ -84,6 +85,12 @@ export default function App() {
               { ...projectCrumb(route.id), href: routeHref({ view: 'project', id: route.id }) },
               { label: route.view === 'run' ? 'Run' : route.view === 'chart' ? 'Price and signal' : route.view === 'features' ? 'Feature space' : 'Compare Runs' },
             ]
+        : route.view === 'report'
+          ? [
+              { label: uiText("Strategies"), href: routeHref({ view: 'strategies' }) },
+              { ...projectCrumb(route.id), href: routeHref({ view: 'portfolio', id: route.id }) },
+              { label: uiText("Strategy report") },
+            ]
         : route.view === 'allocation' || route.view === 'rl'
           ? [
               { label: uiText("Factors"), href: routeHref({ view: 'factors' }) },
@@ -121,7 +128,7 @@ export default function App() {
               : route.view === 'settings'
                 ? [{ label: uiText("Settings") }]
                 : [{ label: uiText("Factors") }]
-  const routeTitles: Record<string, string> = { assistant: 'Assistant', projects: 'Projects', factors: 'Factor library', strategies: 'Strategy library', runs: 'Run history', tuning: 'Tuning tasks', research: 'Research directions', knowledge: 'Knowledge library', attention: 'Attention', settings: 'Settings', 'event-study': 'Price event study', factor: 'Factor evidence', portfolio: 'Portfolio', bookrisk: 'Book Risk', bookstress: 'Reported-book path stress', allocation: 'Strategic allocation', rl: 'Governed RL policy', run: 'Run', compare: 'Compare Runs', project: 'Project', chart: 'Price and signal', features: 'Feature space' }
+  const routeTitles: Record<string, string> = { assistant: 'Assistant', projects: 'Projects', factors: 'Factor library', strategies: 'Strategy library', runs: 'Run history', tuning: 'Tuning tasks', research: 'Research directions', knowledge: 'Knowledge library', attention: 'Attention', settings: 'Settings', 'event-study': 'Price event study', factor: 'Factor evidence', portfolio: 'Portfolio', bookrisk: 'Book Risk', bookstress: 'Reported-book path stress', allocation: 'Strategic allocation', rl: 'Governed RL policy', run: 'Run', compare: 'Compare Runs', project: 'Project', chart: 'Price and signal', features: 'Feature space', report: 'Strategy report' }
   routeTitles['strategy'] = 'Strategy workbench'
   routeTitles['portfolio'] = 'Strategy workbench'
   routeTitles['data-intake'] = 'Import data'
@@ -161,7 +168,9 @@ export default function App() {
       ) : route.view === 'run' ? (
         <RunPage project={project.project} runId={route.run} go={go} />
       ) : route.view === 'chart' ? (
-        <RunChartPage key={`${route.run}/${route.b ?? ''}`} project={project.project} runId={route.run} b={route.b} asset={route.asset} go={go} />
+        <RunChartPage key={`${route.run}/${route.b ?? ''}`} project={project.project} runId={route.run} b={route.b} asset={route.asset} at={route.at} to={route.to} go={go} />
+      ) : route.view === 'report' ? (
+        <ReportPage key={route.run} project={project.project} runId={route.run} split={route.split} go={go} />
       ) : route.view === 'features' ? (
         <FeatureSpacePage project={project.project} runId={route.run} bar={route.bar} go={go} />
       ) : route.view === 'compare' ? (

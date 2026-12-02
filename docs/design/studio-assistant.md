@@ -6,7 +6,20 @@ Plan: [[plans/studio-assistant]].
 
 ## Owner decisions
 
-The owner selected both already authenticated local Claude Code and Codex,
+2026-12-01: the assistant is OpenAlice, and AutoQuant is one of its tools.
+OpenAlice publishes no API for another local app to converse through (its web
+conversation routes are internal and origin-gated; independent-client pairing
+is a later protocol), so Studio does not relay chat. The Assistant page and the
+current-object drawer open OpenAlice's own AutoQuant desk instead:
+`GET /api/v1/openalice` (`autoquant/studio_openalice.py`) builds the link from
+`AQ_OPENALICE_URL`, else `<OPENALICE_HOME>/data/config/ports.json`, else port
+47331, plus `autoQuant.defaultWorkspaceId` from `data/preferences.json`
+(without it, the AutoQuant landing page). It reads no credentials and never
+contacts OpenAlice. A Studio hosted by OpenAlice keeps hiding the assistant, as
+the conversation sits beside the Studio frame. The local Claude Code/Codex
+surface below stays as a folded developer fallback.
+
+Earlier, the owner selected both already authenticated local Claude Code and Codex,
 selectable at the top of Assistant. The first release must support automatic
 writes. A read-only-only release does not satisfy that decision.
 

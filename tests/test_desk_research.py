@@ -298,6 +298,73 @@ class DeskResearchTests(unittest.TestCase):
             again["error"]["issues"][0]["code"], "trial-family.already-declared"
         )
 
+    def test_studio_asks_the_declaration_and_records_it_through_core(self) -> None:
+        from autoquant.studio import _resolve_source, _walk_fingerprint
+        from autoquant.studio_actions import ActionError, ActionService
+
+        workspace = self.copy()
+        self.intake(
+            "reworded",
+            request("Do losers of the past week beat winners next week?"),
+            workspace,
+        )
+        scope, root, _, _, _ = _resolve_source(workspace, None)
+        service = ActionService(
+            root,
+            scope=scope,
+            load_projects=lambda: {
+                p.manifest.id: p for p in _resolve_source(workspace, None)[3]
+            },
+            fingerprint=lambda project: _walk_fingerprint([project.root_dir]),
+        )
+        start = {"actionId": "session.start", "project": "reworded"}
+        start["params"] = {"study": STUDY}
+        with self.assertRaises(ActionError) as refused:
+            service.preview(start)
+        self.assertEqual(
+            refused.exception.code, "trial-gate.family-declaration-required"
+        )
+        context = refused.exception.context
+        a_id = family_state(load_project(workspace / "projects" / "reversal-a"), STUDY)[
+            "id"
+        ]
+        self.assertEqual(context["studyId"], STUDY)
+        self.assertEqual(
+            [item["familyId"] for item in context["possibleRelatedFamilies"]], [a_id]
+        )
+        declare = {
+            "actionId": "family.declare",
+            "project": "reworded",
+            "params": {"study": STUDY, "sameFamily": a_id},
+        }
+        preview = service.preview(declare)
+        self.assertEqual(
+            preview["argv"][-7:],
+            [
+                "--project",
+                "reworded",
+                "--study",
+                STUDY,
+                "--same-family",
+                a_id,
+                "--json",
+            ],
+        )
+        self.assertIn("family declare", preview["display"])
+        self.assertTrue(preview["display"].endswith(f"--same-family {a_id} --json"))
+        launched = service.create(
+            {
+                **declare,
+                "confirm": True,
+                "secondConfirm": True,
+                "commandHash": preview["commandHash"],
+            }
+        )
+        job = service.runner.get(launched["jobId"])
+        self.assertTrue(job.done.wait(60))
+        self.assertEqual(job.status, "succeeded", job.to_dict())
+        self.assertEqual(service.preview(start)["actionId"], "session.start")
+
     def test_new_hypothesis_declaration_is_symmetric(self) -> None:
         workspace = self.copy()
         self.intake(

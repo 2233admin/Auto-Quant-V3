@@ -58,11 +58,16 @@ export function ActionsProvider({
   const [dockHidden, setDockHidden] = useState(0)
   const hideDock = useCallback((hide: boolean) => setDockHidden((n) => Math.max(0, n + (hide ? 1 : -1))), [])
 
+  // Every Workspace refresh is a new object. Keep the bootstrap identity while its fields are
+  // unchanged, or each refresh aborts and restarts every request keyed on it (the catalog among them).
+  const actions = workspace?.actions
+  const hasWorkspace = workspace !== null
+  const bootstrapKey = actions ? [actions.enabled, actions.token, actions.tokenHeader, actions.catalog].join('\n') : null
   const state = useMemo<ActionsState>(() => {
-    if (!workspace) return { mode: 'loading' }
-    const bootstrap = workspace.actions
-    return bootstrap?.enabled && bootstrap.token ? { mode: 'on', bootstrap } : { mode: 'off' }
-  }, [workspace])
+    if (!hasWorkspace) return { mode: 'loading' }
+    return actions?.enabled && actions.token ? { mode: 'on', bootstrap: actions } : { mode: 'off' }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the bootstrap's content, see above
+  }, [hasWorkspace, bootstrapKey])
 
   const setActiveJobId = useCallback((id: string | null) => {
     setActive(id)

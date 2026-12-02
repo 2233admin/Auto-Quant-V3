@@ -97,6 +97,16 @@ test('layer status, legend and replay copy in both languages; reduced motion is 
   setLanguage('en')
 })
 
+test('declared components render one per line with the id in the title, and no row when none are declared', () => {
+  const chart = synthetic()
+  const two: RunChart = { ...chart, components: { ...chart.components, declared: [...chart.components.declared, { id: 'trend', label: null, role: 'cross-sectional-score', hypothesis: null }] } }
+  const html = renderToStaticMarkup(<LayerStatus chart={two} />)
+  assert.match(html, /<dd translate="no" lang="und"><ul class="pc-components"><li title="kernel">Kernel estimate<\/li><li title="trend">trend<\/li><\/ul><\/dd>/)
+  assert.doesNotMatch(html, /Kernel estimate · /)
+  const none = renderToStaticMarkup(<LayerStatus chart={{ ...chart, components: { ...chart.components, declared: [] } }} />)
+  assert.doesNotMatch(none, /Declared components|pc-components/)
+})
+
 test('side-by-side refusal names every differing field', () => {
   for (const language of ['en', 'zh'] as const) {
     setLanguage(language)

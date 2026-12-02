@@ -1,7 +1,7 @@
 # Strategy report
 
-Status: phase 1 implemented (Core projection, CLI, campaign feedback).
-Studio report tabs are phase 2 of [[plans/strategy-report]].
+Status: implemented (Core projection, CLI, campaign feedback, Studio GET
+routes and report tabs); see [[plans/strategy-report]].
 
 Related: [[docs/design/portfolio-decision-explorer]],
 [[docs/design/mechanical-position-lifecycle-evidence]],
@@ -27,8 +27,17 @@ fixed Judge.
 - Pure statistics: `autoquant/strategy_report_metrics.py`
 - Campaign feedback hook: `campaign_report_summary` in
   `autoquant/local_research.py`, called from `autoquant/research.py`
-- CLI: `aq run report` in `autoquant/cli.py`
-- Tests: `tests/test_strategy_report.py`
+- CLI: `aq run report` in `autoquant/cli.py`; listed by `aq capabilities` as
+  `run.report`
+- JSON Schema: `STRATEGY_REPORT_JSON_SCHEMA` in `autoquant/strategy_report.py`,
+  emitted by `aq schema strategy-report`
+- Studio routes: `GET /api/v1/run-report` and
+  `GET /api/v1/run-report/episodes.csv` in `autoquant/studio_charts.py`
+  (episode CSV bytes from `episode_csv_bytes`, the same writer as
+  `--episodes-csv`)
+- Studio view: `studio-app/src/pages/report/` (`?view=report`)
+- Tests: `tests/test_strategy_report.py`,
+  `studio-app/tests/strategy-report.test.tsx`
 
 ## Authority flow
 
@@ -38,7 +47,7 @@ load_portfolio_diagnostics verifies the Run, artifacts, ledger and Judge
 → per split [start, signalEnd]: project Judge values, derive views
 → reconcile every derived total to the Run (fail closed beyond 1e-9)
 → report JSON + compact summary
-→ CLI text/JSON, campaign feedback (Studio in phase 2)
+→ CLI text/JSON, campaign feedback, Studio GET route (drawn, never recomputed)
 ```
 
 The report accepts exactly the Runs that `aq run portfolio` accepts. A Run the
@@ -161,11 +170,15 @@ person reads. A Run without a verifiable Portfolio report carries
    histogram or streak claims.
 5. Deflated Sharpe uses validation only and the desk trial count.
 6. Report metrics have no selection, verdict or trading authority.
-7. The report writes nothing inside a Run; CSV export creates a new file only.
+7. The report writes nothing inside a Run; CSV export creates a new file only,
+   and the Studio CSV route writes nothing.
+8. Studio and CLI JSON are one payload; Studio derives no report value.
 
 ## Known limits
 
-- `aq capabilities` and `aq schema` do not yet list `run.report` or a report
-  JSON schema.
 - Hour tables need intraday decision bars.
-- Studio report tabs, the GET route and trade markers are phase 2.
+- Studio excursion bars cover the episodes on the current trade-list page,
+  not every episode of the split.
+- Studio draws test-split sections only when the Run's test role is
+  `visible-diagnostic`; the JSON payload itself still carries them, as the
+  CLI does.

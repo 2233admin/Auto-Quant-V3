@@ -540,3 +540,170 @@ def analog_summary_text(payload: dict[str, Any]) -> str:
         + ". Descriptive only; no forecast or trading authority."
     )
     return "\n".join(lines) + "\n"
+
+
+def _schema_object(required: list[str], properties: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": required,
+        "properties": properties,
+    }
+
+
+_NUMBER_ARRAY_OR_NULL = {
+    "anyOf": [{"type": "array", "items": {"type": "number"}}, {"type": "null"}]
+}
+_BAR_SPAN = {
+    "startIndex": {"type": "integer", "minimum": 0},
+    "endIndex": {"type": "integer", "minimum": 0},
+    "startTime": {"type": "integer"},
+    "endTime": {"type": "integer"},
+    "startTimestamp": {"type": "string", "minLength": 1},
+    "endTimestamp": {"type": "string", "minLength": 1},
+}
+
+ANALOG_SEARCH_JSON_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "AutoQuant similar-pattern analog search (aq analogs --json)",
+    **_schema_object(
+        [
+            "schemaVersion",
+            "kind",
+            "projectId",
+            "asset",
+            "source",
+            "totalBars",
+            "parameters",
+            "candidates",
+            "selection",
+            "matches",
+            "forward",
+            "authority",
+        ],
+        {
+            "schemaVersion": {"const": ANALOG_SEARCH_SCHEMA_VERSION},
+            "kind": {"const": ANALOG_SEARCH_KIND},
+            "projectId": {"type": "string", "minLength": 1},
+            "asset": {"type": "string", "minLength": 1},
+            "source": _schema_object(
+                [
+                    "kind",
+                    "runId",
+                    "datasetId",
+                    "datasetHash",
+                    "path",
+                    "sha256",
+                    "verified",
+                ],
+                {
+                    "kind": {"enum": ["run", "dataset-snapshot", "project-data"]},
+                    "runId": {"type": ["string", "null"]},
+                    "datasetId": {"type": ["string", "null"]},
+                    "datasetHash": {"type": ["string", "null"]},
+                    "path": {"type": "string", "minLength": 1},
+                    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                    "verified": {"type": "boolean"},
+                },
+            ),
+            "totalBars": {"type": "integer", "minimum": 1},
+            "parameters": _schema_object(
+                [
+                    "windowBars",
+                    "k",
+                    "forwardBars",
+                    "distance",
+                    "normalization",
+                    "overlap",
+                    "tieBreak",
+                ],
+                {
+                    "windowBars": {
+                        "type": "integer",
+                        "minimum": MIN_WINDOW_BARS,
+                        "maximum": MAX_WINDOW_BARS,
+                    },
+                    "k": {"type": "integer", "minimum": 1, "maximum": MAX_MATCHES},
+                    "forwardBars": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_FORWARD_BARS,
+                    },
+                    "distance": {"enum": sorted(ROW_DISTANCES)},
+                    "normalization": {"const": "z-score-close-within-window"},
+                    "overlap": {"const": "none-between-matches-or-with-selection"},
+                    "tieBreak": {"const": "distance-then-earlier-end-bar"},
+                },
+            ),
+            "candidates": _schema_object(
+                ["windows", "eligible", "unusable"],
+                {
+                    name: {"type": "integer", "minimum": 0}
+                    for name in ["windows", "eligible", "unusable"]
+                },
+            ),
+            "selection": _schema_object(
+                [*_BAR_SPAN, "anchorClose"],
+                {**_BAR_SPAN, "anchorClose": {"type": "number"}},
+            ),
+            "matches": {
+                "type": "array",
+                "maxItems": MAX_MATCHES,
+                "items": _schema_object(
+                    ["rank", *_BAR_SPAN, "distance", "forward"],
+                    {
+                        "rank": {"type": "integer", "minimum": 1},
+                        **_BAR_SPAN,
+                        "distance": {"type": "number", "minimum": 0},
+                        "forward": _schema_object(
+                            ["status", "finalReturn", "path"],
+                            {
+                                "status": {
+                                    "enum": ["included", "excluded-reaches-selection"]
+                                },
+                                "finalReturn": {"type": ["number", "null"]},
+                                "path": _NUMBER_ARRAY_OR_NULL,
+                            },
+                        ),
+                    },
+                ),
+            },
+            "forward": _schema_object(
+                [
+                    "includedMatches",
+                    "excludedReachesSelection",
+                    "steps",
+                    "median",
+                    "q25",
+                    "q75",
+                    "hitRate",
+                    "meanFinalReturn",
+                    "medianFinalReturn",
+                ],
+                {
+                    "includedMatches": {"type": "integer", "minimum": 0},
+                    "excludedReachesSelection": {"type": "integer", "minimum": 0},
+                    "steps": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                    },
+                    "median": _NUMBER_ARRAY_OR_NULL,
+                    "q25": _NUMBER_ARRAY_OR_NULL,
+                    "q75": _NUMBER_ARRAY_OR_NULL,
+                    "hitRate": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                    "meanFinalReturn": {"type": ["number", "null"]},
+                    "medianFinalReturn": {"type": ["number", "null"]},
+                },
+            ),
+            "authority": _schema_object(
+                ["evidence", "forecast", "selection", "trading"],
+                {
+                    "evidence": {"const": "descriptive-analog-paths"},
+                    "forecast": {"const": "none"},
+                    "selection": {"const": "none"},
+                    "trading": {"const": "none"},
+                },
+            ),
+        },
+    ),
+}

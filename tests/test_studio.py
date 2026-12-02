@@ -21,6 +21,7 @@ from autoquant.runs import harness_identity
 from autoquant.sessions import evaluate_experiment, start_session
 from autoquant.studies import create_study, hash_json
 from autoquant.studio import (
+    _RequestActivity,
     build_studio_snapshot,
     create_studio_server,
     resolve_studio_launch,
@@ -1452,6 +1453,30 @@ class StudioObservationTests(unittest.TestCase):
                 process.wait(timeout=5)
                 process.stdout.close()
                 process.stderr.close()
+
+
+class PrewarmYieldsToRequestsTests(unittest.TestCase):
+    """Prewarm builds hold the GIL; a request in flight must go first (#72 CI)."""
+
+    def test_prewarm_waits_while_a_request_is_served_and_until_quiet(self) -> None:
+        import threading
+        import time
+
+        activity = _RequestActivity(quiet=0.2)
+        time.sleep(0.25)
+        self.assertTrue(activity.idle())
+        done = threading.Event()
+        with activity.serving():
+            self.assertFalse(activity.idle())
+            waiter = threading.Thread(
+                target=lambda: (activity.wait_idle(poll=0.01), done.set())
+            )
+            waiter.start()
+            time.sleep(0.1)
+            self.assertFalse(done.is_set(), "prewarm ran beside a live request")
+        self.assertFalse(activity.idle(), "quiet period starts when the request ends")
+        self.assertTrue(done.wait(2))
+        waiter.join(2)
 
 
 if __name__ == "__main__":

@@ -70,8 +70,9 @@ and the Studio surfaces that draw it.
 
 ## Acceptance
 
-- [ ] CLI JSON and Studio render the report from one Core projection.
-      CLI half done (`aq run report`); Studio is phase 2.
+- [x] CLI JSON and Studio render the report from one Core projection.
+      `GET /api/v1/run-report` returns the `aq run report --json` data;
+      a Python test asserts route == CLI.
 - [x] Every number reconciles with the Run's published artifacts: per-split
       cost reconciliation, episode contributions summing to split return,
       and benchmark identity.
@@ -79,23 +80,22 @@ and the Studio surfaces that draw it.
       independent reference implementation within `1e-9`.
 - [x] A campaign turn's feedback includes the report summary, demonstrated
       on one bounded local campaign.
-- [ ] Studio passes `npm run check:i18n`, with screenshots at desktop and
-      narrow widths. (phase 2)
+- [x] Studio passes `npm run check:i18n`, with screenshots at desktop and
+      narrow widths (`D:\tmp\aq-studio-shots\phase2\report-*.png`).
 
 ## Work
 
 - [x] Inventory the existing artifacts against the report sections and list
       the gaps.
 - [x] Build the report projection and the new metrics with reference tests.
-- [ ] Add the CLI command and the Studio GET route. CLI done; the Studio GET
-      route is phase 2.
-- [ ] Build the Studio report tabs, reusing the price chart from
-      [[plans/studio-price-signal-chart]] for trade markers. (phase 2)
+- [x] Add the CLI command and the Studio GET route.
+- [x] Build the Studio report tabs, reusing the price chart from
+      [[plans/studio-price-signal-chart]] for trade markers.
 - [x] Add the report summary to the campaign feedback.
-- [ ] Update documentation and audit completion. Phase-1 documentation is
-      done ([[docs/design/strategy-report]], [[docs/CLI]],
-      [[docs/design/external-researcher-driver]], design map); completion
-      audit waits for phase 2.
+- [ ] Update documentation and audit completion. Documentation is done
+      ([[docs/design/strategy-report]], [[docs/CLI]], [[docs/STUDIO]],
+      [[docs/design/external-researcher-driver]], design map); the
+      completion audit waits for review of the phase-2 branch.
 
 ## Findings and decisions
 
@@ -148,8 +148,42 @@ and the Studio surfaces that draw it.
   exact command list in `tests/test_cli.py` are shared, and that list is
   already out of sync with the uncommitted `run.chart` and
   `run.feature-space` commands.
+- 2026-11-30 — Closed: `aq capabilities` lists `run.report` (added with the
+  CLI integration), and `aq schema strategy-report` emits
+  `STRATEGY_REPORT_JSON_SCHEMA` (`autoquant/strategy_report.py`). It pins the
+  top level, authority constants, summary, episode rows, reconciliation
+  checks and split section keys; deep tables stay open objects. Tests
+  validate the sample report, the CSV-export report, a legacy-shape report
+  and an `unsupported` Deflated Sharpe, and refuse a changed
+  `tradingAuthority`.
 - 2026-11-30 — The report JSON for the sample Run is about 275 KB, mostly
   daily periodic rows and curves. The campaign summary is under 2.5 KB.
+- 2026-11-30 — Phase 2. The Studio routes sit in `serve_charts`
+  (`autoquant/studio_charts.py`), which `studio.py` already calls, so
+  `studio.py` needed no new hook. `GET /api/v1/run-report` takes `split`,
+  `page`, `pageSize` and `points` and is cached per query like the chart.
+  CSV export goes through Core rather than a client download:
+  `GET /api/v1/run-report/episodes.csv` serves `episode_csv_bytes`, the
+  writer `--episodes-csv` now also uses, so the download and the CLI file
+  are byte-identical and the route writes nothing.
+- 2026-11-30 — Studio view `?view=report&project=P&id=RUN[&split=S]`
+  (`studio-app/src/pages/report/`). Tabs: Performance, Trades analysis,
+  Run-ups and drawdowns, Periodic returns, Trade list. Charts are SVG: a
+  split curve has at most 400 points and the histogram 20 bins, so canvas
+  was not needed. Excursion bars cover the episodes on the current
+  trade-list page, not the whole split; the subtitle says which. Test-split
+  sections are drawn only when `selection.testRole` is `visible-diagnostic`
+  (the Studio rule everywhere); the payload still carries them, as the CLI
+  does. Each trade-list row links to the price chart with
+  `&at=ENTRY&to=EXIT`, which brings that episode into view. Entry points:
+  the Portfolio page's **Strategy report** action, the Run page's lane note,
+  and the Price and signal page of a Portfolio Run.
+- 2026-11-30 — Changing the page or page size re-requests the whole report
+  (the route has one payload); the server caches each query.
+- 2026-11-30 — The UI fixture `studio-app/tests/strategy-report.fixture.json`
+  is `aq run report --split validation --page-size 8 --points 40 --json`
+  with long arrays cut to their first rows (69 KB instead of 305 KB). The
+  unavailable-state test applies Core's legacy-Run shapes to it.
 
 ## Verification
 
@@ -183,6 +217,33 @@ Phase 1, Windows, `.venv` Python 3.11, single process:
 - `ruff format` and `ruff check` on the new modules and test: pass.
 - Not run: the full suite and Studio checks (phase 2).
 
+Phase 2, Windows, `.venv` Python 3.11 and pnpm, one heavy process at a time:
+
+- `python -X utf8 -m unittest
+  tests.test_strategy_report.StrategyReportSampleDeskTests.test_studio_route_serves_the_cli_report_and_csv_bytes
+  tests.test_analogs.AnalogSearchTests.test_studio_route_serves_the_cli_payload`:
+  exit 0, 2 tests in 248 s. `GET /api/v1/run-report` (split, page 2, page
+  size 20, 60 points) equals `aq run report --json` data, and the episode
+  CSV route returns the same bytes as `--episodes-csv`.
+- `python -X utf8 -m unittest tests.test_strategy_report tests.test_analogs
+  tests.test_run_chart`: exit 0, 40 tests in 161.5 s.
+- `python -X utf8 -m unittest
+  tests.test_studio.StudioObservationTests.test_http_server_exposes_only_fixed_read_only_routes_and_headers`:
+  exit 0.
+- `pnpm run typecheck`, `pnpm run test:ui` (183 tests, 0 failures),
+  `pnpm run check:i18n` (0 raw strings, 0 missing entries) and
+  `pnpm run build`: exit 0 each.
+- `python -X utf8 scripts/check_doc_links.py`: exit 0, 4418 links.
+- `uvx ruff@0.15.21 format --check .` and `ruff check` on the touched
+  Python files: exit 0.
+- Browser: `aq studio serve . --port 8799` with headless Chrome over CDP,
+  desktop 1440 px and narrow 390 px, English and Chinese, no page errors,
+  no horizontal overflow at 390 px; `curl` of the CSV route returned
+  `text/csv` with 70 validation rows plus the header.
+- Not run: the full unittest suite (host memory limit).
+- Screenshots: `D:\tmp\aq-studio-shots\phase2\report-*.png` (sample desk
+  Run `run-20260802T024637192531Z-c704a397cdb5`).
+
 ## Progress log
 
 - 2026-11-30 — Plan created.
@@ -190,6 +251,10 @@ Phase 1, Windows, `.venv` Python 3.11, single process:
   `autoquant/strategy_report_metrics.py`, `aq run report`, campaign
   `reportSummary`, [[docs/design/strategy-report]], reference and
   reconciliation tests, and a bounded live campaign. Studio is phase 2.
+- 2026-11-30 — Phase 2 on branch `plans/ai-edge-phase2`: Studio GET routes
+  (report JSON and episode CSV), the report view with five tabs, links from
+  the Portfolio, Run and chart pages, bilingual copy, UI and route tests,
+  screenshots.
 
 ## Completion
 

@@ -286,8 +286,9 @@ export function RunPage({ project, runId, go }: { project: ProjectSnapshot; runI
     return (
       <div className="pg">
         <p className="muted">{uiText("Opening the ")}{other.lane}{uiText(" page for this Run…")}</p>
-        <p>
+        <p className="rp-links">
           <a href={laneHref}>{uiText("Open ")}{other.lane}</a>
+          {other.view === 'portfolio' && <a href={routeHref({ view: 'report', id: project.id, run: runId })}>{uiText("Strategy report")}</a>}
         </p>
       </div>
     )

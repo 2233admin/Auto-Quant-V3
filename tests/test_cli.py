@@ -1497,6 +1497,8 @@ class AgentCliTests(unittest.TestCase):
                 "dossier-status",
                 "studio-snapshot",
                 "research-handoff",
+                "strategy-report",
+                "analog-search",
             ],
         )
         agenda_schema = run_cli("schema", "research-agenda", "--json")

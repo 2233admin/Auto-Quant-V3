@@ -41,6 +41,8 @@ aq schema session-decision-matrix --json
 aq schema candidate-preflight --json
 aq schema candidate-check-output --json
 aq schema candidate-check-result --json
+aq schema strategy-report --json
+aq schema analog-search --json
 ```
 
 `aq --version` is the stable concise package-version probe. `aq version
@@ -735,7 +737,10 @@ the validation Deflated Sharpe with the desk trial count, and one page of
 the episode list. Every derived total is reconciled to the Run within `1e-9`
 or the command fails. `--episodes-csv` writes the verified artifact rows to a
 new file outside the Run. The JSON `summary` block is the same object
-campaign feedback carries; see [[docs/design/strategy-report]].
+campaign feedback carries; see [[docs/design/strategy-report]]. Studio serves
+the same object at `GET /api/v1/run-report` (query `split`, `page`,
+`pageSize`, `points`) and the `--episodes-csv` bytes at
+`GET /api/v1/run-report/episodes.csv`.
 
 `run chart` projects one Run onto the frozen price bars named by its
 RunResult dataset hashes, re-hashed on every read. It adds whatever the lane
@@ -756,6 +761,8 @@ similar to a selection, using only windows whose forward bars end before the
 selection starts. It summarizes what followed them as a median path, an
 interquartile band and a hit rate. It is descriptive evidence with no
 forecast, selection or trading authority; see [[plans/similar-pattern-analogs]].
+Studio serves the same object at `GET /api/v1/run-analogs` (query `id` for
+the Run, `asset`, `start`, `end`, `k`, `forwardBars`, `distance`).
 
 `run book-risk` is the strict read-only projection for a successful
 `ohlcv-book-risk-lab` Run. Core verifies the frozen baseline and hypothetical

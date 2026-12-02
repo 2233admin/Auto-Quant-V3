@@ -217,7 +217,7 @@ export type ProjectSnapshot = {
     researchAgenda?: ResearchAgenda | null
     review?: { status?: string; label?: string; detail?: string; next?: string; boundary?: string } | null
     reasons?: { code?: string; message?: string }[]
-    primaryAction?: { description?: string; display?: string }
+    primaryAction?: { id: string; argv?: string[]; description?: string; display?: string; effect?: string }
     authority?: { selectionSplit?: string; testRole?: string; testEntersSelection?: boolean; tradingAuthority?: string }
   } | null
   factorExplorer: FactorDiagnostics | null
@@ -583,7 +583,7 @@ export type CampaignProgressRow = {
 }
 
 export type SessionSnapshot = {
-  authority?: { valid: boolean }
+  authority?: { valid: boolean; issues?: { code?: string; message: string }[] }
   session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; leader?: { runId?: string } }
   /** Older snapshots: kept so a flat shape still renders. */
   id?: string
