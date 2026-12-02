@@ -3,7 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const root = path.resolve(__dirname, '../src')
 const entries = new Map()
-const attrs = new Set(['title','label','caption','reason','placeholder','aria-label','disabledReason','note','subtitle','lede','word','detail','short','desc','heading','infoLabel'])
+const attrs = new Set(['title','label','caption','reason','placeholder','aria-label','disabledReason','note','subtitle','lede','word','detail','short','desc','heading','infoLabel','empty'])
 function add(value, file) {
   const text = value.replace(/\s+/g, ' ').trim()
   if (!/[A-Za-z]{2}/.test(text) || /[\u3400-\u9fff]/.test(text)) return

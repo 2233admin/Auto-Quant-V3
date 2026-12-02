@@ -22,3 +22,24 @@
   font-display: swap;
   src: url(./0xProto-Bold.woff2) format('woff2');
 }
+
+/* Metric-matched fallbacks, so text does not reflow when the web fonts arrive (font-display: swap).
+   0xProto advances 0.620 em per glyph, Consolas 0.550 em: size-adjust 112.77% makes the fallback the same width,
+   and the overrides restore 0xProto's ascent 1130 / descent 430 per 1000 after the scale.
+   Noto Sans SC and Microsoft YaHei both set CJK at 1 em, so only the vertical metrics are matched (1160 / 288).
+   Values measured with fontTools from the vendored files and C:/Windows/Fonts on 2026-12-02. */
+@font-face {
+  font-family: '0xProto Fallback';
+  src: local('Consolas');
+  size-adjust: 112.77%;
+  ascent-override: 100.2%;
+  descent-override: 38.13%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Noto Sans SC Fallback';
+  src: local('Microsoft YaHei'), local('PingFang SC');
+  ascent-override: 116%;
+  descent-override: 28.8%;
+  line-gap-override: 0%;
+}

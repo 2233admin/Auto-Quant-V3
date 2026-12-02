@@ -17,6 +17,8 @@ import './design/batch2-rhythm.css'
 import { applySignConvention, storedSignConvention } from './design/signConvention'
 import { applyMotion, storedMotion } from './motion/motion'
 import './motion/motion.css'
+// Panda alignment layer: last, so it overrides the direction-H decoration above.
+import './design/panda-align.css'
 
 applySignConvention(storedSignConvention())
 applyMotion(storedMotion())

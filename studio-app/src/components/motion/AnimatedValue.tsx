@@ -38,6 +38,9 @@ function render(p: Parsed, n: number): string {
 export function AnimatedValue({ value, className }: { value: string; className?: string }) {
   const shown = useRef(value)
   const [frame, setFrame] = useState<string | null>(null)
+  // While counting, the box is held at the wider of the two end values (at the counting precision) so the text does
+  // not change width every frame; the frames are tabular and end-aligned inside it.
+  const [reserve, setReserve] = useState<string>('')
 
   useEffect(() => {
     const from = parseValue(shown.current)
@@ -49,6 +52,9 @@ export function AnimatedValue({ value, className }: { value: string; className?:
     }
     const dec = Math.max(from.dec, to.dec)
     const shape = { ...to, dec }
+    const a = render(shape, from.n)
+    const b = render(shape, to.n)
+    setReserve(a.length >= b.length ? a : b)
     const start = performance.now()
     let raf = 0
     const step = (now: number) => {
@@ -65,11 +71,13 @@ export function AnimatedValue({ value, className }: { value: string; className?:
     return () => cancelAnimationFrame(raf)
   }, [value])
 
-  if (frame === null) return <span className={className}>{value}</span>
+  // One wrapper whether or not it is counting: switching between a plain span and the tabular-number grid changed
+  // the box width when the count started and again when it ended.
   return (
-    <span className={className}>
-      <span aria-hidden="true">{frame}</span>
-      <span className="mo-sr">{value}</span>
+    <span className={`countup${className ? ` ${className}` : ''}`}>
+      <span className="countup-final" aria-hidden={frame !== null || undefined}>{frame === null ? value : reserve}</span>
+      {frame !== null && <span className="countup-frame" aria-hidden="true">{frame}</span>}
+      {frame !== null && <span className="mo-sr">{value}</span>}
     </span>
   )
 }
