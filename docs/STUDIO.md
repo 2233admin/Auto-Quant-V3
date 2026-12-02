@@ -93,8 +93,9 @@ search Run/Study/subject/metric/Project/source identities and sort table columns
 History loads bounded pages rather than fetching every Project's diagnostic tree.
 Workspace diagnostics remain available alongside verified measurements.
 
-Select exactly two Runs to enable **Compare 2 Runs**. A visible reason explains
-an incomplete selection, pending verification or every differing protocol field.
+Select two to four Runs to enable **Compare N Runs**. A visible reason explains
+an incomplete selection, pending verification or, per Run, every protocol field
+that differs from the first (reference) Run.
 The server requires matching object kind, lane, exact Study authority, dataset
 identity and bytes, split windows, horizon, cost policy and objective. Different
 candidate sources are allowed. Missing authority refuses comparison. Old Runs
@@ -109,6 +110,131 @@ are highlighted even on a refused comparison. Test values require the published
 audit and visible-diagnostic role; test metric pairs require both Runs to pass the
 gate. Comparison is read-only development evidence, without selection, promotion
 or trading authority. See [[docs/design/run-comparability]].
+
+`?view=compare&project=P&a=A&b=B[&c=C][&d=D]` (with optional `projectB`,
+`projectC`, `projectD` owners) compares up to four Runs in one column each.
+Every metric row names its declared direction and marks the best and worst
+value for display only; there is no overall winner or combined score, and
+volatility, observation counts and the two-sided HAC p-value are not marked.
+Two Runs keep the subject-minus-baseline delta column. Cumulative group curves
+overlay all Runs: grey for the reference, one accent for subjects, dashed for C
+and dotted for D. The desk trial count of the compared family sits above the
+table. A refused set lists, per Run, the fields that differ from Baseline (A)
+and still shows the trial count and every protocol value.
+
+## Price and signal chart
+
+Open `?view=chart&project=P&id=RUN` (the **Price and signal** link on a Run page)
+to read one Run on its own frozen bars. Core re-hashes the Run's dataset file
+against the RunResult identity and refuses the chart when the bytes changed
+(`run-chart.dataset-changed`). A multi-interval snapshot is drawn at its base
+interval. The page draws:
+
+- candlesticks of the frozen OHLCV bars, with split boundaries;
+- regime shading from the published signal state (+1 long, −1 short; flat is
+  unshaded): a Portfolio Run's `signal_state`, or a Factor Run's factor when
+  it is published only as directions;
+- the published factor score and any published component series in a second
+  pane, and the declared component names;
+- executed-position entries (▲ long, ▼ short) and exits (×) from
+  `position-episodes.csv`;
+- compounded net equity from `daily-portfolio.csv` in a linked pane.
+
+A layer the Run did not publish says so with Core's reason; Studio never fills
+one in. Factor Runs publish per-bar factor values for the validation split only
+(`factor-validation-pairs.json`). Test-split evidence is withheld until the Run
+publishes a visible test audit, as everywhere else.
+
+Wheel or `+`/`−` zooms, drag or Page Up/Page Down pans, arrow keys move the
+readout bar and Home resets. The canvas keeps every pixel column's exact
+high/low envelope, so no extreme disappears when many bars share a pixel
+([[plans/studio-price-signal-chart]] records the measurement). Choose **Side by
+side with** (or the link on a comparable Compare page) to draw two Runs on the
+same bars; Core uses the same comparability rule as Compare and otherwise lists
+every differing field.
+
+**Replay bars** steps through the Run bar by bar from a chosen UTC start bar,
+with play, pause, step and speed controls. At the cursor the chart receives only
+bars, signals, markers, components and equity at or before that bar; values are
+cut, never recomputed. With motion off or reduced, playback is step by step.
+
+**Similar earlier windows.** On a single-Run chart, Shift-drag across the
+price pane (or focus the chart and press `[` then `]` at two bars, or type a
+start and end in the side panel) to select a range. Studio sends the range to
+`GET /api/v1/run-analogs`, the `aq analogs --run` payload, and draws Core's
+matches on the chart (outlined and numbered by Core's rank, with the forward
+bars dashed) beside a panel with the median forward path, its interquartile
+band, the share of paths ending higher and each match's distance. Clicking a
+match brings it into view (eased only when motion plays). The panel copy says
+what the evidence is: earlier history with no forecast, selection or trading
+authority. During replay a range cannot extend past the cursor, and a result
+whose selection lies after the cursor is hidden. Every match ends before the
+selection starts; Core owns the search ([[plans/similar-pattern-analogs]]).
+
+A trade-list link from the strategy report opens the chart on that episode
+(`&at=ENTRY&to=EXIT`).
+
+The same payloads are available without Studio:
+
+```bash
+aq run chart . --project P --run RUN [--asset A] [--compare RUN_B] --json
+aq analogs . --project P --run RUN --asset A --start S --end E [--k N] [--forward-bars H] [--distance D] --json
+```
+
+## Strategy report
+
+Open `?view=report&project=P&id=RUN[&split=train|validation|test]` (the
+**Strategy report** action on the Portfolio page, or the link on the Price and
+signal page of a Portfolio Run) to read one Portfolio Run's strategy report.
+Studio draws `GET /api/v1/run-report`, the exact `aq run report --json`
+payload, and recomputes nothing. The header states how many reconciliation
+checks passed. Tabs:
+
+- **Performance**: headline numbers, cumulative P&L (net, gross, Mandate
+  benchmark) with a percent or regular (reference-NAV currency) scale,
+  drawdown and run-up beneath it, decision-bar excursion bars for the
+  episodes on the current trade-list page, and the gross/net/benchmark layer
+  table.
+- **Trades analysis**: the complete-episode histogram with mean and median,
+  win/loss/flat, streaks, all/long/short columns and weekday, month and hour
+  tables.
+- **Run-ups and drawdowns**: Core's close-to-close tables with depth,
+  duration and recovery.
+- **Periodic returns**: day to year, with the benchmark comparison and
+  correlation.
+- **Trade list**: one page of episodes with paging, a CSV export served from
+  `GET /api/v1/run-report/episodes.csv` (the same bytes as `aq run report
+  --episodes-csv`), and a link from each episode to the price chart.
+
+A section Core marks unavailable (a legacy Run without episodes, an hour table
+on date-only bars, intrabar excursions, Deflated Sharpe outside validation)
+says so with Core's reason code. Test-split numbers are drawn only when the
+Run publishes its test audit as a visible diagnostic. See
+[[docs/design/strategy-report]].
+
+```bash
+aq run report . --project P --run RUN [--split S] [--page N] [--page-size N] --json
+```
+
+## Feature space
+
+Open `?view=features&project=P&id=RUN` to see a Run's feature vectors as a 3D
+point cloud coloured by the label that followed each bar (up, down, flat).
+The selected bar and the neighbours Core chose for it glow and are joined by
+lines; the table under the view lists the same ids, distances and labels and is
+the fallback when WebGL is unavailable. Click a point or enter a bar to ask Core
+for that bar's neighbours. Drag orbits, the wheel zooms, and camera presets move
+smoothly only when Studio motion plays.
+
+Core owns every number: vectors and labels from the Run's
+`factor-feature-space` artifact, a PCA placement, and a causal neighbour search
+under the Lorentzian distance (`j + horizon <= t`). No current Judge publishes
+that artifact yet, so Runs report `not-published` until the Lorentzian factor
+does ([[plans/feature-space-point-cloud]]). `three` loads only on this view.
+
+```bash
+aq run feature-space . --project P --run RUN [--bar N] --json
+```
 
 ## Research directions and the knowledge library
 
@@ -863,6 +989,16 @@ The HTTP projection exposes only:
 - `GET /assets/studio.js`
 - `GET /api/v1/health`
 - `GET /api/v1/snapshot`
+- `GET /api/v1/run-chart?project=P&id=RUN[&b=RUN_B][&asset=A][&maxBars=N]`
+  (the `aq run chart` payload)
+- `GET /api/v1/run-feature-space?project=P&id=RUN[&bar=N][&asset=A]`
+  (the `aq run feature-space` payload)
+- `GET /api/v1/run-report?project=P&id=RUN[&split=S][&page=N][&pageSize=N][&points=N]`
+  (the `aq run report` payload)
+- `GET /api/v1/run-report/episodes.csv?project=P&id=RUN[&split=S]`
+  (the `aq run report --episodes-csv` bytes)
+- `GET /api/v1/run-analogs?project=P&id=RUN&start=S&end=E[&asset=A][&k=N][&forwardBars=N][&distance=D]`
+  (the `aq analogs` payload)
 
 There is no arbitrary file, shell, command, mutation, Experiment, or promotion
 endpoint. Browser responses use a restrictive Content Security Policy and do
@@ -893,7 +1029,14 @@ metric grid) and the `?view=kit` gallery are described in
 
 ## Assistant (in development)
 
-The developing Assistant page and current-object drawer use local authenticated
+The assistant is OpenAlice. The Assistant page and the current-object drawer
+open OpenAlice's AutoQuant desk in a new tab: the link uses `AQ_OPENALICE_URL`
+when set, else OpenAlice's configured web port, else 47331, and the default
+AutoQuant desk from OpenAlice's preferences (else its AutoQuant page). Start
+OpenAlice with `openalice up` first. A Studio hosted by OpenAlice shows no
+assistant. See [[docs/design/studio-assistant]].
+
+Folded under it, a developer fallback uses local authenticated
 Claude Code/Codex adapters, persistent conversations and inspectable aq actions.
 They require local actions to be enabled. No provider API key is collected.
 

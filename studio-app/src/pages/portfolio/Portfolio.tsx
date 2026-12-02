@@ -10,7 +10,7 @@ import type { VerdictStat } from '../../components/workbench'
 import { Block, day, finite, fn, Kv, NA, SplitToggle, sp, up } from './pfmt'
 import { Info } from '../../components/Info'
 import { Icon } from '../../design/icons'
-import { ActionRow, FigureCard, FactChips, FactsDialog, MetricGrid, PaneCard, StatusLine, Tabs, useHashTab, VerdictBlock, WorkbenchShell, type ActionButton, type Fact, type MetricGroup, type TabDef, type VerdictReason } from '../../components/workbench'
+import { ActionRow, FigureCard, RunTools, FactChips, FactsDialog, MetricGrid, PaneCard, StatusLine, Tabs, useHashTab, VerdictBlock, WorkbenchShell, type ActionButton, type Fact, type MetricGroup, type TabDef, type VerdictReason } from '../../components/workbench'
 import { downloadJson } from '../../download'
 import { signedNumber } from '../../design/signConvention'
 import { portfolioCaption } from '../figureEvidence'
@@ -336,6 +336,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       }
     >
       <ActionRow secondary={resultActions} align="start" />
+      {run?.id && <RunTools projectId={project.id} runId={run.id} report />}
       <div className="answer-strip" data-measure="answer">
         <VerdictBlock tone="warn" word={WORD[verdict]} reasons={reasons.map((r) => ({ tone: r.tone, text: r.text, field: r.field }))} detail={sentence} clause={clause} focal={focal} stats={stats} />
       </div>

@@ -4,8 +4,9 @@ Status: accepted at `0.8.31`; demand-led completion hardened for `0.9.6`.
 
 Related: [[docs/design/research-intake-and-dataset-snapshots]],
 [[docs/design/workspace-project-boundaries]],
-[[docs/market-data-acquisition-field-trials]], and
-[[plans/market-data-acquisition-skills]].
+[[docs/market-data-acquisition-field-trials]],
+[[plans/market-data-acquisition-skills]], and
+[[plans/crypto-exchange-ohlcv-routes]].
 
 ## Purpose
 
@@ -96,12 +97,15 @@ for example, begins with official TWSE; FinMind is an independently executable
 aggregator route, and Yahoo is a broad split-adjusted route.
 
 Source plurality is not semantic equivalence. Raw and adjusted packages are
-never relabelled to permit comparison. When contracts match, the common
-comparison tool records date overlap, OHLC tolerances, volume ratios, missing
-rows, and exact package hashes. When adjustment contracts differ, its explicit
-`coverage-only` mode records row/date overlap, first/last observations,
-freshness, and zero-volume counts while emitting no numerical price or volume
-comparison. Default numerical mode still fails closed on the mismatch.
+never relabelled to permit comparison, and neither are quote currencies: a
+USDT-quoted crypto pair and a USD-quoted pair are different instruments. When
+contracts match, the common comparison tool records date overlap, OHLC
+tolerances, relative differences in basis points (p50/p99/max), volume
+ratios, missing rows, and exact package hashes. When adjustment contracts or
+a common symbol's declared currencies differ, its explicit `coverage-only`
+mode records row/date overlap, first/last observations, freshness, and
+zero-volume counts while emitting no numerical price or volume comparison.
+Default numerical mode still fails closed on either mismatch.
 
 Mainland raw Skills accept caller-verified listed `equity` and `fund` assets.
 They preserve every asset's class and summarize a mixed package truthfully;
@@ -237,6 +241,42 @@ vintage. Download reuse is an implementation convenience, never research
 authority: an Agent must fill the exact current request and verify alignment
 rather than limit the question to whatever happens to be on disk.
 
+## Crypto spot exchange routes
+
+Crypto spot has three installed public routes: Coinbase Exchange candles
+(USD), Binance.US K-lines (USD), and Binance Spot K-lines (mostly USDT).
+Coinbase and Binance.US form the same-quote numerical pair; Binance Spot is a
+coverage and freshness peer only. The `crypto-spot` market reference carries
+the measured provider contracts; the invariants are these.
+
+- Providers label bar opens. A route adds exactly one interval, verifies the
+  provider's own close evidence where it exists (Binance-family
+  `closeTime = openTime + interval - 1 ms`), and re-sorts newest-first rows.
+  It refuses a requested last close later than retrieval time, and the
+  Coinbase route also refuses a cached page generated (`Date - Age`) before
+  its last bar closed, so a forming bar never enters a package.
+- The panel is chosen before retrieval. Aligned packages (V2 for the legacy
+  Binance hourly mode, V3 continuous otherwise) require every expected bar.
+  Observed-only V5 keeps missing bars absent and is Factor-only. Core has no
+  continuous `1d` base, so native daily bars are observed-only; a Portfolio
+  or RL question derives daily context from an aligned intraday base.
+- Gaps and placeholders are evidence, not defects to repair. Binance-family
+  routes emit zero-trade bars flat at the prior close; Coinbase usually omits
+  no-trade candles but served flat zero-volume candles during a halt. Each
+  route counts both forms in a `gridReconciliation` block with exact missing
+  ranges and never fills, synthesizes, or drops them by default.
+- A maintenance halt can end a bar early. Such a truncated bar fails every
+  request by default. Only an observed-only request may pass the explicit
+  `--drop-truncated-bars` policy, which removes the bar as absent and records
+  its exact provider row; no bar is relabelled or repaired.
+- Every page's request URI, attempts, selected rate or cache headers, raw
+  bytes, and hash are retained. The legacy Binance hourly V2 mode keeps its
+  original output bytes and retains raw pages only with `--retain-raw`.
+
+Two-venue agreement remains consistency evidence. The 2026-11-30 field trial
+([[docs/market-data-acquisition-field-trials]]) measured the dispersion that
+any numerical tolerance must start from.
+
 ## Failure behavior
 
 Provider access is expected to degrade. A route stops truthfully on blocking,
@@ -259,10 +299,11 @@ excluding cookies or other authentication-bearing headers. A provider failure
 never creates a dataset package or intake authority.
 
 The first field-trial matrix proves named U.S., XSHG/XSHE/XBSE, Tokyo, KRX,
-TWSE, HOSE, and XPAR routes. It does not imply all securities, TPEx, all
-Vietnamese boards, one synthetic European calendar, survivorship-free
-universes, delisted history, futures rolls, live feeds, or redistribution
-rights.
+TWSE, HOSE, and XPAR routes. The crypto trial proves BTC and ETH spot at `1h`
+and `1d` on the three exchange routes above. Neither implies all securities
+or pairs, TPEx, all Vietnamese boards, one synthetic European calendar,
+survivorship-free universes, delisted history, futures rolls, live feeds, or
+redistribution rights.
 
 ## Trading boundary
 

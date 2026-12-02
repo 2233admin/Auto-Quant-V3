@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
 import { jobError, type Idea, type IdeaBinding } from '../actions/ideaApi'
 import { isTerminal, type Job } from '../actions/types'
-import { ActionRow, MetricGrid, PaneCard, VerdictBar, StatusLine, StatChips, FactsDialog, type LockedParam } from '../components/workbench'
+import { ActionRow, MetricGrid, PaneCard, RunTools, VerdictBar, StatusLine, StatChips, FactsDialog, type LockedParam } from '../components/workbench'
 import { routeHref } from '../route'
 import { testVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { coreGroups } from './FactorWorkbench'
@@ -100,6 +100,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} detail={sentence}>{status === 'Supported' ? uiText("Development evidence only") : status === 'Inconclusive' ? uiText("Not established, not disproved") : uiText("No scientific conclusion")}</VerdictBar>{runFacts}</div>
         {study && <OverlapLine redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
         {build}
+        {run?.id && <RunTools projectId={project.id} runId={run.id} />}
         <details className="idea-reading" data-measure="reading"><summary>{uiText("How to read this answer")}</summary>
           <ol className="reading-order">{readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map((step, i) => <li key={i}>{step}</li>)}</ol>
         </details>

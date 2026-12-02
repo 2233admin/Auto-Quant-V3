@@ -16,7 +16,7 @@
 .assistant-banner { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--line); font: var(--type-small); color: var(--muted); overflow-wrap: anywhere; }
 .assistant-banner--error { color: var(--text); border-left: 3px solid var(--signal); }
 .assistant-banner > span { flex: 1 1 240px; }
-.assistant-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr) 220px; min-height: 560px; }
+.assistant-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(260px, 300px); min-height: 560px; }
 .assistant-sessions { padding: var(--space-4) var(--space-2); border-right: 1px solid var(--line); min-width: 0; max-height: calc(100dvh - 174px); overflow: auto; }
 .assistant-sessions > .abtn { width: 100%; justify-content: center; }
 .assistant-sessions > p { padding: var(--space-3) var(--space-2); }
@@ -145,3 +145,14 @@
   .assistant--drawer .assistant-conversation { height: 65dvh; min-height: 440px; }
   .assistant--drawer .assistant-inspector { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* OpenAlice hand-off: the assistant is OpenAlice; the local agent surface is a folded developer fallback. */
+.oa-page { display: grid; gap: var(--space-4); }
+.oa-handoff { display: grid; gap: var(--space-2); max-width: 44rem; padding: var(--space-4); border: var(--rule) solid var(--line); background: var(--raised); }
+.oa-handoff h2 { margin: 0; font: var(--type-page-title); }
+.oa-handoff p { margin: 0; }
+.oa-handoff .abtn { display: inline-flex; align-items: center; padding: 0 var(--space-4); text-decoration: none; }
+.oa-local > summary { cursor: pointer; font: var(--type-small); color: var(--muted); padding: var(--space-1) 0; }
+.oa-local[open] > summary { margin-bottom: var(--space-2); }
+.assistant-drawer .oa-handoff { margin: var(--space-3); }
+.assistant-drawer .oa-local { margin: 0 var(--space-3) var(--space-3); }

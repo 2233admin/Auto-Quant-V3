@@ -62,6 +62,13 @@ def load_package(path: Path) -> tuple[dict[str, Any], dict[str, Path]]:
     return package, mapped
 
 
+def declared_currency(package: dict[str, Any], symbol: str) -> str | None:
+    for item in package["assets"]:
+        if item.get("symbol") == symbol and isinstance(item.get("currency"), str):
+            return item["currency"].strip() or None
+    return None
+
+
 def load_frame(path: Path) -> pd.DataFrame:
     if path.suffix.lower() == ".csv":
         frame = pd.read_csv(path)
@@ -115,6 +122,23 @@ def compare(
     symbols = sorted(set(left_assets) & set(right_assets))
     if not symbols:
         raise ValueError("packages have no common symbols")
+    currencies = {
+        symbol: {
+            "left": declared_currency(left, symbol),
+            "right": declared_currency(right, symbol),
+        }
+        for symbol in symbols
+    }
+    currency_mismatch = sorted(
+        symbol
+        for symbol, claim in currencies.items()
+        if claim["left"] and claim["right"] and claim["left"] != claim["right"]
+    )
+    if currency_mismatch and mode == "same-semantics":
+        raise ValueError(
+            "packages quote common symbols in different currencies "
+            f"({', '.join(currency_mismatch)}); compare with --mode coverage-only"
+        )
     summaries: dict[str, Any] = {}
     all_common_dates: set[pd.Timestamp] | None = None
     for symbol in symbols:
@@ -150,6 +174,7 @@ def compare(
             "lastOverlap": overlap["date"].iloc[-1].isoformat(),
             "leftZeroVolumeRows": int(left_frame["volume"].eq(0).sum()),
             "rightZeroVolumeRows": int(right_frame["volume"].eq(0).sum()),
+            "currencyClaims": currencies[symbol],
         }
         if mode == "coverage-only":
             summaries[symbol] = {
@@ -169,11 +194,17 @@ def compare(
             ).max(axis=1)
             tolerance = price_atol + price_rtol * scale
             relative = absolute / scale.where(scale.ne(0), 1.0)
+            basis_points = relative * 10_000
             price_fields[field] = {
                 "mismatchRows": int(absolute.gt(tolerance).sum()),
                 "maximumAbsoluteDifference": float(absolute.max()),
                 "maximumRelativeDifference": float(relative.max()),
                 "meanAbsoluteDifference": float(absolute.mean()),
+                "relativeDifferenceBps": {
+                    "p50": float(basis_points.quantile(0.5)),
+                    "p99": float(basis_points.quantile(0.99)),
+                    "max": float(basis_points.max()),
+                },
                 "largestDifferences": [
                     {
                         "date": row["date"].isoformat(),

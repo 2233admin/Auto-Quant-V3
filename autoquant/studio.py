@@ -9,14 +9,16 @@ import os
 import re
 import shlex
 import threading
+import time
 import webbrowser
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterator, Mapping
 from urllib.parse import parse_qs, urlsplit
 
 from .allocation_explorer import (
@@ -2230,6 +2232,39 @@ class SnapshotCache:
             return entry
 
 
+class _RequestActivity:
+    """Tracks requests in flight so background prewarming yields to them.
+
+    Prewarm builds are CPU-bound Python and share the GIL with request
+    threads; running one beside a cold request roughly halves its speed.
+    """
+
+    def __init__(self, quiet: float = 0.5) -> None:
+        self._quiet = quiet
+        self._inflight = 0
+        self._last = time.monotonic()
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def serving(self) -> Iterator[None]:
+        with self._lock:
+            self._inflight += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._inflight -= 1
+                self._last = time.monotonic()
+
+    def idle(self) -> bool:
+        with self._lock:
+            return self._inflight == 0 and time.monotonic() - self._last >= self._quiet
+
+    def wait_idle(self, poll: float = 0.1) -> None:
+        while not self.idle():
+            time.sleep(poll)
+
+
 def _handler(
     directory: Path,
     project_id: str | None,
@@ -2239,6 +2274,7 @@ def _handler(
 ) -> type[BaseHTTPRequestHandler]:
     cache = SnapshotCache(directory)
     host = dict(MANAGED_SNAPSHOT_HOST) if managed else None
+    activity = _RequestActivity()
 
     class StudioHandler(BaseHTTPRequestHandler):
         server_version = "AutoQuantStudio/0.1"
@@ -2594,6 +2630,10 @@ def _handler(
                     head_only,
                 ):
                     return
+                from .studio_charts import serve_charts
+
+                if serve_charts(self, path, directory, project_id, head_only):
+                    return
                 from .studio_research import serve_research
 
                 if serve_research(self, path, directory, project_id, head_only):
@@ -2601,6 +2641,11 @@ def _handler(
                 from .studio_evolution import serve_evolution
 
                 if serve_evolution(self, path, directory, project_id, head_only):
+                    return
+                from .studio_openalice import OPENALICE_HANDOFF_PATH, openalice_handoff
+
+                if path == OPENALICE_HANDOFF_PATH:
+                    self._json(HTTPStatus.OK, openalice_handoff(), head_only=head_only)
                     return
                 if path == "/api/v1/health":
                     body = json.dumps(
@@ -2762,10 +2807,12 @@ def _handler(
                 )
 
         def do_GET(self) -> None:
-            self._route()
+            with activity.serving():
+                self._route()
 
         def do_HEAD(self) -> None:
-            self._route(head_only=True)
+            with activity.serving():
+                self._route(head_only=True)
 
         def _read_only(self) -> None:
             if actions is not None and not self._gate(mutating=False):
@@ -2777,9 +2824,10 @@ def _handler(
             )
 
         def do_POST(self) -> None:
-            if actions is not None and self._action_post(urlsplit(self.path).path):
-                return
-            self._read_only()
+            with activity.serving():
+                if actions is not None and self._action_post(urlsplit(self.path).path):
+                    return
+                self._read_only()
 
         def do_PUT(self) -> None:
             self._read_only()
@@ -2796,6 +2844,33 @@ def _handler(
         def log_message(self, format: str, *args: Any) -> None:
             return
 
+    def prewarm_projects() -> None:
+        """Build every Project payload once, so the first visit reads a warm cache.
+
+        A cold Project build verifies and parses every Run and can take seconds;
+        the Projects list asks for all of them at once. Failures are left for
+        the request that hits them to report.
+        """
+        try:
+            projects = _resolve_source(directory, project_id)[3]
+        except AutoQuantValidationError:
+            return
+        for project in projects:
+            # Builds hold the GIL for seconds; a request in flight goes first.
+            activity.wait_idle()
+            pid = project.manifest.id
+            try:
+                cache.get(
+                    ("project", pid),
+                    pid,
+                    lambda pid=pid: build_project_snapshot(
+                        directory, pid, project_id=project_id
+                    ),
+                )
+            except Exception:  # noqa: BLE001 - a request reports it later
+                continue
+
+    StudioHandler.prewarm_projects = staticmethod(prewarm_projects)  # type: ignore[attr-defined]
     return StudioHandler
 
 
@@ -2905,6 +2980,11 @@ def serve_studio(
             args=(url,),
             daemon=True,
         ).start()
+    threading.Thread(
+        target=server.RequestHandlerClass.prewarm_projects,  # type: ignore[attr-defined]
+        name="studio-prewarm",
+        daemon=True,
+    ).start()
     try:
         server.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:

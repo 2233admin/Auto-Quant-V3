@@ -7,6 +7,7 @@ import { routeHref } from '../../route'
 import { Info } from '../../components/Info'
 import { useFitWidth } from '../../design/useFitWidth'
 import { vocab } from '../../research/words'
+import { NextMoveAction } from './NextMoveAction'
 
 const NA = (text: string) => <p className="pj-na">{uiText("Not available: ")}{uiValue(text)}</p>
 
@@ -236,15 +237,16 @@ export function projectHeadline(project: ProjectSnapshot): { tone: 'bad' | 'ok';
   const exps = idx >= 0 ? (project.sessions[idx].experiments ?? []) : []
   const last = exps.length ? exps.reduce((a, b) => (b.sequence > a.sequence ? b : a)) : null
   const parts: string[] = []
-  if (review?.detail) parts.push(review.detail.replace(/\.$/, ''))
+  // Translate each server sentence before joining: the joined line is never a catalogue key.
+  if (review?.detail) parts.push(uiValue(review.detail).replace(/[.。]$/, ''))
   if (last) {
     const head = last.hypothesis.split(':')[0].trim()
-    const id = head.length <= 12 ? head : `Trial ${last.sequence}`
-    const held = last.verdict === 'KEEP' ? 'held' : last.verdict === 'CRASH' ? 'crashed' : 'did not hold'
+    const id = head.length <= 12 ? head : uiTemplate('Trial {0}', [last.sequence])
+    const held = uiText(last.verdict === 'KEEP' ? 'held' : last.verdict === 'CRASH' ? 'crashed' : 'did not hold')
     parts.push(`${id} ${held} (${last.verdict})`)
   }
-  if (parts.length === 0) parts.push(`${project.studies.length} Study, ${project.runs.length} Runs, no Experiment yet`)
-  const why = [review?.label, review?.next, review?.boundary].filter((v): v is string => !!v)
+  if (parts.length === 0) parts.push(uiTemplate('{0} Study, {1} Runs, no Experiment yet', [project.studies.length, project.runs.length]))
+  const why = [review?.label, review?.next, review?.boundary].filter((v): v is string => !!v).map((v) => uiValue(v))
   return { tone: bad ? 'bad' : 'ok', word: bad ? 'Needs attention' : 'Verified', text: parts.join('; '), why }
 }
 
@@ -421,7 +423,7 @@ export function SelectionBlock({ project }: { project: ProjectSnapshot }) {
                 </>
               )}
               <dt>{uiText("Interpretation")}</dt>
-              <dd>{adj?.interpretation ?? uiText("not available")}</dd>
+              <dd>{adj?.interpretation ? uiValue(adj.interpretation) : uiText("not available")}</dd>
               <dt>{uiText("Trial count rule")}</dt>
               <dd className="mono">
                 {fam?.trialCountAssumption ?? '—'}
@@ -585,10 +587,10 @@ export function EvidenceDocsBlock({ project }: { project: ProjectSnapshot }) {
   const required = project.sessions.some((s) => s.selectionIntegrity?.externalHoldoutRequired === true)
   return (
     <>
-      <DocList title={uiText("Session Reports")} rows={sessionReports} empty="Not available: no Session Report has been published." />
-      <DocList title={uiText("Run Reports")} rows={project.runReports ?? []} empty="Not available: no Run Report has been published." />
-      <DocList title={uiText("Reviews")} rows={project.reviews ?? []} empty="Not available: no independent Review exists." />
-      <DocList title={uiText("Dossiers")} rows={project.dossiers ?? []} empty="Not available: no Dossier has been published." />
+      <DocList title={uiText("Session Reports")} rows={sessionReports} empty={uiText("Not available: no Session Report has been published.")} />
+      <DocList title={uiText("Run Reports")} rows={project.runReports ?? []} empty={uiText("Not available: no Run Report has been published.")} />
+      <DocList title={uiText("Reviews")} rows={project.reviews ?? []} empty={uiText("Not available: no independent Review exists.")} />
+      <DocList title={uiText("Dossiers")} rows={project.dossiers ?? []} empty={uiText("Not available: no Dossier has been published.")} />
       <h3 className="pj-sub">{uiText("External holdout")}</h3>
       {holdout ? (
         <p>{uiText("Recorded, status: ")}<span className="mono">{holdout.status ?? holdout.state ?? uiText("present")}</span>{uiText(". Holdout numbers are not drawn until the Holdout Assessment is verified.")}</p>
@@ -603,7 +605,7 @@ export function EvidenceDocsBlock({ project }: { project: ProjectSnapshot }) {
           <ol className="pj-list">
             {agenda.moves.map((m) => (
               <li key={m.id}>
-                <strong>{m.title}.</strong> {m.hypothesis} <span className="faint small">{m.rationale}</span>
+                <strong>{uiValue(m.title)}.</strong> {uiValue(m.hypothesis)} <span className="faint small">{uiValue(m.rationale)}</span>
               </li>
             ))}
           </ol>
@@ -633,11 +635,7 @@ export function NextMoveBlock({ project }: { project: ProjectSnapshot }) {
       {action?.description ? (
         <>
           <p>{uiValue(action.description)}</p>
-          {action.display && (
-            <pre className="cmd mono" translate="no">
-              {action.display}
-            </pre>
-          )}
+          <NextMoveAction project={project} action={action} />
         </>
       ) : (
         !review?.label && <p className="pj-na">{uiText("Not available: the Agent Work Brief recommends no action.")}</p>
@@ -651,7 +649,7 @@ export function NextMoveBlock({ project }: { project: ProjectSnapshot }) {
               {brief.reasons
                 .filter((r) => r.message !== review?.detail)
                 .map((r, i) => (
-                  <li key={r.code ?? i}>{r.message}</li>
+                  <li key={r.code ?? i}>{uiValue(r.message)}</li>
                 ))}
             </ul>
           )}

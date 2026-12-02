@@ -1,6 +1,6 @@
 ---
 name: acquire-market-ohlcv
-description: Route historical OHLCV acquisition for AutoQuant by market, venue, interval, history, adjustment, freshness, credentials, and provider limitations. Use when an Agent must obtain, refresh, compare, or troubleshoot stock, ETF, futures-proxy, or crypto K-lines for U.S., mainland China A-share, Japanese, South Korean, Taiwanese, Vietnamese, or named European venue research.
+description: Route historical OHLCV acquisition for AutoQuant by market, venue, interval, history, adjustment, freshness, credentials, and provider limitations. Use when an Agent must obtain, refresh, compare, or troubleshoot stock, ETF, futures-proxy, or crypto K-lines for U.S., mainland China A-share, Japanese, South Korean, Taiwanese, Vietnamese, named European venue, or crypto spot (Coinbase, Binance.US, Binance) research.
 ---
 
 # Acquire Market OHLCV
@@ -29,15 +29,16 @@ user Python to make a bundled Skill run.
    - Taiwan: [taiwan-equities.md](references/taiwan-equities.md)
    - Vietnam: [vietnam-equities.md](references/vietnam-equities.md)
    - European Union venues: [eu-equity-venues.md](references/eu-equity-venues.md)
+   - crypto spot: [crypto-spot.md](references/crypto-spot.md)
 4. Select between at least two independently usable sources when the market
    reference has proved them. Compare freshness, history, adjustment, venue
    authority, credentials, limits, and returned data quality. Do not always
    prefer the broadest source.
    Do not claim cross-source price agreement unless both packages declare the
-   same adjustment semantics; source plurality and semantic equivalence are
-   separate findings.
+   same adjustment semantics and quote currency; source plurality and
+   semantic equivalence are separate findings.
 5. Invoke the exact provider Skill named by the selected route. Use
-   `$fetch-yahoo-ohlcv` or `$fetch-binance-ohlcv` only when their documented
+   `$fetch-yahoo-ohlcv` or a crypto exchange Skill only when its documented
    contract fits. Do not improvise an unproved provider route as accepted
    coverage.
    Wrap independently attempted provider commands when failure evidence is

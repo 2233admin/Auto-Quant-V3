@@ -645,5 +645,31 @@ class QuantileProjectionTests(unittest.TestCase):
         self.assertEqual(summary["reasonCode"], "temporal-tertiles-not-defined")
 
 
+class FactorDiagnosticsReadMemoTests(unittest.TestCase):
+    def test_one_studio_build_parses_a_factor_run_once_and_copies_the_result(
+        self,
+    ) -> None:
+        from autoquant import factor_explorer
+        from autoquant.runs import run_read_memo
+
+        with tempfile.TemporaryDirectory() as directory:
+            _, project, run = make_lab(Path(directory))
+            run_id = run.result["id"]
+            real = factor_explorer._load_factor_diagnostics_unlocked
+            with patch.object(
+                factor_explorer,
+                "_load_factor_diagnostics_unlocked",
+                side_effect=real,
+            ) as parse:
+                with run_read_memo():
+                    first = load_factor_diagnostics(project, run_id)
+                    first["summary"] = "mutated by a caller"
+                    second = load_factor_diagnostics(project, run_id)
+                self.assertEqual(parse.call_count, 1)
+                self.assertNotEqual(second["summary"], "mutated by a caller")
+                load_factor_diagnostics(project, run_id)
+                self.assertEqual(parse.call_count, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

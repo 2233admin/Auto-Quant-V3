@@ -126,6 +126,82 @@ def compare_runs(a: RunContext, b: RunContext):
     return compare_protocols(protocol_of(a), protocol_of(b))
 
 
+MIN_SET_RUNS = 2
+MAX_SET_RUNS = 4
+
+
+def check_set_size(count):
+    if not MIN_SET_RUNS <= count <= MAX_SET_RUNS:
+        raise ValueError(
+            f"Compare between {MIN_SET_RUNS} and {MAX_SET_RUNS} Runs; got {count}"
+        )
+
+
+def _own_authority_missing(field, value):
+    return _missing_authority(field, value) or (
+        field == "costModel" and value == {"unknown": True}
+    )
+
+
+def compare_protocol_set(protocols, identities=None):
+    """Two to four protocols; the first is the reference.
+
+    Every later Run carries exactly ``compare_protocols(reference, run)``
+    reasons, so a two-Run set repeats the two-Run decision. A repeated
+    ``(project, run)`` identity is refused as ``same-run`` for that position.
+    """
+    check_set_size(len(protocols))
+    identities = list(identities or [None] * len(protocols))
+    reference = protocols[0]
+    run_differences = []
+    for index in range(1, len(protocols)):
+        identity = identities[index]
+        if identity is not None and identity in identities[:index]:
+            differences = [
+                {
+                    "field": "runId",
+                    "reason": "same-run",
+                    "a": identity[1],
+                    "b": identity[1],
+                }
+            ]
+        else:
+            differences = compare_protocols(reference, protocols[index])["differences"]
+        run_differences.append({"run": index, "differences": differences})
+    union = []
+    for field in ("runId", *FIELDS):
+        reasons = {
+            d["reason"]
+            for item in run_differences
+            for d in item["differences"]
+            if d["field"] == field
+        }
+        if not reasons:
+            continue
+        if field == "runId":
+            values = [identity[1] if identity else None for identity in identities]
+            runs = [
+                item["run"]
+                for item in run_differences
+                if any(d["field"] == field for d in item["differences"])
+            ]
+        else:
+            values = [protocol.get(field) for protocol in protocols]
+            runs = [
+                index
+                for index, value in enumerate(values)
+                if _own_authority_missing(field, value)
+                or (index and value != values[0])
+            ]
+        reason = next(r for r in ("same-run", "missing", "different") if r in reasons)
+        union.append({"field": field, "reason": reason, "values": values, "runs": runs})
+    return {
+        "status": "not-comparable" if union else "comparable",
+        "differences": union,
+        "runDifferences": run_differences,
+    }
+
+
 def cost_model_id(protocol):
     cost = protocol["costModel"]
     return "sha256:" + hash_json(cost) if cost is not None else None

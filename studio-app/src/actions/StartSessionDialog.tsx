@@ -5,12 +5,13 @@ import { Notice } from '../Notice'
 import { ActionHttpError, errorCopy, type ErrorCopy } from './client'
 import { launchPreviewed, previewAction, START_ID } from './candidateApi'
 import { CopyButton } from './CopyButton'
+import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from './FamilyDeclaration'
 import type { ActionsBootstrap, Preview } from './types'
 
 type State =
   | { state: 'loading' }
   | { state: 'ready'; preview: Preview }
-  | { state: 'error'; copy: ErrorCopy }
+  | { state: 'error'; copy: ErrorCopy; families: RelatedFamily[] | null }
 
 /** Confirmation for session.start: the exact command, the current family trial count, and a second acknowledgment. */
 export function StartSessionDialog({
@@ -31,16 +32,18 @@ export function StartSessionDialog({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ErrorCopy | null>(null)
   const ids = { title: useId(), second: useId() }
+  // Bumped after a trial-family declaration so the gate is asked again.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
     previewAction(bootstrap, START_ID, project.id, { study: studyId }, controller.signal)
       .then((preview) => setLoad({ state: 'ready', preview }))
       .catch((reason: unknown) => {
-        if (!controller.signal.aborted) setLoad({ state: 'error', copy: errorCopy(reason, 'preview this command') })
+        if (!controller.signal.aborted) setLoad({ state: 'error', copy: errorCopy(reason, 'preview this command'), families: relatedFamilies(reason) })
       })
     return () => controller.abort()
-  }, [bootstrap, project.id, studyId])
+  }, [bootstrap, project.id, studyId, attempt])
 
   const ready = load.state === 'ready' ? load.preview : null
   const trial = ready?.trial as unknown as { currentFamilyTrials?: number; notice?: string } | null | undefined
@@ -72,9 +75,11 @@ export function StartSessionDialog({
       </header>
       <div className="adialog-scroll">
         <section className="apreview" aria-live="polite" aria-busy={load.state === 'loading'}>
-          <h3>{uiText("The exact command")}</h3>
+          {!(load.state === 'error' && load.families) && <h3>{uiText("The exact command")}</h3>}
           {load.state === 'loading' && <p className="small muted">{uiText("Checking preconditions and building the command…")}</p>}
-          {load.state === 'error' && <Notice kind="error" label={uiText("Error")} title={load.copy.title} subtitle={load.copy.detail} />}
+          {load.state === 'error' && (load.families
+            ? <FamilyDeclaration bootstrap={bootstrap} projectId={project.id} studyId={studyId} families={load.families} onDeclared={() => { setLoad({ state: 'loading' }); setAttempt((n) => n + 1) }} />
+            : <Notice kind="error" label={uiText("Error")} title={load.copy.title} subtitle={load.copy.detail} />)}
           {ready && (
             <>
               <div className="cmdrow">

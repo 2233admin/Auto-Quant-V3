@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fetch Binance.US OHLCV"
+  short_description: "Acquire closed Binance.US USD spot K-lines for research."
+  default_prompt: "Use $fetch-binanceus-ohlcv to acquire closed Binance.US public K-lines and preserve a reproducible audit."

@@ -281,9 +281,17 @@ export function ProjectPage({ project }: { project: ProjectSnapshot }) {
               <ul className="plain">
                 {project.sessions.map((s, index) => {
                   const m = sessionMeta(s)
+                  const issues = s.authority?.valid === false ? (s.authority.issues ?? []) : []
                   return (
-                    <li key={m.id ?? index} className="mono small" translate="no">
-                      {m.id ?? 'session'} · {m.studyId ?? 'no Study recorded'} · {m.status ?? 'no status recorded'}
+                    <li key={m.id ?? index} id={m.id ? `session-${m.id}` : undefined} className="pj-session small">
+                      <span className="mono" translate="no">
+                        {m.id ?? 'session'} · {m.studyId ?? 'no Study recorded'} · {m.status ?? 'no status recorded'}
+                      </span>
+                      {issues.length > 0 && (
+                        <ul className="pj-next-reasons">
+                          {issues.map((issue) => <li key={issue.message}>{uiValue(issue.message)}</li>)}
+                        </ul>
+                      )}
                     </li>
                   )
                 })}

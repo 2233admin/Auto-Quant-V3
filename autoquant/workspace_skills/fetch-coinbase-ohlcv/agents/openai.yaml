@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fetch Coinbase OHLCV"
+  short_description: "Acquire closed Coinbase Exchange USD spot candles for research."
+  default_prompt: "Use $fetch-coinbase-ohlcv to acquire closed Coinbase Exchange public candles and preserve a reproducible audit."

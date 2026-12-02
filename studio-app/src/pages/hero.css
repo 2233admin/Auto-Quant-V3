@@ -28,5 +28,14 @@
 .pj-next-act { display: grid; gap: var(--space-2); justify-items: start; max-width: 320px; }
 .pj-next-act p { margin: 0; }
 .pj-next-act a { color: var(--text); text-underline-offset: 3px; }
+/* The recommended move: why (from the snapshot), one button, the exact command folded. */
+.pj-next-reasons { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--muted); font: var(--type-small); }
+.pj-next-go { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.pj-next-go a.abtn { text-decoration: none; }
+.pj-next-cmd { margin-top: var(--space-2); }
+.pj-next-cmd > summary { cursor: pointer; width: max-content; }
+.pj-next-cmd > .cmdrow { margin-top: var(--space-2); }
+.pj-session { scroll-margin-top: 72px; padding: var(--space-1) var(--space-2); margin-inline: calc(-1 * var(--space-2)); border-radius: var(--radius-control); }
+.pj-session:target { background: var(--selected); }
 .pj-hero .pj-fig { margin: 0; }
 @media (max-width: 1100px) { .pj-next { grid-template-columns: minmax(0, 1fr); } }

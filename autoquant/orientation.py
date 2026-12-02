@@ -297,7 +297,9 @@ def _factor_split_contrast(
     run = load_run(project, run_id)
     if run.result["status"] != "succeeded":
         return None
-    diagnostics = load_factor_diagnostics(project, run_id, point_limit=40)
+    # Only horizon statistics are read; the default point limit shares the
+    # parse with the other projections of one Studio build.
+    diagnostics = load_factor_diagnostics(project, run_id)
     primary = diagnostics["researchHorizon"]["primaryForwardBars"]
     horizon = next(
         item for item in diagnostics["horizonProfile"] if item["horizon"] == primary

@@ -171,6 +171,11 @@ from .orientation import (
     build_agent_work_brief,
 )
 from .research_agenda import RESEARCH_AGENDA_JSON_SCHEMA
+from .run_chart import (
+    DEFAULT_CHART_BARS as RUN_CHART_DEFAULT_BARS,
+    MAX_CHART_BARS as RUN_CHART_MAX_BARS,
+    MIN_CHART_BARS as RUN_CHART_MIN_BARS,
+)
 from .portfolio_explorer import (
     DEFAULT_PORTFOLIO_POINTS,
     MAX_PORTFOLIO_POINTS,
@@ -252,6 +257,10 @@ from .workspace import (
     set_default_project,
 )
 from .version import current_version
+from .run_compare import MAX_SET_RUNS, MIN_SET_RUNS
+from .run_history import history_row
+from .run_set_compare import run_set_comparison
+from .trial_families import family_state
 from .trial_gate import TRIAL_COMMANDS, gated
 from .handoff import RESEARCH_HANDOFF_JSON_SCHEMA
 from .desk_commands import (
@@ -343,6 +352,9 @@ def build_parser() -> RaisingArgumentParser:
 
     add_data_parser(subcommands, _json_argument)
     add_desk_parsers(subcommands, _json_argument)
+    from .analog_commands import add_analog_parser
+
+    add_analog_parser(subcommands, _json_argument)
 
     candidate = subcommands.add_parser(
         "candidate", help="inspect or save confined candidate source"
@@ -440,6 +452,8 @@ def build_parser() -> RaisingArgumentParser:
             "dossier-status",
             "studio-snapshot",
             "research-handoff",
+            "strategy-report",
+            "analog-search",
         ],
     )
     schema.set_defaults(command_id="schema")
@@ -848,6 +862,22 @@ def build_parser() -> RaisingArgumentParser:
     run_show.set_defaults(command_id="run.show")
     _json_argument(run_show)
 
+    run_compare = run_actions.add_parser(
+        "compare",
+        help="compare 2-4 verified Runs only under the same evaluation authority",
+    )
+    run_compare.add_argument("path")
+    run_compare.add_argument("--project")
+    run_compare.add_argument(
+        "--run",
+        action="append",
+        required=True,
+        metavar="[PROJECT/]RUN",
+        help="repeat 2-4 times; the first Run is the reference",
+    )
+    run_compare.set_defaults(command_id="run.compare")
+    _json_argument(run_compare)
+
     run_factor = run_actions.add_parser(
         "factor",
         help="inspect bounded Factor Run professional diagnostics",
@@ -881,6 +911,65 @@ def build_parser() -> RaisingArgumentParser:
     )
     run_portfolio.set_defaults(command_id="run.portfolio")
     _json_argument(run_portfolio)
+
+    run_report = run_actions.add_parser(
+        "report",
+        help="project one verified Portfolio Run into its read-only strategy report",
+    )
+    run_report.add_argument("path")
+    run_report.add_argument("--project")
+    run_report.add_argument("--run", required=True)
+    run_report.add_argument(
+        "--points",
+        type=int,
+        choices=range(MIN_PORTFOLIO_POINTS, MAX_PORTFOLIO_POINTS + 1),
+        default=DEFAULT_PORTFOLIO_POINTS,
+        metavar=f"{MIN_PORTFOLIO_POINTS}..{MAX_PORTFOLIO_POINTS}",
+    )
+    run_report.add_argument("--split", choices=["train", "validation", "test"])
+    run_report.add_argument("--page", type=int, default=1)
+    run_report.add_argument("--page-size", type=int, default=50, metavar="1..500")
+    run_report.add_argument(
+        "--episodes-csv",
+        type=Path,
+        help="write the verified episode rows (optionally one split) to a new CSV",
+    )
+    run_report.set_defaults(command_id="run.report")
+    _json_argument(run_report)
+
+    run_chart = run_actions.add_parser(
+        "chart",
+        help="project one verified Run onto its frozen price bars",
+    )
+    run_chart.add_argument("path")
+    run_chart.add_argument("--project")
+    run_chart.add_argument("--run", required=True)
+    run_chart.add_argument("--asset")
+    run_chart.add_argument(
+        "--compare",
+        metavar="RUN",
+        help="second Run of the same Project; refused unless same evaluation authority",
+    )
+    run_chart.add_argument(
+        "--max-bars",
+        type=int,
+        default=RUN_CHART_DEFAULT_BARS,
+        metavar=f"{RUN_CHART_MIN_BARS}..{RUN_CHART_MAX_BARS}",
+    )
+    run_chart.set_defaults(command_id="run.chart")
+    _json_argument(run_chart)
+
+    run_feature_space = run_actions.add_parser(
+        "feature-space",
+        help="project one Run's feature vectors, labels and causal neighbours",
+    )
+    run_feature_space.add_argument("path")
+    run_feature_space.add_argument("--project")
+    run_feature_space.add_argument("--run", required=True)
+    run_feature_space.add_argument("--asset")
+    run_feature_space.add_argument("--bar", type=int)
+    run_feature_space.set_defaults(command_id="run.feature-space")
+    _json_argument(run_feature_space)
 
     run_book_risk = run_actions.add_parser(
         "book-risk",
@@ -2981,6 +3070,111 @@ def _run_show(args: argparse.Namespace) -> CommandResult:
     )
 
 
+RUN_LETTERS = "ABCD"
+
+
+def _run_compare(args: argparse.Namespace) -> CommandResult:
+    if not MIN_SET_RUNS <= len(args.run) <= MAX_SET_RUNS:
+        raise CliUsageError(
+            f"--run must be given {MIN_SET_RUNS} to {MAX_SET_RUNS} times; "
+            f"got {len(args.run)}"
+        )
+    base = _selected_project(args)
+    projects = {base.manifest.id: base}
+    runs = []
+    owners = {}
+    for item in args.run:
+        project_id, _, run_id = item.rpartition("/")
+        project_id = project_id or base.manifest.id
+        if project_id not in projects:
+            projects[project_id] = load_project(
+                resolve_project_directory(args.path, project_id)
+            )
+        run = load_run(projects[project_id], run_id)
+        runs.append(run)
+        owners[(run.result["project"]["id"], run.result["id"])] = projects[project_id]
+    workspace_root = (
+        Path(args.path) if (Path(args.path) / WORKSPACE_MANIFEST).is_file() else None
+    )
+    families: dict[tuple[str, str], Any] = {}
+
+    def family_of(row: dict[str, Any]) -> Any:
+        key = (row["project"]["id"], row["studyId"])
+        project = owners.get((row["project"]["id"], row["id"]))
+        if key not in families:
+            families[key] = family_state(project, key[1]) if project else None
+        return families[key]
+
+    payload = run_set_comparison(
+        [history_row(run) for run in runs],
+        factor_loader=lambda row: load_factor_diagnostics(
+            owners[(row["project"]["id"], row["id"])],
+            row["id"],
+            point_limit=DEFAULT_FACTOR_POINTS,
+            workspace_root=workspace_root,
+        ),
+        family_of=family_of,
+    )
+    return CommandResult(
+        "run.compare",
+        payload,
+        _run_compare_text(payload),
+        project_context(base),
+        [item for run in runs for item in _run_artifacts(run)[:1]],
+    )
+
+
+def _run_compare_text(payload: dict[str, Any]) -> str:
+    letters = RUN_LETTERS
+    lines = [
+        f"Run comparison: {payload['status']} · {len(payload['runs'])} Runs · "
+        "reference A"
+    ]
+    for index, row in enumerate(payload["runs"]):
+        lines.append(
+            f"{letters[index]}: {row['project']['id']}/{row['id']} · "
+            f"Study {row['studyId']} · source {row['sourceHash'][:12]}"
+        )
+    if payload["status"] != "comparable":
+        lines.append("Refused: evaluation authority differs; no metric is ranked.")
+        for item in payload["runDifferences"]:
+            fields = ", ".join(
+                f"{d['field']} ({d['reason']})" for d in item["differences"]
+            )
+            lines.append(f"  {letters[item['run']]} vs A: {fields or 'same authority'}")
+    else:
+        lines.append(
+            "Metrics (best/worst per row are display-only; no overall winner):"
+        )
+        for row in payload["metrics"]:
+            values = "  ".join(
+                f"{letters[i]}={'n/a' if v is None else format(v, '.4g')}"
+                for i, v in enumerate(row["values"])
+            )
+            marks = ""
+            if row["best"] or row["worst"]:
+                marks = (
+                    f"  [best {''.join(letters[i] for i in row['best'])}; "
+                    f"worst {''.join(letters[i] for i in row['worst'])}]"
+                )
+            lines.append(
+                f"  {row['scope']} {row['metric']} "
+                f"({row['direction'] or 'no direction'}): {values}{marks}"
+            )
+    families = payload["trialFamilies"] or {"families": [], "unresolvedRuns": []}
+    for family in families["families"]:
+        lines.append(
+            f"Desk trial family {family['id']}: {family['deskTrialCount']} trials "
+            f"· Runs {''.join(letters[i] for i in family['runs'])}"
+        )
+    if families["unresolvedRuns"]:
+        lines.append(
+            "Desk trial family unavailable for Runs "
+            + "".join(letters[i] for i in families["unresolvedRuns"])
+        )
+    return "\n".join(lines) + "\n"
+
+
 def _run_factor(args: argparse.Namespace) -> CommandResult:
     project = _selected_project(args)
     diagnostics = load_factor_diagnostics(
@@ -3086,6 +3280,80 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
             )
             for kind, item in diagnostics["artifacts"].items()
         ],
+    )
+
+
+def _run_chart(args: argparse.Namespace) -> CommandResult:
+    from .run_chart import build_run_chart, build_run_chart_pair, chart_summary
+
+    project = _selected_project(args)
+    if args.compare is None:
+        payload = build_run_chart(
+            project, args.run, asset=args.asset, max_bars=args.max_bars
+        )
+        text = chart_summary(payload)
+    else:
+        payload = build_run_chart_pair(
+            project,
+            args.run,
+            project,
+            args.compare,
+            asset=args.asset,
+            max_bars=args.max_bars,
+        )
+        if payload["status"] == "comparable":
+            text = chart_summary(payload["a"]) + chart_summary(payload["b"])
+        else:
+            text = (
+                "Not comparable; differing fields: "
+                + ", ".join(
+                    f"{item['field']} ({item['reason']})"
+                    for item in payload["differences"]
+                )
+                + "\n"
+            )
+    return CommandResult("run.chart", payload, text, project_context(project), [])
+
+
+def _run_feature_space(args: argparse.Namespace) -> CommandResult:
+    from .feature_space import load_run_feature_space
+
+    project = _selected_project(args)
+    payload = load_run_feature_space(project, args.run, asset=args.asset, bar=args.bar)
+    if payload["status"] == "published":
+        query = payload["query"]
+        text = (
+            f"Feature space: {payload['runId']} · asset {payload['asset']} · "
+            f"{payload['points']['count']} points · placement "
+            f"{payload['placement']['method']}\n"
+            f"Bar {query['index']}: neighbours "
+            + ", ".join(str(item["index"]) for item in query["neighbours"])
+            + f" ({payload['neighbourSearch']['id']})\n"
+        )
+    else:
+        text = (
+            f"Feature space: {payload['runId']} · not published · {payload['reason']}\n"
+        )
+    return CommandResult(
+        "run.feature-space", payload, text, project_context(project), []
+    )
+
+
+def _run_report(args: argparse.Namespace) -> CommandResult:
+    from .strategy_report import build_strategy_report, report_text
+
+    project = _selected_project(args)
+    report = build_strategy_report(
+        project,
+        args.run,
+        point_limit=args.points,
+        page=args.page,
+        page_size=args.page_size,
+        split=args.split,
+        episodes_csv=args.episodes_csv,
+    )
+    return CommandResult(
+        "run.report", report, report_text(report), project_context(project), []
     )
 
 
@@ -6172,6 +6440,8 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "study",
             "studio-snapshot",
             "research-handoff",
+            "strategy-report",
+            "analog-search",
             "workspace",
         ]
         if args.kind is None:
@@ -6227,6 +6497,14 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "studio-snapshot": STUDIO_SNAPSHOT_JSON_SCHEMA,
             "research-handoff": RESEARCH_HANDOFF_JSON_SCHEMA,
         }
+        if args.kind == "strategy-report":
+            from .strategy_report import STRATEGY_REPORT_JSON_SCHEMA
+
+            schemas["strategy-report"] = STRATEGY_REPORT_JSON_SCHEMA
+        elif args.kind == "analog-search":
+            from .analogs import ANALOG_SEARCH_JSON_SCHEMA
+
+            schemas["analog-search"] = ANALOG_SEARCH_JSON_SCHEMA
         schema = schemas.get(args.kind) or workspace_schema_for(args.kind)
         return CommandResult(
             "schema",
@@ -6245,6 +6523,10 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         register_owning_workspace(_selected_project(args))
     if args.command_id in DESK_COMMANDS:
         return run_desk_command(args, _selected_project, CommandResult)
+    if args.command_id == "analogs":
+        from .analog_commands import run_analog_command
+
+        return run_analog_command(args, _selected_project, CommandResult)
     if args.command_id in CREATION_COMMANDS:
         handler = {
             "project.create": _project_create,
@@ -6288,10 +6570,18 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         return _run_list(args)
     if args.command_id == "run.show":
         return _run_show(args)
+    if args.command_id == "run.compare":
+        return _run_compare(args)
     if args.command_id == "run.factor":
         return _run_factor(args)
     if args.command_id == "run.portfolio":
         return _run_portfolio(args)
+    if args.command_id == "run.report":
+        return _run_report(args)
+    if args.command_id == "run.chart":
+        return _run_chart(args)
+    if args.command_id == "run.feature-space":
+        return _run_feature_space(args)
     if args.command_id == "run.book-risk":
         return _run_book_risk(args)
     if args.command_id == "run.event-study":

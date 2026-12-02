@@ -2,8 +2,10 @@
 
 from urllib.parse import parse_qs, urlsplit
 
-from .run_compare import compare_protocols
-from .run_history import audit_visible, history_page
+from .run_compare import check_set_size, compare_protocols
+from .run_history import history_page
+from .run_set_compare import gated_factor as _gated_factor
+from .run_set_compare import run_set_comparison
 from .workspace import AutoQuantValidationError, ValidationIssue
 
 
@@ -51,26 +53,36 @@ def comparison_payload(snapshot, query, directory, project_id):
     return payload
 
 
-def _gated_factor(explorer):
-    # Reuse the actual published Explorer audit and role, exactly as testGate.
-    visible = audit_visible(explorer["protocol"], explorer["summary"])
-    # Allow-list the comparison fields; never send the full diagnostic tree.
-    points = ((explorer.get("quantilePath") or {}).get("cumulative") or {}).get(
-        "points", []
+def set_comparison_payload(snapshot, query, directory, project_id):
+    """``run`` repeated two to four times; ``project`` once or once per Run."""
+    runs = query.get("run", [])
+    check_set_size(len(runs))
+    projects = query.get("project", [])
+    if len(projects) == 1:
+        projects = projects * len(runs)
+    if len(projects) != len(runs) or not all(projects) or not all(runs):
+        raise ValueError("Give one project for every Run, or one shared project")
+    rows = [_find(snapshot, p, r) for p, r in zip(projects, runs)]
+    from .studio import _resolve_source, build_run_diagnostics
+    from .trial_families import family_state
+
+    contexts = {p.manifest.id: p for p in _resolve_source(directory, None)[3]}
+    families = {}
+
+    def family_of(row):
+        key = (row["project"]["id"], row["studyId"])
+        if key not in families:
+            project = contexts.get(key[0])
+            families[key] = family_state(project, key[1]) if project else None
+        return families[key]
+
+    return run_set_comparison(
+        rows,
+        factor_loader=lambda r: build_run_diagnostics(
+            directory, r["project"]["id"], r["id"], project_id=project_id
+        )["factorExplorer"],
+        family_of=family_of,
     )
-    return {
-        "protocol": {"testRole": explorer["protocol"].get("testRole")},
-        "summary": {
-            "validation": explorer["summary"]["validation"],
-            "testAudit": explorer["summary"].get("testAudit") if visible else None,
-        },
-        "points": [
-            p
-            for p in points
-            if p.get("split") in ("train", "validation")
-            or (visible and p.get("split") == "test")
-        ],
-    }
 
 
 def serve_history(handler, path, directory, project_id, snapshot, head_only):
@@ -84,6 +96,8 @@ def serve_history(handler, path, directory, project_id, snapshot, head_only):
                 int(query.get("offset", ["0"])[0]),
                 int(query.get("limit", ["200"])[0]),
             )
+        elif "run" in query:
+            payload = set_comparison_payload(snapshot(), query, directory, project_id)
         else:
             payload = comparison_payload(snapshot(), query, directory, project_id)
         handler._json(200, payload, head_only=head_only)

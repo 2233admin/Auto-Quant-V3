@@ -20,6 +20,16 @@ invariants live in `docs/design/`.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/multi-run-compare]] | Compare two to four Runs under one evaluation authority with display-only per-row marks and the desk trial count. | 2026-11-30 |
+| [[plans/lorentzian-knn-temporal-factor]] | Add a causal Lorentzian-distance KNN direction factor with declared components that passes the unchanged Factor Judge. | 2026-11-30 |
+| [[plans/crypto-exchange-ohlcv-routes]] | Acquire BTC/ETH spot OHLCV at 15m-1d from two independent exchange routes through one crypto market reference. | 2026-11-30 |
+| [[plans/studio-price-signal-chart]] | Show Run candlesticks with factor regimes, component overlays, trade markers and equity, comparable under same authority. | 2026-11-30 |
+| [[plans/similar-pattern-analogs]] | Find causal historical analogs of a selected bar window, show what followed, and test an analog-forecast factor. | 2026-11-30 |
+| [[plans/strategy-report]] | Publish one reconciled strategy report per Portfolio Run for Studio readers and campaign feedback. | 2026-11-30 |
+| [[plans/feature-space-point-cloud]] | Draw a Run's real feature vectors as a three.js shader point cloud with Core-exact neighbour highlights. | 2026-11-30 |
+| [[plans/wavetrend-3d-factor]] | Port MPL-2.0 WaveTrend 3D as a causal Factor Lab candidate with exact Pine-semantics parity. | 2026-11-30 |
+| [[plans/tradingview-csv-intake]] | Convert TradingView chart-export CSVs into strict V3 24/7 packages with disclosed drops and atomic refusals. | 2026-11-30 |
+| [[plans/bar-replay]] | Replay a Run's frozen evidence bar by bar on the price chart, never showing data past the cursor. | 2026-11-30 |
 | [[plans/panda-style-chat-intake]] | Open Studio into a chat workspace with task-grouped templates, six intake fields, read-only-safe send, and result summaries that link to full evidence. | 2026-11-23 |
 | [[plans/shinka-panda-intake]] | A template plus only the meaning-changing questions turn a rough quant idea into a Shinka experiment whose plan is frozen before the first trial. | 2026-11-23 |
 | [[plans/local-research-presets]] | Extract quoted candidates and run local-model preset selection through the fixed Session Judge and trial gate. | 2026-11-21 |

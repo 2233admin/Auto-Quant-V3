@@ -93,7 +93,8 @@ export function DataTable<T>({
 
   return (
     <>
-      {overflow && <p className="faint small lib-scrollhint" aria-hidden="true">{uiText("Scroll sideways for more columns →")}</p>}
+      {/* Always in the flow, shown only when the table overflows, so the table does not jump when the measurement lands. */}
+      <p className={`faint small lib-scrollhint${overflow ? '' : ' is-idle'}`} aria-hidden="true">{uiText("Scroll sideways for more columns →")}</p>
       <div className={`tablewrap lib-scroll${slideHover ? ' mo-hl mo-hl--overlay' : ''}`} ref={wrap} tabIndex={0} role="region" aria-label={uiTemplate("{0}, scrollable", [caption])}>
       <table className={`tbl lib-tbl${className ? ` ${className}` : ''}`}>
         <caption className="sr">{uiValue(caption)}</caption>

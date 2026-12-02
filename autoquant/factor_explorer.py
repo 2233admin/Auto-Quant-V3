@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import math
@@ -27,7 +28,7 @@ from .prediction_modes import (
     PredictionModeError,
     validate_prediction_population_metrics,
 )
-from .runs import RunContext, load_run
+from .runs import RunContext, _memoized, load_run
 from .workspace import (
     SCHEMA_VERSION,
     AutoQuantValidationError,
@@ -4249,9 +4250,17 @@ def load_factor_diagnostics(
     from .factor_redundancy import load_factor_redundancy
     from .factor_tearsheet_reader import load_tearsheet
 
+    # Inside a Studio build several projections read the same Run; verify and
+    # parse it once. Each caller gets its own copy because the result is
+    # extended below.
     with _HORIZON_CONFIGURATION_LOCK:
-        result = _load_factor_diagnostics_unlocked(
-            project, run_id, point_limit=point_limit
+        result = copy.deepcopy(
+            _memoized(
+                ("factor-diagnostics", str(project.root_dir), run_id, point_limit),
+                lambda: _load_factor_diagnostics_unlocked(
+                    project, run_id, point_limit=point_limit
+                ),
+            )
         )
     run = load_run(project, run_id)
     result["redundancy"] = load_factor_redundancy(

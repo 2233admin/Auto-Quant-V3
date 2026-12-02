@@ -1117,7 +1117,10 @@ class AgentCliTests(unittest.TestCase):
         full = json_output(run_cli("capabilities", "--json"))["data"]
         summary_run = run_cli("capabilities", "--summary", "--json")
         self.assertEqual(summary_run.returncode, 0, summary_run.stderr)
-        self.assertLess(len(summary_run.stdout.encode()), 15_000)
+        # Each public command adds about 200 bytes; raised from 15,000 when
+        # run.chart, run.feature-space, run.report, run.compare and analogs
+        # landed (16,048).
+        self.assertLess(len(summary_run.stdout.encode()), 16_500)
         summary = json_output(summary_run)["data"]
         self.assertTrue(summary["summary"])
         self.assertEqual(
@@ -1179,8 +1182,12 @@ class AgentCliTests(unittest.TestCase):
                 "run.execute",
                 "run.list",
                 "run.show",
+                "run.compare",
                 "run.factor",
+                "run.chart",
+                "run.feature-space",
                 "run.portfolio",
+                "run.report",
                 "run.book-risk",
                 "run.event-study",
                 "run.book-path-stress",
@@ -1223,6 +1230,7 @@ class AgentCliTests(unittest.TestCase):
                 "family.show",
                 "family.declare",
                 "handoff",
+                "analogs",
             ],
         )
         self.assertEqual(envelope["data"]["harness"]["version"], current_version())
@@ -1489,6 +1497,8 @@ class AgentCliTests(unittest.TestCase):
                 "dossier-status",
                 "studio-snapshot",
                 "research-handoff",
+                "strategy-report",
+                "analog-search",
             ],
         )
         agenda_schema = run_cli("schema", "research-agenda", "--json")

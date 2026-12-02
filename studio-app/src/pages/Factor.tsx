@@ -17,7 +17,7 @@ import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SPLITS } from './factorMath'
 import { FactorVerdict, FoldTable, HorizonTable, ProtocolBox, ProvenanceBox, QualificationBlock, RunErrors, StabilityTables, VerdictReasons } from './FactorEvidence'
 import { adjustmentOf, coreGroups } from './FactorWorkbench'
-import { ActionRow, FactsDialog, MetricGrid, PaneCard, StatChips, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Stat, type TabDef } from '../components/workbench'
+import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatChips, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Stat, type TabDef } from '../components/workbench'
 import { downloadJson } from '../download'
 import { useActions } from '../actions/ActionsContext'
 import { LoopProgress, LoopResult, type LoopOutcome } from '../actions/LoopProgress'
@@ -366,6 +366,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               <OverlapLine redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />
               <BuildStrategyAction projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
+              <RunTools projectId={project.id} runId={study.run.id} />
             </div>
           }
         >

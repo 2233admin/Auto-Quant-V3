@@ -108,6 +108,9 @@ Every turn receives fresh:
 - current leader Run/source/metric/value;
 - compact immutable Experiment history with hypotheses, strategies, verdicts,
   values, improvements, Run ids, and errors;
+- per evaluated Campaign turn, the measured Run's strategy-report summary
+  (`reportSummary`), or an explicit unavailable reason
+  ([[docs/design/strategy-report]]);
 - maximum and remaining turn/wall-clock budgets;
 - the exact response contract.
 

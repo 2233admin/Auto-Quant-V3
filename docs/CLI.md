@@ -41,6 +41,8 @@ aq schema session-decision-matrix --json
 aq schema candidate-preflight --json
 aq schema candidate-check-output --json
 aq schema candidate-check-result --json
+aq schema strategy-report --json
+aq schema analog-search --json
 ```
 
 `aq --version` is the stable concise package-version probe. `aq version
@@ -533,10 +535,15 @@ aq study inspect <path> --study ID [--project ID] [--json]
 aq run execute <path> --study ID [--project ID] [--json]
 aq run list <path> [--study ID] [--project ID] [--json]
 aq run show <path> --run ID [--project ID] [--json]
+aq run compare <path> --run [PROJECT/]ID --run [PROJECT/]ID \
+  [--run ...] [--project ID] [--json]
 aq run factor <path> --run ID \
   [--points 180] [--project ID] [--json]
 aq run portfolio <path> --run ID \
   [--points 180] [--project ID] [--json]
+aq run report <path> --run ID \
+  [--points 180] [--split train|validation|test] [--page 1] \
+  [--page-size 50] [--episodes-csv FILE] [--project ID] [--json]
 aq run book-risk <path> --run ID \
   [--points 80] [--project ID] [--json]
 aq run event-study <path> --run ID \
@@ -636,6 +643,17 @@ freezes inputs, runs the Python Judge under its timeout, and atomically
 publishes one immutable Run whether the Judge succeeds or fails. `run list`
 and `run show` verify terminal file hashes before returning evidence.
 
+`run compare` reads two to four verified Runs (`--run` repeated; the first is
+the reference, `PROJECT/RUN` names another Project's Run) and publishes the
+same `autoquant-run-set-comparison` payload Studio renders. Any authority
+difference refuses the set; each later Run lists the exact fields that differ
+from the reference with the two-Run reason words. A comparable set returns one
+value per Run for every metric row, the declared direction, and best/worst
+indices that are display-only: there is no overall winner or combined score.
+The payload also carries the desk trial count of each compared family. One or
+five `--run` values are a usage error (exit 2). See
+[[docs/design/run-comparability]].
+
 `run portfolio` is the bounded decision-explorer projection for a successful
 Portfolio Lab Run. Core verifies the immutable Run and its report, daily path,
 target weights, executed weights, and per-asset decision ledger before
@@ -708,6 +726,43 @@ Runs without the paired metric and artifact remain readable and return
 `--points` defaults to 180 and is bounded to 40–400; full history is
 reconciled before deterministic sampling. The operation has no live account
 or trading authority.
+
+`run report` returns the `autoquant-strategy-report` for one Portfolio Run
+that `run portfolio` can verify: per-split Judge performance layers with a
+derived benchmark layer, growth and P&L curves, close-to-close drawdown and
+run-up tables, day-to-year periodic returns with benchmark correlation,
+complete-episode trade analysis (histogram, streaks, weekday/month/hour,
+all/long/short), Omega, Calmar, recovery factor, profit factor, expectancy,
+the validation Deflated Sharpe with the desk trial count, and one page of
+the episode list. Every derived total is reconciled to the Run within `1e-9`
+or the command fails. `--episodes-csv` writes the verified artifact rows to a
+new file outside the Run. The JSON `summary` block is the same object
+campaign feedback carries; see [[docs/design/strategy-report]]. Studio serves
+the same object at `GET /api/v1/run-report` (query `split`, `page`,
+`pageSize`, `points`) and the `--episodes-csv` bytes at
+`GET /api/v1/run-report/episodes.csv`.
+
+`run chart` projects one Run onto the frozen price bars named by its
+RunResult dataset hashes, re-hashed on every read. It adds whatever the lane
+published: Portfolio signal state, executed weights, episode entry and exit
+markers and net growth; Factor validation values, with a direction regime
+when they are all in {+1, -1, 0}. Test-split layers are withheld unless the
+test audit is visible. `--compare` returns two Runs side by side only under
+the same evaluation authority and otherwise refuses with the differing
+fields. Studio serves the same object at `GET /api/v1/run-chart`.
+
+`run feature-space` returns a Run's per-bar feature vectors, labels, a
+deterministic 3D placement (PCA by default), and the causal neighbours of
+one bar. It reads the `factor-feature-space` artifact; a Run without it
+answers `not-published`. Studio serves it at `GET /api/v1/run-feature-space`.
+
+`analogs` finds the earlier non-overlapping windows of one asset most
+similar to a selection, using only windows whose forward bars end before the
+selection starts. It summarizes what followed them as a median path, an
+interquartile band and a hit rate. It is descriptive evidence with no
+forecast, selection or trading authority; see [[plans/similar-pattern-analogs]].
+Studio serves the same object at `GET /api/v1/run-analogs` (query `id` for
+the Run, `asset`, `start`, `end`, `k`, `forwardBars`, `distance`).
 
 `run book-risk` is the strict read-only projection for a successful
 `ohlcv-book-risk-lab` Run. Core verifies the frozen baseline and hypothetical
