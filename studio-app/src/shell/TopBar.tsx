@@ -34,7 +34,11 @@ export function Updated({ data }: { data: ShellData }) {
   const t = (en: string, zh: string) => translate(language, en, zh)
   if (data.updated === null) {
     return data.error === null ? (
-      <span className="updated">{t('Loading…', '加载中…')}</span>
+      // An invisible copy of the loaded label holds its width, so the tools beside it do not move when the time arrives.
+      <span className="updated is-loading">
+        <span className="updated-ghost" aria-hidden="true"><span>{t('Updated', '更新于')}</span><span className="mono">0000-00-00 00:00{uiText(" UTC")}</span></span>
+        <span className="updated-label">{t('Loading…', '加载中…')}</span>
+      </span>
     ) : (
       <button type="button" className="updated is-stale" onClick={data.refresh}>
         <Glyph kind="error" signal />
@@ -86,7 +90,8 @@ export function TopBar({ crumbs, data, theme, onTheme, onSearch }: Props) {
     <>
       <span className="updated-group">
         <Updated data={data} />
-        {data.updated !== null && <LiveToggle data={data} />}
+        {/* Before the first load the toggle's slot is held empty, so the group does not widen when it appears. */}
+        {data.updated !== null ? <LiveToggle data={data} /> : <span className="live-toggle" aria-hidden="true" />}
       </span>
       <Choice label={t('Theme', '主题')} value={theme} options={[{ value: 'dark', text: t('Dark', '深色') }, { value: 'light', text: t('Light', '浅色') }]} onChange={onTheme} />
     </>

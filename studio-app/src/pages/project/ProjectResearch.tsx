@@ -423,7 +423,7 @@ export function SelectionBlock({ project }: { project: ProjectSnapshot }) {
                 </>
               )}
               <dt>{uiText("Interpretation")}</dt>
-              <dd>{adj?.interpretation ?? uiText("not available")}</dd>
+              <dd>{adj?.interpretation ? uiValue(adj.interpretation) : uiText("not available")}</dd>
               <dt>{uiText("Trial count rule")}</dt>
               <dd className="mono">
                 {fam?.trialCountAssumption ?? '—'}
@@ -587,10 +587,10 @@ export function EvidenceDocsBlock({ project }: { project: ProjectSnapshot }) {
   const required = project.sessions.some((s) => s.selectionIntegrity?.externalHoldoutRequired === true)
   return (
     <>
-      <DocList title={uiText("Session Reports")} rows={sessionReports} empty="Not available: no Session Report has been published." />
-      <DocList title={uiText("Run Reports")} rows={project.runReports ?? []} empty="Not available: no Run Report has been published." />
-      <DocList title={uiText("Reviews")} rows={project.reviews ?? []} empty="Not available: no independent Review exists." />
-      <DocList title={uiText("Dossiers")} rows={project.dossiers ?? []} empty="Not available: no Dossier has been published." />
+      <DocList title={uiText("Session Reports")} rows={sessionReports} empty={uiText("Not available: no Session Report has been published.")} />
+      <DocList title={uiText("Run Reports")} rows={project.runReports ?? []} empty={uiText("Not available: no Run Report has been published.")} />
+      <DocList title={uiText("Reviews")} rows={project.reviews ?? []} empty={uiText("Not available: no independent Review exists.")} />
+      <DocList title={uiText("Dossiers")} rows={project.dossiers ?? []} empty={uiText("Not available: no Dossier has been published.")} />
       <h3 className="pj-sub">{uiText("External holdout")}</h3>
       {holdout ? (
         <p>{uiText("Recorded, status: ")}<span className="mono">{holdout.status ?? holdout.state ?? uiText("present")}</span>{uiText(". Holdout numbers are not drawn until the Holdout Assessment is verified.")}</p>
@@ -605,7 +605,7 @@ export function EvidenceDocsBlock({ project }: { project: ProjectSnapshot }) {
           <ol className="pj-list">
             {agenda.moves.map((m) => (
               <li key={m.id}>
-                <strong>{m.title}.</strong> {m.hypothesis} <span className="faint small">{m.rationale}</span>
+                <strong>{uiValue(m.title)}.</strong> {uiValue(m.hypothesis)} <span className="faint small">{uiValue(m.rationale)}</span>
               </li>
             ))}
           </ol>
@@ -649,7 +649,7 @@ export function NextMoveBlock({ project }: { project: ProjectSnapshot }) {
               {brief.reasons
                 .filter((r) => r.message !== review?.detail)
                 .map((r, i) => (
-                  <li key={r.code ?? i}>{r.message}</li>
+                  <li key={r.code ?? i}>{uiValue(r.message)}</li>
                 ))}
             </ul>
           )}

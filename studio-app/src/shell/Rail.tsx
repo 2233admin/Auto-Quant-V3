@@ -1,5 +1,6 @@
 import { setLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useRef, useState, type ReactNode } from 'react'
+import { useReservedRows } from '../components/reserve'
 import { NewIdeaDialog } from '../pages/NewIdeaDialog'
 import { useSlidingHighlight } from '../components/motion/useSlidingHighlight'
 import '../components/motion/motion.css'
@@ -44,13 +45,18 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
   const recentProjects = [...recent.map(id => factors.find(p => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p), ...[...factors].sort((a,b) => (b.latestRunAt ?? '').localeCompare(a.latestRunAt ?? ''))].filter((p,i,a) => a.findIndex(q => q.id === p.id) === i).slice(0,3)
   const attention = attentionItems(data.workspace).length
   const hosted = isHosted(data.workspace)
+  // Until the workspace snapshot arrives the recent list is unknown; reserve the rows it had last time (at most 3)
+  // with same-size placeholders so the Workspace navigation below never moves when it fills in.
+  const loading = !data.workspace
+  const recentRows = useReservedRows('rail-recent', loading ? null : recentProjects.length, 3, 3)
   return (
     <aside ref={rail} data-measure="sidebar" className={narrow ? 'rail is-narrow mo-hl' : 'rail mo-hl'}>
       <a className="brand" href={routeHref({ view: 'factors' })} aria-label={narrow ? uiText("AutoQuant Studio") : undefined}>
         <Mark />
         <span className="brand-text">
           <b>{uiText("AutoQuant Studio")}</b>
-          {data.workspace?.source.workspace && <small className="trunc mk" translate="no">{data.workspace.source.workspace.name}</small>}
+          {/* Always present so the title does not move when the workspace name arrives. */}
+          <small className="trunc mk" translate="no">{data.workspace?.source.workspace?.name ?? ' '}</small>
         </span>
       </a>
       <nav aria-label={uiText("Sections")}>
@@ -61,9 +67,12 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           <span className="nav-idx mk" aria-hidden="true">01</span>
         </a>}
         <button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></button>
-        {recentProjects.length > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
+        {recentRows > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
         {(
           <ul className="raildirs" aria-label={uiText("Open recent")}>
+            {loading && Array.from({ length: recentRows }, (_, i) => (
+              <li key={`reserve-${i}`} aria-hidden="true"><span className="railitem is-reserve" /></li>
+            ))}
             {recentProjects.map((p) => (
               <li key={p.id}>
                 <a
@@ -107,13 +116,10 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
       </button>
       <button type="button" className="search" onClick={() => setLanguage(language === 'en' ? 'zh' : 'en')} aria-label="Switch language / 切换语言"><Icon name="globe" /><span translate="no">{language === 'en' ? 'English' : '中文'}</span><em className="lang" translate="no">{language === 'en' ? '中文' : 'English'}</em></button>
       <div className="railfoot">
-        {harness && (
-          <span className="mono" translate="no">
-            AQ {harness.version}
-            {harness.commit ? `@${harness.commit.slice(0, 7)}` : ''}
-            {harness.dirty ? '+dirty' : ''}
-          </span>
-        )}
+        {/* Always one line: an empty footer that filled in when the snapshot arrived pushed the bottom navigation up. */}
+        <span className="mono" translate="no">
+          {harness ? `AQ ${harness.version}${harness.commit ? `@${harness.commit.slice(0, 7)}` : ''}${harness.dirty ? '+dirty' : ''}` : ' '}
+        </span>
       </div>
       <NewIdeaDialog open={newIdea} onClose={() => setNewIdea(false)} />
     </aside>
@@ -143,3 +149,4 @@ export function TabBar({ route, data }: { route: Route; data: ShellData }) {
     </nav>
   )
 }
+

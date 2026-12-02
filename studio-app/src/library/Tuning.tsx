@@ -9,7 +9,8 @@ import { num, plural, pct, ret, when } from '../format'
 import { Notice } from '../Notice'
 import type { NeighborConfig } from '../pages/portfolio/portfolioTypes'
 import { routeHref } from '../route'
-import { sessionOf, useAllProjects, type Loaded } from './data'
+import { loadState, sessionOf, useAllProjects, type Loaded } from './data'
+import { useReservedRows } from '../components/reserve'
 import { DataTable, type Col } from './DataTable'
 import { Empty, LoadNote, PageHead } from './parts'
 import { Loading } from '../components/States'
@@ -69,6 +70,8 @@ function Index({ workspace, go }: { workspace: WorkspaceSummary | null; go: (hre
   const t = (en: string, zh: string) => translate(language, en, zh)
   const all = useAllProjects(workspace)
   const rows = useMemo(() => tasksOf(all), [all])
+  const { loading } = loadState(all)
+  const reserved = useReservedRows('tuning-index', loading > 0 ? null : rows.length, 4)
   const href = (t: Task) => routeHref({ view: 'tuning', id: t.project.id })
   const count = (t: Task, p: Phase) => t.trials.filter((x) => phaseOf(x) === p).length
   const cols: Col<Task>[] = [
@@ -101,7 +104,11 @@ function Index({ workspace, go }: { workspace: WorkspaceSummary | null; go: (hre
         info={<p>{t('A Session is the closest thing here to a tuning task: a baseline and its recorded candidate trials.', '会话包含一个基线及其记录的候选试验。')}</p>}
       />
       <LoadNote all={all} />
-      {rows.length === 0 ? (
+      {loading > 0 ? (
+        // Rows arrive one Project at a time; showing them as they come re-sorted and pushed the list down on every
+        // reply. The placeholder is as tall as the table was last time, and the table replaces it in one step.
+        <Loading minHeight={84 + 49 * reserved} />
+      ) : rows.length === 0 ? (
         <Empty kind="message">{t('No Session was found in this Workspace, so there are no trials to list.', '此工作区没有会话，因此没有可列出的试验。')}</Empty>
       ) : (
         <DataTable rows={rows} cols={cols} rowKey={(t) => t.key} href={href} go={go} initial={{ id: 'updated', dir: -1 }} caption={uiText("Sessions across all Projects")} />
