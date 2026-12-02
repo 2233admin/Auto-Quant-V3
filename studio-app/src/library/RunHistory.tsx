@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { uiTemplate, uiText } from '../i18n'
+import { uiTemplate, uiText, uiValue } from '../i18n'
 import type { WorkspaceSummary } from '../api'
 import { routeHref } from '../route'
 import { DataTable } from './DataTable'
@@ -39,7 +39,7 @@ export function RunHistory({ workspace, go, projectId, lane, revision }: { works
     <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={uiText(projectId ? 'Portfolio Runs in this Project over time. Select two to four to check their evaluation baseline before comparing.' : 'Every immutable Run across objects and lanes. Select two to four Runs with the same evaluation baseline.')} />
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
     {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
-    {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics; verified Runs remain listed.')}</summary><p>{history.warnings}</p></details>}
+    {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics; verified Runs remain listed.')}</summary><p>{uiValue(history.warnings)}</p></details>}
     <RunFilters rows={rows} value={filters} onChange={setFilters} />
     <div className="run-bar">
       <p className="small muted run-count">{uiTemplate('{0} of {1} Runs', [shown.length, rows.length])}</p>
