@@ -46,11 +46,13 @@ export function CountUp({ value, className }: { value: string; className?: strin
     return () => cancelAnimationFrame(raf)
   }, [value])
 
-  if (frame === null) return <span className={className}>{value}</span>
+  // The final text always occupies the box (invisible while counting), so the box never changes width when the
+  // counting digits are fewer than the final ones (0 -> 11, 0 -> 1,284); the frame is stacked on it, end-aligned.
   return (
-    <span className={className}>
-      <span aria-hidden="true">{frame}</span>
-      <span className="fx-sr">{value}</span>
+    <span className={`countup${className ? ` ${className}` : ''}`}>
+      <span className="countup-final" aria-hidden={frame !== null || undefined}>{value}</span>
+      {frame !== null && <span className="countup-frame" aria-hidden="true">{frame}</span>}
+      {frame !== null && <span className="fx-sr">{value}</span>}
     </span>
   )
 }

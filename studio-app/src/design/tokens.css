@@ -77,9 +77,9 @@
      --font-display  Latin micro-labels, big numbers (0xProto).
      --font-mono     numbers, ids, hashes, code (0xProto). */
   --font-heading: 'Smiley Sans', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
-  --font-sans: 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
-  --font-display: '0xProto', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
-  --font-mono: '0xProto', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
+  --font-sans: 'Noto Sans SC Variable', 'Noto Sans SC Fallback', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+  --font-display: '0xProto', '0xProto Fallback', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
+  --font-mono: '0xProto', '0xProto Fallback', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
 
   /* Type scale, one role per line: weight size/line-height family. Nothing renders below 10px (the micro-label). */
   --type-micro: 400 10px/16px var(--font-display);
