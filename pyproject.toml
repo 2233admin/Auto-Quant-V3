@@ -7,7 +7,7 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
     "pandas>=2.2",
     "numpy>=1.26",
-    "exchange-calendars==4.13.2",
+    "exchange-calendars==4.13.3",
 ]
 
 [project.optional-dependencies]
