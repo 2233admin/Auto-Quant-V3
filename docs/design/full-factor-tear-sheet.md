@@ -32,6 +32,12 @@ Judge; pinned Project Judges do not change. A separate Study can explicitly
 use a newly copied Judge entrypoint. Imported computation belongs to the
 content-hashed Harness runtime, following the validation-pair precedent.
 
+The tear sheet uses the same evaluated scores as the validation IC. A declared
+Study records eligibility and transforms in a separate `factor-cross-section`
+artifact; it does not change the schema of `latestCrossSection`. The regression
+test `tests/test_factor_lab_template_cap.py` enforces the template Judge's
+2,657-line ceiling.
+
 ## Bins, units and sample counts
 
 Each primary-horizon, split-purged close pairs finite factor/outcome values,

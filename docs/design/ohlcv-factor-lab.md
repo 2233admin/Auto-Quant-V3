@@ -148,6 +148,16 @@ content-hashed with every Run. See
 [[docs/design/research-selection-integrity]]. Diagnostic definitions and
 artifact reconciliation are fixed by [[docs/design/factor-diagnostics]].
 
+When `judge.cross_section` is present, the Judge checks the declaration against
+its execution inputs and applies it to prediction scores before pairing them
+with outcomes. It leaves prices, candidate inputs and raw coverage unchanged.
+Component diagnostics keep raw values on the same eligible cells. Only a
+declared Run publishes `factor-cross-section.json`; its counts are diagnostic,
+not selection criteria. The harness checks both the declaration echo and the
+artifact listing before accepting success. The first recorded Run, including
+a failed Run outside a Session, fixes the declaration and dataset window for
+that Study id. See [[docs/design/declared-factor-cross-section]].
+
 The causality audit is a misuse detector, not a proof against arbitrary hostile
 Python. It reliably rejects common future leaks such as negative shifts,
 centered windows, or full-sample normalizers whose past outputs change when
