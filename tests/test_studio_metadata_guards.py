@@ -77,7 +77,11 @@ class StudioMetadataGuardTests(unittest.TestCase):
                 path = metadata_path(ws.root_dir, project)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({"archived": archived}), encoding="utf-8")
-                body = {"actionId": action, "project": project.manifest.id, "params": {}}
+                body = {
+                    "actionId": action,
+                    "project": project.manifest.id,
+                    "params": {},
+                }
                 with create_studio_server(
                     ws.root_dir, port=0, allow_actions=True
                 ) as server:

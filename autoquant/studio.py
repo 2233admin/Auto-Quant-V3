@@ -1922,11 +1922,17 @@ def build_studio_snapshot(
 
 def _observe_source(source, project_id, host=None):
     scope, root, workspace, projects, diagnostics = source
+    archived_projects = []
     if workspace is not None:
-        from .studio_project_metadata import metadata
+        from .studio_project_metadata import archived_summary, metadata
 
         displays = {p.manifest.id: metadata(root, p) for p in projects}
         archived = {pid for pid, (data, _) in displays.items() if data.get("archived")}
+        archived_projects = [
+            archived_summary(p, displays[p.manifest.id][0])
+            for p in projects
+            if p.manifest.id in archived
+        ]
         diagnostics.extend(issue for _, issue in displays.values() if issue is not None)
         if project_id is None:
             projects = [p for p in projects if p.manifest.id not in archived]
@@ -1962,6 +1968,7 @@ def _observe_source(source, project_id, host=None):
         "valid": not diagnostics and all(project["valid"] for project in observations),
         "diagnostics": diagnostics,
         "projects": observations,
+        "archivedProjects": archived_projects,
     }
     if host is not None:
         snapshot["host"] = host
@@ -2032,6 +2039,7 @@ def workspace_summary_from_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "valid": snapshot["valid"],
         "diagnostics": snapshot["diagnostics"],
         "projects": [_project_summary(item) for item in snapshot["projects"]],
+        "archivedProjects": snapshot.get("archivedProjects", []),
     }
     if "host" in snapshot:
         summary["host"] = snapshot["host"]
@@ -3124,6 +3132,19 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
         "projects": {
             "type": "array",
             "items": {"$ref": "#/$defs/project"},
+        },
+        "archivedProjects": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["id", "name", "kind", "archivedAt"],
+                "properties": {
+                    "id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "kind": {"const": "factor"},
+                    "archivedAt": {"type": ["string", "null"]},
+                },
+            },
         },
         "actions": {
             "type": "object",
