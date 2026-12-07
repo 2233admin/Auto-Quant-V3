@@ -95,13 +95,20 @@ class FakeSpawn:
     def __init__(self, **handle_args) -> None:
         self.handle_args = handle_args
         self.calls: list[tuple[list[str], dict[str, str], str]] = []
+        self.changed = threading.Condition()
         self.handles: list[FakeHandle] = []
 
     def __call__(self, argv, env, cwd) -> FakeHandle:
-        self.calls.append((argv, env, cwd))
-        handle = FakeHandle(**self.handle_args)
-        self.handles.append(handle)
+        with self.changed:
+            self.calls.append((argv, env, cwd))
+            handle = FakeHandle(**self.handle_args)
+            self.handles.append(handle)
+            self.changed.notify_all()
         return handle
+
+    def wait_for_handles(self, count):
+        with self.changed:
+            return self.changed.wait_for(lambda: len(self.handles) >= count, timeout=5)
 
 
 class StudioActionsTests(unittest.TestCase):
@@ -207,6 +214,321 @@ class StudioActionsTests(unittest.TestCase):
                 return payload["data"]
             time.sleep(0.02)
         self.fail("job did not finish")
+
+    def test_declared_intake_preview_and_confirm_through_both_forms(self):
+        from autoquant.workspace import initialize_workspace
+        from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
+        from tests.test_intake_cross_section import caller_table
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "desk"
+            workspace = initialize_workspace(root)
+            create_project(
+                root,
+                "idea",
+                name="Idea",
+                description=HYPOTHESIS,
+                template="ohlcv-factor-lab",
+            )
+            staging = root / "staging"
+            staging.mkdir()
+            _, manifest = write_intake_inputs(staging)
+            folder = staging / "cross-section-tables"
+            folder.mkdir()
+            table = folder / "dated.json"
+            contents = caller_table()
+            table.write_text(json.dumps(contents), encoding="utf-8")
+            path = table.relative_to(root).as_posix()
+            server = self._serve(workspace)
+            raw = {
+                "source": manifest.parent.relative_to(root).as_posix(),
+                "name": "Wizard",
+                "question": HYPOTHESIS,
+                "options": {
+                    "frequency": "1d",
+                    "clock": "session",
+                    "calendar": "weekdays",
+                    "timezone": "UTC",
+                    "priceAdjustment": "raw",
+                    "assetClass": "equity",
+                    "venue": "TEST",
+                    "currency": "USD",
+                    "provider": {**contents["source"], "retrievedAt": None},
+                },
+            }
+            section = {
+                "table": path,
+                "universe": "index",
+                "universeCoverage": "complete",
+                "exclude": ["suspended", "one-price-bar"],
+                "winsorizeTailBps": 250,
+            }
+            extra = {
+                "window": {"end": "2024-11-30"},
+                "crossSection": section,
+                "quantiles": 5,
+                "periodsPerYear": 246.5,
+            }
+            for pid, source in (
+                ("idea", {"dataset": manifest.relative_to(root).as_posix()}),
+                ("wizard", raw),
+            ):
+                params = {
+                    **source,
+                    "horizon": 1,
+                    "predictionAssets": list(INTAKE_ASSETS),
+                }
+                body = {"actionId": "project.intake", "project": pid, "params": params}
+
+                def preview(**fields):
+                    return self._request(
+                        server,
+                        "POST",
+                        "/api/v1/actions/preview",
+                        {**body, "params": {**params, **fields}},
+                    )
+
+                status, plain = preview()
+                self.assertEqual(status, 200, plain)
+                default = plain["data"]
+                self.assertEqual(
+                    default["argv"],
+                    [
+                        sys.executable,
+                        "-m",
+                        "autoquant",
+                        "project",
+                        "intake",
+                        str(root),
+                        pid,
+                        "--request",
+                        str(
+                            root / ".autoquant/idea-inputs/idea.json"
+                            if pid == "idea"
+                            else Path(default["stagingDirectory"]) / "request.json"
+                        ),
+                        "--dataset",
+                        str(
+                            manifest
+                            if pid == "idea"
+                            else Path(default["stagingDirectory"])
+                            / "dataset-package.json"
+                        ),
+                        "--template",
+                        "ohlcv-factor-lab",
+                        "--name",
+                        "Idea" if pid == "idea" else "Wizard",
+                        "--json",
+                    ],
+                )
+                inventory = default["crossSectionPreview"]["tables"]
+                self.assertEqual(
+                    [(t["path"], t["exclusions"]["suspended"]) for t in inventory],
+                    [(path, 1)],
+                )
+                for bad, code, field in (
+                    ({"unexpected": 1}, "schema.unknown-field", "params/unexpected"),
+                    (
+                        {"window": {"from": "yesterday"}},
+                        "schema.unknown-field",
+                        "params/window/from",
+                    ),
+                    ({"window": {"end": "invalid"}}, "intake.window-date", "end"),
+                    (
+                        {"crossSection": {**section, "universe": "missing"}},
+                        "intake.cross-section-table",
+                        "universe",
+                    ),
+                ):
+                    status, refusal = preview(**bad)
+                    self.assertEqual(status, 422, refusal)
+                    issue = refusal["error"]["issues"][0]
+                    self.assertEqual((issue["code"], issue["path"]), (code, field))
+                status, result = preview(**extra)
+                self.assertEqual(status, 200, result)
+                prepared = result["data"]
+                self.assertEqual(prepared["effectiveWindow"]["end"], "2024-11-29")
+                self.assertEqual(
+                    prepared["crossSection"]["universe"]["membership"],
+                    "changes-in-window",
+                )
+                self.assertEqual(prepared["argv"].count("--exclude"), 2)
+                launch = {
+                    **body,
+                    "params": {**params, **extra},
+                    "confirm": True,
+                    "secondConfirm": True,
+                    "commandHash": prepared["commandHash"],
+                }
+                table.write_text(
+                    json.dumps({**contents, "name": "Changed source"}), encoding="utf-8"
+                )
+                status, refused = self._request(
+                    server, "POST", "/api/v1/actions", launch
+                )
+                self.assertEqual(
+                    (status, refused["error"]["code"]), (409, "studio.stale-preview")
+                )
+                table.write_text(json.dumps(contents), encoding="utf-8")
+                if pid == "wizard":
+                    status, launched = self._request(
+                        server, "POST", "/api/v1/actions", launch
+                    )
+                    self.assertEqual(status, 202, launched)
+                    job = self._wait(server, launched["data"]["jobId"])
+                    self.assertEqual(job["status"], "succeeded", job)
+                    study = json.loads(
+                        (
+                            root
+                            / "projects/wizard/studies/ohlcv-factor-quality/study.json"
+                        ).read_bytes()
+                    )
+                    self.assertEqual(
+                        study["dataset"]["time_range"], prepared["effectiveWindow"]
+                    )
+                    self.assertEqual(
+                        study["judge"]["cross_section"], prepared["crossSection"]
+                    )
+                    self.assertEqual(
+                        (
+                            study["judge"]["quantiles"],
+                            study["judge"]["periods_per_year"],
+                        ),
+                        (5, 246.5),
+                    )
+
+    def test_case_35_progress_scope_lifetime_and_fallback(self):
+        key = "AUTOQUANT_PROGRESS_PATH"
+
+        def mark(stage):
+            return (
+                json.dumps({"stage": stage, "at": "2026-01-01T00:00:00Z"}).encode()
+                + b"\n"
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            audit = studio_actions.ActionAudit(Path(directory), "test")
+            for action, factor in (
+                ("experiment.evaluate", False),
+                ("experiment.evaluate", True),
+                ("session.check", False),
+            ):
+                with self.subTest(action=action, factor=factor):
+                    spawned = threading.Event()
+                    handle = FakeHandle(block=True)
+                    env = {}
+
+                    def spawn(argv, environment, cwd):
+                        env.update(environment)
+                        spawned.set()
+                        return handle
+
+                    runner = studio_actions.JobRunner(
+                        audit, spawn=spawn, environment=lambda: {key: "not-owned"}
+                    )
+                    job = runner.create(
+                        action_id=action,
+                        factor_progress=factor,
+                        project="demo",
+                        argv=[],
+                        display="",
+                        command_hash="",
+                        timeout=10,
+                        cwd=directory,
+                    )
+                    try:
+                        self.assertTrue(spawned.wait(5))
+                        original = json.dumps(job.to_dict())
+                        self.assertEqual(job.to_dict()["stageMode"], "whole-action")
+                        if action == "session.check":
+                            self.assertNotIn(key, env)
+                            continue
+                        file = Path(env[key])
+                        self.assertFalse(file.is_relative_to(directory))
+                        file.write_bytes(mark("inputs-frozen") + b"x" * 65536)
+                        self.assertEqual(json.dumps(job.to_dict()), original)
+                        file.write_bytes(b"bad json\n[]\n" + mark("unknown"))
+                        self.assertEqual(json.dumps(job.to_dict()), original)
+                        events = [
+                            "candidate-evaluated",
+                            "judge-started",
+                            "panel-built",
+                            "panel-built",
+                            "cross-section-applied",
+                            "candidate-evaluated",
+                            "judge-exited",
+                            "tear-sheet-published",
+                        ]
+                        file.write_bytes(b"bad\n" + b"".join(map(mark, events)))
+                        state = job.to_dict()
+                        self.assertEqual(state["stageMode"], "measured")
+                        expected = [
+                            ("inputs-frozen", "unreported"),
+                            ("judge-started", "done"),
+                            ("panel-built", "done"),
+                        ]
+                        if factor:
+                            expected.append(("cross-section-applied", "done"))
+                        expected += [
+                            ("candidate-evaluated", "done"),
+                            ("judge-exited", "done"),
+                            ("evidence-validated", "pending"),
+                            ("run-recorded", "pending"),
+                        ]
+                        self.assertEqual(
+                            [(s["id"], s["state"]) for s in state["stages"]], expected
+                        )
+                    finally:
+                        handle.release.set()
+                        self.assertTrue(job.done.wait(5))
+                    self.assertFalse(file.exists())
+                    final = job.to_dict()
+                    self.assertEqual(final["stageMode"], "measured")
+                    self.assertEqual(
+                        [s["state"] for s in final["stages"]][-2:],
+                        ["unreported", "unreported"],
+                    )
+
+    def test_portfolio_evaluate_filters_factor_marks_for_a_custom_study_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace, project = make_project(directory)
+            judge = "judges/ohlcv_portfolio.py"
+            (project.root_dir / "judges/evaluate.py").rename(project.root_dir / judge)
+            create_study(project, study_definition(study_id="custom-book", judge=judge))
+            session = start_session(project, "custom-book")
+            (session.worktree_project.root_dir / "factors/candidate.py").write_bytes(
+                b"SCORE = 2.0\n"
+            )
+
+            def spawn(argv, env, cwd):
+                stages = [
+                    "judge-started",
+                    "cross-section-applied",
+                    "panel-built",
+                    "tear-sheet-published",
+                    "judge-exited",
+                ]
+                Path(env["AUTOQUANT_PROGRESS_PATH"]).write_text(
+                    "".join(
+                        json.dumps({"stage": stage, "at": "2026-01-01T00:00:00Z"})
+                        + "\n"
+                        for stage in stages
+                    ),
+                    encoding="utf-8",
+                )
+                return FakeHandle(out=EVALUATE_JSON)
+
+            server = self._serve(workspace, spawn=spawn)
+            status, launched = self._create(
+                server, session, self._preview(server, session)
+            )
+            self.assertEqual(status, 202, launched)
+            job = self._wait(server, launched["data"]["jobId"])
+            self.assertEqual(job["stageMode"], "measured")
+            self.assertEqual(
+                [s["id"] for s in job["stages"] if s["state"] == "done"],
+                ["judge-started", "panel-built", "judge-exited"],
+            )
 
     # 3. flag off -------------------------------------------------------------
 
@@ -758,7 +1080,7 @@ class StudioActionsTests(unittest.TestCase):
                 timeout=5,
                 cwd=str(workspace.root_dir),
             )
-            self.assertEqual(len(spawn.calls), 2)
+            self.assertTrue(spawn.wait_for_handles(2))
             for handle in spawn.handles:
                 handle.release.set()
             self._wait(server, job_id)
@@ -768,6 +1090,7 @@ class StudioActionsTests(unittest.TestCase):
             preview = self._preview(server, session)
             status, third = self._create(server, session, preview)
             self.assertEqual(status, 202)
+            self.assertTrue(spawn.wait_for_handles(3))
             spawn.handles[-1].release.set()
             self._wait(server, third["data"]["jobId"])
 

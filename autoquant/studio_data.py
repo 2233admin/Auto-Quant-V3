@@ -19,8 +19,14 @@ from .intake import SAFE_SYMBOL, _validate_package_manifest, normalize_ohlcv
 from .runs import list_runs
 from .sessions import list_sessions
 from .studio_actions import ActionError, _is_link, _params_object
-from .studio_ideas import request_for, safe_path, text_param
-from .workspace import load_workspace
+from .studio_ideas import (
+    ANALYSIS_PARAMS,
+    analysis_preview,
+    request_for,
+    safe_path,
+    text_param,
+)
+from .workspace import AutoQuantValidationError, load_workspace
 
 
 def validated(function):
@@ -28,6 +34,10 @@ def validated(function):
     def call(*args, **kwargs):
         try:
             return function(*args, **kwargs)
+        except AutoQuantValidationError as error:
+            raise ActionError(
+                422, "validation.failed", error.issues[0].message, error.issues
+            ) from error
         except (ValueError, TypeError, KeyError, OSError) as error:
             raise ActionError(422, "studio.dataset", str(error)) from error
 
@@ -154,7 +164,8 @@ def _json_bytes(value):
 def _bundle(service, body):
     params = _params_object(
         body.get("params"),
-        {"source", "options", "name", "question", "horizon", "predictionAssets"},
+        {"source", "options", "name", "question", "horizon", "predictionAssets"}
+        | ANALYSIS_PARAMS,
     )
     path, options, package, assets = _inputs(service, params)
     report = quality_report(path, options)
@@ -196,6 +207,7 @@ def _bundle(service, body):
         ).encode()
     ).hexdigest()
     destination = safe_path(service, f"staging/wizard-{digest}")
+    frames = None
     if package is None:
         if options.get("frequency") != "1d" or options.get("clock") != "session":
             raise ActionError(
@@ -217,6 +229,7 @@ def _bundle(service, body):
             "provider": options.get("provider"),
             "assets": [],
         }
+        frames = {}
         for asset in assets:
             if not SAFE_SYMBOL.fullmatch(asset.symbol):
                 raise ActionError(
@@ -232,6 +245,9 @@ def _bundle(service, body):
                     "V1 CSV packaging requires daily date labels; use a close-time-aware V5 package for timestamps",
                 )
             frame["date"] = frame.date.dt.strftime("%Y-%m-%d")
+            frames[asset.symbol] = frame.rename(
+                columns={"date": "timestamp"}, copy=False
+            )
             filename = f"{asset.symbol}.csv"
             outputs[filename] = frame.to_csv(index=False, lineterminator="\n").encode()
             package["assets"].append(
@@ -279,6 +295,9 @@ def _bundle(service, body):
         for a in package["assets"]
     ]
     validate_research_request(request)
+    flags, protocol, table_hash = analysis_preview(
+        service, params, request, package, manifest_path, target, frames
+    )
     outputs["request.json"] = _json_bytes(request)
     outputs["transformation-audit.json"] = _json_bytes(
         {
@@ -308,6 +327,7 @@ def _bundle(service, body):
         "ohlcv-factor-lab",
         "--name",
         name,
+        *flags,
         "--json",
     ]
     preview = {
@@ -316,7 +336,9 @@ def _bundle(service, body):
         "params": params,
         "argv": argv,
         "display": join(argv),
-        "commandHash": service.command_hash("project.intake", pid, argv, digest),
+        "commandHash": service.command_hash(
+            "project.intake", pid, argv, digest + table_hash
+        ),
         "trial": None,
         "writes": "Creates a content-addressed staging bundle and binds a normalized Project snapshot through strict Core intake. No trial.",
         "requiresSecondConfirm": True,
@@ -325,6 +347,7 @@ def _bundle(service, body):
         "package": package,
         "quality": report,
         "stagingDirectory": str(destination),
+        **protocol,
     }
     return preview, destination, outputs
 

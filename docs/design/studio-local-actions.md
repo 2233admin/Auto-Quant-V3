@@ -271,23 +271,21 @@ a single job regularly exceeds 10 minutes.
 
 ### Stages
 
-Each action declares an ordered stage list; the job record carries
-`stages: [{id, label, state}]` with `state` in `pending`, `running`, `done`,
-`failed`, `skipped`. Stage progress is derived from the child, never invented:
-the runner updates stages from structured progress that Core already emits
-where available, otherwise only `running` and the terminal `done` or `failed`
-are reported for the whole action, with the stage list shown as the planned
-path, not as measured progress. Honest rule: Studio never shows a stage as
-done that the child did not report.
+Only `experiment.evaluate` receives an `AUTOQUANT_PROGRESS_PATH` created by
+Studio in the OS temporary directory. Job polling returns `stageMode: "measured"`
+after the child reports a valid completion mark. The harness stages are
+`inputs-frozen`, `judge-started`, `judge-exited`, `evidence-validated` and
+`run-recorded`. Between Judge start and exit Studio includes `panel-built`,
+`candidate-evaluated`, `cross-section-applied` and `tear-sheet-published` in
+reported order; the Portfolio and RL lanes do not show the last two.
 
-For `experiment.evaluate` the planned stages reuse the stage-pipeline idea from
-the reference notes (nine stages in section 5d) rendered as a compact horizontal
-pipeline component in the browser: `data checked` -> `split frozen` ->
-`candidate run` -> `selection (validation)` -> `test audit`. These map to what
-the Experiment already performs (Study currentness check, fixed split,
-candidate Run, validation-only KEEP/REVERT, visible test audit). The final
-stage label stays `test audit`, not `test`, because the test metrics are audit
-evidence and never part of the objective (see selection integrity).
+Only reported stages are `done`. A missing harness stage stays `pending` until
+a later stage arrives or the job ends, when it is `unreported`. Studio ignores
+malformed, unknown and duplicate marks and files larger than 64 KiB. Without
+usable marks, the original `whole-action` payload describes the planned path.
+The runner retains the final marks in memory and removes the file on exit,
+including cancellation and timeout. Candidate code can write marks in the Judge
+process: the progress display is operational telemetry, never research evidence.
 
 ### Runner
 
@@ -473,9 +471,8 @@ Choices where the text above left room (the code is authoritative):
 - The `preflight passed` precondition is not evaluated by Studio; `aq
   experiment evaluate` itself enforces it. Studio checks Session `active`,
   authority valid (not stale), and candidate differs from the leader.
-- Job `stages` are whole-action (`pending`, `running`, then `done`, `failed`,
-  or `skipped`) with `stageMode: "whole-action"`; no per-stage progress is
-  invented.
+- Jobs without measured marks use `stageMode: "whole-action"`, with `pending`,
+  `running`, then `done`, `failed`, or `skipped` describing the whole action.
 - Output buffers keep the last 256 KiB per stream. The audit log lives under
   the served directory (`<root>/.autoquant/`).
 

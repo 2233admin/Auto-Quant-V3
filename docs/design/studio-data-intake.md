@@ -53,6 +53,23 @@ override strict Core rules. Intake requires both `confirm=true` and
 `secondConfirm=true` and a current `commandHash`. Source bytes, declarations,
 target id and existing Project fingerprint contribute to freshness.
 
+Both `project.intake` forms accept optional `quantiles`, `periodsPerYear`,
+`window: {start?, end?}` and `crossSection`. The latter accepts `table`,
+`universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`,
+`minListedDays`, `winsorizeTailBps` and `neutralizeGroups`; it never accepts
+a caller hash or inferred membership. Omitted parameters add no CLI flags.
+Core field refusals retain `error.issues[].path`, `code` and `message`.
+
+For daily inputs, `crossSectionPreview.tables` lists valid JSON tables under
+`staging/cross-section-tables/` by Workspace-relative path, with Core's
+canonical digest, coverage, named sections, matched assets and independent
+observed-cell removal counts. `unavailable` lists invalid entries separately.
+The preview uses the mapped CSV rows or staged package, not a synthetic
+calendar. A declared protocol echoes the selected table and effective window;
+its canonical table digest also binds the confirmation. Editing the selected
+table requires previewing again. Studio does not upload or edit these files.
+See [[docs/design/declared-factor-cross-section]] for scientific limits.
+
 On confirmation, mapped daily CSV sets are serialized into a content-addressed
 `staging/wizard-<hash>/` bundle, together with request, package and transformation
 audit. Original files stay unchanged; no fill, deduplication, price adjustment
