@@ -6,6 +6,29 @@ import type { PortfolioDiagnostics } from './pages/portfolio/portfolioTypes'
 export type HoldoutState = { present: boolean; status: string | null }
 
 export type LibraryPoint = { split: string; value: number }
+/** Which chart a compact Factor point list is (`docs/STUDIO.md`, "Factor chart points on compact read surfaces"). */
+export type FactorCurveKind = 'long-short-growth' | 'rank-ic-by-horizon'
+/** `long-short-growth` points carry `value` (and `timestamp`); `rank-ic-by-horizon` points carry `horizon` and `meanRankIc`. */
+export type FactorPoint = { split: string; value?: number; timestamp?: string; horizon?: number; meanRankIc?: number | null }
+/** The validation row of a Run's long-short spread summary, fields only where published; returns and drawdown are fractions. */
+export type ValidationSpread = {
+  meanPerBar?: number | null; sharpePerBar?: number | null; observations?: number | null
+  totalReturn?: number | null; maximumDrawdown?: number | null; annualizedReturn?: number | null; annualizedSharpe?: number | null
+}
+/** A Session trial as `factor.variant` accepts it: that Session's baseline or Experiment Run. */
+export type TrialRef = { session: string; run: string }
+/** A Portfolio trial's validation net figures (`docs/STUDIO.md`, "Session trial evidence"); returns and drawdown are fractions. */
+export type ValidationNet = { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null; sortino?: number | null }
+/** One row of `GET /api/v1/session-trials`: the baseline (`sequence` 0) or one Experiment. Every field past `trial` may be absent on older Cores. */
+export type SessionTrialRow = {
+  trial: TrialRef; sequence: number; experimentId?: string | null; role?: string; verdict?: string | null; status?: string
+  sourceHash?: string; objective?: { metric?: string; direction?: string; minimumImprovement?: number | null } | null
+  objectiveValue?: number | null; parameters?: Record<string, unknown> | null
+  /** Factor rows carry a Factor curve kind; Portfolio rows `portfolio-net-growth`, whose points are `{timestamp,split,value}`. */
+  curveKind?: FactorCurveKind | 'portfolio-net-growth' | null; points?: FactorPoint[]
+  validationSpread?: ValidationSpread | null; validationNet?: ValidationNet | null
+}
+export type SessionTrials = { kind?: string; projectId: string; studyId: string; sessionId: string; trials: SessionTrialRow[] }
 export type FactorRedundancy = {
   schemaVersion: number; status: 'available' | 'no-comparable-peers' | 'unavailable'
   reason: string | null; split: 'validation'; authority: 'diagnostic-only'; evaluationMode?: string
@@ -24,12 +47,14 @@ export type FactorSummary = {
   evidence: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: SelectionIntegrity['selectionAdjustment'] } | null
   /** The latest Run's validation summary as the factor explorer publishes it (`summary.validation`): per bar, never annualised. */
   validation: { meanRankIc?: number | null; hacTStatistic?: number | null; rankIcir?: number | null; rankHitRate?: number | null } | null
-  trials: number; updatedAt: string | null; points: LibraryPoint[]
+  trials: number; updatedAt: string | null; points: FactorPoint[]
+  /** Absent with no evidence and from older Cores: then the points are not drawn. */
+  curveKind?: FactorCurveKind | null
   protocol: { testRole?: string }; testAudit: boolean
   /** Dataset the latest Run bound, as that Run or its dataset snapshot publishes it; null fields are not published. Older Cores omit it. */
   dataset?: { id: string | null; version: string | null; frequency: string | null } | null
-  /** The latest Run's validation long-short spread, per bar and never annualised; null without a cross-sectional spread. Older Cores omit it. */
-  validationSpread?: { meanPerBar: number | null; sharpePerBar: number | null; observations: number | null } | null
+  /** The latest Run's validation long-short spread figures; null without a cross-sectional spread. Older Cores omit it or its newer fields. */
+  validationSpread?: ValidationSpread | null
 }
 export type StrategyMandate = {
   schemaVersion: 1; kind: 'autoquant-strategy-mandate'; question: string; direction: 'long' | 'short' | 'long-short'

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import type { ProjectSnapshot, SelectionIntegrity } from '../api'
 import { Glyph } from '../design/icons'
@@ -20,6 +21,11 @@ export function sessionTrialLabel(integrity?: SelectionIntegrity): string {
 
 export function nextCandidateLabel(n: number, m: number): string {
   return uiTemplate('Next Session candidate attempt: {0} · Effective family trial count if the source is new: {1}', [n, m])
+}
+
+/** The trial block of a confirm dialog: the count the action would spend, then Core's facts and notice. */
+export function TrialNote({ head, children }: { head: ReactNode; children?: ReactNode }) {
+  return <div className="trial atrial idea-trial"><p className="trial-head">{head}</p>{children}</div>
 }
 
 /**

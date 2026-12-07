@@ -6,7 +6,7 @@ import { decisionCounts, DECISIONS, MAX_PICKS, type Attempt, type Decision } fro
 import './tuning.css'
 
 /** Shape and word for each decision; the colour in tuning.css only repeats what these already say. */
-const MARK: Record<Decision, { glyph: GlyphKind; signal: boolean }> = {
+export const MARK: Record<Decision, { glyph: GlyphKind; signal: boolean }> = {
   BASELINE: { glyph: 'selected', signal: false },
   KEEP: { glyph: 'supported', signal: false },
   REVERT: { glyph: 'dropped', signal: false },

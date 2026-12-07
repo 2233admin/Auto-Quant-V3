@@ -1,6 +1,6 @@
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useRef, useState, type ReactNode } from 'react'
-import type { FactorSummary, LibraryPoint, ProjectSummary, StrategySummary } from '../api'
+import type { FactorCurveKind, FactorPoint, FactorSummary, ProjectSummary, StrategySummary } from '../api'
 import { when } from '../format'
 import { testVisible } from '../pages/testGate'
 import { useSlidingHighlight } from '../components/motion/useSlidingHighlight'
@@ -61,21 +61,55 @@ export function LibraryFilter({ options, counts, selected, onSelect, onReset, la
 /** Accessible name of a factor's mini curve, shared by list rows and cards. */
 export const factorCurveLabel = () => uiText("Latest Run long-short cumulative curve, permitted splits only")
 
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
 /**
- * Validation sparkline. Drawn in the sign colour of its end value against `baseline` (the starting level of the published
- * curve, 1.0 for growth multiples), with a faint area under the line. Rising profitable is the positive hue, losing the
- * negative one, through the Settings convention.
+ * Values a compact curve draws, in published order: growth levels, or for `rank-ic-by-horizon` the validation rank IC
+ * of each horizon (one bar per horizon). Points without the field of their kind are skipped; nothing is derived.
  */
-export function MiniCurve({ points, label, baseline = 1 }: { points: LibraryPoint[]; label: string; baseline?: number }) {
+export function curveValues(points: readonly FactorPoint[], kind?: FactorCurveKind | null): number[] {
+  return kind === 'rank-ic-by-horizon'
+    ? points.flatMap(p => p.split === 'validation' && finite(p.meanRankIc) ? [p.meanRankIc] : [])
+    : points.flatMap(p => finite(p.value) ? [p.value] : [])
+}
+
+/** True when a Factor curve of a known kind has enough points to draw: two levels for a line, one horizon for bars. */
+export const factorCurveDrawable = (kind: FactorCurveKind | null | undefined, points: readonly FactorPoint[]) =>
+  (kind === 'long-short-growth' || kind === 'rank-ic-by-horizon') && curveValues(points, kind).length >= (kind === 'rank-ic-by-horizon' ? 1 : 2)
+
+/**
+ * Validation sparkline. A growth line is drawn in the sign colour of its end value against `baseline` (the starting
+ * level of the published curve, 1.0 for growth multiples), with a faint area under it. `rank-ic-by-horizon` draws one
+ * bar per horizon around zero instead, each in the sign colour of its rank IC. Colours follow the Settings convention.
+ */
+export function MiniCurve({ points, label, baseline = 1, kind }: { points: readonly FactorPoint[]; label: string; baseline?: number; kind?: FactorCurveKind | null }) {
   const language = useLanguage()
-  const values = points.map(p => p.value).filter(Number.isFinite)
-  if (values.length < 2) return <span className="library-spark library-no-curve" data-measure="sparkline">{translate(language, 'No curve', '无曲线')}</span>
+  const values = curveValues(points, kind)
+  const bars = kind === 'rank-ic-by-horizon'
+  if (values.length < (bars ? 1 : 2)) return <span className="library-spark library-no-curve" data-measure="sparkline">{translate(language, 'No curve', '无曲线')}</span>
+  if (bars) {
+    const peak = Math.max(...values.map(Math.abs)) || 1
+    const step = 104 / values.length, width = Math.max(1, step * 0.6)
+    return <svg className="library-spark" data-measure="sparkline" data-curve={kind} viewBox="0 0 106 22" role="img" aria-label={label}>
+      <line x1="0" x2="106" y1="11" y2="11" stroke="currentColor" strokeWidth=".5" opacity=".4" />
+      {values.map((v, i) => { const h = Math.abs(v) / peak * 10; return <rect key={i} x={(1 + i * step + (step - width) / 2).toFixed(2)} y={(v >= 0 ? 11 - h : 11).toFixed(2)} width={width.toFixed(2)} height={h.toFixed(2)} fill="currentColor" data-sign={signRole(v)} /> })}
+    </svg>
+  }
   const low = Math.min(...values), high = Math.max(...values)
   const at = (v: number) => 21 - (v - low) / (high - low || 1) * 19
   const coords = values.map((v, i) => `${i * 104 / (values.length - 1)},${at(v)}`)
   const path = coords.join(' ')
   const area = `0,21 ${path} 104,21`
-  return <svg className="library-spark" data-measure="sparkline" data-sign={signRole(values[values.length - 1] - baseline)} viewBox="0 0 106 22" role="img" aria-label={label}><polygon className="library-spark-area" points={area} fill="currentColor" opacity=".1" stroke="none" /><polyline className="fx-draw" pathLength={1} points={path} fill="none" stroke="currentColor" strokeWidth="1.25" /></svg>
+  return <svg className="library-spark" data-measure="sparkline" data-curve={kind ?? undefined} data-sign={signRole(values[values.length - 1] - baseline)} viewBox="0 0 106 22" role="img" aria-label={label}><polygon className="library-spark-area" points={area} fill="currentColor" opacity=".1" stroke="none" /><polyline className="fx-draw" pathLength={1} points={path} fill="none" stroke="currentColor" strokeWidth="1.25" /></svg>
+}
+
+/**
+ * The compact chart of a Factor summary or history row, chosen by its `curveKind` before any axis: a long-short growth
+ * line, or validation rank IC bars by horizon. No kind, an unknown kind or too few points draws nothing, not a box.
+ */
+export function FactorSpark({ kind, points }: { kind: FactorCurveKind | null | undefined; points: readonly FactorPoint[] }) {
+  if (!factorCurveDrawable(kind, points)) return null
+  return <MiniCurve kind={kind} points={points} label={kind === 'rank-ic-by-horizon' ? uiText('Validation rank IC by horizon') : factorCurveLabel()} />
 }
 
 /** `r` right-aligns a metric column, which then carries its catalogue definition; `end` right-aligns a non-metric column. */
@@ -123,7 +157,7 @@ export function LibraryTable({ kind, columns, sections, footer, sort, onSort, de
  * (the only number that may carry sign colour), the neutral numbers, an optional overlap line, the curve and the update
  * time.
  */
-export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points, updated, href, strategy, description, overlap, go, actionLabel, tags }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points: LibraryPoint[]; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; tags?: ReactNode }) {
+export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points = [], curve, updated, href, strategy, description, overlap, go, actionLabel, tags }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points?: readonly FactorPoint[]; curve?: ReactNode; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; tags?: ReactNode }) {
   const language = useLanguage()
   return <tr className="library-row" data-measure="card" aria-label={name} onClick={e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !(e.target as Element).closest('a,button,.info')) go(href) }}>
     <th scope="row" className="library-name">
@@ -135,7 +169,7 @@ export function LibraryRow({ name, badge, metric, headline, secondary, numbers, 
     <td className="library-focal" data-sign-area="library-headline" title={metric}>{headline ? <SignedValue {...headline} focal /> : <span className="library-none">—</span>}</td>
     {numbers.map((n, i) => <td key={i} className="library-num">{n}</td>)}
     {!strategy && <td className="library-overlap">{overlap}</td>}
-    <td className="library-curve"><MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : factorCurveLabel()} /></td>
+    <td className="library-curve">{curve !== undefined ? curve ?? <span className="library-none">—</span> : <MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : factorCurveLabel()} />}</td>
     <td className="library-updated" title={updated ?? uiText("No Run yet")}>{updated ? <span className="mono">{when(updated)}</span> : translate(language, 'Not run', '未运行')}</td>
     {actionLabel && <td className="library-row-action"><a className="abtn abtn--quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</a></td>}
   </tr>

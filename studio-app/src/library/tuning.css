@@ -44,3 +44,48 @@
 .tn-fig .tn-pt.is-baseline { stroke-dasharray: 2 2; }
 .tn-fig .tn-pt.is-crash { fill: none; stroke: var(--signal-graphic); stroke-width: 2; }
 .tn-fig .tn-pt-ring { fill: none; stroke: var(--signal-graphic); stroke-width: 2; }
+
+/* Tuning page: the Project list (run history's list pane) beside the task bar, status card, curves and parameter table.
+   Cards take the shared reference tokens from design/panda-align.css. */
+.tn-panel { gap: var(--space-3); }
+.tn-card { display: grid; gap: var(--space-2); min-width: 0; padding: var(--pa-card-pad); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+.tn-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.tn-card-head h2 { margin: 0; font: var(--type-section); color: var(--text); }
+.tn-taskbar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.tn-task { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 var(--space-3); border: 1px solid var(--pa-border-control); border-radius: var(--radius-control); background: var(--pa-control); color: var(--text); font: var(--type-small); text-overflow: ellipsis; }
+.tn-task:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.tn-restart { flex: none; height: 32px; border-radius: 999px; }
+
+.tn-status-line { display: flex; align-items: center; gap: var(--space-2); }
+.tn-status-line strong { font: var(--type-section); color: var(--text); }
+.tn-status[data-state='stopped'] .tn-status-line strong { color: var(--signal); }
+.tn-status-pct { margin-inline-start: auto; font: var(--type-small-mono); color: var(--text); }
+.tn-status-counts { margin: 0; }
+.tn-details > summary { cursor: pointer; font: var(--type-small); color: var(--muted); }
+.tn-details > summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tn-details[open] { display: grid; gap: var(--space-2); }
+
+.tn-curves-body { min-width: 0; }
+.tn-curves { display: block; overflow: visible; }
+.tn-curves text { fill: var(--muted); font: var(--type-label); }
+.tn-curves .ax { stroke: var(--grid); stroke-width: 1; }
+.tn-curves .ref { stroke: var(--stroke); stroke-width: 1; stroke-dasharray: 4 3; }
+.tn-curves .tn-line { fill: none; stroke: var(--stroke); stroke-width: 1.25; opacity: 0.55; }
+.tn-curves .tn-line.is-baseline { stroke-dasharray: 4 3; }
+.tn-curves .tn-line.is-marked { stroke: var(--signal-graphic); opacity: 1; }
+.tn-curves.has-focus .tn-line { opacity: 0.15; }
+.tn-curves .tn-line.is-focus { stroke: var(--text); stroke-width: 2.25; opacity: 1; }
+.tn-curves .tn-dot { fill: var(--stroke); }
+.tn-curves .tn-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: pointer; }
+.tn-curves text.tn-readout { fill: var(--text); }
+.tn-curve-table > summary { cursor: pointer; font: var(--type-small); color: var(--muted); }
+
+.tn-table th[scope='row'] { min-width: 0; width: 4.5rem; }
+.tn-table thead th:first-child, .tn-table tbody th[scope='row'] { background: var(--pa-card); }
+.tn-table th[scope='row'] > .tn-seq { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text); text-decoration: none; }
+.tn-table .tn-seq:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tn-table .tn-params { display: block; max-width: min(40ch, 40vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-small-mono); }
+.tn-table .tn-params.is-same { color: var(--muted); }
+.tn-table .run-figure { font: var(--type-small-mono); }
+.tn-table .run-none { color: var(--faint); }
+.tn-table .tn-apply { height: 28px; min-height: 28px; white-space: nowrap; border-radius: 999px; }

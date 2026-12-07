@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getJson } from '../api'
-import type { RankSummary, FactorCumulativePoint } from '../api'
+import type { RankSummary, FactorCumulativePoint, FactorCurveKind, FactorPoint, ValidationSpread } from '../api'
 
 export type Protocol = Record<string, unknown>
 export type HistoryRun = {
@@ -12,6 +12,10 @@ export type HistoryRun = {
   /** From the Run's own result dataset block (`asset_class`, `intervalSurface.baseInterval`); null when it records none. */
   assetClass: string | null; baseInterval: string | null
   testAuditVisible: boolean; protocol: Protocol
+  /** The Run's split windows as its protocol records them; older Cores omit the top-level copy. */
+  splitWindows?: Partial<Record<'train' | 'validation' | 'test', { start?: string | null; end?: string | null } | null>> | null
+  /** A Factor Run's compact chart and validation long-short figures, when published (`docs/STUDIO.md`). */
+  curveKind?: FactorCurveKind | null; points?: FactorPoint[]; validationSpread?: ValidationSpread | null
 }
 export type HistoryPage = { rows: HistoryRun[]; total: number; diagnostics: { message: string }[] }
 /** One Run's reason against the reference Run A, exactly as the two-Run check words it. */

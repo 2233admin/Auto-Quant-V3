@@ -2,12 +2,13 @@ import { useRef, useState } from 'react'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { WorkspaceSummary } from '../api'
 import { routeHref } from '../route'
-import { DataTable } from './DataTable'
+import { when } from '../format'
+import { DataTable, type Col } from './DataTable'
 import { Empty, PageHead } from './parts'
 import { dayOf } from './data'
-import { emptyFilters, laneTabId, laneTabs, matchesRun, RunFilters, RunLaneTabs, type Filters } from './RunFilters'
+import { activeFilterCount, emptyFilters, kindWord, matchesRun, RunFilters, RunKindSegment, type Filters, type RunKind } from './RunFilters'
 import { compareUrl, MAX_COMPARE, MIN_COMPARE, runKey, useHistory, useRead, type Comparison, type HistoryRun } from './runHistoryApi'
-import { PICK_LIMIT_ID, pickLimitText, runColumns, runEdge } from './runColumns'
+import { OPTIONAL_RUN_COLUMNS, PICK_LIMIT_ID, pickLimitText, runColumns, runEdge } from './runColumns'
 import { basisGaps, basisHint, keepOnBasis, rowBasisNote } from './runBasis'
 import { compareReason, runLabel } from '../pages/compare/comparisonCopy'
 import { slotsRoute } from '../pages/compare/compareRoute'
@@ -73,43 +74,81 @@ export function emptyRunMessage(language: Parameters<typeof translate>[0], { tot
   return projectId ? tr('No Run in this Project yet.', '该项目还没有运行记录。') : tr('No verified Run in this workspace yet.', '工作区里还没有已验证的运行。')
 }
 
-export type RunObject = { id: string; name: string; kind: string; count: number }
+export type RunObject = { id: string; name: string; kind: string; count: number; latestAt: string }
 /** Every Project that has a Run, newest Run first; `count` is the Runs the table would list for it under the other filters. */
 export function runObjects(rows: HistoryRun[], counted: (r: HistoryRun) => boolean): RunObject[] {
   const latest = new Map<string, HistoryRun>()
   for (const r of rows) { const seen = latest.get(r.project.id); if (!seen || r.startedAt > seen.startedAt) latest.set(r.project.id, r) }
-  return [...latest.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map(r => ({ id: r.project.id, name: r.project.name, kind: r.objectKind, count: rows.filter(x => x.project.id === r.project.id && counted(x)).length }))
+  return [...latest.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map(r => ({ id: r.project.id, name: r.project.name, kind: r.objectKind, count: rows.filter(x => x.project.id === r.project.id && counted(x)).length, latestAt: r.startedAt }))
 }
 
-/** The objects beside the table: choosing one lists its Runs; it is the Project filter, so the tab counts follow it. */
-export function RunObjectList({ objects, total, selected, onSelect }: { objects: RunObject[]; total: number; selected: string; onSelect: (project: string) => void }) {
+/** Objects whose name contains the query, case-insensitively; an empty query keeps them all. */
+export const searchObjects = (objects: RunObject[], query: string) => {
+  const needle = query.trim().toLowerCase()
+  return needle ? objects.filter(o => o.name.toLowerCase().includes(needle)) : objects
+}
+
+/**
+ * The list pane: the kind segment, a name search, the count, then "All objects" and one card per object (name, kind,
+ * Runs, last Run time). Choosing one lists its Runs in the table; the selected card is filled.
+ */
+export function RunObjectList({ objects, total, selected, onSelect, kind, onKind, query, onQuery }: { objects: RunObject[]; total: number; selected: string; onSelect: (project: string) => void; kind: string; onKind: (kind: RunKind) => void; query: string; onQuery: (query: string) => void }) {
   const language = useLanguage()
+  const listed = searchObjects(objects, query)
   return <nav className="run-objects" aria-label={translate(language, 'Objects', '对象')}>
+    <RunKindSegment kind={kind} onSelect={onKind} />
+    <input className="run-object-search" type="search" aria-label={uiText('Search objects')} placeholder={uiText('Search name')} value={query} onChange={e => onQuery(e.target.value)} />
+    <p className="small muted run-object-count">{uiTemplate('{0} objects', [listed.length])}</p>
     <ul>
-      <li><button type="button" aria-current={selected ? undefined : 'true'} onClick={() => onSelect('')}><span className="run-object-name">{uiText('All objects')}</span><span className="mono">{total}</span></button></li>
-      {objects.map(o => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
-        <span className="run-object-name" translate="no">{o.name}</span><span className="mono">{o.count}</span><span className="run-object-kind">{uiText(o.kind)}</span>
+      <li><button type="button" aria-current={selected ? undefined : 'true'} onClick={() => onSelect('')}><span className="run-object-name">{uiText('All objects')}</span><span className="run-object-meta">{uiTemplate('{0} Runs', [total])}</span></button></li>
+      {listed.map(o => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
+        <span className="run-object-name" translate="no">{o.name}</span>
+        <span className="run-object-meta"><span className="run-object-kind">{uiText(o.kind)}</span> · {uiTemplate('{0} Runs', [o.count])}</span>
+        <span className="run-object-time mono">{when(o.latestAt)}</span>
       </button></li>)}
     </ul>
   </nav>
 }
 
+/** Optional table columns, by id, each a checkbox; the closed chooser takes no row space. */
+function ColumnChooser({ cols, shown, onChange }: { cols: Col<HistoryRun>[]; shown: readonly string[]; onChange: (shown: string[]) => void }) {
+  return <details className="lib-more run-columns">
+    <summary>{uiText('Columns')}{shown.length > 0 && <span className="mono"> {shown.length}</span>}</summary>
+    <div className="lib-more-panel" role="group" aria-label={uiText('Columns')}>
+      {OPTIONAL_RUN_COLUMNS.map(id => <label key={id} className="small"><input type="checkbox" checked={shown.includes(id)} onChange={e => onChange(e.target.checked ? [...shown, id] : shown.filter(x => x !== id))} /> {cols.find(c => c.id === id)?.label}</label>)}
+    </div>
+  </details>
+}
+
 export type HistoryState = { rows: HistoryRun[]; loading: boolean; error?: string; warnings?: string }
-/** Where the page starts: tests render it in a given filter and selection state. */
-export type RunHistoryInitial = { filters?: Filters; picked?: string[] }
+/**
+ * Where the page starts: tests render it in a given filter and selection state. `object` is the chosen object (''
+ * for every object); without it the first object in the list is chosen. `filters.project` is read as `object`.
+ */
+export type RunHistoryInitial = { filters?: Filters; picked?: string[]; object?: string; columns?: string[] }
 
 export function RunHistory({ workspace, go, projectId, lane, revision }: { workspace: WorkspaceSummary | null; go: (href: string) => void; projectId?: string; lane?: string; revision?: string }) {
   const history = useHistory(revision ?? workspace?.generatedAt ?? '')
   return <RunHistoryView history={history} go={go} projectId={projectId} lane={lane} />
 }
 
-/** Without a fixed `lane` the page opens on lane tabs with counts; the existing filters keep working inside the selected tab. */
+/**
+ * Master-detail: on the Workspace page the object list (kind segment, search, object cards) sits beside the selected
+ * object's Runs, the first object chosen by default. The filters fold behind one Filter button; Compare stays in view.
+ */
 export function RunHistoryView({ history, go, projectId, lane, initial }: { history: HistoryState; go: (href: string) => void; projectId?: string; lane?: string; initial?: RunHistoryInitial }) {
   const language = useLanguage()
-  const [filters, setFilters] = useState(initial?.filters ?? emptyFilters)
+  const [filters, setFilters] = useState(() => ({ ...(initial?.filters ?? emptyFilters), project: '' }))
+  // null: the first object of the list; '': every object.
+  const [object, setObject] = useState<string | null>(initial?.object ?? (initial?.filters?.project || null))
+  const [objectQuery, setObjectQuery] = useState('')
+  const [extra, setExtra] = useState<readonly string[]>(initial?.columns ?? [])
   const [picked, setPicked] = useState<string[]>(initial?.picked ?? [])
   const [sameBasis, setSameBasis] = useState(false)
   const count = useRef<HTMLParagraphElement>(null)
+  const objectList = !projectId
+  const active = activeFilterCount(filters, false, objectList)
+  const [filtersOpen, setFiltersOpen] = useState(active > 0)
   const rows = scopedRuns(history.rows, projectId, lane)
   const chosenRows = picked.map(k => rows.find(r => runKey(r) === k)).filter((r): r is HistoryRun => !!r)
   // Only picks still in the rows count: a Run that left after a reload drops out of the letters, the list and the next toggle.
@@ -117,14 +156,14 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const reference = chosenRows[0]
   const gapsOf = (r: HistoryRun) => (reference && r !== reference ? basisGaps(reference, r) : [])
   const keep = keepOnBasis(reference, keys, sameBasis)
-  const shown = rows.filter(r => keep(r) && matchesRun(r, filters))
-  const tabs = lane ? [] : laneTabs(rows, filters, keep)
-  const tabId = laneTabId(tabs, filters.lane)
-  const inTab = filters.lane ? rows.filter(r => r.lane === filters.lane) : rows
   // The object list replaces the Project filter on the Workspace page; a Project's own page is already one object.
-  const objectList = !projectId
-  const objects = objectList ? runObjects(rows, r => keep(r) && matchesRun(r, { ...filters, project: '' })) : []
+  const inKind = rows.filter(r => !filters.object || r.objectKind === filters.object)
+  const objects = objectList ? runObjects(inKind, r => keep(r) && matchesRun(r, filters)) : []
+  const selected = !objectList || object === '' ? '' : object !== null && objects.some(o => o.id === object) ? object : objects[0]?.id ?? ''
+  const selectedObject = objects.find(o => o.id === selected)
   const allObjects = objects.reduce((n, o) => n + o.count, 0)
+  const scope = selected ? inKind.filter(r => r.project.id === selected) : inKind
+  const shown = rows.filter(r => keep(r) && matchesRun(r, { ...filters, project: selected }))
   const chosen = runSlots(chosenRows)
   const inRange = chosen.length >= MIN_COMPARE && chosen.length <= MAX_COMPARE
   const check = useRead<Comparison>(inRange ? compareUrl(chosen) : undefined)
@@ -134,30 +173,34 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
     if (!next.length) setSameBasis(false)
   }
   const allCols = runColumns(keys, toggle, { full: keys.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) })
-  // Without the Project column the start time names the row.
-  const cols = objectList && filters.project ? allCols.filter(c => c.id !== 'project').map(c => (c.id === 'started' ? { ...c, rowHeader: true } : c)) : allCols
+  const optional: readonly string[] = OPTIONAL_RUN_COLUMNS
+  // One object's Runs need no Project column: the window then names the row.
+  const cols = allCols.filter(c => !optional.includes(c.id) || extra.includes(c.id))
+    .flatMap(c => (selected && c.id === 'project' ? [] : selected && c.id === 'window' ? [{ ...c, rowHeader: true }] : [c]))
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()
   const clear = () => { focusCount(); setPicked([]); setSameBasis(false) }
   const href = (r: HistoryRun) => routeHref({ view: 'run', id: r.project.id, run: r.id })
-  const empty = emptyRunMessage(language, { total: rows.length, inTab: inTab.length, projectId, lane, tabLane: filters.lane })
+  const empty = emptyRunMessage(language, { total: rows.length, inTab: scope.length, projectId, lane, tabLane: kindWord(filters.object) })
+  const lede = selectedObject ? <><span translate="no">{selectedObject.name}</span> · {uiTemplate('{0} Runs', [selectedObject.count])}</> : undefined
   return <div className="pg run-history">
-    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} />
+    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={lede} />
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
     {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
-    {!lane && <RunLaneTabs tabs={tabs} lane={filters.lane} onSelect={l => setFilters({ ...filters, lane: l })} />}
     <div className={objectList ? 'run-split' : undefined}>
-    {objectList && <RunObjectList objects={objects} total={allObjects} selected={filters.project} onSelect={project => setFilters({ ...filters, project })} />}
-    <div className="run-panel" {...(lane ? {} : { role: 'tabpanel', id: `panel-${tabId}`, 'aria-labelledby': `tab-${tabId}` })}>
-      <RunFilters rows={rows} value={filters} onChange={setFilters} laneTabs={!lane} objectList={objectList} />
+    {objectList && <RunObjectList objects={objects} total={allObjects} selected={selected} onSelect={setObject} kind={filters.object} onKind={kind => setFilters({ ...filters, object: kind })} query={objectQuery} onQuery={setObjectQuery} />}
+    <div className="run-panel">
       <div className="run-bar">
-        <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, inTab.length])}</p>
+        <button type="button" className="abtn abtn--quiet run-filter-toggle" aria-expanded={filtersOpen} aria-controls="run-filters" onClick={() => setFiltersOpen(!filtersOpen)}>{uiText('Filter')}{active > 0 && <span className="mono run-filter-count">{active}</span>}</button>
+        <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
         {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
+        <ColumnChooser cols={allCols} shown={extra} onChange={setExtra} />
       </div>
+      <div id="run-filters" className="run-filters" hidden={!filtersOpen}><RunFilters rows={rows} value={filters} onChange={setFilters} objectList={objectList} /></div>
       <SelectedRuns runs={chosenRows} onRemove={toggle} onEmptied={focusCount} sameBasis={sameBasis} onSameBasis={setSameBasis} />
       {!history.loading && !history.error && !shown.length && <Empty kind="message">{empty}</Empty>}
-      {shown.length > 0 && <DataTable rows={shown} cols={cols} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
+      {shown.length > 0 && <DataTable rows={shown} cols={cols} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : selected ? 'Runs of the selected object' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
     </div>
     </div>
     {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics')}</summary><p>{uiValue(history.warnings)}</p></details>}

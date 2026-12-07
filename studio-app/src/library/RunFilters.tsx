@@ -1,5 +1,5 @@
-import { translate, uiText, useLanguage } from '../i18n'
-import { TabList } from '../components/workbench/Tabs'
+import { uiText, useLanguage } from '../i18n'
+import { SegmentedToggle } from '../components/workbench/SegmentedToggle'
 import { assetClassLabel } from './factorFacets'
 import type { HistoryRun } from './runHistoryApi'
 import { Field, uniq } from './parts'
@@ -22,34 +22,31 @@ export const LANE_ORDER = ['Factor', 'Portfolio', 'RL policy', 'Book Risk', 'Eve
 const laneRank = (lane: string) => (LANE_ORDER.includes(lane) ? LANE_ORDER.indexOf(lane) : LANE_ORDER.length)
 export const orderedLanes = (lanes: string[]) => [...new Set(lanes)].sort((a, b) => laneRank(a) - laneRank(b) || a.localeCompare(b))
 
-export type LaneTab = { lane: string; count: number }
-/**
- * One tab for every Run, then one per lane present (plus the selected lane, so it never vanishes under the user). Each
- * count is the Runs that tab would list under every other active filter.
- */
-export function laneTabs(rows: HistoryRun[], f: Filters, keep: (r: HistoryRun) => boolean = () => true): LaneTab[] {
-  const count = (lane: string) => rows.filter(r => keep(r) && matchesRun(r, { ...f, lane })).length
-  return [{ lane: '', count: count('') }, ...orderedLanes([...rows.map(r => r.lane), ...(f.lane ? [f.lane] : [])]).map(lane => ({ lane, count: count(lane) }))]
-}
-export const laneTabId = (tabs: LaneTab[], lane: string) => (lane ? `runs-lane-${tabs.findIndex(t => t.lane === lane)}` : 'runs-all')
+/** The object kinds the list pane segments by (Core's `objectKind`); analysis Runs appear under All only. */
+export const KIND_OPTIONS = [{ id: '', label: 'All' }, { id: 'strategy', label: 'Strategy' }, { id: 'factor', label: 'Factor' }] as const
+export type RunKind = (typeof KIND_OPTIONS)[number]['id']
+/** The kind word an empty table names ("No Factor Run …"). */
+export const kindWord = (kind: string) => KIND_OPTIONS.find(o => o.id === kind && o.id)?.label
 
-/** Run kind tabs (arrows, Home and End move between them); the selected tab is the lane filter. */
-export function RunLaneTabs({ tabs, lane, onSelect }: { tabs: LaneTab[]; lane: string; onSelect: (lane: string) => void }) {
-  const language = useLanguage()
-  const byId = new Map(tabs.map(t => [laneTabId(tabs, t.lane), t.lane]))
-  return <div className="run-tabs">
-    <TabList label={translate(language, 'Run kind', '运行类型')} active={laneTabId(tabs, lane)} onSelect={id => onSelect(byId.get(id) ?? '')}
-      tabs={tabs.map(t => ({ id: laneTabId(tabs, t.lane), label: t.lane ? uiText(t.lane) : uiText('All Runs'), badge: String(t.count) }))} />
-  </div>
+/** All / Strategy / Factor at the top of the object list; the selected option is the object-kind filter. */
+export function RunKindSegment({ kind, onSelect }: { kind: string; onSelect: (kind: RunKind) => void }) {
+  const value = KIND_OPTIONS.find(o => o.id === kind)?.id ?? ''
+  return <div className="run-kinds"><SegmentedToggle label={uiText('Object kind')} options={KIND_OPTIONS} value={value} onChange={onSelect} /></div>
 }
 
-/** What Clear filters leaves: nothing, or only the lane when the tabs own it. */
-export const clearedFilters = (f: Filters, keepLane: boolean, keepProject = false): Filters => ({ ...emptyFilters, ...(keepLane ? { lane: f.lane } : {}), ...(keepProject ? { project: f.project } : {}) })
+/** What Clear filters leaves: nothing, or the lane a page fixes, or the object and its kind the object list owns. */
+export const clearedFilters = (f: Filters, keepLane: boolean, keepProject = false): Filters => ({ ...emptyFilters, ...(keepLane ? { lane: f.lane } : {}), ...(keepProject ? { project: f.project, object: f.object } : {}) })
+
+/** How many filters inside the Filter panel are set; the object, its kind and a fixed lane are owned elsewhere. */
+export const activeFilterCount = (f: Filters, keepLane: boolean, objectList: boolean) => {
+  const cleared = clearedFilters(f, keepLane, objectList)
+  return (Object.keys(f) as (keyof Filters)[]).filter(k => f[k] !== cleared[k]).length
+}
 
 /**
- * With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. The
- * Asset class lists the published classes plus the active filter, and is omitted when neither exists. With `objectList`
- * the object list beside the table owns the Project the same way, and names each object's kind, so neither select is repeated.
+ * With `laneTabs` the lane is owned outside: the Lane select is not repeated and Clear filters keeps it. The Asset class
+ * lists the published classes plus the active filter, and is omitted when neither exists. With `objectList` the object
+ * list beside the table owns the Project and its kind segment the object kind, so neither select is repeated.
  */
 export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectList = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean; objectList?: boolean }) {
   const language = useLanguage()
@@ -58,7 +55,7 @@ export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectL
   if (f.assetClass) classes.push(f.assetClass)
   const selects = [
     { key: 'object' as const, label: 'Object kind', all: 'All objects', values: uniq(rows.map(r => r.objectKind)) },
-    { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: uniq(rows.map(r => r.lane)) },
+    { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: orderedLanes(rows.map(r => r.lane)) },
     { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(classes) },
     { key: 'verdict' as const, label: 'Run outcome', all: 'All outcomes', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
