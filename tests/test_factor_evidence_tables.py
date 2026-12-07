@@ -27,8 +27,34 @@ class FactorTableTests(unittest.TestCase):
             }
             for c in values
         }
-        self.assertEqual(coverage_by_asset(values, assets), expected)
-        self.assertEqual(coverage_by_asset(values.score, assets), expected["score"])
+        universe = list(assets.unique())
+        self.assertEqual(coverage_by_asset(values, assets, universe), expected)
+        self.assertEqual(
+            coverage_by_asset(values.score, assets, universe), expected["score"]
+        )
+
+    def test_coverage_keys_follow_the_universe_not_first_appearance(self):
+        # A late-listed first asset appears last in a timestamp-sorted panel.
+        # The Judge sums these values, so key order is part of mean_coverage.
+        universe = ["A00", "B01", "C02", "D03"]
+        rng = np.random.default_rng(0)
+        rows = [(t, a) for t in range(40) for a in universe if a != "A00" or t >= 5]
+        assets = pd.Series([a for _, a in rows])
+        score = pd.Series(rng.normal(size=len(rows)))
+        score[rng.random(len(rows)) < 0.3] = np.nan
+        frame = pd.DataFrame({"score": score, "other": score.shift(1)})
+        reference = {a: float(score.loc[assets == a].notna().mean()) for a in universe}
+        result = coverage_by_asset(score, assets, universe)
+        self.assertEqual(list(result), universe)
+        self.assertEqual(result, reference)
+        self.assertEqual(
+            (sum(result.values()) / len(result)).hex(),
+            (sum(reference.values()) / len(reference)).hex(),
+        )
+        by_column = coverage_by_asset(frame, assets, universe)
+        self.assertEqual([list(v) for v in by_column.values()], [universe, universe])
+        missing = coverage_by_asset(score, assets, [*universe, "E04"])
+        self.assertTrue(np.isnan(missing["E04"]))
 
     def test_artifact_keeps_split_horizon_and_timestamp_order(self):
         index = pd.date_range("2021", periods=90, freq="h", tz="UTC")

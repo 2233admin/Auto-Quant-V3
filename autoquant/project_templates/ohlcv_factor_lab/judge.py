@@ -1734,7 +1734,9 @@ def _evaluate() -> tuple[
         )
     except FactorRuntimeError as error:
         raise JudgeFailure(error.code, str(error)) from error
-    coverage = coverage_by_asset(factor_evaluation.values, panel["asset"])
+    coverage = coverage_by_asset(
+        factor_evaluation.values, panel["asset"], universe
+    )
     source_factor_panel = factor_panel
     source_close_panel = pd.DataFrame(close_by_asset).reindex(
         source_factor_panel.index
@@ -1903,7 +1905,7 @@ def _evaluate() -> tuple[
     )
     component_panels = mask_components(component_panels, cross_section)
     component_coverage = (
-        coverage_by_asset(components.values, panel["asset"])
+        coverage_by_asset(components.values, panel["asset"], universe)
         if components is not None else {}
     )
     # Do not retain all aligned interval columns through the tear sheet.
