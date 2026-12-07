@@ -98,6 +98,10 @@ Requests receive private Run data and their own validation-pair frames.
 Studio still reads live Project snapshots, peer inventories, family declarations,
 candidate source and job state; a target Project alone cannot validate the Run
 response's ETag. Direct Core reads outside Studio's memo still verify from disk.
+The Project snapshot parses Factor explorer artifacts only for its selected
+Run. History sorts and pages verified row headers first; only returned rows
+request their Run's compact curve and validation spread. Missing historical
+explorer evidence is not a Project validation error.
 
 ## Mutable Researcher progress
 

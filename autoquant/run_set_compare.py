@@ -8,6 +8,7 @@ aggregate score, and selection stays validation-only through the fixed Judge.
 from __future__ import annotations
 
 from .protocol_diff import protocol_differences
+from .factor_cards import factor_points
 from .run_compare import compare_protocol_set
 from .run_history import audit_visible, finite
 
@@ -32,24 +33,16 @@ FACTOR_METRICS = (
 )
 
 
-def gated_factor(explorer):
+def gated_factor(explorer, *, run_audit=False):
     """Allow-listed Factor summary and curve; test values pass the audit gate."""
-    visible = audit_visible(explorer["protocol"], explorer["summary"])
-    points = ((explorer.get("quantilePath") or {}).get("cumulative") or {}).get(
-        "points", []
-    )
+    visible = run_audit and audit_visible(explorer["protocol"], explorer["summary"])
     return {
         "protocol": {"testRole": explorer["protocol"].get("testRole")},
         "summary": {
             "validation": explorer["summary"]["validation"],
             "testAudit": explorer["summary"].get("testAudit") if visible else None,
         },
-        "points": [
-            p
-            for p in points
-            if p.get("split") in ("train", "validation")
-            or (visible and p.get("split") == "test")
-        ],
+        **factor_points(explorer, visible=visible),
     }
 
 
@@ -171,7 +164,12 @@ def run_set_comparison(rows, *, factor_loader=None, family_of=None):
     if decision["status"] == "comparable":
         factors = None
         if rows[0]["lane"] == "Factor" and factor_loader is not None:
-            factors = [gated_factor(factor_loader(r)) for r in rows]
+            factors = [
+                gated_factor(
+                    factor_loader(r), run_audit=r.get("testAuditVisible", False)
+                )
+                for r in rows
+            ]
             payload["factors"] = factors
         payload["metrics"] = metric_rows(rows, factors)
     return payload

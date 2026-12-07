@@ -17,6 +17,7 @@ from .trial_families import (
     _parse_time,
     _read_cached_json,
     editable_study,
+    family_for_fingerprint,
     family_state,
     workspace_root_for,
 )
@@ -95,6 +96,22 @@ def gate_state(
         family = family_state(project, study_id)
     except AutoQuantValidationError as error:
         raise _refuse("trial-gate.ledger-invalid", str(error)) from error
+    return _budget_state(policy, family, planned, now)
+
+
+def prospective_gate(root, project_id, study_id, fingerprint, *, confirmed):
+    """Read-only preflight for an editable Study that intake has not published."""
+    policy = load_policy(root)
+    try:
+        family = family_for_fingerprint(root, project_id, study_id, fingerprint)
+    except AutoQuantValidationError as error:
+        raise _refuse("trial-gate.ledger-invalid", str(error)) from error
+    return _enforce_state(
+        _budget_state(policy, family, 1, None), project_id, study_id, confirmed
+    )
+
+
+def _budget_state(policy, family, planned, now):
     current = now or datetime.now(timezone.utc)
     start = current - timedelta(days=policy["windowDays"])
     times = family["trialTimes"] if family else []
@@ -135,6 +152,10 @@ def enforce(
     """Raise a stable-code refusal unless the trial may be spent now."""
 
     state = gate_state(project, study_id, planned=planned)
+    return _enforce_state(state, project.manifest.id, study_id, confirmed)
+
+
+def _enforce_state(state, project_id, study_id, confirmed):
     if state is None:
         return None
     family = state["familyId"]
@@ -145,7 +166,7 @@ def enforce(
         raise _refuse(
             state["refusal"],
             f"Study {study_id} may repeat trial family {related}. State the caller-owned answer first: "
-            f"aq family declare <path> --project {project.manifest.id} --study {study_id} "
+            f"aq family declare <path> --project {project_id} --study {study_id} "
             "(--same-family FAMILY_ID | --new-hypothesis)",
             state,
         )
@@ -155,7 +176,7 @@ def enforce(
             state["refusal"],
             f"Trial family {family} already spent {budget['usedInWindow']} of "
             f"{budget['maxCountedTrialsPerFamily']} counted trials in the last {budget['windowDays']} days "
-            f"(planned {planned}); the desk policy ({budget['policySource']}) refuses more",
+            f"(planned {state['planned']}); the desk policy ({budget['policySource']}) refuses more",
             state,
         )
     if state["confirmationRequired"] and not confirmed:

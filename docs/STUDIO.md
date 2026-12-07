@@ -1129,3 +1129,182 @@ and Session creation can still fail after the Run is recorded. When Core reuses
 an exact baseline it does not evaluate it again, so the job shows command-level
 progress. A missing mark is not a completed stage. Runs started outside Studio
 have no Studio stage timings. See [[docs/design/studio-local-actions]].
+
+## Factor chart points on compact read surfaces
+
+`GET /api/v1/runs` rows, `/api/v1/workspace` `projects[].library.factor`
+and `/api/v1/run-compare` `factors[]` carry the exact Run's `curveKind` and
+`points`, when available. Branch on `curveKind` **before** choosing axes:
+
+- `long-short-growth`: compare points retain `timestamp`, `split`, `role`,
+  `spread`, `low`, `middle`, `high` from `quantilePath.cumulative`. Compact
+  points are `{timestamp,split,value}` where `value` is the same spread level
+  (growth multiple before costs, not a split-rebased return).
+- `rank-ic-by-horizon`: single-asset points are `{horizon,split,meanRankIc}`
+  from `horizonProfile`, the bars of the Run hero. There is **no** timestamp,
+  spread, growth multiple or P&L. Compare IC against zero, not one.
+
+Test points require a visible audit. From the permitted published path of N
+points compact readers keep all through 60, otherwise indices
+`floor(i*(N-1)/59)` for `i=0..59`, including both endpoints. Compare keeps
+the longer Run path. Missing evidence yields no curve kind and absent/empty points.
+The Project snapshot includes compact history figures only for its selected
+Factor explorer. Use `/api/v1/runs?offset=…&limit=…` for older rows: only Runs
+on the requested page need their explorer evidence. An old Run without that
+evidence remains in history without a curve.
+
+### Restart a stale Session with an editor draft
+
+Use `session.start` with `{study,request?,restartFrom,source,baseSha256}`.
+The last three fields travel together; `baseSha256` is from the stale
+Session's candidate read. Preview substitutes `sourceSha256` and `sourceBytes`
+for the text. Confirm with the same inputs, `commandHash`, `confirm:true` and
+`secondConfirm:true`. The ordinary start job reuses or evaluates the canonical
+baseline, then saves the draft **only** to the new Session worktree before it
+releases the Project. It does not evaluate the draft. Poll `createdRefs.sessionId`
+and `runId`, then GET the new candidate. If the save fails after start, the job
+fails but its created refs remain valid; save to that Session rather than restarting.
+
+### Latest prediction values
+
+`GET /api/v1/factor-values?project=P&run=R&offset=0&limit=20` returns
+`{kind:"autoquant-factor-values",projectId,runId,status,timestamp,split,rows,total,offset,limit}`.
+Each row is `{timestamp,asset,factor}`; sorting is descending factor, then
+ascending asset. `offset` is nonnegative; `limit` is 1–200. The anchor is the
+last permitted bar with a finite primary-horizon rank IC or temporal contribution.
+`published` means every prediction asset has a retained value at that bar.
+`not-published` returns no rows (`total:0`), not an earlier validation bar or a
+recomputed score. Without an evaluated bar `timestamp` and `split` are null.
+A page beyond a published population retains `status:"published"` and its true total.
+
+### Validation long-short figures
+
+`rows[].validationSpread` (Run history) and `library.factor.validationSpread`
+copy the validation row of `spreadSummary.splits`: `meanPerBar`, `sharpePerBar`,
+`observations`, `totalReturn`, `maximumDrawdown`, `annualizedReturn` and
+`annualizedSharpe`, where published. Returns and drawdown are fractions, not
+percentages. Annualization uses the report's declared periods per year divided
+by its primary horizon; missing annualization is not zero. History omits the
+block without a validation spread; the existing library field remains nullable.
+
+### Archive or restore a Factor Project
+
+From Workspace Studio, preview `project.archive` or `project.restore` with
+`project:P, params:{}`. Confirm with the unchanged hash, `confirm:true`,
+`secondConfirm:true` **and** `confirmationText:P` matching the exact id.
+The synchronous response is `{actionId,project,archived}`. An active Project
+job refuses the change (`409 studio.busy`). Archive hides the Project from
+Studio Workspace discovery; `project.restore` makes it visible again. Evidence
+remains in its original directory and Core continues counting its trials.
+Only `.autoquant/studio-projects/<projects-directory-key>/<id>.json` changes;
+`writes` in the preview names its exact Workspace-relative location.
+
+`project.describe` changes the Studio `name` and `description` of a Project,
+not its manifest question or immutable Run labels. Preview with
+`{project:P,actionId:"project.describe",params:{name,description}}`, then echo
+the inputs, `confirm:true` and `commandHash`. The synchronous response contains
+`{actionId,project,name,description}` and the current `archived` flag if set.
+Both strings are single-line plain text (name 1–120, description 0–500).
+An invalid or unreadable sidecar has no display or archive effect. The Workspace
+returns one diagnostic with `category:"project-metadata:<id>"`, `path:<id>` and
+`code:"studio.invalid-project-metadata"`. Describe or restore replaces corrupt
+JSON atomically. Restore on a healthy, unarchived Factor Project is refused.
+Archive and restore require a Factor Study. A Portfolio Study editing Factor
+source belongs to the Portfolio lane and does not qualify.
+
+### Session trial evidence
+
+`GET /api/v1/session-trials?project=P&session=S` returns
+`{kind:"autoquant-session-trials",projectId,studyId,sessionId,trials}`. A Session
+tests candidate source revisions against a single fixed Study; it does not
+publish a grid of candidate hyperparameters. `sequence:0` is the baseline,
+followed by every Experiment, including REVERT and CRASH, not just the leader.
+If optional evidence is unreadable, the endpoint still returns HTTP 200. The
+affected row keeps its verified Run/Experiment fields and any readable
+parameters. Instead of figures it carries
+`diagnostic:{code:"studio.trial-evidence-unavailable",path:<run-id>}`.
+Each row has `trial:{session,run}`, `sequence`, `experimentId` (null for the
+baseline), `role` (`baseline` or `candidate`), `verdict` (null or the Experiment
+verdict), Run `status`, `sourceHash`, `objective:{metric,direction,minimumImprovement}`,
+and `objectiveValue` (null for an unscored Run or any objective not named
+`validation_*`). `parameters` comes from that
+Run's frozen inputs: `window`, `universe`, and, when declared, `quantiles`,
+`periodsPerYear`, `crossSection`, `primaryForwardBars`, `diagnosticForwardBars`
+(including primary), `predictionAssets`, `evaluationMode`, and `costModel`.
+Optional `curveKind`, `points` and `validationSpread` follow the compact Factor
+contract above. There is no published Factor spread Sortino or temporal equity
+to normalize. Applying a row passes its exact `trial` reference to `factor.variant`.
+Portfolio trial rows with published performance instead carry `validationNet`
+(`totalReturn`, `sharpe`, `maximumDrawdown`, `sortino`) and
+`curveKind:"portfolio-net-growth"` with compact `{timestamp,split,value}`
+points from the Run's train/validation net growth path. Like the Strategy
+library, Portfolio trials withhold the test split even when a Run records a
+visible audit. Portfolio rows are not Factor variant inputs.
+
+### Create and run a Factor variant
+
+`factor.variant` uses the same confirmed-action endpoints as `session.start`.
+Example preview body:
+
+```json
+{"actionId":"factor.variant","project":"timing","params":{"study":"ohlcv-factor-quality","newProject":"timing-h5","changes":{"horizon":5,"referenceHorizons":[1,20]},"trial":{"session":"session-…","run":"run-…"},"confirmTrial":true}}
+```
+
+`project` is the source. `newProject` must be unused unless resuming the same
+variant as described below. `trial` selects that
+Session's frozen baseline or candidate (including reverted/failed candidates);
+`session` instead selects a working candidate. Without either, the unique
+active Session of the Study supplies the candidate, otherwise the canonical
+Project does. Multiple active Sessions require an explicit selection. The
+whole Factor source closure is carried, not just `candidate.py`.
+Optional `params.title` sets the new Project's display name and request title
+(1–120 single-line plain characters); otherwise it inherits the source request
+title. The id is independent of this name. The runner deletes the staged
+source-bearing job input before publishing a terminal job status.
+
+`changes` is optional. Unchanged settings come from the bound Factor Lab
+request and Study. The daily V1/V4 intake contract accepts:
+
+| Field | Meaning |
+| --- | --- |
+| `window:{start?,end?}` | Override a requested bound; `window:null` clears requested bounds. |
+| `horizon`, `referenceHorizons` | Primary forward bars (1–60) and additional sorted horizons. An empty array requests the primary only. |
+| `quantiles`, `periodsPerYear` | Fixed intake group count and annualization basis; null removes the declaration. |
+| `predictionAssets`, `assets`, `source` | Explicit prediction symbols, strict request asset records and an optional replacement staged package manifest. Otherwise the source package and original asset hashes must match. The package owns the full research universe. |
+| `crossSection` | Complete replacement using the wizard's `table`, `universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`, `minListedDays`, `winsorizeTailBps` and `neutralizeGroups` keys; null clears it. Inheritance requires a matching staged table digest when table-backed. |
+| `costModel` | Null removes costs; `{model:"linear-traded-notional-v1",baseCostBps,portfolioPolicy?}` binds the rate. Supply a complete caller-owned `portfolioPolicy` if the source request has none. Only the new explicitly costed Study locks the request dependency. |
+
+The preview returns `newProject`, `sourceHash`, the exact `request`, wizard
+window/cross-section preview, `argv`, `commandHash`, `resume`, and
+`trial:{notice,confirmTrial,familyId,otherProjects,otherProjectTrials,nextTrial}`.
+The preview checks the **target** family's live and registered trials. If
+cross-Project repetition requires acknowledgement, preview returns HTTP 409
+`trial-gate.confirmation-required` without creating anything. Preview again
+with `params.confirmTrial:true` to acknowledge; it cannot override a required
+family declaration or an exhausted budget. Confirm with `confirm:true`, `secondConfirm:true` and
+the unchanged hash. Follow the returned `{project,jobId,status,commandHash}`;
+`project` is now the **target**. A successful job publishes
+`createdRefs:{sessionId,runId}`. If Core refuses after intake, preview the
+same `newProject` with the same source and construction inputs. `resume:true`
+means confirm will start the baseline in the unchanged intake, not rebuild it.
+A digest-only receipt is published with the new Project. A mismatched receipt,
+changed inputs or an existing Session prevents reuse. No Runs are deleted.
+
+### IC lag diagnostics already available
+
+For a cross-sectional tear sheet, `tearSheet.splits[split].icDecay[]` changes
+the forward horizon (`horizon`), while v2 `signalDelay[]` delays the factor
+(`delay`) against the same primary outcome. Each reports `value`, `observations`
+and `shortSample`. `icDistribution.splits[].rank.autocorrelation[]` and
+`.pearson.autocorrelation[]` instead correlate the primary IC series with
+itself at `lag` 1–5 within one split. For temporal evaluation the underlying
+series consists of correlation contributions. The tear sheet's own
+`splits[split].autocorrelation[]` measures persistence of **asset ranks**, not IC.
+
+### Single-asset Factor returns
+
+The temporal Factor Judge does not publish a signed-position cumulative
+return. `daily-factor-evidence.csv` contains correlation contributions;
+`factor-validation-pairs.json` contains factor scores and evaluation targets.
+Neither specifies an executed position. The temporal hero's `meanRankIc` is
+not P&L, and a separate Portfolio Run's `netGrowth` cannot fill that gap.

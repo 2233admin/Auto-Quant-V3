@@ -1426,6 +1426,81 @@ class StudioActionsTests(unittest.TestCase):
             **kw,
         )
 
+    def test_restart_with_draft_refused_for_non_stale_session(self):
+        from autoquant.sessions import list_sessions
+
+        with tempfile.TemporaryDirectory() as directory:
+            ws, project, session = self._setup(directory)
+            server = self._serve(ws)
+            status, candidate = self._get_candidate(session, server)
+            self.assertEqual(status, 200, candidate)
+            self.assertTrue(candidate["data"]["editable"])
+            before = self._candidate_path(session).read_bytes()
+            sid = self._sid(session)
+
+            status, payload = self._post(
+                server,
+                "session.start",
+                {
+                    "study": "factor-quality",
+                    "restartFrom": sid,
+                    "source": "SCORE = 4.0\n",
+                    "baseSha256": candidate["data"]["sha256"],
+                },
+            )
+            self.assertEqual(
+                (status, payload["error"]["code"]), (409, "studio.blocked")
+            )
+            self.assertEqual([s.id for s in list_sessions(project)], [sid])
+            self.assertEqual(self._candidate_path(session).read_bytes(), before)
+
+    def test_restart_carries_draft_after_reused_baseline(self):
+        from autoquant.runs import list_runs
+        from autoquant.sessions import load_session
+
+        with tempfile.TemporaryDirectory() as directory:
+            ws, project, old = self._setup(directory)
+            old_bytes = self._candidate_path(old).read_bytes()
+            with (old.worktree_project.root_dir / "judges/evaluate.py").open("ab") as f:
+                f.write(b"\n# stale fixed input\n")
+            server = self._serve(ws)
+            _, data = self._get_candidate(old, server)
+            self.assertFalse(data["data"]["editable"])
+            params = {
+                "study": "factor-quality",
+                "restartFrom": self._sid(old),
+                "source": "SCORE = 4.0\r\n",
+                "baseSha256": data["data"]["sha256"],
+            }
+            body = {
+                "actionId": "session.start",
+                "project": project.manifest.id,
+                "params": params,
+            }
+            preview = server.actions.preview(body)
+            self.assertNotIn("SCORE = 4.0", json.dumps(preview))
+            confirm = dict(
+                **body,
+                confirm=True,
+                secondConfirm=True,
+                commandHash=preview["commandHash"],
+            )
+            with self.assertRaises(ActionError) as refused:
+                server.actions.create(
+                    {**confirm, "params": {**params, "source": "changed"}}
+                )
+            self.assertEqual(refused.exception.code, "studio.stale-preview")
+            accepted = server.actions.create(confirm)
+            job = self._wait(server, accepted["jobId"])
+            self.assertEqual(job["status"], "succeeded", job)
+            new = load_session(project, job["createdRefs"]["sessionId"])
+            self.assertEqual(new.manifest["baseline"], old.manifest["baseline"])
+            self.assertEqual(len(list_runs(project)), 1)
+            self.assertEqual(
+                self._candidate_path(new).read_bytes(), params["source"].encode()
+            )
+            self.assertEqual(self._candidate_path(old).read_bytes(), old_bytes)
+
     def test_session_start_measures_only_a_fresh_baseline_run(self):
         from autoquant.runs import execute_study, list_runs
 
@@ -1529,6 +1604,10 @@ class StudioActionsTests(unittest.TestCase):
                     "project.create",
                     "project.intake",
                     "data.check",
+                    "project.archive",
+                    "project.describe",
+                    "project.restore",
+                    "factor.variant",
                 ],
             )
             start = catalog["data"]["actions"][1]

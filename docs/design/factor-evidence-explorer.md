@@ -357,3 +357,10 @@ IC statistic stay per bar.
 - The fixed single-Run HAC threshold is diagnostic only; Project-family
   selection-adjusted significance remains a separate Session-level surface.
 - Cross-Run comparison remains owned by the Session Decision Matrix.
+
+The compact Studio readers in [[docs/STUDIO]] preserve the axes of these
+diagnostics. A long-short path has dates and growth multiples. Single-asset
+hero bars have forward horizons and mean rank IC, not dates or returns. A
+latest prediction-value snapshot must cover the whole prediction population at
+one permitted evaluated bar; a later purged bar or earlier complete validation
+cross-section cannot stand in for missing values.

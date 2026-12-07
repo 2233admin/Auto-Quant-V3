@@ -425,7 +425,7 @@ def analysis_preview(
                 f"Insufficient eligible timestamps; need {minimum}",
             )
         validate_horizon_capacity(
-            normalize_horizon_policy(request["horizonPolicy"]),
+            normalize_horizon_policy(request.get("horizonPolicy")),
             len(timeline),
             "request/horizonPolicy",
         )
@@ -452,7 +452,9 @@ def analysis_preview(
             frames,
             window,
             population,
-            normalize_horizon_policy(request["horizonPolicy"])["diagnosticForwardBars"],
+            normalize_horizon_policy(request.get("horizonPolicy"))[
+                "diagnosticForwardBars"
+            ],
             params.get("quantiles"),
             safe_path(service, str(judge))
             if judge.exists()

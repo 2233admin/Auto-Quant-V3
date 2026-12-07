@@ -86,6 +86,10 @@ codes and known-failure semantics.
 
 ## Rules
 
+- Write regression tests as `test_*` methods on `unittest.TestCase`. CI uses
+  `unittest discover` and the default locked environment does not include
+  pytest. Use `self.subTest` for parameter rows. Only `tests/shinka_research/`
+  uses the separate `shinka-test` dependency group.
 - Do not add an entry to make a change pass. A new failure is fixed, or the
   change is held, unless the owner explicitly accepts it with an issue.
 - Run the suite on an idle machine where possible; concurrent test runs,

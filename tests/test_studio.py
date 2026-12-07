@@ -47,7 +47,9 @@ from pathlib import Path
 
 brief = json.loads(input())
 Path(os.environ["AUTOQUANT_WORKTREE"], "factors/candidate.py").write_text("SCORE = 3.0\\n")
-time.sleep(1)
+# Keep the running state observable until the reader has actually seen it.
+while not Path(__file__).with_suffix(".observed").exists():
+    time.sleep(0.05)
 print(json.dumps({
     "schema_version": 1,
     "action": "propose",
@@ -357,8 +359,8 @@ class StudioObservationTests(unittest.TestCase):
                             session.manifest["id"],
                             command,
                             max_turns=1,
-                            max_wall_seconds=30,
-                            turn_timeout_seconds=5,
+                            max_wall_seconds=60,
+                            turn_timeout_seconds=30,
                         )
                     )
                 except Exception as error:
@@ -366,7 +368,7 @@ class StudioObservationTests(unittest.TestCase):
 
             thread = threading.Thread(target=execute)
             thread.start()
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + 30
             running = None
             while time.monotonic() < deadline:
                 snapshot = build_studio_snapshot(workspace.root_dir)
@@ -382,12 +384,13 @@ class StudioObservationTests(unittest.TestCase):
                         break
                 time.sleep(0.02)
 
+            Path(directory, "studio-researcher.observed").touch()
+            thread.join(timeout=60)
             self.assertIsNotNone(running)
             self.assertTrue(running["mutable"])
             self.assertEqual(running["status"], "running")
             self.assertEqual(running["phase"], "researcher")
             self.assertEqual(running["turn"], 1)
-            thread.join(timeout=10)
             self.assertFalse(thread.is_alive())
             self.assertEqual(len(outcome), 1)
             self.assertFalse(isinstance(outcome[0], Exception), outcome[0])

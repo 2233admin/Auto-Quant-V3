@@ -99,6 +99,30 @@ class ExperimentSourcesTests(unittest.TestCase):
             self.assertEqual(payload["files"][0]["before"], "SCORE = 2.0\n")
             self.assertEqual(payload["files"][0]["after"], after)
 
+    def test_trial_rows_keep_reverted_and_crashed_sources(self):
+        from autoquant.studio_trials import resolve_trial, session_trials
+
+        keep = self._evaluate("SCORE = 2.0\n", "Increase the score.")
+        revert = self._evaluate("SCORE = 1.0\n", "Try a weaker score.")
+        crash = self._evaluate("this is invalid python\n", "Exercise failure.")
+        rows = session_trials(self.project, self.sid)["trials"]
+        self.assertEqual(
+            [r["verdict"] for r in rows], [None, "KEEP", "REVERT", "CRASH"]
+        )
+        # This custom Study's `score` has no validation split authority.
+        self.assertEqual([r["objectiveValue"] for r in rows], [None] * 4)
+        for row, experiment in zip(rows[1:], [keep, revert, crash]):
+            selected = resolve_trial(self.project, "factor-quality", row["trial"])
+            self.assertEqual(
+                selected.result["id"], experiment.result["candidate"]["runId"]
+            )
+            self.assertEqual(
+                row["parameters"]["window"], selected.result["dataset"]["time_range"]
+            )
+        self.assertNotIn("points", rows[-1])
+        with self.assertRaises(AutoQuantValidationError):
+            resolve_trial(self.project, "another-study", rows[2]["trial"])
+
     def test_texts_stay_exact_where_the_published_patch_is_ambiguous(self) -> None:
         first = self._evaluate("SCORE = 2.0", "Raise and drop the final newline.")
         second = self._evaluate("SCORE = 3.0", "Raise again without a newline.")

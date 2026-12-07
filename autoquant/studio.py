@@ -1306,6 +1306,7 @@ def _project_snapshot(
             diagnostics.extend(_diagnostics(f"study-dataset:{item.id}", error))
         studies.append(summary)
     runs: list[dict[str, Any]] = []
+    from .factor_cards import compact_evidence
     from .run_history import history_row
 
     for item in runs_raw:
@@ -1365,6 +1366,10 @@ def _project_snapshot(
                 factor_candidate.id,
                 point_limit=DEFAULT_FACTOR_POINTS,
                 workspace_root=workspace_root,
+            )
+            history = next(r["history"] for r in runs if r["id"] == factor_candidate.id)
+            history.update(
+                compact_evidence(factor_explorer, history["testAuditVisible"])
             )
         except AutoQuantValidationError as error:
             diagnostics.extend(
@@ -1903,6 +1908,16 @@ def build_studio_snapshot(
         directory,
         project_id,
     )
+    if workspace is not None:
+        from .studio_project_metadata import metadata
+
+        displays = {p.manifest.id: metadata(root, p) for p in projects}
+        archived = {pid for pid, (data, _) in displays.items() if data.get("archived")}
+        diagnostics.extend(issue for _, issue in displays.values() if issue is not None)
+        if project_id is None:
+            projects = [p for p in projects if p.manifest.id not in archived]
+        if workspace.get("defaultProject") in archived:
+            workspace["defaultProject"] = None
     with run_read_memo():
         observations = [
             _project_snapshot(project, root if workspace else None)
@@ -1914,6 +1929,11 @@ def build_studio_snapshot(
         for project, observation in zip(projects, observations):
             observation["library"] = library_projection(project, observation, root)
             observation["research"] = research_summary(project.root_dir)
+            if workspace is not None:
+                display, _ = displays[project.manifest.id]
+                observation.update(
+                    {k: display[k] for k in ("name", "description") if k in display}
+                )
     harness = harness_identity()
     snapshot = {
         "schemaVersion": SCHEMA_VERSION,
@@ -2191,6 +2211,7 @@ def _fingerprint_paths(directory: Path, scope_id: str | None) -> list[Path]:
     paths = [
         root / WORKSPACE_MANIFEST,
         workspace.configuration_path,
+        root / ".autoquant/studio-projects",
         base / scope_id if scope_id else base,
     ]
     # The Workspace-level research library (studio_research.py) is part of
@@ -2603,6 +2624,9 @@ def _handler(
                 else:
                     saved = isinstance(body, dict) and body.get("actionId") in {
                         SAVE_ID,
+                        "project.archive",
+                        "project.describe",
+                        "project.restore",
                         "data.check",
                     }
                     self._json(
