@@ -1148,6 +1148,10 @@ Test points require a visible audit. From the permitted published path of N
 points compact readers keep all through 60, otherwise indices
 `floor(i*(N-1)/59)` for `i=0..59`, including both endpoints. Compare keeps
 the longer Run path. Missing evidence yields no curve kind and absent/empty points.
+The Project snapshot includes compact history figures only for its selected
+Factor explorer. Use `/api/v1/runs?offset=…&limit=…` for older rows: only Runs
+on the requested page need their explorer evidence. An old Run without that
+evidence remains in history without a curve.
 
 ### Restart a stale Session with an editor draft
 

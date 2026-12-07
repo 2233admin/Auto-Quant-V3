@@ -1306,17 +1306,13 @@ def _project_snapshot(
             diagnostics.extend(_diagnostics(f"study-dataset:{item.id}", error))
         studies.append(summary)
     runs: list[dict[str, Any]] = []
-    from .factor_cards import compact_factor
+    from .factor_cards import compact_evidence
     from .run_history import history_row
 
     for item in runs_raw:
         summary = item.to_dict()
         verified_run = load_run(project, item.id)
         summary["history"] = history_row(verified_run)
-        try:
-            summary["history"].update(compact_factor(verified_run))
-        except AutoQuantValidationError as error:
-            diagnostics.extend(_diagnostics(f"factor-card:{item.id}", error))
         run_result = verified_run.result
         summary["summary"] = run_result["summary"]
         summary["errors"] = run_result["errors"]
@@ -1370,6 +1366,10 @@ def _project_snapshot(
                 factor_candidate.id,
                 point_limit=DEFAULT_FACTOR_POINTS,
                 workspace_root=workspace_root,
+            )
+            history = next(r["history"] for r in runs if r["id"] == factor_candidate.id)
+            history.update(
+                compact_evidence(factor_explorer, history["testAuditVisible"])
             )
         except AutoQuantValidationError as error:
             diagnostics.extend(

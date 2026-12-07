@@ -82,10 +82,13 @@ def compact_factor(run):
         )
     ):
         return {}
-    explorer = factor_run_evidence(run)
-    visible = test_audit_visible(run.result["metrics"]) and audit_visible(
-        explorer["protocol"], explorer["summary"]
+    return compact_evidence(
+        factor_run_evidence(run), test_audit_visible(run.result["metrics"])
     )
+
+
+def compact_evidence(explorer, run_audit):
+    visible = run_audit and audit_visible(explorer["protocol"], explorer["summary"])
     curve = factor_points(explorer, visible=visible, compact=True)
     result = curve if curve["points"] else {}
     if spread := validation_spread(explorer):
