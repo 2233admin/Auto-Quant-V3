@@ -1,4 +1,4 @@
-# AutoQuant V2 CLI
+# AutoQuant V3 CLI
 
 Status: Workspace/Project and request-driven OHLCV intake, Study/Run evidence,
 governed Session/Experiment research, bounded external Researcher Campaigns,

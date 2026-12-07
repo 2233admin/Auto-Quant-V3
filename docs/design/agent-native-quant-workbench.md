@@ -11,7 +11,7 @@ Related: [[docs/ARCHITECTURE]], [[docs/PROJECT_FORMAT]], [[docs/CLI]],
 
 ## Product definition
 
-AutoQuant V2 turns quantitative research into a versioned, testable,
+AutoQuant V3 turns quantitative research into a versioned, testable,
 Agent-operable engineering workflow.
 
 It is not merely a backtest library, an autonomous strategy generator, an
@@ -284,7 +284,7 @@ An OpenAlice AutoQuant Template is a thin materializer of a pinned AutoQuant
 release or commit plus host-owned context injection. It does not maintain a
 second fork of quantitative code, schemas, prompts, or Project logic.
 
-AutoQuant V2 deliberately has no managed Workspace-upgrade protocol while its
+AutoQuant V3 deliberately has no managed Workspace-upgrade protocol while its
 research model is still taking shape. A coding Agent may use ordinary Git to
 pull a newer checkout and resolve conflicts. When that is not worthwhile, the
 old desk may be retired and a fresh checkout created. Project evidence remains
