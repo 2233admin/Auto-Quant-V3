@@ -1194,3 +1194,10 @@ Studio Workspace discovery; `project.restore` makes it visible again. Evidence
 remains in its original directory and Core continues counting its trials.
 Only `.autoquant/studio-projects/<projects-directory-key>/<id>.json` changes;
 `writes` in the preview names its exact Workspace-relative location.
+
+`project.describe` changes the Studio `name` and `description` of a Project,
+not its manifest question or immutable Run labels. Preview with
+`{project:P,actionId:"project.describe",params:{name,description}}`, then echo
+the inputs, `confirm:true` and `commandHash`. The synchronous response contains
+`{actionId,project,name,description}` and the current `archived` flag if set.
+Both strings are single-line plain text (name 1–120, description 0–500).

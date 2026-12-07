@@ -46,3 +46,33 @@ def test_archiving_requires_typed_id_and_preserves_default_project(tmp_path):
         } == before
     finally:
         server.server_close()
+
+
+def test_description_is_display_only(tmp_path):
+    ws = initialize_workspace(tmp_path / "desk")
+    p = create_project(ws.root_dir, "factor", template="ohlcv-factor-lab")
+    before = {
+        f.relative_to(p.root_dir): f.read_bytes()
+        for f in p.root_dir.rglob("*")
+        if f.is_file()
+    }
+    with create_studio_server(ws.root_dir, port=0, allow_actions=True) as server:
+        a = server.actions
+        body = {
+            "actionId": "project.describe",
+            "project": "factor",
+            "params": {"name": "Display name", "description": "A short display note."},
+        }
+        preview = a.preview(body)
+        a.create({**body, "commandHash": preview["commandHash"], "confirm": True})
+        row = build_workspace_summary(ws.root_dir)["projects"][0]
+        assert (row["id"], row["name"], row["description"]) == (
+            "factor",
+            "Display name",
+            "A short display note.",
+        )
+        assert {
+            f.relative_to(p.root_dir): f.read_bytes()
+            for f in p.root_dir.rglob("*")
+            if f.is_file()
+        } == before

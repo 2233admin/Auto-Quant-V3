@@ -1,16 +1,16 @@
 """Workspace-owned presentation state; never part of a research identity."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 from .studio_actions import ActionError, _params_object, _sha256
-from .studio_ideas import safe_path
+from .studio_ideas import safe_path, text_param
 from .studies import list_studies
 
 ARCHIVE = "project.archive"
 RESTORE = "project.restore"
-ACTIONS = {ARCHIVE, RESTORE}
+EDIT = "project.describe"
+ACTIONS = {ARCHIVE, RESTORE, EDIT}
 DIRECTORY = ".autoquant/studio-projects"
 
 
@@ -38,8 +38,14 @@ def catalog(service, projects):
         targets = [
             {"project": pid, "available": not service.runner.active_job(pid)}
             for pid, p in projects.items()
-            if bool(metadata(service.root, p).get("archived")) == (action == RESTORE)
-            and any(s.subject_kind == "factor" for s in list_studies(p))
+            if (
+                action == EDIT
+                or (
+                    bool(metadata(service.root, p).get("archived"))
+                    == (action == RESTORE)
+                    and any(s.subject_kind == "factor" for s in list_studies(p))
+                )
+            )
         ]
         result.append(
             {
@@ -48,8 +54,13 @@ def catalog(service, projects):
                 "command": None,
                 "classification": "writes-working-file",
                 "writes": DIRECTORY,
-                "requiresSecondConfirm": True,
-                "params": {},
+                "requiresSecondConfirm": action != EDIT,
+                "params": {
+                    "name": {"type": "string"},
+                    "description": {"type": "string"},
+                }
+                if action == EDIT
+                else {},
                 "targets": targets,
             }
         )
@@ -67,13 +78,25 @@ def prepare(service, body, *, held=False):
     if not held and service.runner.active_job(pid):
         raise ActionError(409, "studio.busy", "This Project already has a running job")
     before = metadata(service.root, project)
-    if not any(s.subject_kind == "factor" for s in list_studies(project)):
-        raise ActionError(409, "studio.blocked", "A Factor Project is required")
-    _params_object(body.get("params"), set())
-    archived = action == ARCHIVE
-    if archived == bool(before.get("archived")):
-        raise ActionError(409, "studio.stale-preview", "Inputs changed; preview again")
-    after = {**before, "archived": archived}
+    if action == EDIT:
+        params = _params_object(body.get("params"), {"name", "description"})
+        after = {
+            **before,
+            "name": text_param(params.get("name"), "name", maximum=120),
+            "description": text_param(
+                params.get("description"), "description", minimum=0
+            ),
+        }
+    else:
+        if not any(s.subject_kind == "factor" for s in list_studies(project)):
+            raise ActionError(409, "studio.blocked", "A Factor Project is required")
+        params = _params_object(body.get("params"), set())
+        archived = action == ARCHIVE
+        if archived == bool(before.get("archived")):
+            raise ActionError(
+                409, "studio.stale-preview", "Inputs changed; preview again"
+            )
+        after = {**before, "archived": archived}
     path = metadata_path(service.root, project)
     digest = service.command_hash(
         action,
@@ -86,14 +109,14 @@ def prepare(service, body, *, held=False):
     preview = {
         "actionId": action,
         "project": pid,
-        "params": {},
+        "params": params,
         "commandHash": digest,
         "argv": None,
         "display": action + " " + pid,
         "writes": str(path.relative_to(service.root)),
         "trial": None,
-        "requiresSecondConfirm": True,
-        "confirmationText": pid,
+        "requiresSecondConfirm": action != EDIT,
+        **({"confirmationText": pid} if action != EDIT else {}),
     }
     return preview, path, after
 
@@ -108,7 +131,9 @@ def launch(service, body):
             raise ActionError(
                 409, "studio.stale-preview", "Inputs changed; preview again"
             )
-        if body.get("secondConfirm") is not True or body.get("confirmationText") != pid:
+        if preview["requiresSecondConfirm"] and (
+            body.get("secondConfirm") is not True or body.get("confirmationText") != pid
+        ):
             raise ActionError(
                 400, "studio.second-confirm-required", "Type the Project id to confirm"
             )

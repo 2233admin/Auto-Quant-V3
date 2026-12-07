@@ -1577,6 +1577,7 @@ class StudioActionsTests(unittest.TestCase):
                     "project.intake",
                     "data.check",
                     "project.archive",
+                    "project.describe",
                     "project.restore",
                 ],
             )

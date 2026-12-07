@@ -1929,6 +1929,11 @@ def build_studio_snapshot(
         for project, observation in zip(projects, observations):
             observation["library"] = library_projection(project, observation, root)
             observation["research"] = research_summary(project.root_dir)
+            if workspace is not None:
+                display = metadata(root, project)
+                observation.update(
+                    {k: display[k] for k in ("name", "description") if k in display}
+                )
     harness = harness_identity()
     snapshot = {
         "schemaVersion": SCHEMA_VERSION,
@@ -2620,6 +2625,7 @@ def _handler(
                     saved = isinstance(body, dict) and body.get("actionId") in {
                         SAVE_ID,
                         "project.archive",
+                        "project.describe",
                         "project.restore",
                         "data.check",
                     }
