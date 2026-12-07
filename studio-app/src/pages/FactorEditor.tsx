@@ -21,7 +21,7 @@ import type { ActionsBootstrap, CatalogSession } from '../actions/types'
 import { CodeField } from '../components/CodeField'
 import { sessionTrialLabel } from '../components/TrialCounter'
 import { num, when } from '../format'
-import { ActionRow, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
+import { ActionRow, FactChips, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
 import { Modal } from '../shell/Modal'
 import { SPLIT_LABEL, SPLITS } from './factorMath'
 import { gatedSplits } from './testGate'
@@ -166,9 +166,17 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
   const [id, setId] = useState(''), [source, setSource] = useState('')
   const [question, setQuestion] = useState(initial.text), [assets, setAssets] = useState(study.predictionUniverse.predictionAssets ?? [])
   const [restored, setRestored] = useState(false), [missingTable, setMissingTable] = useState(false)
+  const [initialPreview, setInitialPreview] = useState<IntakePreview | null>(null)
   const [tableDigest, setTableDigest] = useState<string>()
   const [preview, setPreview] = useState<IntakePreview | null>(null), [acknowledged, setAcknowledged] = useState(false)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  // The shared hook checks exclusions against its current draft. Load inventory only
+  // after the restored settings, rather than checking the hook's empty initial draft.
+  useEffect(() => {
+    if (!initialPreview) return
+    setInitialPreview(null)
+    try { analysis.receive(initialPreview, true) } catch (e) { setError(analysisError(e)) }
+  }, [initialPreview, analysis.receive])
   const clearPreview = () => { setPreview(null); setAcknowledged(false); setError('') }
   const reason = busy ? uiText('Working…') : !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || id === project.id ? uiText('Choose a new Project id using lowercase letters, digits and dashes.')
     : !source ? uiText('Select a staged dataset package.') : !assets.length ? uiText('Select the assets this factor will predict.')
@@ -184,6 +192,8 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
         const seed = variantDraft(study, result.crossSectionPreview?.tables ?? [])
         setTableDigest(result.crossSectionPreview?.tables.find(t => t.path === seed.value.table)?.sha256)
         analysis.change(seed.value); setMissingTable(seed.missingTable); setRestored(true)
+        setInitialPreview(result)
+        return
       } else if (discovery && draft.table && result.crossSectionPreview?.tables.some(t => t.path === draft.table && t.sha256 !== tableDigest)) {
         analysis.change(withoutTable(draft)); setTableDigest(undefined)
         throw new Error(uiText('The table digest changed. Reload the table preview and review the declaration.'))
@@ -212,7 +222,11 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
       <option value="">{uiText('Select a complete package')}</option>{sources.map(path => <option key={path}>{path}</option>)}</select></label>
     <p className="small muted">{uiTemplate('Choose dataset {0}, version {1}, with the same assets. Matching metadata does not prove identical source bytes.', [study.dataset.id, study.dataset.version])}</p>
     <fieldset className="idea-assets"><legend>{uiText('Prediction assets')}</legend>{study.dataset.universe.map(a => <label key={a}><input type="checkbox" value={a} checked={assets.includes(a)} onChange={e => { setAssets(e.target.checked ? [...assets, a] : assets.filter(x => x !== a)); clearPreview() }} /><span translate="no">{a}</span></label>)}</fieldset>
-    {!restored && <p>{uiText('Review the staged package to load the frozen analysis parameters and find the original table by its digest.')}</p>}
+    {!restored && <><p>{uiText('Review the staged package to load the frozen analysis parameters and find the original table by its digest.')}</p>
+      <FactChips label={uiText('Parameters fixed by the Study')} compact={false} locked facts={[...lockedFacts(study),
+        { label: uiText('Groups'), value: study.tearSheet?.quantiles ?? uiText('Not published by this Run') },
+        { label: uiText('Bars per year'), value: study.protocol.periodsPerYear === undefined ? uiText('Not published by this Run') : study.protocol.periodsPerYear ?? uiText('Not declared') },
+      ]} /></>}
     {missingTable && <p role="status">{uiText('No staged table matches the frozen digest. Only table-backed choices were cleared; the window, one-price rule and winsorization were retained.')}</p>}
     {restored && <><AnalysisParameters {...analysis} inspectReason={reason} onInspect={() => void review(true)} onChange={v => {
       if (v.table !== analysis.value.table) {
