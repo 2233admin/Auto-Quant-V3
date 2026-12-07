@@ -1,4 +1,4 @@
-import { uiTemplate, uiText } from '../i18n'
+import { uiText } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
 import { Glyph } from '../design/icons'
@@ -7,7 +7,7 @@ import { AnimatedDetails } from '../components/motion/AnimatedDetails'
 import { useActions } from './ActionsContext'
 import { actionCall, errorCopy } from './client'
 import { elapsed, useJob } from './JobPanel'
-import { StagePipeline } from './StagePipeline'
+import { measuredStageText, StagePipeline } from './StagePipeline'
 import { isTerminal, type Job, type JobStatus } from './types'
 import './loop.css'
 
@@ -39,7 +39,7 @@ export function LoopJobProgress({ job, now, onCancel }: { job: Job | null; now: 
   const measured = job?.stageMode === 'measured'
   const terminal = job && isTerminal(job.status)
   const text = measured
-    ? uiTemplate('{0}/{1} stages complete', [job.stages.filter(stage => stage.state === 'done').length, job.stages.length])
+    ? measuredStageText(job)
     : job?.status === 'queued' ? uiText("Queued") : uiText("Running")
   return (
     <StatusLine

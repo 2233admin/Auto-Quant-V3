@@ -126,6 +126,8 @@ Portfolio consumes the raw candidate on its own population. For a declared Run, 
 
 CLI and Studio expose the same Core protocol. Creation echoes requested and effective windows, the table name, digest, coverage and rule preview. Results show the locked facts, evaluation step and overlapping outcome length. `protocolDifferences` compares each later Run with the reference by `path`, `a` and `b` across window endpoints, `judge.quantiles`, `judge.periods_per_year`, every declaration leaf and the primary horizon. History supplies `declaredProtocol` from frozen inputs; unreadable input gives null, not an inferred match. Comparability rules do not change. Studio renders Core's figures without computing coverage, loss or any other statistic.
 
+Before binding, Studio displays Core's preview of the selected universe, including the count of dataset symbols matched by name. After binding and before the first Run, it displays the verified Study declaration and dataset settings as configuration, not measured eligibility. A retained Run never borrows missing evidence from the current Study.
+
 ## Leakage and interpretation limits
 
 Core derives the following evidence strings; a caller cannot turn any of them off by renaming a table.

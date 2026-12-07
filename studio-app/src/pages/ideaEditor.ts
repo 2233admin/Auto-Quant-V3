@@ -1,3 +1,5 @@
+import type { CrossSectionDeclaration } from '../api'
+
 /** Only unwrap the exact expression adapter authored by this UI; arbitrary Python stays Python. */
 export function candidateExpression(source: string): string {
   return /^import pandas as pd\r?\n\r?\ndef compute_factor\(panel: pd\.DataFrame\) -> pd\.Series:\r?\n    return \(([\s\S]+)\)\.rename\("idea_factor"\)\r?\n?$/.exec(source)?.[1] ?? ''
@@ -23,19 +25,20 @@ export const QUANTILE_CHOICES = [3, 5, 10] as const
 export const DEFAULT_QUANTILES = 3
 
 export type AnalysisWindow = { start: string; end: string }
-export type Exclusion = 'suspended' | 'special-treatment' | 'limit-locked' | 'newly-listed' | 'one-price-bar'
+export type Exclusion = NonNullable<CrossSectionDeclaration['exclude']>[number]
 export type SectionPreview = {
   coverage: AnalysisWindow; matchedAssets: string[]; changesInWindow: number; observedCellsRemoved: number
 }
 export type RuleCounts = Partial<Record<Exclusion, number>>
 export type StagedTable = {
   path: string; name: string; sha256: string; coverage: AnalysisWindow; hasListingDates: boolean
-  universes: Record<string, SectionPreview>; status: Record<string, SectionPreview>; groups: Record<string, SectionPreview>
+  source: { name: string; retrievedAt: string }
+  universes: Record<string, SectionPreview & { matchedAssetCount: number }>; status: Partial<Record<Exclusion, SectionPreview>>; groups: Record<string, SectionPreview>
   exclusions: RuleCounts
 }
 export type CreationProtocol = {
   requestedWindow?: Partial<AnalysisWindow> | null; effectiveWindow?: AnalysisWindow
-  table?: Pick<StagedTable, 'name' | 'sha256' | 'coverage'> | null
+  crossSection?: CrossSectionDeclaration; table?: Pick<StagedTable, 'name' | 'sha256' | 'coverage' | 'source'> | null
   crossSectionPreview?: { tables: StagedTable[]; exclusions?: RuleCounts; unavailable?: { path: string; issues: { code: string; message: string }[] }[] }
 }
 

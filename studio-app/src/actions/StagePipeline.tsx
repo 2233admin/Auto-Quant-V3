@@ -1,4 +1,4 @@
-import { uiText, uiValue } from '../i18n'
+import { uiTemplate, uiText, uiValue } from '../i18n'
 import { Glyph, type GlyphKind } from '../design/icons'
 import type { Job, StageState } from './types'
 
@@ -27,15 +27,24 @@ function measuredLabel(id: string): string {
   }
 }
 
+export function measuredStageText(job: Job): string {
+  const counts = job.stageCounts
+  if (!counts) return job.actionId === 'session.start' ? uiText('Baseline Run stages') : uiText('Measured stages')
+  return job.actionId === 'session.start'
+    ? uiTemplate('Baseline Run: {0}/{1} stages complete', [counts.completed, counts.total])
+    : uiTemplate('{0}/{1} stages complete', [counts.completed, counts.total])
+}
+
 /**
  * Each stage carries its state as a shape and a word. Whole-action jobs describe a plan;
  * measured jobs show the stages Core actually included in the receipt, in its order.
  */
-export function StagePipeline({ job }: { job: Pick<Job, 'stages' | 'stageMode' | 'status'> }) {
+export function StagePipeline({ job }: { job: Pick<Job, 'stages' | 'stageMode' | 'actionId'> }) {
   const whole = job.stageMode === 'whole-action'
   const measured = job.stageMode === 'measured'
   return (
     <div className="stages">
+      {measured && job.actionId === 'session.start' && <p className="small">{uiText('Baseline Run stages')}</p>}
       <ol className="stages-list" aria-label={measured ? uiText("Measured stages") : uiText("Planned stages")}>
         {job.stages.map((stage, index) => {
           const look = LOOK[stage.state] ?? LOOK.pending

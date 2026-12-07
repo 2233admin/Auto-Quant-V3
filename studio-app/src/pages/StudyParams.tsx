@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
-import { translate, uiText, useLanguage } from '../i18n'
-import type { FactorDiagnostics } from '../api'
+import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
+import type { BoundFactorIntake, FactorDiagnostics } from '../api'
+import { DeclarationSummary } from './DeclarationSummary'
 import { Icon } from '../design/icons'
 import { Info } from '../components/Info'
 import { SPLIT_LABEL, SPLITS } from './factorMath'
@@ -31,11 +32,13 @@ const testWords = (role: string, tr: Tr) =>
  * One row per analysis parameter the Study froze, read from published values only. Nothing here is editable: a
  * different value means a new Study. The test split's dates follow the same gate as its numbers.
  */
-export function studyParamRows(study: ParamStudy | null, request: ParamRequest | null, tr: Tr): ParamRow[] {
+export function studyParamRows(study: ParamStudy | null, request: ParamRequest | null, tr: Tr, intake?: BoundFactorIntake): ParamRow[] {
   const pending = tr('Published with a successful Run', '成功运行后发布')
   const unpublished = tr('Not published by this Run', '本次运行未发布')
   const frozen = tr('Frozen by the Study. A different value means creating a new Study; it cannot be edited here.', '由研究冻结。换一个值就要新建研究，不能在此修改。')
   const protocol = study?.protocol
+  const bound = !study ? intake?.study.factorParameters : undefined
+  const dataset = study?.dataset ?? (bound ? intake?.dataset : undefined)
   const shown = study ? gatedSplits(study, SPLITS) : []
   const windows = protocol?.splits.splits
   const assets = study?.predictionUniverse.predictionAssets ?? request?.assets ?? null
@@ -45,9 +48,9 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
   const context = protocol ? protocol.horizons.filter((h) => h !== protocol.primaryHorizon).sort((a, b) => a - b) : []
   const firstStart = windows ? windows[shown[0] ?? 'train']?.start : undefined
   const lastEnd = windows ? windows[shown[shown.length - 1] ?? 'validation']?.end : undefined
-  const mode = study?.predictionUniverse.evaluationMode
-  const interval = study?.dataset.baseInterval
-  const direction = study?.factorOutcome?.scoreDirection
+  const mode = study?.predictionUniverse.evaluationMode ?? bound?.evaluationMode
+  const interval = study ? study.dataset.baseInterval : bound && (intake?.dataset.intervalSurface?.baseInterval ?? intake?.dataset.frequency)
+  const direction = study?.factorOutcome?.scoreDirection ?? bound?.scoreDirection
   // The cost row follows the published key: Core publishes costModel (a model or null) with every tear sheet it wrote.
   const costPublished = !!sheet && sheet.status !== 'not-published' && sheet.costModel !== undefined
 
@@ -55,31 +58,31 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
     {
       id: 'window',
       label: tr('Analysis window', '分析窗口'),
-      value: study ? range(study.dataset.timeRange?.start ?? firstStart, study.dataset.timeRange?.end ?? lastEnd) : pending,
-      mono: !!study,
+      value: dataset ? range(dataset.timeRange?.start ?? firstStart, dataset.timeRange?.end ?? lastEnd) : pending,
+      mono: !!dataset,
       help: tr('The span of dataset bars the Judge reads. The splits below cut it by time.', 'Judge 读取的数据集时间范围。下方各数据划分按时间切分它。'),
       frozen,
     },
     {
       id: 'dataset',
       label: tr('Dataset', '数据集'),
-      value: study ? `${study.dataset.id}${study.dataset.version ? ` · ${study.dataset.version}` : ''}` : pending,
-      mono: !!study,
+      value: dataset ? `${dataset.id}${dataset.version ? ` · ${dataset.version}` : ''}` : pending,
+      mono: !!dataset,
       help: tr('The data snapshot bound to the Study, by id and version.', '与研究绑定的数据快照（标识与版本）。'),
       frozen,
     },
     {
       id: 'interval',
       label: tr('Bar interval', 'K 线周期'),
-      value: !study ? pending : typeof interval === 'string' ? interval : interval === null ? tr('Not recorded for this Run’s dataset', '本次运行的数据集未记录') : unpublished,
+      value: typeof interval === 'string' ? interval : !study ? pending : interval === null ? tr('Not recorded for this Run’s dataset', '本次运行的数据集未记录') : unpublished,
       mono: typeof interval === 'string',
-      help: tr('The length of one bar, as recorded by the dataset snapshot this Run hashed. Horizons and windows count these bars. A dataset without an AutoQuant snapshot, or whose snapshot changed after the Run, records none.', '一根 K 线的长度，取自本次运行所哈希的数据集快照中的记录。预测周期和窗口都按这种 K 线计数。数据集没有 AutoQuant 快照，或快照在运行后被改动时，不记录此项。'),
+      help: bound ? uiText('The length of one bar in the bound dataset.') : tr('The length of one bar, as recorded by the dataset snapshot this Run hashed. Horizons and windows count these bars. A dataset without an AutoQuant snapshot, or whose snapshot changed after the Run, records none.', '一根 K 线的长度，取自本次运行所哈希的数据集快照中的记录。预测周期和窗口都按这种 K 线计数。数据集没有 AutoQuant 快照，或快照在运行后被改动时，不记录此项。'),
       frozen,
     },
     {
       id: 'universe',
       label: tr('Universe', '资产范围'),
-      value: assets
+      value: bound ? [bound.predictionAssets.join(', '), modeWords(bound.evaluationMode, tr)].join(' · ') : assets
         ? [
             tr(`${assets.length} prediction ${assets.length === 1 ? 'asset' : 'assets'}`, `${assets.length} 项预测资产`),
             ...(mode ? [modeWords(mode, tr)] : []),
@@ -104,7 +107,7 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
       id: 'groups',
       label: tr('Groups', '分组数'),
       value: !study
-        ? pending
+        ? !bound ? pending : bound.evaluationMode === 'cross-sectional' ? String(bound.quantiles) : uiTemplate('{0} configured; unused for temporal evaluation', [bound.quantiles])
         : sheet?.status === 'available' && sheet.quantiles
           ? String(sheet.quantiles)
           : sheet?.status === 'protocol-unavailable'
@@ -120,7 +123,7 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
     {
       id: 'direction',
       label: tr('Direction', '因子方向'),
-      value: !study ? pending : direction === undefined ? unpublished : directionWords(direction, tr),
+      value: direction !== undefined ? directionWords(direction, tr) : study ? unpublished : pending,
       help: tr('The claim is one-sided: the Judge tests whether higher factor values go with higher outcomes. There is no direction switch. Flipping the sign after seeing a result is another trial: author the negated factor as a new candidate, and it is counted.', '假设是单向的：Judge 检验因子值越高是否对应越高的结果。这里没有方向开关。看到结果后再翻转符号就是另一次试验：把取负后的因子写成新的候选，它会被计入试验次数。'),
       frozen: tr('Fixed by the Study’s factor claim.', '由研究的因子假设固定。'),
     },
@@ -128,7 +131,7 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
       id: 'cost',
       label: tr('Cost model', '成本模型'),
       value: !study
-        ? pending
+        ? !bound ? pending : bound.costModel ? uiTemplate('{0} bps on traded notional', [bound.costModel.baseCostBps]) : uiText('No cost model declared')
         : costPublished
           ? sheet.costModel
             ? `${sheet.costModel.baseCostBps} bps · ${sheet.costModel.model}` + (sheet.status === 'protocol-unavailable' ? tr(' · unused: no tear sheet under temporal evaluation', ' · 未使用：时间序列评估不绘制因子报告') : '')
@@ -147,7 +150,8 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
             tr(`${protocol.selectionSplit} selects`, `${protocol.selectionSplit === 'validation' ? SPLIT_LABEL.validation : protocol.selectionSplit}用于选择`),
             testWords(protocol.testRole, tr),
           ].join(' · ')
-        : pending,
+        : bound ? [bound.splitMethod === 'dataset-fixed-chronological-60-20-20' && uiText('Chronological: 60% training, 20% validation, 20% test'),
+            bound.selectionAuthority === 'validation-only' && uiText('Validation only'), bound.testRole === 'visible-audit' && uiText('Test (visible audit)')].filter(Boolean).join(' · ') : pending,
       help: protocol?.testEntersSelection === false
         ? tr('The window is cut by time. Only the selection split chooses the candidate; the test split never enters selection.', '窗口按时间切分。只有选择用的划分决定候选；测试集从不参与选择。')
         : tr('The window is cut by time into the splits below.', '窗口按时间切分为下列数据划分。'),
@@ -171,14 +175,15 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
  * The Study's frozen analysis parameters, one labelled row each with a "?" and a lock. There is deliberately no
  * control here: the Study froze these values so trials stay comparable, and none of them can be edited in place.
  */
-export function StudyParams({ study, request = null, aside, footer }: { study: ParamStudy | null; request?: ParamRequest | null; aside?: ReactNode; footer?: ReactNode }) {
+export function StudyParams({ study, request = null, intake, aside, footer }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
   const [open, setOpen] = useState(true)
   const heading = useId()
   const body = useId()
-  const rows = studyParamRows(study, request, tr)
-  const studyId = study?.run.studyId
+  const rows = studyParamRows(study, request, tr, intake)
+  const bound = study ? undefined : intake?.study.factorParameters
+  const studyId = study?.run.studyId ?? (bound ? intake?.study.id : undefined)
   return (
     <section className="sp" aria-labelledby={heading}>
       <div className="sp-head">
@@ -214,6 +219,8 @@ export function StudyParams({ study, request = null, aside, footer }: { study: P
             </div>
           ))}
         </dl>
+        {bound?.crossSection && <><h4>{uiText('Declared cross-section')}</h4><DeclarationSummary declaration={bound.crossSection} />
+          {bound.crossSection.table && <p>{uiTemplate('Fingerprint: {0}', [bound.crossSection.table.sha256.slice(0, 12)])}</p>}</>}
         {footer}
       </div>
     </section>

@@ -23,4 +23,27 @@
 .lib-tbl--runs .run-pick { display: inline-flex; align-items: center; gap: var(--space-1); }
 .lib-tbl--runs .run-pick-letter { font: var(--type-label-mono); color: var(--text); }
 .lib-tbl--runs .run-basis .info-btn { color: var(--muted); }
-.lib-tbl--runs .run-dataset { display: block; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.lib-tbl--runs .run-dataset { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+
+/* Objects on the left, the selected object's Runs on the right. The list scrolls on its own and stays in view. */
+.run-split { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.run-objects { position: sticky; top: var(--space-4); max-height: calc(100vh - 220px); overflow-y: auto; border: 1px solid var(--line); scrollbar-width: thin; }
+.run-objects ul { margin: 0; padding: 0; list-style: none; }
+.run-objects button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-2); align-items: baseline; width: 100%; min-height: 36px; padding: var(--space-2) var(--space-3); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--muted); font: var(--type-small); text-align: left; cursor: pointer; }
+.run-objects li:last-child button { border-bottom: 0; }
+.run-objects button:hover { color: var(--text); }
+.run-objects button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.run-objects button[aria-current='true'] { background: var(--raised); color: var(--text); box-shadow: inset 2px 0 0 var(--text); }
+.run-object-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.run-object-kind { grid-column: 1 / -1; font: var(--type-micro); color: var(--faint); }
+@media (max-width: 900px) {
+  .run-split { grid-template-columns: minmax(0, 1fr); }
+  .run-objects { position: static; max-height: 176px; }
+}
+/* Beside the object list the table is narrower: the Project name and the filter fields give the width back. */
+.run-split .lib-tbl--runs .run-project { max-width: 13ch; }
+.run-split .lib-tbl--runs .run-dataset { max-width: 13ch; }
+.run-split .lib-tbl--runs .run-id { width: 88px; max-width: 88px; }
+.run-history .run-split .lib-field input[type='search'] { width: 7rem; }
+.run-history .run-split .lib-field select { max-width: 7rem; }
+.run-history .run-split .lib-field input[type='date'] { width: 7.5rem; }

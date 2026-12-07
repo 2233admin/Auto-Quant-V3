@@ -97,7 +97,14 @@ test('library view helpers: sort puts missing values last, groups keep order, he
   assert.equal(meanOf([null]), null)
 })
 
-test('a synthetic 120-factor library renders every row with sortable headers, density and group controls', () => {
+/** The list view is opt-in since cards became the default; these assertions are about list rows. */
+function pinListLayout(t: { after: (fn: () => void) => void }) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => key === 'aq-studio-factor-layout' ? 'list' : null, setItem() {} } })
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'localStorage', previous); else Reflect.deleteProperty(globalThis, 'localStorage') })
+}
+test('a synthetic 120-factor library renders every row with sortable headers, density and group controls', t => {
+  pinListLayout(t)
   const workspace = syntheticWorkspace(syntheticFactors(120))
   for (const language of ['en', 'zh'] as const) {
     setLanguage(language)
@@ -160,4 +167,15 @@ test('strategy lifecycle states Defined, Backtested and Tuned render from the pu
   const html = page(workspace, <StrategyLibrary workspace={workspace} go={() => undefined} />)
   for (const word of ['已调优', '已回测', '已定义']) assert.match(html, new RegExp(word))
   setLanguage('en')
+})
+
+test('the Factor library opens on cards with one toolbar row; Filter and sort owns the second row', () => {
+  setLanguage('en')
+  const workspace = syntheticWorkspace(syntheticFactors(6))
+  const html = page(workspace, <FactorLibrary workspace={workspace} go={() => undefined} />)
+  assert.match(html, /data-layout="cards"/)
+  assert.match(html, /class="factor-controls">[\s\S]*\+ New factor[\s\S]*aria-label="Verdict filter"[\s\S]*aria-label="Search factors"[\s\S]*aria-label="Factor layout"/)
+  // Nothing is off its default, so the second row is in the DOM for aria-controls but hidden, and the button carries no count.
+  assert.match(html, /<button type="button" class="abtn abtn--quiet factor-more" aria-expanded="false" aria-controls="factor-facets">Filter and sort<\/button>/)
+  assert.match(html, /<div class="factor-facets" id="factor-facets" hidden="">/)
 })

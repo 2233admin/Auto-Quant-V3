@@ -77,6 +77,7 @@ from .studio_actions import (
     is_loopback_host,
     success,
 )
+from .studio_bound_factor import bound_factor_parameters
 from .studio_frontier import factor_noise_frontier
 from .studies import hash_json, list_studies, load_study
 from .workspace import (
@@ -1286,6 +1287,21 @@ def _project_snapshot(
                 if snapshot is not None
                 else None
             )
+            if (
+                intake
+                and item.id == intake["study"]["id"]
+                and not any(run.study_id == item.id for run in runs_raw)
+            ):
+                # The bound parameters are an extra on the intake card: a Study whose sources
+                # cannot be read for them still lists, without the field.
+                try:
+                    parameters = bound_factor_parameters(project, study, intake)
+                except AutoQuantValidationError:
+                    raise
+                except (ValueError, OSError, KeyError):
+                    parameters = None
+                if parameters is not None:
+                    intake["study"]["factorParameters"] = parameters
         except AutoQuantValidationError as error:
             diagnostics.extend(_diagnostics(f"study-dataset:{item.id}", error))
         studies.append(summary)

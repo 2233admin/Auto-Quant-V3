@@ -163,6 +163,18 @@ test('the panel keeps the test gate, the tear-sheet states and the pre-Run reque
   assert.equal(request.some((r) => r.id.startsWith('split-')), false)
 })
 
+test('a bound Study shows its configuration and declaration before a Run without exposing split dates', () => {
+  const intake = { study: { id: 'bound-study', factorParameters: { quantiles: 10, scoreDirection: 'higher-factor-predicts-higher-outcome',
+    evaluationMode: 'cross-sectional', predictionAssets: ['AA', 'BB'], costModel: null, splitMethod: 'dataset-fixed-chronological-60-20-20',
+    selectionAuthority: 'validation-only', testRole: 'visible-audit', crossSection: { method: 'declared-cross-section-v1' as const, winsorize_tail_bps: 500 as const } } },
+    dataset: { id: 'bound-bars', version: 'r2', frequency: '1d', timeRange: { start: '2023-06-12', end: '2024-11-29' } } }
+  const html = renderToStaticMarkup(<StudyParams study={null} intake={intake} request={{ horizon: 5 }} />)
+  for (const text of ['2023-06-12 → 2024-11-29', 'bound-bars · r2', '>1d<', '>10<', 'Higher value, higher outcome', 'No cost model declared', '60% training, 20% validation, 20% test', '5% per side', 'AA, BB']) assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, /Published with a successful Run|data-param="split-test"/)
+  const legacy = renderToStaticMarkup(<StudyParams study={study('sealed', { schemaVersion: 1, status: 'not-published', reason: 'legacy' })} intake={intake} />)
+  assert.match(legacy, /Not published by this Run/); assert.doesNotMatch(legacy, /bound-bars|5% per side|data-param="split-test"/)
+})
+
 test('one prediction asset reads in the singular', () => {
   const single = { ...study('sealed'), predictionUniverse: { evaluationMode: 'single-asset-temporal', predictionAssets: ['SPY'] } } as FactorDiagnostics
   assert.equal(studyParamRows(single, null, en).find((r) => r.id === 'universe')!.value, '1 prediction asset · single-asset temporal · 6 in the dataset')
@@ -399,7 +411,6 @@ test('the formula reference is built from the expression adapter and its example
   assert.match(html, /Nothing else is predefined/)
   const ideaSource = readFileSync(resolve(SRC, 'pages/IdeaWorkbench.tsx'), 'utf8')
   assert.match(ideaSource, /\{!advanced && <ExpressionHelp \/>\}/)
-  assert.match(ideaSource, /<StudyParams study=\{evidence\}/)
 })
 
 function withWindow<T>(render: () => T): T {

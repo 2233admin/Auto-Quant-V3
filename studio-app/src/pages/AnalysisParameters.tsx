@@ -5,11 +5,8 @@ import { uiTemplate, uiText } from '../i18n'
 import { BarsPerYearField, parseBarsPerYear } from './BarsPerYearField'
 import { QuantileSelect } from './QuantileSelect'
 import { defaultAnalysis, withoutTable, type AnalysisDraft, type CreationProtocol, type Exclusion, type StagedTable } from './ideaEditor'
+import { DeclarationSummary, ruleLabels } from './DeclarationSummary'
 
-const ruleLabels: Record<Exclusion, string> = {
-  suspended: 'Suspended', 'special-treatment': 'Special treatment', 'limit-locked': 'Limit-locked (caller table)',
-  'newly-listed': 'Newly listed', 'one-price-bar': 'One-price bars (high equals low)',
-}
 const composeCommand = 'aq-python .agents/skills/package-autoquant-cross-section-table/scripts/compose_table.py --manifest staging/table-inputs.json --output staging/cross-section-tables/factor-cross-section.json'
 const checkCommand = 'aq data table check staging/cross-section-tables/factor-cross-section.json --json'
 
@@ -89,19 +86,27 @@ function NotOffered() {
   </ul></details>
 }
 
+function TableHeader({ table }: { table: NonNullable<CreationProtocol['table']> }) {
+  return <>{uiTemplate('Table: {0} · Source: {1}', [table.name, table.source.name])}<br />
+    {uiTemplate('Retrieved: {0} · Coverage: {1}', [table.source.retrievedAt, `${table.coverage.start} – ${table.coverage.end}`])}</>
+}
+
 function TableFacts({ table }: { table: StagedTable }) {
-  return <details><summary>{uiText('Core table preview')} · {table.name}</summary>
-    <p>{table.path} · {table.coverage.start} – {table.coverage.end}</p><code translate="no">{table.sha256}</code>
+  const sections = [Object.keys(table.universes).length > 0 && uiText('Universes'), Object.keys(table.status).length > 0 && uiText('Trading status'),
+    table.hasListingDates && uiText('Listing dates'), Object.keys(table.groups).length > 0 && uiText('Label sets')].filter(Boolean)
+  return <details><summary>{uiText('Core table preview')} · <TableHeader table={table} /><br />{uiTemplate('Sections: {0}', [sections.join(', ')])}</summary>
+    <p>{table.path}</p><code translate="no">{table.sha256}</code>
     {([['Universe', table.universes], ['Exclusions', table.status], ['Group demeaning', table.groups]] as const).map(([kind, sections]) => Object.entries(sections).map(([name, s]) => <p key={`${kind}/${name}`}>
-      {uiText(kind)} · {name} · {s.coverage.start} – {s.coverage.end}<br />{uiTemplate('Matched assets: {0}. Interval changes: {1}. Observed cells removed: {2}.', [s.matchedAssets.join(', ') || '—', s.changesInWindow, s.observedCellsRemoved])}</p>))}
+      {uiText(kind)} · {kind === 'Exclusions' ? uiText(ruleLabels[name as Exclusion]) : name} · {s.coverage.start} – {s.coverage.end}<br />{uiTemplate('Matched assets: {0}. Interval changes: {1}. Observed cells removed: {2}.', [s.matchedAssets.join(', ') || '—', s.changesInWindow, s.observedCellsRemoved])}</p>))}
   </details>
 }
 
 export function PreviewWindow({ result }: { result: CreationProtocol }) {
-  if (!result.effectiveWindow) return null
-  return <div><p>{uiText('Requested window')}: {result.requestedWindow?.start || result.requestedWindow?.end ? `${result.requestedWindow?.start ?? '—'} – ${result.requestedWindow?.end ?? '—'}` : uiText('Not set: the whole dataset is used')}<br />
-    {uiText('Effective window')}: {result.effectiveWindow.start} – {result.effectiveWindow.end}</p>
-    {result.table && <p>{uiText('Staged cross-section table')}: {result.table.name} · {result.table.coverage.start} – {result.table.coverage.end}<br /><code className="idea-hash">{result.table.sha256}</code></p>}</div>
+  const { requestedWindow, effectiveWindow, crossSection, table } = result
+  return <div>{effectiveWindow && <p>{uiText('Requested window')}: {requestedWindow ? `${requestedWindow.start ?? '—'} – ${requestedWindow.end ?? '—'}` : uiText('Not set: the whole dataset is used')}<br />
+    {uiText('Effective window')}: {effectiveWindow.start} – {effectiveWindow.end}</p>}
+    {crossSection ? <DeclarationSummary declaration={crossSection} /> : <p className="small muted">{requestedWindow ? uiText('No exclusions in this window.') : uiText('The whole dataset is used with no exclusions.')}</p>}
+    {table && <p><TableHeader table={table} /><br /><code>{uiTemplate('Fingerprint: {0}', [table.sha256.slice(0, 12)])}</code></p>}</div>
 }
 
 type Props = {
@@ -112,6 +117,7 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
   const coverageName = useId()
   const set = (patch: Partial<AnalysisDraft>) => onChange({ ...v, ...patch })
   const table = inventory?.tables.find(t => t.path === v.table)
+  const selectedUniverse = table?.universes[v.universe]
   const unsupported = !daily ? uiText('Only daily V1 or V4 Factor Lab packages support this setting.') : ''
   const needTable = unsupported || (!table ? uiText('Choose a staged cross-section table first.') : '')
   const tableReason = unsupported || (!inventory ? uiText('Load the Core preview to see staged tables.') : !inventory.tables.length ? uiText('Core found no usable staged cross-section tables.') : '')
@@ -137,6 +143,8 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
     {table && <><TableFacts table={table} /><p>{uiText('You supply these facts. Core checks the format and hash, not their historical accuracy.')}</p></>}
     <label className="afield">{uiText('Universe')}<select className="fe-input" disabled={!!universeReason} value={v.universe} onChange={e => set({ universe: e.target.value, coverage: 'complete', allowStatic: false })}>
       <option value="">{uiText('All dataset assets')}</option>{!inventory && v.universe && <option>{v.universe}</option>}{Object.keys(table?.universes ?? {}).map(n => <option key={n}>{n}</option>)}</select>{why(universeReason)}</label>
+    {selectedUniverse && <p className="small">{uiTemplate('Matched assets: {0}. Interval changes: {1}. Observed cells removed: {2}.',
+      [selectedUniverse.matchedAssetCount ?? '—', selectedUniverse.changesInWindow, selectedUniverse.observedCellsRemoved])}</p>}
     {v.universe && <fieldset><legend>{uiText('Membership coverage')}</legend>{(['complete', 'partial'] as const).map(c => <label key={c}><input type="radio" name={coverageName} checked={v.coverage === c} onChange={() => set({ coverage: c })} />{c === 'complete' ? uiText('Dataset holds all members') : uiText('Dataset holds a subset')}</label>)}
       <label><input type="checkbox" checked={v.allowStatic} onChange={e => set({ allowStatic: e.target.checked })} />{uiText('Allow constant membership only if you accept the survivorship risk.')}</label></fieldset>}
     <fieldset><legend>{uiText('Exclusions')}</legend>{(Object.keys(ruleLabels) as Exclusion[]).map(r => {

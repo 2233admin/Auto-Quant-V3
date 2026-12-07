@@ -326,6 +326,10 @@ class StudioActionsTests(unittest.TestCase):
                     [(t["path"], t["exclusions"]["suspended"]) for t in inventory],
                     [(path, 1)],
                 )
+                self.assertEqual(
+                    inventory[0]["universes"]["index"]["matchedAssetCount"],
+                    len(INTAKE_ASSETS),
+                )
                 for bad, code, field in (
                     ({"unexpected": 1}, "schema.unknown-field", "params/unexpected"),
                     (
@@ -351,6 +355,11 @@ class StudioActionsTests(unittest.TestCase):
                 self.assertEqual(
                     prepared["crossSection"]["universe"]["membership"],
                     "changes-in-window",
+                )
+                selected = prepared["crossSectionPreview"]["tables"][0]
+                self.assertEqual(
+                    selected["universes"]["index"]["matchedAssetCount"],
+                    len(INTAKE_ASSETS),
                 )
                 self.assertEqual(prepared["argv"].count("--exclude"), 2)
                 launch = {
@@ -396,6 +405,46 @@ class StudioActionsTests(unittest.TestCase):
                         ),
                         (5, 246.5),
                     )
+                    status, page = self._request(
+                        server, "GET", "/api/v1/project?id=wizard"
+                    )
+                    self.assertEqual(status, 200, page)
+                    project = page["projects"][0]
+                    self.assertEqual(project["runs"], [])
+                    intake = project["intake"]
+                    self.assertEqual(
+                        intake["dataset"]["timeRange"], prepared["effectiveWindow"]
+                    )
+                    self.assertEqual(intake["dataset"]["frequency"], "1d")
+                    self.assertEqual(intake["dataset"]["id"], study["dataset"]["id"])
+                    self.assertEqual(
+                        intake["study"]["factorParameters"],
+                        {
+                            "quantiles": 5,
+                            "evaluationMode": "cross-sectional",
+                            "predictionAssets": list(INTAKE_ASSETS),
+                            "scoreDirection": "higher-factor-predicts-higher-outcome",
+                            "costModel": None,
+                            "splitMethod": "dataset-fixed-chronological-60-20-20",
+                            "selectionAuthority": "validation-only",
+                            "testRole": "visible-audit",
+                            "crossSection": prepared["crossSection"],
+                        },
+                    )
+                    # Unreadable bound parameters drop only that field: the Project
+                    # still lists with its intake card.
+                    for error in (ValueError("x"), OSError("x"), KeyError("x")):
+                        with mock.patch(
+                            "autoquant.studio.bound_factor_parameters",
+                            side_effect=error,
+                        ):
+                            wizard = next(
+                                p
+                                for p in build_studio_snapshot(root)["projects"]
+                                if p["id"] == "wizard"
+                            )
+                        self.assertEqual(wizard["intake"]["dataset"]["frequency"], "1d")
+                        self.assertNotIn("factorParameters", wizard["intake"]["study"])
 
     def test_case_35_progress_scope_lifetime_and_fallback(self):
         key = "AUTOQUANT_PROGRESS_PATH"
@@ -411,6 +460,7 @@ class StudioActionsTests(unittest.TestCase):
             for action, factor in (
                 ("experiment.evaluate", False),
                 ("experiment.evaluate", True),
+                ("session.start", True),
                 ("session.check", False),
             ):
                 with self.subTest(action=action, factor=factor):
@@ -477,6 +527,13 @@ class StudioActionsTests(unittest.TestCase):
                         ]
                         self.assertEqual(
                             [(s["id"], s["state"]) for s in state["stages"]], expected
+                        )
+                        self.assertEqual(
+                            state["stageCounts"],
+                            {
+                                "completed": 5 if factor else 4,
+                                "total": 8 if factor else 7,
+                            },
                         )
                     finally:
                         handle.release.set()
@@ -1368,6 +1425,56 @@ class StudioActionsTests(unittest.TestCase):
             json_type=False,
             **kw,
         )
+
+    def test_session_start_measures_only_a_fresh_baseline_run(self):
+        from autoquant.runs import execute_study, list_runs
+
+        for reuse in (False, True):
+            with self.subTest(reuse=reuse), tempfile.TemporaryDirectory() as directory:
+                workspace, project = make_project(directory)
+                judge = project.root_dir / "judges/evaluate.py"
+                with judge.open("a", encoding="utf-8") as script:
+                    script.write(
+                        '\nfrom autoquant.progress import mark\nmark("tear-sheet-published")\n'
+                    )
+                create_study(project, study_definition())
+                prior = execute_study(project, "factor-quality") if reuse else None
+                server = self._serve(workspace)
+                params = {"study": "factor-quality"}
+                status, preview = self._post(server, "session.start", params)
+                self.assertEqual(status, 200, preview)
+                status, result = self._post(
+                    server,
+                    "session.start",
+                    params,
+                    path="/api/v1/actions",
+                    commandHash=preview["data"]["commandHash"],
+                    confirm=True,
+                    secondConfirm=True,
+                )
+                self.assertEqual(status, 202, result)
+                job = self._wait(server, result["data"]["jobId"])
+                self.assertEqual(job["status"], "succeeded", job)
+                self.assertEqual(
+                    [r.id for r in list_runs(project)], [job["createdRefs"]["runId"]]
+                )
+                if prior:
+                    self.assertEqual(job["createdRefs"]["runId"], prior.result["id"])
+                    self.assertEqual(job["stageMode"], "whole-action")
+                    self.assertNotIn("stageCounts", job)
+                else:
+                    self.assertEqual(job["stageMode"], "measured")
+                    self.assertEqual(
+                        [s["id"] for s in job["stages"] if s["state"] == "done"],
+                        [
+                            "inputs-frozen",
+                            "judge-started",
+                            "tear-sheet-published",
+                            "judge-exited",
+                            "evidence-validated",
+                            "run-recorded",
+                        ],
+                    )
 
     def test_session_start_preview_second_confirm_and_trial_count(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

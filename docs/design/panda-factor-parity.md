@@ -43,11 +43,11 @@ copies the reference product's look, text or marks.
 | Section | Rows | have | partial | missing |
 | --- | --- | --- | --- | --- |
 | A Factor library and factor object | 17 | 12 | 4 | 1 |
-| B Analysis parameters and data | 13 | 7 | 4 | 2 |
+| B Analysis parameters and data | 13 | 8 | 3 | 2 |
 | C Result page | 27 | 26 | 0 | 1 |
 | D AI iteration | 11 | 2 | 8 | 1 |
 | E Factor to strategy and tuning | 9 | 3 | 5 | 1 |
-| Total | 77 | 50 | 21 | 6 |
+| Total | 77 | 51 | 20 | 6 |
 
 Counts are have / partial / missing. Before the result-page batches, section C
 stood at 15 / 6 / 6 and the total at 30 / 31 / 16; after R1 (issue 87), at
@@ -109,7 +109,7 @@ gets its own issue and `plans/` entry before work starts.
 | B7 | Neutralisation | partial | Within-group demeaning on caller labels is declared and frozen; style or size neutralisation needs point-in-time exposures | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92); size and style: D |
 | B8 | Untradable and special-treatment filters | have | Declared exclusions from a caller table: suspended, special treatment, limit-locked, newly listed, plus one-price bars; counts per rule on the result page | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
 | B9 | Run analysis from the interface | have | `studio-app/src/actions/RunAnalysisButton.tsx:14`; needs `--allow-actions` | |
-| B10 | Stage progress | partial | Evaluation stages are measured and shown for Studio Run jobs; a Session start still reports command-level progress | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
+| B10 | Stage progress | have | Studio shows measured evaluation stages for candidate Runs and fresh Session baselines. A reused baseline has no new stages. | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
 | B11 | Parameters echoed with the result | have | Protocol block in the diagnostics payload | |
 | B12 | A-share data | partial | Acquisition skills for several public sources; no index constituents | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)); caller tables, no fetch route |
 | B13 | Futures | missing | No futures calendar or contract roll | Outside [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |

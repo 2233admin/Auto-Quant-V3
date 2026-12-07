@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { CompareSelection, emptyRunMessage, focusAfterRemove, RunHistoryView, SelectedRuns } from '../src/library/RunHistory'
+import { CompareSelection, emptyRunMessage, focusAfterRemove, RunHistoryView, runObjects, SelectedRuns } from '../src/library/RunHistory'
 import { clearedFilters, emptyFilters, LANE_ORDER, laneTabId, laneTabs, matchesRun, orderedLanes, RunFilters, RunLaneTabs } from '../src/library/RunFilters'
 import { BASIS_FIELDS, basisGaps, basisHint, keepOnBasis, rowBasisNote } from '../src/library/runBasis'
 import { runColumns } from '../src/library/runColumns'
@@ -94,6 +94,9 @@ test('with lane tabs the Lane select is not repeated and Clear filters keeps the
   const set = { ...emptyFilters, lane: 'Factor', q: 'x', verdict: 'KEEP' }
   assert.deepEqual(clearedFilters(set, true), { ...emptyFilters, lane: 'Factor' })
   assert.deepEqual(clearedFilters(set, false), emptyFilters)
+  // The object list owns the Project the way the tabs own the lane: Clear filters keeps both.
+  assert.deepEqual(clearedFilters({ ...set, project: 'desk' }, true, true), { ...emptyFilters, lane: 'Factor', project: 'desk' })
+  assert.deepEqual(clearedFilters({ ...set, project: 'desk' }, false, true), { ...emptyFilters, project: 'desk' })
 })
 
 test('the workspace page puts filters, selection and table inside the selected tab and links every row to its Run', () => {
@@ -190,7 +193,7 @@ test('letters, the list, the reference and the limit follow only the picks still
   assert.equal(one.match(/class="run-pick-letter"/g)?.length, 1)
   assert.match(one, new RegExp(`aria-label="Select ${live.id} for comparison" checked=""/><span class="run-pick-letter">A</span>`))
   assert.ok(one.includes(`<li><span class="run-pick-role">${runLabel(0)}</span><span class="run-pick-project" translate="no">${live.project.name}</span><a class="mono small" href="/?view=run&amp;project=desk&amp;id=${live.id}">`))
-  assert.equal(one.match(/<li>/g)?.length, 1)
+  assert.equal(one.match(/<li><span class="run-pick-role">/g)?.length, 1)
   assert.equal(one.match(/is-picked/g)?.length, 1)
   assert.match(one, /Clear selection/)
   // Four vanished picks never fill the selection or leave a row without its letter.
@@ -333,4 +336,23 @@ test('the dataset column shows the dataset id and, when the Run records one, its
     assert.doesNotMatch(html(<>{col?.render(run('b'))}</>), /run-interval/)
   }
   setLanguage('en')
+})
+
+test('the object list replaces the Project filter and drops the Project column once an object is chosen', () => {
+  const other = { ...run('o-1'), project: { id: 'other', name: 'Other desk' }, startedAt: '2099-01-01T00:00:00Z' }
+  const all = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} />)
+  assert.match(all, /<nav class="run-objects" aria-label="Objects">/)
+  assert.doesNotMatch(all, /aria-label="Project"/)
+  // Newest object first, each with the number of Runs the table would list for it.
+  assert.deepEqual(runObjects([...rows, other], () => true).map(o => [o.id, o.count]), [['other', 1], ['desk', rows.length]])
+  // Counts follow the other filters; an object with none stays listed at 0 so the selection never vanishes.
+  assert.deepEqual(runObjects([...rows, other], r => r.verdict === 'REVERT').map(o => [o.id, o.count]), [['other', 0], ['desk', 1]])
+  // Without the Project column the start time is the row header.
+  assert.match(all, /<th[^>]*>(<button[^>]*>)?Project/)
+  const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
+  assert.match(one, /aria-current="true" title="Other desk"/)
+  assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
+  assert.match(one, /<th scope="row"/)
+  // A Project's own page is one object already: no list, and the column stays.
+  assert.doesNotMatch(html(<RunHistoryView history={{ rows, loading: false }} go={noop} projectId="desk" lane="Portfolio" />), /run-objects/)
 })

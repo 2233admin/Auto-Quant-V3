@@ -471,6 +471,8 @@ def _run_preflight(
             *runner["arguments"],
         ]
         environment = dict(os.environ)
+        # A preflight evaluates a sample, not the baseline Run being observed.
+        environment.pop("AUTOQUANT_PROGRESS_PATH", None)
         environment.update(
             {
                 "AUTOQUANT_PROJECT_ROOT": str(execution_root),

@@ -1,6 +1,6 @@
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, RunBuildStrategy } from './DeclaredCrossSectionPanel'
-import { StagePipeline } from '../actions/StagePipeline'
+import { measuredStageText, StagePipeline } from '../actions/StagePipeline'
 import { lockedFacts, VariantAction } from './FactorEditor'
 import { useState } from 'react'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
@@ -35,7 +35,7 @@ export function ideaMetricGroups(study: FactorDiagnostics, project: ProjectSnaps
   ]
 }
 
-export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [] }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[] }) {
+export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean }) {
   const [parameters, setParameters] = useState(false)
   const sessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === run?.studyId)
   const integrity = sessions[0]?.selectionIntegrity
@@ -49,6 +49,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   const binding: IdeaBinding = idea.bindings.find(b => b.runId === run?.id && !!run) ?? idea.bindings.find(b => b.jobId === job?.jobId) ?? idea.bindings[0] ?? idea
   const pending = !!busy || (job && !isTerminal(job.status))
   const hasAttempt = !!run || !!failedJob
+  // Fetching a finished Run's evidence is not an analysis in progress.
+  const loading = evidenceLoading && !pending && !!run
   const status = failedJob || failedRun ? 'Could not be tested' : ideaVerdict(study, adjustment?.passes)
   const sentence = status === 'Supported'
     ? 'The declared ranking claim is supported on development data; independent confirmation is still required.'
@@ -63,9 +65,17 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     ? jobError(job)
     : `The analysis command failed${!run ? ' before producing a Run' : ''}. This retained job receipt has no error details; inspect the candidate before retrying.`
   const word = pending ? 'In progress' : !hasAttempt ? 'Not tested' : status
-  const stages = job?.stages ?? []
-  const done = stages.filter(s => s.state === 'done').length
-  const stageText = job?.stageMode === 'whole-action' ? uiText('Command-level progress') : stages.length ? uiTemplate('{0}/{1} stages complete', [done, stages.length]) : uiText('Stage count not recorded')
+  // A finished job must not speak for a newer action: only a running measured job drives the row.
+  const liveMeasured = Boolean(job && !isTerminal(job.status) && job.stageMode === 'measured')
+  const measuredDone = job?.stageMode === 'measured' && !liveMeasured
+  const stageText = job?.stageMode === 'measured' ? measuredStageText(job)
+    : job?.stageMode === 'whole-action' ? uiText('Command-level progress')
+    : job ? uiText('No stage timings were retained for this job.')
+    : uiText('This Studio session did not start this Run. No stage timings are available.')
+  const statusText = loading ? uiText('Loading this Run’s evidence…')
+    : pending ? (liveMeasured ? stageText : uiText(busy) || uiText('Analysis in progress'))
+    : !hasAttempt ? uiText('Not tested · author a candidate to begin')
+    : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`
   const duration = run?.durationMs != null ? `${(run.durationMs / 1000).toFixed(1)}s` : job?.startedAt && job.endedAt ? `${((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 1000).toFixed(1)}s` : uiText('Duration not recorded')
   const exportJson = () => {
     // Export exactly the evidence already allowed on this page, never hidden test payloads.
@@ -85,7 +95,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       <div className="idea-run-selector" data-measure="selector">
         <select aria-label={uiText("Analysis Run")} value={run?.id ?? ''} onChange={e => onSelectRun?.(e.target.value)}>
           {!runs.length && <option value="">{uiText(word)}</option>}
-          {runs.map((r, i) => <option key={r.id} value={r.id}>{r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id} · {r.id === run?.id ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested")}{uiText(" · Trial ")}{runs.length - i}</option>)}
+          {runs.map((r, i) => <option key={r.id} value={r.id}>{r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id} · {r.id === run?.id && !loading ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested")}{uiText(" · Trial ")}{runs.length - i}</option>)}
         </select>
         {!answered && runFacts}
         <div className="idea-action-chips" data-measure="chips"><ActionRow secondary={[
@@ -95,22 +105,24 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
       ]} /></div>
       </div>
-      <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={pending ? busy || uiText('Analysis in progress') : !hasAttempt ? uiText('Not tested · author a candidate to begin') : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`}
-        percent={job?.stageMode === 'measured' ? undefined : pending ? null : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
-        details={job?.stageMode === 'measured' && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
+      <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : loading || !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={statusText}
+        percent={liveMeasured || (measuredDone && !pending) ? undefined : pending ? null : loading ? undefined : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
+        details={job?.stageMode === 'measured' && (liveMeasured || !pending) && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
       {!answered && build}
-      {pending ? <div className="idea-empty"><h2>{uiText("Analysis in progress")}</h2><p>{busy || uiText("The fixed Judge is running.")}</p><p className="small muted">{uiText("Preflight → baseline or candidate Run → validation evidence. Trial records are retained even if execution fails.")}</p><p className="small">{uiText("The original question and verdict wording are fixed for this attempt.")}</p></div>
+      {pending ? <div className="idea-empty"><h2>{uiText("Analysis in progress")}</h2><p>{uiText(busy) || uiText("The fixed Judge is running.")}</p><p className="small muted">{uiText("Preflight → baseline or candidate Run → validation evidence. Trial records are retained even if execution fails.")}</p><p className="small">{uiText("The original question and verdict wording are fixed for this attempt.")}</p></div>
+      : loading ? <div className="idea-empty" aria-busy="true"><p className="small muted">{uiText('Loading this Run’s evidence…')}</p></div>
       : !hasAttempt ? <div className="idea-empty"><h2>{uiText("Not tested")}</h2><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p><p className="small muted">{uiText("You will confirm the exact command and trial count before execution. Inconclusive is a valid stopping point.")}</p></div>
       : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} detail={sentence}>{status === 'Supported' ? uiText("Development evidence only") : status === 'Inconclusive' ? uiText("Not established, not disproved") : uiText("No scientific conclusion")}</VerdictBar>{runFacts}</div>
-        {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
-        {build}
-        {run?.id && <RunTools projectId={project.id} runId={run.id} />}
-        {study && <><VariantAction project={project} study={study} /><DeclaredCrossSectionPanel study={study} />
-          {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}</>}
         <details className="idea-reading" data-measure="reading"><summary>{uiText("How to read this answer")}</summary>
           <ol className="reading-order">{readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map((step, i) => <li key={i}>{step}</li>)}</ol>
         </details>
         {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /><p className="small muted idea-conclusion">{uiText(sentence)}</p></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} /></>}
+        {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
+        {build}
+        {run?.id && <RunTools projectId={project.id} runId={run.id} />}
+        {study && <><VariantAction project={project} study={study} />
+          <details className="idea-protocol" data-measure="protocol" open={study.crossSection?.status === 'available'}><summary>{uiText("Evaluated cross-section and split overlap")}</summary><DeclaredCrossSectionPanel study={study} />
+          {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}</details></>}
         {study && status === 'Could not be tested' && !failedJob && !failedRun && <p className="small">{study.factorQualification.diagnosis?.explanation ?? uiText("Core publishes no applicable qualification protocol.")}</p>}
         {(failedJob || failedRun) && <p className="small idea-failure">{failedRun ? run.summary : failure}</p>}
         <dl className="set-kv">
