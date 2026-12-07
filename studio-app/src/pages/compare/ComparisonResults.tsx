@@ -8,16 +8,24 @@ import { comparisonMetrics, type MetricRow } from './comparisonMetrics'
 import { deltaText, differenceText, runLabel } from './comparisonCopy'
 import { ComparisonCharts } from './ComparisonCharts'
 import { highlighted, hiddenTestNote, protocolFactRows, type FactValue } from './protocolFacts'
+import { ProtocolDifferences, type ProtocolComparison } from './ProtocolDifferences'
 import { CopyButton } from '../../actions/CopyButton'
 import { Collapse } from '../../components/motion/Collapse'
 import { useState } from 'react'
 
-export function ComparisonResults({ comparison: c }: { comparison: Comparison }) {
-  if (c.status !== 'comparable') return null
+export function ComparisonResults({ comparison: c }: { comparison: ProtocolComparison }) {
+  return <>
+    <ProtocolDifferences comparison={c} />
+    {c.status !== 'comparable' && <RefusalReasons comparison={c} />}
+    <TrialCount comparison={c} />
+    {c.status === 'comparable' && <ComparableMetrics comparison={c} />}
+  </>
+}
+
+function ComparableMetrics({ comparison: c }: { comparison: Comparison }) {
   const rows = comparisonMetrics(c)
   const audit = rows.filter(r => r.scope === 'test-audit')
   return <>
-    <TrialCount comparison={c} />
     <MetricTable rows={rows.filter(r => r.scope !== 'test-audit')} count={c.runs.length} />
     {c.runs.length > 2 && <p className="small muted">{uiText('Best and worst mark each row by its declared direction for display only. There is no overall winner or combined score; selection stays with the validation Judge.')}</p>}
     <ComparisonCharts comparison={c} />
