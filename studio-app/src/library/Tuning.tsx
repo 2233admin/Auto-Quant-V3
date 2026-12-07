@@ -4,7 +4,6 @@ import type { ProjectSnapshot, ProjectSummary, SessionSnapshot, TrialRow, Worksp
 import { Info } from '../components/Info'
 import { MetricTile } from '../components/MetricTile'
 import { Section } from '../design/layout'
-import { Glyph, type GlyphKind } from '../design/icons'
 import { num, plural, pct, ret, when } from '../format'
 import { Notice } from '../Notice'
 import type { NeighborConfig } from '../pages/portfolio/portfolioTypes'
@@ -14,21 +13,20 @@ import { useReservedRows } from '../components/reserve'
 import { DataTable, type Col } from './DataTable'
 import { Empty, LoadNote, PageHead } from './parts'
 import { Loading } from '../components/States'
+import { AttemptMatrix, MatrixLegend, selectionSplitNote, TrialSpend } from './TuningMatrix'
+import { AttemptRunChart, OverlaidCurves } from './TuningCurves'
+import { attemptsOf, currentPicks, declaredSelectionSplit, togglePick } from './tuningAttempts'
 /** Trial as the Session decision matrix publishes it; `metrics` is only read for display. */
 type Trial = TrialRow & { metrics?: Record<string, number | null> }
 type Matrix = {
+  /** Core's metric family of the Session (`factor`, `portfolio`, `rl-policy`, `generic`). */
+  metricFamily?: string
   objective?: { direction?: string; metric?: string; minimumImprovement?: number }
   scope?: { trialLimit: number; totalCandidateTrials: number; displayedCandidateTrials: number; omittedCandidateTrials: number }
   trials?: Trial[]
 }
 
 type Phase = 'queued' | 'running' | 'done' | 'failed'
-const PHASE: Record<Phase, { word: string; glyph: GlyphKind; signal: boolean }> = {
-  queued: { get word() { return uiText("Queued") }, glyph: 'proposed', signal: false },
-  running: { get word() { return uiText("Running") }, glyph: 'running', signal: false },
-  done: { get word() { return uiText("Done") }, glyph: 'supported', signal: false },
-  failed: { get word() { return uiText("Failed") }, glyph: 'error', signal: true },
-}
 
 /** Maps the server's trial status string to a counter. Unknown words count as failed so nothing is silently dropped. */
 export function phaseOf(t: Pick<TrialRow, 'status' | 'verdict'>): Phase {
@@ -141,26 +139,7 @@ function Counters({ trials }: { trials: Trial[] }) {
   )
 }
 
-function StatusMatrix({ trials, projectId }: { trials: Trial[]; projectId: string }) {
-  return (
-    <ul className="lib-matrix" aria-label={uiText("Status of each trial, in sequence order")}>
-      {trials.map((t) => {
-        const p = PHASE[phaseOf(t)]
-        const label = `${t.role === 'baseline' ? uiText('Baseline') : uiTemplate('Trial {0}', [t.sequence])}: ${uiText(p.word)}, ${uiText('verdict')} ${uiValue(t.verdict)}${t.isCurrentLeader ? uiText(', current leader') : ''}`
-        return (
-          <li key={t.runId}>
-            <a className={`lib-cell is-${phaseOf(t)}${t.isCurrentLeader ? ' is-leader' : ''}`} href={routeHref({ view: 'run', id: projectId, run: t.runId })} title={`${label}. ${t.hypothesis}`} aria-label={label}>
-              <Glyph kind={p.glyph} signal={p.signal} />
-              <span className="mono">{t.role === 'baseline' ? 'B' : t.sequence}</span>
-            </a>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function Ranking({ trials, direction, projectId, go }: { trials: Trial[]; direction?: string; projectId: string; go: (href: string) => void }) {
+function Ranking({ trials, direction, projectId, go, picks }: { trials: Trial[]; direction?: string; projectId: string; go: (href: string) => void; picks: string[] }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const rows = useMemo(() => rankTrials(trials, direction), [trials, direction])
@@ -185,7 +164,7 @@ function Ranking({ trials, direction, projectId, go }: { trials: Trial[]; direct
     { id: 'value', label: tr('Objective value', '目标值'), align: 'r', sort: (t) => t.primaryValue, render: (t) => num(t.primaryValue, 4) },
     { id: 'delta', label: tr('vs baseline', '相对基线'), align: 'r', sort: (t) => t.objectiveImprovementVsBaseline, render: (t) => num(t.objectiveImprovementVsBaseline, 4) },
   ]
-  return <DataTable rows={rows} cols={cols} rowKey={(t) => t.runId} href={href} go={go} initial={{ id: 'rank', dir: 1 }} caption={uiText("Trials ranked by the Session objective")} />
+  return <DataTable rows={rows} cols={cols} rowKey={(t) => t.runId} href={href} go={go} initial={{ id: 'rank', dir: 1 }} caption={uiText("Trials ranked by the Session objective")} selected={(t) => picks.includes(t.runId)} />
 }
 
 const profile = (c: NeighborConfig) => c.signalProfile ?? '—'
@@ -226,23 +205,39 @@ function Neighborhood({ project }: { project: ProjectSnapshot }) {
   )
 }
 
-function SessionView({ project, session, go }: { project: ProjectSnapshot; session: SessionSnapshot; go: (href: string) => void }) {
+/**
+ * One Session of the tuning view. The page passes `picks` and `onPicks` so the user's picks outlive a remount (the
+ * workspace poll shows Loading whenever a new Run lands); without them the view keeps its own picks, as in tests.
+ */
+export function SessionView({ project, session, go, picks: held, onPicks }: { project: ProjectSnapshot; session: SessionSnapshot; go: (href: string) => void; picks?: string[]; onPicks?: (picks: string[]) => void }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const m = matrixOf(session)
   const trials = trialsOf(session)
+  const attempts = useMemo(() => attemptsOf(session), [session])
+  const [own, setOwn] = useState<string[]>()
+  const [released, setReleased] = useState<string | null>(null)
+  const picks = currentPicks(onPicks ? held : own, attempts)
+  const toggle = (runId: string) => {
+    const next = togglePick(picks, runId)
+    if (onPicks) onPicks(next.picks)
+    else setOwn(next.picks)
+    setReleased(next.released)
+  }
   const s = sessionOf(session)
   const fam = session.selectionIntegrity?.researchFamily
+  const metric = m?.objective?.metric ?? null
+  const split = declaredSelectionSplit(session)
   return (
     <>
       <p className="muted small">{uiText("Session ")}<span className="mono" translate="no">{s.id}</span> · {s.status ? uiText(s.status) : uiText("status not published")}{uiText(" · Study ")}<span className="mono" translate="no">{s.studyId}</span>
         {m?.objective && <>{uiText(" · objective: ")}{m.objective.direction ?? '—'} <span className="mono" translate="no">{m.objective.metric ?? '—'}</span>{typeof m.objective.minimumImprovement === 'number' && <>{uiText(", minimum improvement ")}{m.objective.minimumImprovement}</>}</>}
       </p>
-      {trials.length === 0 ? (
+      {attempts.length === 0 ? (
         <Empty>{tr('This Session has no recorded trials yet.', '此会话还没有记录试验。')}</Empty>
       ) : (
         <>
-          <Section title={tr('Counters', '试验计数')} id="tn-counters" caption={tr("Counted from each trial's recorded status.", '根据每次试验记录的状态计数。')}>
+          {trials.length > 0 && <Section title={tr('Counters', '试验计数')} id="tn-counters" caption={tr("Counted from each trial's recorded status.", '根据每次试验记录的状态计数。')}>
             <Counters trials={trials} />
             <p className="muted small">
               {tr('Counted from finished trials.', '根据已完成的试验计数。')}
@@ -254,12 +249,20 @@ function SessionView({ project, session, go }: { project: ProjectSnapshot; sessi
                 </p>
               </Info>
             </p>
+          </Section>}
+          <Section title={tr('Attempt status', '尝试状态')} id="tn-matrix" caption={tr('One cell per attempt in sequence order, with its decision and objective value; B is the baseline. Click cells to pick up to four attempts for the curves and the ranked table.', '每格代表一次尝试，按顺序排列，显示决定和目标值；B 为基线。点击格子可选取最多四次尝试，用于曲线和排名表。')}>
+            <TrialSpend session={session} shown={attempts.length} />
+            <MatrixLegend attempts={attempts} picks={picks} />
+            <AttemptMatrix attempts={attempts} picks={picks} metric={metric} onToggle={toggle} released={released} />
           </Section>
-          <Section title={tr('Trial status', '试验状态')} id="tn-matrix" caption={tr('One cell per trial; B is the baseline, a ringed cell the leader.', '每格代表一次试验；B 为基线，带圆环的是当前最佳。')}>
-            <StatusMatrix trials={trials} projectId={project.id} />
+          <Section title={tr('Curves', '曲线')} id="tn-curves" caption={tr('Published values only; test-split points appear only where Core publishes a visible test audit.', '仅绘制已发布数值；只有 Core 发布了可见的测试审计时，才绘制测试集的点。')}>
+            <OverlaidCurves projectId={project.id} attempts={attempts} picks={picks} family={m?.metricFamily ?? null} />
+            <AttemptRunChart attempts={attempts} metric={metric} split={split} />
           </Section>
-          <Section title={tr('Ranked values', '结果排名')} id="tn-ranking" caption={tr('Ordered by the Session objective; in-sample on the selection split.', '按会话目标排序，使用选择数据集上的样本内结果。')}>
-            <Ranking trials={trials} direction={m?.objective?.direction} projectId={project.id} go={go} />
+          <Section title={tr('Ranked values', '结果排名')} id="tn-ranking" caption={trials.length > 0 ? tr(`Ordered by the Session objective. ${selectionSplitNote(split, tr)} Picked attempts are highlighted.`, `按会话目标排序。${selectionSplitNote(split, tr)}已选尝试会高亮显示。`) : undefined}>
+            {trials.length > 0
+              ? <Ranking trials={trials} direction={m?.objective?.direction} projectId={project.id} go={go} picks={picks} />
+              : <p className="muted small">{tr('Core published no decision matrix rows for this Session, so there is no ranked table.', 'Core 没有为此会话发布决策矩阵行，因此没有排名表。')}</p>}
           </Section>
         </>
       )}
@@ -273,6 +276,8 @@ function Detail({ workspace, id, go }: { workspace: WorkspaceSummary | null; id:
   const all = useAllProjects(workspace)
   const item = all.find((l) => l.summary.id === id)
   const [chosen, setChosen] = useState('')
+  // Picks per Session live here: Detail stays mounted while a new Run reloads the Project, SessionView does not.
+  const [picksBySession, setPicksBySession] = useState<Record<string, string[]>>({})
   if (!workspace || (item && item.state === 'loading')) return <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
   if (!item) return <div className="pg"><Notice kind="error" label={uiText("Error")} title={uiText("Unknown Project.")} subtitle={id} /><p><a href={routeHref({ view: 'tuning' })}>{uiText("Back to tuning tasks")}</a></p></div>
   const project = item.project
@@ -290,13 +295,14 @@ function Detail({ workspace, id, go }: { workspace: WorkspaceSummary | null; id:
           </select>
         </label>
       )}
-      {session ? <SessionView project={project} session={session} go={go} /> : <Empty>{tr('This Project has no Session, so there is no tuning task to show.', '此项目没有会话，因此没有可显示的调优任务。')}</Empty>}
+      {session ? <SessionView key={sessionOf(session).id} project={project} session={session} go={go} picks={picksBySession[sessionOf(session).id]} onPicks={(picks) => setPicksBySession((all) => ({ ...all, [sessionOf(session).id]: picks }))} /> : <Empty>{tr('This Project has no Session, so there is no tuning task to show.', '此项目没有会话，因此没有可显示的调优任务。')}</Empty>}
       <Section title={tr('Parameter neighborhood', '参数邻域')} id="tn-neighborhood" caption={tr('Published by the Portfolio lane only.', '仅由组合研究方向发布。')}>
         <Neighborhood project={project} />
       </Section>
       <Section title={tr('Not available', '暂不可用')} id="tn-na" caption={tr('The reference tuning view shows these; this Studio does not, and says so instead of drawing something.', '以下功能在当前 Studio 中不可用。')}>
         <ul className="lib-na">
-          <li><strong>{tr('Per-trial curves.', '各次试验曲线。')}</strong> <span className="muted">{tr('Session trials publish one objective value and a metric set each, not an equity or IC time series, so no overlaid curve can be drawn.', '会话试验只发布目标值和指标集，没有净值或 IC 时间序列，因此无法绘制叠加曲线。')}</span></li>
+          <li><strong>{tr('Declared parameter grid.', '声明的参数网格。')}</strong> <span className="muted">{tr('Core records attempts as free-form hypotheses, not as cells of a grid declared before the first trial, so the matrix is laid out in sequence order, not on parameter axes.', 'Core 把尝试记录为自由形式的假设，而不是在第一次试验前声明的网格单元，因此矩阵按顺序排列，而不是按参数轴排列。')}</span></li>
+          <li><strong>{tr('Per-attempt curves outside the Factor lane.', '因子方向以外的逐次曲线。')}</strong> <span className="muted">{tr('Only Factor Runs publish a curve through the Run comparison; other lanes publish one objective value per attempt, drawn in the run chart instead.', '只有因子运行通过运行对比发布曲线；其他方向每次尝试只发布一个目标值，改在序列图中绘制。')}</span></li>
           <li><strong>{tr('Live queue and parallel workers.', '实时队列和并行任务。')}</strong> <span className="muted">{tr('Trials are recorded after they finish; there is no queued or running state in the payload.', '试验完成后才记录，数据中没有排队中或运行中状态。')}</span></li>
           <li><strong>{tr('Apply best parameters.', '应用最佳参数。')}</strong> <span className="muted">{tr('Studio is read-only here. Selecting a trial is a recorded Session step, not a button.', '此处为只读。选择试验是会话中记录的步骤。')}</span></li>
         </ul>

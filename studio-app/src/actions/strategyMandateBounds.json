@@ -1,0 +1,25 @@
+{
+  "$comment": "Mirror of the bounds Core enforces on autoquant-strategy-mandate (factor_conversion.validate_strategy_mandate, briefs.validate_research_request, mandates.build_portfolio_mandate, allocation_policies.normalize_fixed_weight_benchmark, studio_strategy.NEW_ID). Core publishes no bounds payload; tests/test_strategy_mandate_bounds.py probes Core with these values and fails when Core changes.",
+  "mandateKeys": ["benchmarkPolicy", "callerConfirmed", "direction", "kind", "portfolioPolicy", "positionRoles", "question", "schemaVersion"],
+  "portfolioPolicyKeys": ["annualizedVolatilityCeiling", "assetMaxAbsWeights", "baseCostBps", "decisionSchedule", "grossLimit", "maxAbsWeight", "noTradeOneWay", "referenceNav"],
+  "newProjectPattern":"^[a-z0-9][a-z0-9-]{0,63}$",
+  "question": {
+    "$comment": "Core (factor_conversion._text) refuses a code point in controlCodePoints (inclusive ranges: C0 controls and DEL) anywhere, and one in strippedCodePoints (everything Python's str.strip() removes) at either end.",
+    "minLength": 8, "maxLength": 500,
+    "controlCodePoints": [[0, 31], [127, 127]],
+    "strippedCodePoints": [9, 10, 11, 12, 13, 28, 29, 30, 31, 32, 133, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288]
+  },
+  "policy": {
+    "grossLimit": { "min": 0, "minInclusive": false, "max": 2 },
+    "maxAbsWeight": { "min": 0, "minInclusive": false, "max": 2, "maxOf": "grossLimit", "bothSidesFactor": 0.5 },
+    "annualizedVolatilityCeiling": { "min": 0, "minInclusive": false, "max": 1 },
+    "baseCostBps": { "min": 0, "minInclusive": true, "max": 1000 },
+    "noTradeOneWay": { "min": 0, "minInclusive": true, "max": 1 },
+    "referenceNav": { "min": 0, "minInclusive": false, "max": 1000000000000 },
+    "bars": { "min": 1, "minInclusive": true, "max": 252, "integer": true }
+  },
+  "assetCap": { "min": 0, "minInclusive": false, "maxOf": "maxAbsWeight" },
+  "benchmarkWeight": { "min": 0, "minInclusive": false, "max": 1, "sum": 1, "sumTolerance": 1e-9 },
+  "decisionScheduleKinds": ["every-bars", "calendar-month-end"],
+  "decisionAnchors": ["dataset-start", "session-start"]
+}

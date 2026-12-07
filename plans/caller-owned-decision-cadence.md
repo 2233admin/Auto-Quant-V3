@@ -22,10 +22,13 @@ Portfolio/RL decision cadence. A 15-minute XNYS package therefore permits a
 new mechanical signal, target, rebalance, and RL action every 15 minutes even
 when the caller intended hourly decisions.
 
-The no-trade band filters small target differences; it does not define when a
-decision is permitted. Hidden every-bar authority changes turnover, costs,
-position episodes, RL learning semantics, and the current decision handed
-back to another OpenAlice workbench.
+The no-trade band is a whole-book one-way turnover threshold: an ordinary
+rebalance trades the whole book only when half the sum of absolute weight
+changes from the drifted book reaches it
+(`autoquant/project_templates/ohlcv_portfolio_lab/portfolio_core.py:1338`). It
+does not define when a decision is permitted. Hidden every-bar authority
+changes turnover, costs, position episodes, RL learning semantics, and the
+current decision handed back to another OpenAlice workbench.
 
 ## Scope
 

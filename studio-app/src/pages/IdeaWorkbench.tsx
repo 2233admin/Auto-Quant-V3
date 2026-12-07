@@ -1,8 +1,12 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
+import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useState } from 'react'
 import { getJson, type FactorDiagnostics, type ProjectSnapshot } from '../api'
 import { useActions } from '../actions/ActionsContext'
-import { getCandidate, launchPreviewed, previewAction, runCheck, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { getCandidate, launchPreviewed, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { runCandidateCheck } from './candidateCheck'
+import { CheckIssue, checkCopy, verdictLine, type CheckMark } from './CheckBadge'
+import { ExpressionHelp } from './ExpressionHelp'
+import { StudyParams } from './StudyParams'
 import { getDatasets, getIdea, jobError, waitJob, type DatasetChoices, type Idea } from '../actions/ideaApi'
 import type { Job, Preview } from '../actions/types'
 import { isTerminal } from '../actions/types'
@@ -39,11 +43,13 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const [draft, setDraft] = useState('')
   const [expression, setExpression] = useState('')
   const [advanced, setAdvanced] = useState(true)
-  const [expandedParams, setExpandedParams] = useState(false)
   const [expandedQuestion, setExpandedQuestion] = useState(false)
   const [editorTab, setEditorTab] = useState('hypothesis')
   const [selectedRun, setSelectedRun] = useState<string | null>(null)
-  const [checkedSource, setCheckedSource] = useState<string | null>(null)
+  // The last check: the exact source it ran on and Core's verdict, recorded only when the file still held that source.
+  const [mark, setMark] = useState<CheckMark | null>(null)
+  const language = useLanguage()
+  const tr = (en: string, zh: string) => translate(language, en, zh)
   const [savedForTrial, setSavedForTrial] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState('')
@@ -88,7 +94,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
       setDraft(authored)
       setExpression(candidateExpression(authored))
       setAdvanced(!candidateExpression(authored))
-      setCheckedSource(null)
+      setMark(null)
       setSavedForTrial(false)
     }).catch(e => setError(errorText(e)))
   }, [project.id, sessionId, idea?.bound, latest?.id])
@@ -127,9 +133,10 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
         setSavedForTrial(true)
         if (sessionId) {
           setBusy('Checking the candidate…')
-          const checked = await runCheck(b, project.id, sessionId)
-          setCheckedSource(checked.ok ? source : null)
-          if (!checked.ok) { await reload(); throw new Error(checked.text) }
+          const { verdict, sameFile } = await runCandidateCheck(b, project.id, sessionId, saved.sha256)
+          setMark(sameFile ? { source, verdict } : null)
+          if (!sameFile) { await reload(); throw new Error(tr('The candidate file changed on disk during the check, so Studio shows no verdict for the text in the field. Reload the page to see the file.', '检查期间磁盘上的候选文件被改动，因此 Studio 不为编辑框中的文本显示结论。请重新加载页面查看该文件。')) }
+          if (verdict.kind !== 'passed') { await reload(); throw new Error(verdictLine(verdict, tr)) }
         }
         setBusy('Preparing the trial confirmation…')
         setPreview(await previewAction(b, sessionId ? 'experiment.evaluate' : 'session.start', project.id,
@@ -166,8 +173,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const question = idea?.bindings[0]?.hypothesis ?? idea?.hypothesis ?? project.description
   const params = [
     { label: uiText("Dataset"), value: evidence?.dataset.id ?? 'Study snapshot' },
-    { label: uiText("Horizon"), value: uiTemplate('{0}-bar', [idea?.request?.horizonPolicy.primaryForwardBars ?? evidence?.protocol.primaryHorizon ?? '—']) },
-    { label: uiText("Assets"), value: (idea?.request?.factorPolicy.predictionAssets ?? evidence?.predictionUniverse.predictionAssets)?.join(', ') ?? 'Study population' },
+    { label: uiText("Horizon"), value: uiTemplate('{0}-bar', [idea?.request?.horizonPolicy?.primaryForwardBars ?? evidence?.protocol.primaryHorizon ?? '—']) },
+    { label: uiText("Assets"), value: (idea?.request?.factorPolicy?.predictionAssets ?? evidence?.predictionUniverse.predictionAssets)?.join(', ') ?? 'Study population' },
     { label: uiText("Validation window"), value: evidence ? `${evidence.protocol.splits.splits.validation.start} – ${evidence.protocol.splits.splits.validation.end}` : 'Fixed by Study' },
     { label: uiText("Test role"), value: evidence?.protocol.testRole ?? 'Study locked' },
     { label: uiText("Selection"), value: 'Validation only' },
@@ -180,7 +187,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     try { setPreview(await previewAction(b, 'session.start', project.id, { study: STUDY })) }
     catch (e) { failStart(e) } finally { setBusy('') }
   }
-  const assetCount = (idea?.request?.factorPolicy.predictionAssets ?? evidence?.predictionUniverse.predictionAssets ?? []).length
+  // Core's verdict on exactly this text, if a check ran on it.
+  const checked = mark?.source === source ? mark.verdict : null
   const currentIntegrity = session?.selectionIntegrity
   const familyTrials = idea?.evidence?.researchFamily?.uniqueSourceTrials ?? currentIntegrity?.researchFamily?.uniqueSourceTrials ?? runs.length
   const trialChip = uiTemplate("Trial {0} of {1}", [latest ? Math.max(1, currentIntegrity?.candidateTrials ?? familyTrials) : 0, familyTrials])
@@ -201,9 +209,10 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><button className="abtn" onClick={() => void reload()}>{uiText("Refresh staged data")}</button></div>}
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}
         </> : <>
-          <section className="idea-parameters" aria-label={uiText("Frozen parameters")}><div className="idea-parameter-summary"><span>{assetCount}{uiText(" assets · ")}{idea?.request?.horizonPolicy.primaryForwardBars ?? evidence?.protocol.primaryHorizon ?? '—'}{uiText("-bar · validation selects, test diagnostic")}</span><button className="linklike" onClick={() => setExpandedParams(v => !v)} aria-expanded={expandedParams}>{expandedParams ? uiText("Collapse") : uiText("Expand")}</button></div>{expandedParams && <dl className="idea-parameter-rows">{params.map(p => <div key={p.label}><dt>{uiValue(p.label)}:</dt><dd className={['Dataset', 'Assets'].includes(p.label) ? 'mono' : ''} data-param={p.label}>{uiValue(p.value)}</dd></div>)}</dl>}</section>
+          <StudyParams study={evidence} request={{ horizon: idea?.request?.horizonPolicy?.primaryForwardBars, assets: idea?.request?.factorPolicy?.predictionAssets }} />
           {recoveryReason && <SessionRecovery reason={recoveryReason} actions={!!b} command={enableCommand} onRestart={() => void restart()} busy={!!busyReason} />}
-          <section className="idea-source" aria-label={uiText("Candidate editor")}><SectionBar as="h3" icon="doc" micro="CANDIDATE">{uiText("Candidate")}</SectionBar><div className="idea-source-toolbar"><TabList label={uiText("Candidate language")} tabs={[{ id: 'expression', label: uiText("Expression") }, { id: 'python', label: uiText("Python") }]} active={advanced ? 'python' : 'expression'} onSelect={tab => { if (tab === 'python') { setDraft(source); setAdvanced(true) } else { setExpression(candidateExpression(draft)); setAdvanced(false) } }} /><span className="idea-check-chip">{checkedSource === source ? uiText("Check passed") : source !== doc?.source ? uiText("Unsaved changes") : savedForTrial ? uiText("Needs check") : uiText("Saved")}</span>{(!doc?.editable || !b) && <span className="idea-readonly-label">{STATE_COPY.readOnly}</span>}</div>
+          <section className="idea-source" aria-label={uiText("Candidate editor")}><SectionBar as="h3" icon="doc" micro="CANDIDATE">{uiText("Candidate")}</SectionBar><div className="idea-source-toolbar"><TabList label={uiText("Candidate language")} tabs={[{ id: 'expression', label: uiText("Expression") }, { id: 'python', label: uiText("Python") }]} active={advanced ? 'python' : 'expression'} onSelect={tab => { if (tab === 'python') { setDraft(source); setAdvanced(true) } else { setExpression(candidateExpression(draft)); setAdvanced(false) } }} />{!advanced && <ExpressionHelp />}<span className={`idea-check-chip${checked && checked.kind !== 'passed' ? ` is-${checked.kind}` : ''}`} role="status">{checked ? checkCopy(checked.kind, tr)[0] : source !== doc?.source ? uiText("Unsaved changes") : savedForTrial ? uiText("Needs check") : uiText("Saved")}</span>{(!doc?.editable || !b) && <span className="idea-readonly-label">{STATE_COPY.readOnly}</span>}</div>
+            {checked && <CheckIssue verdict={checked} />}
             {advanced ? <CodeField label={uiText("Candidate source")} rows={12} value={draft} onChange={setDraft} readOnly={!b || !doc?.editable || !!busyReason} /> : <CodeField label={uiText("Factor expression")} rows={12} value={expression} onChange={setExpression} readOnly={!b || !doc?.editable || !!busyReason} />}
             {!advanced && !expression && draft && <p className="small muted">{uiText("This Python candidate has no expression adapter. Open Python to edit its full source, or enter an expression to replace it.")}</p>}
           </section>

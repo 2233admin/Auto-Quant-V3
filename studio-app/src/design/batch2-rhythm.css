@@ -49,4 +49,3 @@
 .idea-workbench .idea-source { gap: var(--space-2); }
 .idea-workbench .idea-source > .sec-bar { min-height: 28px; font: var(--type-section); font-weight: 400; }
 .idea-workbench .idea-source > .sec-bar::after { width: 56px; }
-.idea-workbench .idea-parameters { padding-block: var(--space-2); }

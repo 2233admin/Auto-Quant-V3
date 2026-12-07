@@ -69,6 +69,78 @@ def _points(points, field, visible):
     return [allowed[round(i * (len(allowed) - 1) / 63)] for i in range(64)]
 
 
+def _text(value):
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _run_dataset(run, intake):
+    """Dataset id, version and bar frequency of one loaded Run, each as published or null.
+
+    Id and version come from the Run's own dataset block. The frequency is the base interval a multi-interval Run
+    records, otherwise the `frequency` of the dataset snapshot the Run bound. That snapshot is read from the Project
+    intake the Studio snapshot already verified, and only when its hash equals the Run's frozen hash of its single
+    bound snapshot, so no file is read here and nothing is derived from names.
+    """
+    dataset = run.result.get("dataset") if isinstance(run.result, dict) else None
+    if not isinstance(dataset, dict):
+        return None
+    surface = dataset.get("intervalSurface")
+    frequency = (
+        _text(surface.get("baseInterval")) if isinstance(surface, dict) else None
+    )
+    hashes = dataset.get("sourceHashes")
+    bound = (
+        [
+            digest
+            for key, digest in hashes.items()
+            if isinstance(key, str)
+            and (key == "ohlcv/snapshot.json" or key.endswith("/ohlcv/snapshot.json"))
+        ]
+        if isinstance(hashes, dict)
+        else []
+    )
+    intake = intake if isinstance(intake, dict) else {}
+    manifest, published = intake.get("manifest"), intake.get("dataset")
+    if (
+        frequency is None
+        and len(bound) == 1
+        and isinstance(manifest, dict)
+        and isinstance(published, dict)
+        and manifest.get("datasetSnapshotHash") == bound[0]
+    ):
+        frequency = _text(published.get("frequency"))
+    return {
+        "id": _text(dataset.get("id")),
+        "version": _text(dataset.get("version")),
+        "frequency": frequency,
+    }
+
+
+def _validation_spread(explorer):
+    """The validation long-short spread the factor explorer computed, per bar: mean, Sharpe and observation count.
+
+    Null when the Run has no cross-sectional spread (temporal or relative-value Runs, payloads without the block).
+    """
+    summary = explorer.get("spreadSummary")
+    if not isinstance(summary, dict) or summary.get("status") != "available":
+        return None
+    split = next(
+        (
+            s
+            for s in summary.get("splits") or []
+            if isinstance(s, dict) and s.get("split") == "validation"
+        ),
+        None,
+    )
+    if split is None:
+        return None
+    return {
+        "meanPerBar": split.get("meanPerBar"),
+        "sharpePerBar": split.get("sharpePerBar"),
+        "observations": split.get("observations"),
+    }
+
+
 def library_projection(project, snapshot, workspace_root):
     from .studio_strategy import lineage_summary, observed_strategy_route
 
@@ -93,6 +165,7 @@ def library_projection(project, snapshot, workspace_root):
         explorer = snapshot.get("factorExplorer") or {}
         exact = latest and explorer.get("run", {}).get("id") == latest["id"]
         evidence = None
+        run = None
         if latest:
             try:
                 run = load_run(project, latest["id"])
@@ -193,6 +266,11 @@ def library_projection(project, snapshot, workspace_root):
             )
             if exact and verdict in ("Supported", "Inconclusive")
             else [],
+            # Read from the Run, Project intake and factor explorer this projection already holds; nothing new is parsed.
+            "dataset": _run_dataset(run, snapshot.get("intake"))
+            if run is not None
+            else None,
+            "validationSpread": _validation_spread(explorer) if exact else None,
         }
         result["factor"]["buildStrategy"] = observed_strategy_route(
             project,

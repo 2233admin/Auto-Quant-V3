@@ -58,6 +58,23 @@ export function groupRows<T>(rows: readonly T[], order: readonly string[], of: (
   return order.map((id) => ({ id, rows: rows.filter((r) => of(r) === id) }))
 }
 
+/** One tab set over a published field; `All` passes every row. */
+export type Facet<T> = { options: readonly string[]; selected: string; of: (row: T) => string }
+/**
+ * Rows passing every facet at once, and one count table per facet. A facet's counts apply all the other facets but not
+ * itself, so each tab's count is the number of rows selecting that tab would show.
+ */
+export function facetRows<T>(rows: readonly T[], facets: readonly Facet<T>[]): { shown: T[]; counts: Record<string, number>[] } {
+  const pass = (row: T, skip: number) => facets.every((f, i) => i === skip || f.selected === 'All' || f.of(row) === f.selected)
+  return {
+    shown: rows.filter((row) => pass(row, -1)),
+    counts: facets.map((f, i) => {
+      const base = rows.filter((row) => pass(row, i))
+      return Object.fromEntries(f.options.map((o) => [o, o === 'All' ? base.length : base.filter((row) => f.of(row) === o).length]))
+    }),
+  }
+}
+
 /** Arithmetic mean of the finite published values, or null when there are none. */
 export function meanOf(values: readonly (number | null | undefined)[]): number | null {
   const finite = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))

@@ -47,13 +47,19 @@ export function LibraryTitle({ strategy = false, count }: { strategy?: boolean; 
   return <header className="library-title sec-bar" data-measure="title"><Icon name={strategy ? 'strategies' : 'factors'} /><h1>{strategy ? translate(language, 'Strategies', '策略') : translate(language, 'Factors', '因子')}</h1><p>{strategy ? translate(language, 'Build portfolios from factors and inspect net-of-cost backtests.', '基于因子构建组合，查看扣除成本后的回测。') : translate(language, 'Test factor ideas on staged data; every trial is counted.', '使用准备好的数据检验因子想法；每次试验都会计数。')}</p><PageMark kind="barcode" micro={micro} /></header>
 }
 
-/** Verdict or state filter: text tabs with counts, the active one underlined. Reset appears only while a filter is set. */
-export function LibraryFilter({ options, counts, selected, onSelect, onReset, label = 'Verdict' }: { options: readonly string[]; counts: Record<string, number>; selected: string; onSelect: (value: string) => void; onReset?: () => void; label?: string }) {
+/**
+ * Verdict, state or asset-class filter: text tabs with counts, the active one underlined. Reset appears only while a
+ * filter is set. `display` names a tab when the value is not a verdict or state word.
+ */
+export function LibraryFilter({ options, counts, selected, onSelect, onReset, label = 'Verdict', display }: { options: readonly string[]; counts: Record<string, number>; selected: string; onSelect: (value: string) => void; onReset?: () => void; label?: string; display?: (value: string) => string }) {
   const language = useLanguage()
   const ref = useRef<HTMLDivElement>(null)
   useSlidingHighlight(ref, { items: 'button', active: '[aria-pressed="true"]' })
-  return <div className="library-facets"><div ref={ref} className="library-filter mo-hl mo-hl--tabs" data-measure="filter" role="group" aria-label={uiTemplate("{0} filter", [uiText(label)])}>{options.map(f => <button key={f} aria-pressed={selected === f} onClick={() => onSelect(f)}>{language === 'zh' ? labels[f] ?? uiText(f) : f}<span>{counts[f]}</span></button>)}</div>{onReset && <button className="library-reset" onClick={onReset}>{uiText("Reset filters")}</button>}</div>
+  return <div className="library-facets"><div ref={ref} className="library-filter mo-hl mo-hl--tabs" data-measure="filter" role="group" aria-label={uiTemplate("{0} filter", [uiText(label)])}>{options.map(f => <button key={f} aria-pressed={selected === f} onClick={() => onSelect(f)}>{display ? display(f) : language === 'zh' ? labels[f] ?? uiText(f) : f}<span>{counts[f]}</span></button>)}</div>{onReset && <button className="library-reset" onClick={onReset}>{uiText("Reset filters")}</button>}</div>
 }
+
+/** Accessible name of a factor's mini curve, shared by list rows and cards. */
+export const factorCurveLabel = () => uiText("Latest Run long-short cumulative curve, permitted splits only")
 
 /**
  * Validation sparkline. Drawn in the sign colour of its end value against `baseline` (the starting level of the published
@@ -113,22 +119,23 @@ export function LibraryTable({ kind, columns, sections, footer, sort, onSort, de
 }
 
 /**
- * One library object as one row: name with its split/state line, verdict or state, the focal metric (the only number
- * that may carry sign colour), the neutral numbers, an optional overlap line, the curve and the update time.
+ * One library object as one row: name with its split/state line and optional tags, verdict or state, the focal metric
+ * (the only number that may carry sign colour), the neutral numbers, an optional overlap line, the curve and the update
+ * time.
  */
-export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points, updated, href, strategy, description, overlap, go, actionLabel }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points: LibraryPoint[]; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string }) {
+export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points, updated, href, strategy, description, overlap, go, actionLabel, tags }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points: LibraryPoint[]; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; tags?: ReactNode }) {
   const language = useLanguage()
   return <tr className="library-row" data-measure="card" aria-label={name} onClick={e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !(e.target as Element).closest('a,button,.info')) go(href) }}>
     <th scope="row" className="library-name">
       <a href={href} title={name} translate="no">{name}</a>
-      <span className="library-sub">{headline ? <><span className="development-tag">{uiText("development")}</span> · {uiText("validation")}</> : secondary ?? uiText("No validation data")}</span>
+      <span className="library-sub">{headline ? <><span className="development-tag">{uiText("development")}</span> · {uiText("validation")}</> : secondary ?? uiText("No validation data")}{tags}</span>
       {strategy && description && <span className="library-description" title={description}>{description}</span>}
     </th>
     <td className="library-verdict" data-state={badge}>{language === 'zh' ? labels[badge] ?? badge : badge}</td>
     <td className="library-focal" data-sign-area="library-headline" title={metric}>{headline ? <SignedValue {...headline} focal /> : <span className="library-none">—</span>}</td>
     {numbers.map((n, i) => <td key={i} className="library-num">{n}</td>)}
     {!strategy && <td className="library-overlap">{overlap}</td>}
-    <td className="library-curve"><MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : uiText("Latest Run long-short cumulative curve, permitted splits only")} /></td>
+    <td className="library-curve"><MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : factorCurveLabel()} /></td>
     <td className="library-updated" title={updated ?? uiText("No Run yet")}>{updated ? <span className="mono">{when(updated)}</span> : translate(language, 'Not run', '未运行')}</td>
     {actionLabel && <td className="library-row-action"><a className="abtn abtn--quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</a></td>}
   </tr>

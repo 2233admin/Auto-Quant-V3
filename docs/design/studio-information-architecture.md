@@ -55,8 +55,9 @@ AutoQuant, so no state exists for them.
 
 ### Run (an immutable measurement)
 
-Runs are not edited. The Run history lists every Run across objects and lanes with filters for object and lane; opening a
-Run shows its lane page. Compare works on Runs of the same object kind.
+Runs are not edited. The Run history lists every Run across objects and lanes under lane tabs with counts, with filters
+for object, asset class, verdict, Project and date, and a Dataset column (dataset id and base interval); opening a Run
+shows its lane page. Compare works on Runs of the same object kind.
 
 ### Tuning task (a bounded search over one object)
 
@@ -126,8 +127,11 @@ venue-specific creation buttons. English five-state Factor filters consequently 
 A Factor card's title is the Project name, never the generic Study name. Its badge uses Supported, Inconclusive,
 Not tested or Could not be tested. Its one metric line names validation rank IC, HAC t and retained trials. The small
 curve is the latest Run's published cumulative high-minus-low spread, not a history of scalar metrics across Runs.
-The footer identifies Factor expression and the latest Run timestamp; missing timestamps say Not run. Search matches
-the name, frozen question and authored expression. Filter counts describe the entire library, independently of search.
+The footer identifies Factor expression and the latest Run timestamp; missing timestamps say Not run. Asset-class and
+bar-frequency tags, and the latest Run's validation long-short mean per bar, appear only when published. Search matches
+the name, Project id, question, expression, description, request title and hypotheses, declared and prediction assets,
+asset class and the latest Run's dataset id. Verdict and asset-class tabs each count what selecting them would list
+under the search, split and other tab in effect.
 
 Strategy cards represent Projects with Portfolio Studies; RL and Allocation remain reachable through Runs. Their net return,
 net Sharpe and maximum drawdown come from the Portfolio validation summary. The curve contains train and validation
@@ -162,8 +166,13 @@ current admitted source before the workbench offers this action. Confirmation,
 stale-state checks and audit follow [[docs/design/studio-local-actions]].
 
 The Workspace summary carries bounded library projections, including at most 64 curve observations per card. No
-card fetches full Project or Run diagnostics. Factor test points are removed before sampling unless both the actual
-audit and visible-diagnostic role exist; the browser applies the shared test gate again. Portfolio cards conservatively
+card fetches full Project or Run diagnostics. A Factor projection also carries the latest Run's `dataset` (`id`,
+`version`, `frequency`: the base interval the Run records, else the frequency of the single bound dataset snapshot
+whose hash matches the Project intake; each null when not published) and `validationSpread` (`meanPerBar`,
+`sharpePerBar`, `observations` of the validation long-short spread the factor explorer computed; null for a Run
+without a cross-sectional spread, or when the explorer is not the latest Run's). Both are read from data the
+projection already holds (`autoquant/studio_library.py`). Factor test points are removed before sampling unless both
+the actual audit and visible-diagnostic role exist; the browser applies the shared test gate again. Portfolio cards conservatively
 omit test points. Missing curves remain absent. Metric text is a single clipped line with its full text available in
 the DOM and tooltip, matching the compact reference rhythm. Colours and typography remain the workbench tokens.
 

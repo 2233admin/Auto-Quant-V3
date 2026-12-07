@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { StrategyRoute } from '../api'
 import { uiText, uiValue } from '../i18n'
-import { useOptionalActions } from './ActionsContext'
+import { ACTIONS_OFF_COPY, useOptionalActions } from './ActionsContext'
 import { previewAction, launchPreviewed } from './candidateApi'
 import type { Preview } from './types'
 import { CopyButton } from './CopyButton'
@@ -38,7 +38,7 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
     : route.mode === 'blocked' ? uiText(REASONS[route.reasonCode] ?? 'Core has not admitted this Factor to Portfolio; inspect the exact gate reason below.')
     : differentRun ? uiText('The selected Factor Run differs from the current canonical source. Select the current admitted Factor Run before building its Strategy.')
     : actions?.state.mode === 'loading' ? uiText('Loading…')
-    : !open && !bootstrap ? uiText('Read-only session: actions are off.') : null
+    : !open && !bootstrap ? uiText(ACTIONS_OFF_COPY) : null
   const prepare = async () => {
     if (!bootstrap || reason) return
     if (route?.mode === 'convert') { setConverting(true); return }
