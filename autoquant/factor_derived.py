@@ -83,7 +83,9 @@ def histogram(values: list[float], bins: int = IC_HISTOGRAM_BINS) -> dict[str, A
     """Equal-width bins on a range symmetric about zero; the last bin is closed."""
 
     limit = max((abs(value) for value in values), default=0.0)
-    limit = math.ceil(limit * 100.0 - 1e-9) / 100.0 if limit > 0.0 else 1.0
+    # At least one hundredth wide on each side, so values that are nonzero but
+    # below the rounding step still get a range instead of a zero bin width.
+    limit = max(1, math.ceil(limit * 100.0 - 1e-9)) / 100.0 if limit > 0.0 else 1.0
     width = 2.0 * limit / bins
     counts = [0] * bins
     for value in values:

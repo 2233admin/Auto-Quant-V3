@@ -72,6 +72,14 @@ class IcDistributionTests(unittest.TestCase):
         self.assertEqual(sum(histogram([])["counts"]), 0)
         self.assertEqual(histogram([])["binEdges"][0], -1.0)
 
+    def test_histogram_keeps_a_range_for_values_below_the_rounding_step(self):
+        # Correlations this small are valid published values; the range must
+        # not round down to zero width.
+        result = histogram([1e-17, -1e-17, 3e-12], bins=4)
+        self.assertEqual(result["binEdges"], [-0.01, -0.005, 0.0, 0.005, 0.01])
+        self.assertEqual(sum(result["counts"]), 3)
+        self.assertEqual(histogram([0.0, 0.0])["binEdges"][-1], 1.0)
+
     def test_autocorrelation_matches_numpy_and_skips_missing_pairs(self):
         series = [0.1, -0.2, 0.3, None, 0.05, 0.2, -0.1, 0.15]
         result = autocorrelation(series, 1)
