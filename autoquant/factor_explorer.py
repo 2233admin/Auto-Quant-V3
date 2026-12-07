@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import copy
 import csv
-import hashlib
 import json
 import math
 import threading
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -30,13 +30,15 @@ from .prediction_modes import (
     PredictionModeError,
     validate_prediction_population_metrics,
 )
-from .runs import RunContext, _memoized, load_run
+from .market_data_identity import locked_snapshot_bytes
+from .runs import RunContext, load_run, run_projection
 from .studies import (
     PERIODS_PER_YEAR_MAXIMUM,
     PERIODS_PER_YEAR_MESSAGE,
     PERIODS_PER_YEAR_MINIMUM,
     valid_periods_per_year,
 )
+from .verified_reads import VerifiedReads
 from .workspace import (
     SCHEMA_VERSION,
     AutoQuantValidationError,
@@ -157,6 +159,7 @@ AVAILABILITY_COLUMNS = [
     *[f"paired_assets_h{horizon}" for horizon in HORIZONS],
 ]
 _HORIZON_CONFIGURATION_LOCK = threading.RLock()
+_FACTOR_CORES = VerifiedReads(32)
 
 
 def _configure_horizons(
@@ -271,6 +274,11 @@ def _integer(value: Any, path: Path | str, *, minimum: int = 0) -> int:
     return value
 
 
+@lru_cache(maxsize=65536)
+def _timestamp_label(value: str) -> str:
+    return timestamp_label(value)
+
+
 def _session_date(value: Any, path: Path | str) -> str:
     if not isinstance(value, str):
         _fail(
@@ -279,7 +287,7 @@ def _session_date(value: Any, path: Path | str) -> str:
             "Timestamp must be an ISO date or UTC date-time",
         )
     try:
-        normalized = timestamp_label(value)
+        normalized = _timestamp_label(value)
     except (TypeError, ValueError):
         _fail(
             path,
@@ -416,25 +424,39 @@ def _artifact_paths(
     return paths, identities
 
 
-def _read_csv(
+def _csv_reader(lines):
+    # Judge output is normally unquoted. A quoted (possibly multi-line) record
+    # or one long enough to hit the CSV field limit still uses the CSV parser.
+    from itertools import chain
+
+    limit = csv.field_size_limit()
+    for line in lines:
+        if '"' in line or len(line) > limit:
+            yield next(csv.reader(chain((line,), lines)))
+        else:
+            record = line.rstrip("\r\n")
+            yield record.split(",") if record else []
+
+
+def _csv_records(
     path: Path,
     *,
     columns: list[str],
     maximum_rows: int,
     allow_empty: bool = False,
-) -> list[dict[str, str]]:
+) -> list[list[str]]:
     try:
         with path.open("r", encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            if reader.fieldnames != columns:
+            reader = _csv_reader(handle)
+            if next(reader, None) != columns:
                 _fail(
                     path,
                     "factor.csv-columns",
                     "CSV columns must exactly match the fixed Factor contract",
                 )
-            rows: list[dict[str, str]] = []
-            for row_number, row in enumerate(reader, start=2):
-                if None in row or any(value is None for value in row.values()):
+            rows = []
+            for row_number, row in enumerate(filter(None, reader), start=2):
+                if len(row) != len(columns):
                     _fail(
                         f"{path}:{row_number}",
                         "factor.csv-width",
@@ -452,6 +474,43 @@ def _read_csv(
     if not rows and not allow_empty:
         _fail(path, "factor.csv-empty", "CSV must contain data rows")
     return rows
+
+
+def _read_csv(path, *, columns, maximum_rows, allow_empty=False):
+    return [
+        dict(zip(columns, row))
+        for row in _csv_records(
+            path, columns=columns, maximum_rows=maximum_rows, allow_empty=allow_empty
+        )
+    ]
+
+
+def _ic_values(cells, columns, row_path, temporal):
+    # Build diagnostic paths only for invalid cells, not for every valid number.
+    try:
+        if "" not in cells:
+            values = list(map(float, cells))
+            if all(map(math.isfinite, values)) and (
+                temporal or (min(values) >= -1 - 1e-12 and max(values) <= 1 + 1e-12)
+            ):
+                return values
+        else:
+            values = [float(cell) if cell else None for cell in cells]
+            if all(
+                v is None or (math.isfinite(v) and (temporal or abs(v) <= 1 + 1e-12))
+                for v in values
+            ):
+                return values
+    except ValueError:
+        pass
+    return [
+        None
+        if not cell
+        else _finite(cell, f"{row_path}/{col}")
+        if temporal
+        else _bounded(cell, f"{row_path}/{col}", minimum=-1, maximum=1)
+        for cell, col in zip(cells, columns, strict=True)
+    ]
 
 
 def _split_protocol(metrics: dict[str, Any]) -> dict[str, Any]:
@@ -616,18 +675,21 @@ def _availability(
             "factor.availability",
             "Run and Factor report availability evidence must match",
         )
-    raw_rows = _read_csv(
+    raw_rows = _csv_records(
         path,
         columns=AVAILABILITY_COLUMNS,
         maximum_rows=MAX_DAILY_ROWS,
     )
     rows: list[dict[str, Any]] = []
     maximum_assets = len(universe)
+    # Observed-count patterns recur across bars. Validate each distinct tuple
+    # with the normal integer/ordering checks before reusing it in this file.
+    patterns = {}
     previous_timestamp: str | None = None
     for index, raw in enumerate(raw_rows):
         row_path = f"{path}:{index + 2}"
         timestamp = _session_date(
-            raw["timestamp"],
+            raw[0],
             f"{row_path}/timestamp",
         )
         if previous_timestamp is not None and timestamp <= previous_timestamp:
@@ -637,24 +699,22 @@ def _availability(
                 "Availability timestamps must be unique and chronological",
             )
         previous_timestamp = timestamp
-        input_assets = _csv_integer(
-            raw["input_assets"],
-            f"{row_path}/input_assets",
-            maximum=maximum_assets,
-        )
-        factor_assets = _csv_integer(
-            raw["factor_assets"],
-            f"{row_path}/factor_assets",
-            maximum=input_assets,
-        )
-        paired = {
-            str(horizon): _csv_integer(
-                raw[f"paired_assets_h{horizon}"],
-                f"{row_path}/paired_assets_h{horizon}",
-                maximum=factor_assets,
+        counts = tuple(raw[1:])
+        if counts not in patterns:
+            input_assets = _csv_integer(
+                raw[1], f"{row_path}/input_assets", maximum=maximum_assets
             )
-            for horizon in HORIZONS
-        }
+            factor_assets = _csv_integer(
+                raw[2], f"{row_path}/factor_assets", maximum=input_assets
+            )
+            paired = {
+                str(h): _csv_integer(
+                    cell, f"{row_path}/paired_assets_h{h}", maximum=factor_assets
+                )
+                for h, cell in zip(HORIZONS, raw[3:])
+            }
+            patterns[counts] = input_assets, factor_assets, paired
+        input_assets, factor_assets, paired = patterns[counts]
         rows.append(
             {
                 "timestamp": timestamp,
@@ -738,15 +798,17 @@ def _availability(
             "factor.availability",
             "Every request-bound horizon needs an eligibility count",
         )
-    eligible = [
-        {
-            "horizon": horizon,
-            "timestamps": sum(
-                row["pairedAssets"][str(horizon)] >= minimum_assets for row in rows
-            ),
-        }
-        for horizon in HORIZONS
-    ]
+    eligible = []
+    for horizon in HORIZONS:
+        key = str(horizon)
+        eligible.append(
+            {
+                "horizon": horizon,
+                "timestamps": sum(
+                    row["pairedAssets"][key] >= minimum_assets for row in rows
+                ),
+            }
+        )
     if {str(item["horizon"]): item["timestamps"] for item in eligible} != raw_eligible:
         _fail(
             "input_availability/eligible_factor_timestamps",
@@ -987,24 +1049,27 @@ def _parse_daily(
     protocol: dict[str, Any],
     evaluation_mode: str = CROSS_SECTIONAL_MODE,
 ) -> ParsedDaily:
-    raw_rows = _read_csv(
+    raw_rows = _csv_records(
         path,
         columns=DAILY_COLUMNS,
         maximum_rows=MAX_DAILY_ROWS,
     )
     rows: list[dict[str, Any]] = []
+    keys = [f"{m}IcH{h}" for h in HORIZONS for m in ("rank", "pearson")]
+    columns = DAILY_COLUMNS[3:]
+    temporal = evaluation_mode in TEMPORAL_EVALUATION_MODES
     prior: str | None = None
     split_positions: list[int] = []
     for row_number, raw in enumerate(raw_rows, start=2):
         row_path = f"{path}:{row_number}"
-        timestamp = _session_date(raw["timestamp"], f"{row_path}/timestamp")
+        timestamp = _session_date(raw[0], f"{row_path}/timestamp")
         if prior is not None and timestamp <= prior:
             _fail(
                 row_path,
                 "factor.daily-order",
                 "Daily Factor timestamps must be unique and increasing",
             )
-        split = raw["split"]
+        split = raw[1]
         if split not in SPLIT_ROLES:
             _fail(row_path, "factor.split", "Unknown Factor split")
         contract = protocol["splits"][split]
@@ -1014,30 +1079,10 @@ def _parse_daily(
                 "factor.split-membership",
                 "Daily split label contradicts the fixed split protocol",
             )
-        regime = raw["regime"]
+        regime = raw[2]
         if regime not in REGIMES:
             _fail(row_path, "factor.regime", "Unknown causal regime label")
-        values = {
-            f"{measure}IcH{horizon}": (
-                None
-                if raw[f"{measure}_ic_h{horizon}"] == ""
-                else (
-                    _finite(
-                        raw[f"{measure}_ic_h{horizon}"],
-                        f"{row_path}/{measure}_ic_h{horizon}",
-                    )
-                    if evaluation_mode in TEMPORAL_EVALUATION_MODES
-                    else _bounded(
-                        raw[f"{measure}_ic_h{horizon}"],
-                        f"{row_path}/{measure}_ic_h{horizon}",
-                        minimum=-1.0,
-                        maximum=1.0,
-                    )
-                )
-            )
-            for horizon in HORIZONS
-            for measure in ("rank", "pearson")
-        }
+        values = dict(zip(keys, _ic_values(raw[3:], columns, row_path, temporal)))
         rows.append(
             {
                 "timestamp": timestamp,
@@ -1083,6 +1128,9 @@ def _reconcile_daily(
             "factor.horizon-quality",
             "Factor Run must declare every request-bound horizon",
         )
+    by_split = {s: [] for s in SPLITS}
+    for row in daily.rows:
+        by_split[row["split"]].append(row)
     for horizon in HORIZONS:
         raw_horizon = quality[str(horizon)]
         if not isinstance(raw_horizon, dict) or set(raw_horizon) != set(SPLITS):
@@ -1099,16 +1147,12 @@ def _reconcile_daily(
                     "factor.horizon-quality",
                     "Horizon evidence must be an object",
                 )
+            rank_key, pearson_key = f"rankIcH{horizon}", f"pearsonIcH{horizon}"
             rank = [
-                row[f"rankIcH{horizon}"]
-                for row in daily.rows
-                if row["split"] == split_name and row[f"rankIcH{horizon}"] is not None
+                v for row in by_split[split_name] if (v := row[rank_key]) is not None
             ]
             pearson = [
-                row[f"pearsonIcH{horizon}"]
-                for row in daily.rows
-                if row["split"] == split_name
-                and row[f"pearsonIcH{horizon}"] is not None
+                v for row in by_split[split_name] if (v := row[pearson_key]) is not None
             ]
             if len(rank) != expected.get("observations"):
                 _fail(
@@ -1345,7 +1389,7 @@ def _parse_factor_qualification(
     path: Path,
     daily: ParsedDaily,
     metrics: dict[str, Any],
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+) -> dict[str, Any]:
     qualification = metrics.get("factor_qualification")
     if not isinstance(qualification, dict):
         _fail(
@@ -1461,7 +1505,7 @@ def _parse_factor_qualification(
             "Dominant style does not match train-only overlap evidence",
         )
 
-    raw_rows = _read_csv(
+    raw_rows = _csv_records(
         path,
         columns=QUALIFICATION_COLUMNS,
         maximum_rows=MAX_DAILY_ROWS,
@@ -1472,62 +1516,44 @@ def _parse_factor_qualification(
             "factor.qualification-rows",
             "Qualification rows must match daily Factor evidence",
         )
-    rows: list[dict[str, Any]] = []
+    columns = QUALIFICATION_COLUMNS[3:]
+    groups = {s: [[] for _ in columns] for s in SPLITS}
+    candidates = [
+        (columns.index(f"candidate_rank_ic_h{h}"), f"rankIcH{h}") for h in HORIZONS
+    ]
+    temporal = method == TEMPORAL_QUALIFICATION_METHOD
     for row_number, (raw, daily_row) in enumerate(
         zip(raw_rows, daily.rows, strict=True),
         start=2,
     ):
         row_path = f"{path}:{row_number}"
-        timestamp = _session_date(raw["timestamp"], f"{row_path}/timestamp")
-        if timestamp != daily_row["timestamp"] or raw["split"] != daily_row["split"]:
+        if raw[0] != daily_row["timestamp"] or raw[1] != daily_row["split"]:
+            _session_date(raw[0], f"{row_path}/timestamp")
             _fail(
                 row_path,
                 "factor.qualification-identity",
                 "Qualification timestamp/split must match daily evidence",
             )
-        if raw["dominant_style"] != dominant_style:
+        if raw[2] != dominant_style:
             _fail(
                 row_path,
                 "factor.qualification-style",
                 "Qualification artifact changed the train-selected style",
             )
-        values = {
-            f"{signal}RankIcH{horizon}": (
-                None
-                if raw[f"{signal}_rank_ic_h{horizon}"] == ""
-                else (
-                    _finite(
-                        raw[f"{signal}_rank_ic_h{horizon}"],
-                        f"{row_path}/{signal}_rank_ic_h{horizon}",
-                    )
-                    if method == TEMPORAL_QUALIFICATION_METHOD
-                    else _bounded(
-                        raw[f"{signal}_rank_ic_h{horizon}"],
-                        f"{row_path}/{signal}_rank_ic_h{horizon}",
-                        minimum=-1.0,
-                        maximum=1.0,
-                    )
+        values = _ic_values(raw[3:], columns, row_path, temporal)
+        for index, daily_key in candidates:
+            observed = values[index]
+            expected = daily_row[daily_key]
+            if observed != expected:
+                _close(
+                    observed,
+                    expected,
+                    f"{row_path}/{columns[index]}",
+                    "candidate daily rank IC",
                 )
-            )
-            for horizon in HORIZONS
-            for signal in QUALIFICATION_SIGNALS
-        }
-        for horizon in HORIZONS:
-            _close(
-                values[f"candidateRankIcH{horizon}"],
-                daily_row[f"rankIcH{horizon}"],
-                f"{row_path}/candidate_rank_ic_h{horizon}",
-                "candidate daily rank IC",
-            )
-        rows.append(
-            {
-                "timestamp": timestamp,
-                "split": raw["split"],
-                "role": SPLIT_ROLES[raw["split"]],
-                "dominantStyle": dominant_style,
-                **values,
-            }
-        )
+        for group, value in zip(groups[raw[1]], values):
+            if value is not None:
+                group.append(value)
 
     quality = qualification.get("horizon_quality")
     if not isinstance(quality, dict) or set(quality) != {
@@ -1558,11 +1584,8 @@ def _parse_factor_qualification(
                 )
             for signal in QUALIFICATION_SIGNALS:
                 expected = split_value[signal]
-                observed = [
-                    row[f"{signal}RankIcH{horizon}"]
-                    for row in rows
-                    if row["split"] == split_name
-                    and row[f"{signal}RankIcH{horizon}"] is not None
+                observed = groups[split_name][
+                    columns.index(f"{signal}_rank_ic_h{horizon}")
                 ]
                 if not isinstance(expected, dict) or len(observed) != expected.get(
                     "observations"
@@ -1578,7 +1601,7 @@ def _parse_factor_qualification(
                     f"factor_qualification/{horizon}/{split_name}/{signal}",
                     "qualification mean rank IC",
                 )
-    return rows, {
+    return {
         "method": method,
         "claim": claim,
         "dominantStyle": dominant_style,
@@ -4009,10 +4032,12 @@ def _dataset_base_interval(project: ProjectContext, run: RunContext) -> str | No
             project.manifest.directories["data"],
             "project/directories/data",
         )
-        raw = confined_path(data_root, relative, "dataset/sourceHashes").read_bytes()
+        raw = locked_snapshot_bytes(
+            confined_path(data_root, relative, "dataset/sourceHashes"), hashes[relative]
+        )
     except (AutoQuantValidationError, OSError):
         return None
-    if hashlib.sha256(raw).hexdigest() != hashes[relative]:
+    if raw is None:
         return None
     try:
         snapshot = json.loads(raw.decode("utf-8"))
@@ -4030,24 +4055,12 @@ def _dataset_base_interval(project: ProjectContext, run: RunContext) -> str | No
 
 
 def _load_factor_diagnostics_unlocked(
-    project: ProjectContext,
-    run_id: str,
+    run: RunContext,
     *,
     point_limit: int = DEFAULT_FACTOR_POINTS,
 ) -> dict[str, Any]:
     """Verify and project one immutable Factor Run into a bounded read model."""
 
-    if (
-        not isinstance(point_limit, int)
-        or isinstance(point_limit, bool)
-        or not MIN_FACTOR_POINTS <= point_limit <= MAX_FACTOR_POINTS
-    ):
-        _fail(
-            point_limit,
-            "factor.point-limit",
-            f"point_limit must be {MIN_FACTOR_POINTS}..{MAX_FACTOR_POINTS}",
-        )
-    run = load_run(project, run_id)
     if run.result["objective"]["metric"] != "validation_mean_ic":
         _fail(
             run.root_dir,
@@ -4170,7 +4183,7 @@ def _load_factor_diagnostics_unlocked(
             paths[QUALIFICATION_ARTIFACT_KIND],
             daily,
             metrics,
-        )[1]
+        )
         if QUALIFICATION_ARTIFACT_KIND in paths
         else None
     )
@@ -4304,7 +4317,6 @@ def _load_factor_diagnostics_unlocked(
             "hash": run.result["dataset"]["hash"],
             "timeRange": run.result["dataset"]["time_range"],
             "universe": universe,
-            "baseInterval": _dataset_base_interval(project, run),
         },
         "harness": run.result["harness"],
         "researchHorizon": research_horizon,
@@ -4386,19 +4398,28 @@ def load_factor_diagnostics(
     from .split_overlap import split_overlap
     from .trial_families import workspace_root_for
 
+    if (
+        not isinstance(point_limit, int)
+        or isinstance(point_limit, bool)
+        or not MIN_FACTOR_POINTS <= point_limit <= MAX_FACTOR_POINTS
+    ):
+        _fail(
+            point_limit,
+            "factor.point-limit",
+            f"point_limit must be {MIN_FACTOR_POINTS}..{MAX_FACTOR_POINTS}",
+        )
     # Inside a Studio build several projections read the same Run; verify and
     # parse it once. Each caller gets its own copy because the result is
     # extended below.
-    with _HORIZON_CONFIGURATION_LOCK:
-        result = copy.deepcopy(
-            _memoized(
-                ("factor-diagnostics", str(project.root_dir), run_id, point_limit),
-                lambda: _load_factor_diagnostics_unlocked(
-                    project, run_id, point_limit=point_limit
-                ),
-            )
-        )
     run = load_run(project, run_id)
+
+    def parse():
+        with _HORIZON_CONFIGURATION_LOCK:
+            return _load_factor_diagnostics_unlocked(run, point_limit=point_limit)
+
+    result = copy.deepcopy(run_projection(_FACTOR_CORES, run, point_limit, parse))
+    # Unlike the parsed artifacts, this value depends on live Project data.
+    result["dataset"]["baseInterval"] = _dataset_base_interval(project, run)
     result["redundancy"] = load_factor_redundancy(
         project, run, workspace_root=workspace_root
     )

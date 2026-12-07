@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import marshal
 import math
 import os
 import platform
@@ -45,6 +46,7 @@ from .studies import (
     load_study,
     materialize_upstream_evidence,
 )
+from .verified_reads import VerifiedReads, tree_signature
 from .workspace import (
     PROJECT_MANIFEST,
     AutoQuantValidationError,
@@ -1783,10 +1785,9 @@ def _runs_root(project: ProjectContext) -> Path:
     )
 
 
-# Studio-only read memo. One snapshot build verifies each immutable Run once
-# instead of once per consuming projection. The memo is scoped to a single
-# `run_read_memo()` block, so CLI verification and separate builds always
-# re-read disk.
+# Mutable views and validation failures are memoized only within one request.
+# Only explicit Studio reads reuse verified successes between requests.
+_VERIFIED_RUNS = VerifiedReads(96)
 _READ_MEMO: ContextVar[dict[Any, Any] | None] = ContextVar(
     "autoquant_run_read_memo", default=None
 )
@@ -1819,10 +1820,50 @@ def _memoized(key: Any, compute: Any) -> Any:
     return value
 
 
+def _studio_run(project, run_id):
+    root = _run_directory(project, run_id)
+
+    def verify():
+        run = _load_run_uncached(project, run_id)
+        # Only in-process, verified JSON values enter this private byte string.
+        # No bytes read from the Workspace are ever unmarshalled directly.
+        return marshal.dumps((run.manifest, run.result))
+
+    signature, data = _VERIFIED_RUNS.get(root, lambda: tree_signature(root), verify)
+    context = RunContext(root, *marshal.loads(data))
+    _READ_MEMO.get()[("verified", id(context))] = signature
+    return context
+
+
+def run_projection(cache, run, options, compute):
+    """Cache only projections of a Run verified in this Studio read scope."""
+    memo = _READ_MEMO.get()
+    stamp = memo.get(("verified", id(run))) if memo is not None else None
+    if stamp is None:
+        return compute()
+
+    def signature():
+        if tree_signature(run.root_dir) != stamp:
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        run.root_dir,
+                        "run.tampered",
+                        "Immutable Run files changed during verification",
+                    )
+                ]
+            )
+        return stamp
+
+    return cache.get((run.root_dir, options), signature, compute)[1]
+
+
 def load_run(project: ProjectContext, run_id: str) -> RunContext:
+    if _READ_MEMO.get() is None:
+        return _load_run_uncached(project, run_id)
     return _memoized(
-        ("run", str(project.root_dir), run_id),
-        lambda: _load_run_uncached(project, run_id),
+        ("run", project.root_dir, project.manifest.directories["runs"], run_id),
+        lambda: _studio_run(project, run_id),
     )
 
 
@@ -1835,7 +1876,7 @@ def list_runs(project: ProjectContext, study_id: str | None = None) -> list[RunS
     )
 
 
-def _load_run_uncached(project: ProjectContext, run_id: str) -> RunContext:
+def _run_directory(project: ProjectContext, run_id: str) -> Path:
     if (
         not run_id.startswith("run-")
         or "/" in run_id
@@ -1848,6 +1889,11 @@ def _load_run_uncached(project: ProjectContext, run_id: str) -> RunContext:
         raise AutoQuantValidationError(
             [_issue(root, "run.missing", f"Unknown immutable Run: {run_id}")]
         )
+    return root
+
+
+def _load_run_uncached(project: ProjectContext, run_id: str) -> RunContext:
+    root = _run_directory(project, run_id)
     manifest = _read_json_object(root / RUN_MANIFEST)
     required = {
         "schemaVersion",

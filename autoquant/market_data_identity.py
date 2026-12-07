@@ -16,11 +16,14 @@ dataset hash.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import PurePosixPath
 
 from .intake import DATASET_SNAPSHOT_KIND
+from .runs import _READ_MEMO
 from .studies import hash_file, hash_json
+from .verified_reads import VerifiedReads
 from .workspace import AutoQuantValidationError, confined_path
 
 
@@ -31,6 +34,36 @@ SNAPSHOT_NAME = "snapshot.json"
 # hashes, market clock/calendar/timezone, adjustment, frequency/intervals,
 # time range, provider/package claims, template and Study id.
 REQUEST_ONLY_SNAPSHOT_FIELDS = frozenset({"requestHash", "requestedAssets"})
+
+
+_SNAPSHOT_BYTES = VerifiedReads(32)
+
+
+def locked_snapshot_bytes(path, expected_hash):
+    """The dataset snapshot lives outside the Run: verify its own bytes and stamp."""
+
+    def read():
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != expected_hash:
+            raise ValueError("snapshot hash mismatch")
+        return raw
+
+    def signature():
+        info = path.lstat()
+        return (
+            info.st_mode,
+            info.st_ino,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+        )
+
+    try:
+        if _READ_MEMO.get() is None:
+            return read()
+        return _SNAPSHOT_BYTES.get((path, expected_hash), signature, read)[1]
+    except (OSError, ValueError):
+        return None
 
 
 def market_data_identity(project, run):
@@ -52,13 +85,10 @@ def market_data_identity(project, run):
         for relative in snapshots:
             path = confined_path(data_root, relative, "dataset/snapshot")
             # Only the exact content-locked bytes may define the identity.
-            if (
-                path.is_symlink()
-                or not path.is_file()
-                or hash_file(path) != hashes[relative]
-            ):
+            raw = locked_snapshot_bytes(path, hashes[relative])
+            if raw is None:
                 return None
-            snapshot = json.loads(path.read_text(encoding="utf-8"))
+            snapshot = json.loads(raw.decode("utf-8"))
             if (
                 not isinstance(snapshot, dict)
                 or snapshot.get("kind") != DATASET_SNAPSHOT_KIND

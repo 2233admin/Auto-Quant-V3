@@ -25,7 +25,7 @@ from . import intake
 from .cross_section_contract import preview_counts
 from .horizons import normalize_horizon_policy, validate_horizon_capacity
 from .prediction_modes import PredictionModeError, build_factor_population
-from .runs import list_runs
+from .runs import list_runs, run_read_memo
 from .sessions import list_sessions
 from .studies import PERIODS_PER_YEAR_MESSAGE
 from .workspace import AutoQuantValidationError, load_workspace
@@ -736,6 +736,7 @@ def save_initial(service, body):
     return {"sha256": _sha256(raw), "bytes": len(raw)}
 
 
+@run_read_memo()
 def idea_view(service, project_id):
     project = service._project(project_id)
     request_path = safe_path(service, str(project.root_dir / "request.json"))
@@ -770,7 +771,8 @@ def idea_view(service, project_id):
     from .runs import load_run
     from .selection import build_research_family, build_selection_adjustment
 
-    runs = list_runs(project, "ohlcv-factor-quality")
+    all_runs = list_runs(project)
+    runs = [item for item in all_runs if item.study_id == "ohlcv-factor-quality"]
     evidence = None
     if runs:
         latest = max(runs, key=lambda r: (r.started_at, r.id))
@@ -807,7 +809,7 @@ def idea_view(service, project_id):
         **binding(service, project),
         "bound": request is not None,
         "request": request,
-        "frozen": bool(records or list_runs(project)),
+        "frozen": bool(records or all_runs),
         "bindings": records,
         "evidence": evidence,
         "initialAuthored": _sha256(candidate_path.read_bytes()) in authored_hashes

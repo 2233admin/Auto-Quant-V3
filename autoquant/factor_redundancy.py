@@ -15,7 +15,8 @@ from .project_templates.ohlcv_factor_lab.factor_diagnostics import (
     cross_sectional_rank_residual,
 )
 from .run_compare import compare_protocols, protocol_of
-from .runs import list_runs, load_run
+from .runs import list_runs, load_run, run_projection
+from .verified_reads import VerifiedReads
 from .workspace import (
     AutoQuantValidationError,
     confined_path,
@@ -27,6 +28,7 @@ from .workspace import (
 ARTIFACT_KIND = "factor-validation-pairs"
 MAX_BYTES = 64 * 1024 * 1024
 MAX_ROWS = 1_000_000
+_PAIR_FRAMES = VerifiedReads(48)
 
 
 def validation_pairs(factors, outcomes, mask, horizon):
@@ -111,6 +113,10 @@ def _complete_basis(basis):
 
 
 def _pairs(run):
+    return run_projection(_PAIR_FRAMES, run, (), lambda: _read_pairs(run))
+
+
+def _read_pairs(run):
     artifacts = [a for a in run.result["artifacts"] if a["kind"] == ARTIFACT_KIND]
     if not artifacts:
         raise ValueError("missing-validation-pairs")

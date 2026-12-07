@@ -1118,6 +1118,7 @@ def candidate_write_block(session: SessionContext) -> str | None:
     return locate_candidate(session)[1]
 
 
+@run_read_memo()
 def candidate_view(
     project: ProjectContext,
     session_id: str,
@@ -1356,7 +1357,8 @@ class ActionService:
         if session_id == "initial":
             from .studio_ideas import initial_candidate
 
-            return initial_candidate(self, self._project(project_id))
+            with run_read_memo():
+                return initial_candidate(self, self._project(project_id))
         return candidate_view(self._project(project_id), session_id, self.root, self)
 
     def _evaluate(
