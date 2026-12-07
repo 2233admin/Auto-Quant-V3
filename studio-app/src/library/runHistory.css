@@ -40,3 +40,8 @@
   .run-split { grid-template-columns: minmax(0, 1fr); }
   .run-objects { position: static; max-height: 176px; }
 }
+/* Beside the object list the table is narrower: the Project name and the filter fields give the width back. */
+.run-split .lib-tbl--runs .run-project { max-width: 15ch; }
+.run-split .lib-field input[type='search'] { width: 8.5rem; }
+.run-split .lib-field select { max-width: 8rem; }
+.run-split .lib-field input[type='date'] { width: 8.25rem; }
