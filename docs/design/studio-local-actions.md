@@ -39,6 +39,14 @@ The variant preflights the proposed target's family before any construction.
 A baseline can publish a Run before a Session exists, so a refusal never
 deletes the target. A matching creation receipt and unchanged strict intake
 allow a fresh confirmation to resume the baseline without seeding a second time.
+The complete governed `factors/**` file set and contents must also match the
+previewed seed. When the absent target needs its own family declaration,
+`intakeOnly:true` is a separately confirmed recovery step: materialize the
+same receipt, request, costs and source, spend no trial, and stop before
+Session start. The caller declares on the real target with `aq family declare`
+and requests a fresh, budget-checked baseline preview. Archive and restore
+previews specify the typed Project id; only confirmed archive writes a UTC
+archive time. A legacy archive with no recorded time remains restorable.
 
 Status: slice S1 implemented (server side: flag, security layer, JobRunner,
 audit log, the `experiment.evaluate` action); the S3 subset `session.start` and

@@ -42,6 +42,12 @@ intake after a refused baseline. Historical Factor curves load on the requested
 Run page; one unreadable trial figure no longer hides the Session table.
 See [[plans/studio-factor-review]].
 
+Unreleased: Studio routes strategies from recorded dataset identities instead
+of reopening market bars on a Project or Workspace read. History exposes
+Portfolio development curves and validation Sharpe; archived Projects have a
+named listing. A Factor variant can establish its target before a required
+family declaration without spending a trial. See [[plans/studio-backend-followups]].
+
 | Release | Bounded outcome | Exact evidence |
 | --- | --- | --- |
 | `v3.0.0` | First V3 release since upstream `v0.9.31`: rebuilt Studio frontend in visual direction H (Ideas home, Factor/Strategy libraries, workbench panes, Chinese default with English), governed local Assistant, staged data intake with quality reports, Run history and same-authority Run compare, Strategy workbench, Factor redundancy diagnostics, full frozen Factor tear sheet, Factor-to-Strategy conversion by reference, the OpenAlice `HARNESS_*` host contract merged from upstream `v0.9.34`, the Windows researcher launch fix, and a recorded known-failure test baseline. | [[plans/product-maturity-roadmap]], [[plans/studio-assistant]], [[plans/factor-to-portfolio-conversion]], [[docs/design/openalice-hosting]] |
