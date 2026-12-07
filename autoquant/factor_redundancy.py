@@ -28,7 +28,7 @@ from .workspace import (
 ARTIFACT_KIND = "factor-validation-pairs"
 MAX_BYTES = 64 * 1024 * 1024
 MAX_ROWS = 1_000_000
-_PAIR_FRAMES = VerifiedReads(48)
+_PAIR_FRAMES = VerifiedReads(48, max_rows=MAX_ROWS)
 
 
 def validation_pairs(factors, outcomes, mask, horizon):
@@ -113,7 +113,8 @@ def _complete_basis(basis):
 
 
 def _pairs(run):
-    return run_projection(_PAIR_FRAMES, run, (), lambda: _read_pairs(run))
+    frame = run_projection(_PAIR_FRAMES, run, (), lambda: _read_pairs(run))
+    return frame.copy()  # A shallow copy shares writable cells on pandas 2.x.
 
 
 def _read_pairs(run):

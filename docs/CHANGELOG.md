@@ -31,6 +31,8 @@ records the 256-asset CLI and reader proof.
 Unreleased: Studio shares verified Run reads across the Factor page's Run,
 candidate and idea requests. The [latency measurements](../plans/studio-factor-page-latency.md)
 include switching to a historical Run that the server had not parsed at startup.
+Run and dataset snapshot cache hits now check each file's own change time and
+identity, including on Windows when a modification preserves size and write time.
 
 | Release | Bounded outcome | Exact evidence |
 | --- | --- | --- |

@@ -20,6 +20,7 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 
+from .file_stamps import file_stamp
 from .intake import DATASET_SNAPSHOT_KIND
 from .runs import _READ_MEMO
 from .studies import hash_file, hash_json
@@ -48,20 +49,12 @@ def locked_snapshot_bytes(path, expected_hash):
             raise ValueError("snapshot hash mismatch")
         return raw
 
-    def signature():
-        info = path.lstat()
-        return (
-            info.st_mode,
-            info.st_ino,
-            info.st_size,
-            info.st_mtime_ns,
-            info.st_ctime_ns,
-        )
-
     try:
         if _READ_MEMO.get() is None:
             return read()
-        return _SNAPSHOT_BYTES.get((path, expected_hash), signature, read)[1]
+        return _SNAPSHOT_BYTES.get(
+            (path, expected_hash), lambda: file_stamp(path), read
+        )[1]
     except (OSError, ValueError):
         return None
 

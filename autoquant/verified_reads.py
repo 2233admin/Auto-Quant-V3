@@ -1,13 +1,20 @@
-"""Bounded process-local reuse for verified Studio reads; no persistent state."""
+"""Bounded, process-local reuse of verified Studio reads.
+
+A matching signature means we observed the same names, file identities, sizes,
+types and write/change times as when the bytes were verified. It is not a new
+hash or an atomic snapshot. Forging change time with a privileged API, or
+changing bytes without the filesystem recording a change, is outside this
+contract. Without a complete initial signature we verify fresh, without reuse.
+"""
 
 from __future__ import annotations
 
 import os
-import stat
 import threading
 from collections import OrderedDict
 from pathlib import Path
 
+from .file_stamps import file_stamp
 from .workspace import AutoQuantValidationError, ValidationIssue
 
 
@@ -15,35 +22,18 @@ def tree_signature(root: Path):
     """Describe the complete tree, including the manifest. Never traverse a link."""
     entries = []
 
-    def record(relative, info):
-        if (
-            stat.S_ISLNK(info.st_mode)
-            or getattr(info, "st_file_attributes", 0)
-            & stat.FILE_ATTRIBUTE_REPARSE_POINT
-        ):
-            raise ValueError("not a plain file tree")
-        entries.append(
-            (
-                relative,
-                info.st_mode,
-                info.st_size,
-                info.st_mtime_ns,
-                info.st_ctime_ns,
-                info.st_ino,
-            )
-        )
-
-    def visit(path, prefix):
-        with os.scandir(path) as children:
-            for child in children:
-                relative = prefix + child.name
-                info = child.stat(follow_symlinks=False)
-                record(relative, info)
-                if stat.S_ISDIR(info.st_mode):
-                    visit(child.path, relative + "/")
+    def visit(path, relative):
+        stamp = file_stamp(path)
+        if stamp is None:
+            raise ValueError("incomplete file stamp")
+        entries.append((relative, stamp))
+        if stamp.is_directory:
+            prefix = relative + "/" if relative else ""
+            with os.scandir(path) as children:
+                for child in children:
+                    visit(child.path, prefix + child.name)
 
     try:
-        record("", root.lstat())
         visit(root, "")
     except (OSError, ValueError):
         return None
@@ -58,8 +48,9 @@ class VerifiedReads:
     use separate caches so no reader waits for its own stripe.
     """
 
-    def __init__(self, capacity):
+    def __init__(self, capacity, *, max_rows=None):
         self.capacity = capacity
+        self.max_rows = max_rows
         self.entries = OrderedDict()
         self.guard = threading.Lock()
         self.stripes = [threading.Lock() for _ in range(16)]
@@ -89,6 +80,11 @@ class VerifiedReads:
             entry = before, value
             with self.guard:
                 self.entries[key] = entry
+                if self.max_rows is not None:
+                    rows = sum(len(value) for _, value in self.entries.values())
+                    while rows > self.max_rows:
+                        _, (_, evicted) = self.entries.popitem(last=False)
+                        rows -= len(evicted)
                 if len(self.entries) > self.capacity:
                     self.entries.popitem(last=False)
             return entry
