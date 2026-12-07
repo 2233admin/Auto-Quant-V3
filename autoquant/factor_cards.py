@@ -44,6 +44,27 @@ def factor_points(explorer, *, visible, compact=False):
     return {"curveKind": kind, "points": points} if points else {"points": []}
 
 
+def validation_spread(explorer):
+    summary = explorer.get("spreadSummary") or {}
+    if summary.get("status") != "available":
+        return None
+    row = next(
+        (r for r in summary.get("splits", []) if r["split"] == "validation"), None
+    )
+    if not row:
+        return None
+    fields = (
+        "meanPerBar",
+        "sharpePerBar",
+        "observations",
+        "totalReturn",
+        "maximumDrawdown",
+        "annualizedReturn",
+        "annualizedSharpe",
+    )
+    return {key: row[key] for key in fields if row.get(key) is not None}
+
+
 def compact_factor(run):
     from .factor_explorer import factor_run_evidence
     from .run_history import test_audit_visible
@@ -58,4 +79,7 @@ def compact_factor(run):
         explorer["protocol"], explorer["summary"]
     )
     curve = factor_points(explorer, visible=visible, compact=True)
-    return curve if curve["points"] else {}
+    result = curve if curve["points"] else {}
+    if spread := validation_spread(explorer):
+        result["validationSpread"] = spread
+    return result

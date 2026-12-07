@@ -1172,3 +1172,13 @@ last permitted bar with a finite primary-horizon rank IC or temporal contributio
 `not-published` returns no rows (`total:0`), not an earlier validation bar or a
 recomputed score. Without an evaluated bar `timestamp` and `split` are null.
 A page beyond a published population retains `status:"published"` and its true total.
+
+### Validation long-short figures
+
+`rows[].validationSpread` (Run history) and `library.factor.validationSpread`
+copy the validation row of `spreadSummary.splits`: `meanPerBar`, `sharpePerBar`,
+`observations`, `totalReturn`, `maximumDrawdown`, `annualizedReturn` and
+`annualizedSharpe`, where published. Returns and drawdown are fractions, not
+percentages. Annualization uses the report's declared periods per year divided
+by its primary horizon; missing annualization is not zero. History omits the
+block without a validation spread; the existing library field remains nullable.

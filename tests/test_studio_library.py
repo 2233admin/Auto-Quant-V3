@@ -142,10 +142,16 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
             factor["dataset"],
             {"id": "us-equities", "version": "2024-v1", "frequency": "1d"},
         )
-        # The validation split only, limited to mean per bar, per-bar Sharpe and the observation count.
+        # Read the validation row, never the larger test figures.
         self.assertEqual(
             factor["validationSpread"],
-            {"meanPerBar": 0.0012, "sharpePerBar": 0.08, "observations": 61},
+            {
+                "meanPerBar": 0.0012,
+                "sharpePerBar": 0.08,
+                "observations": 61,
+                "totalReturn": 0.05,
+                "maximumDrawdown": -0.02,
+            },
         )
         # Existing fields are unchanged.
         self.assertEqual(factor["validation"], {"meanRankIc": 0.04})
@@ -299,7 +305,13 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
                 "meanPerBar": published["meanPerBar"],
                 "sharpePerBar": published["sharpePerBar"],
                 "observations": published["observations"],
+                "totalReturn": published["totalReturn"],
+                "maximumDrawdown": published["maximumDrawdown"],
             },
+        )
+        self.assertEqual(
+            observed["runs"][0]["history"]["validationSpread"],
+            factor["validationSpread"],
         )
         self.assertGreater(factor["validationSpread"]["observations"], 0)
 

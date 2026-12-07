@@ -8,7 +8,7 @@ import math
 import re
 from pathlib import Path
 
-from .factor_cards import factor_points
+from .factor_cards import factor_points, validation_spread
 from .runs import load_run
 from .run_history import audit_visible
 from .research_verdict import factor_development_verdict
@@ -114,31 +114,6 @@ def _run_dataset(run, intake):
         "id": _text(dataset.get("id")),
         "version": _text(dataset.get("version")),
         "frequency": frequency,
-    }
-
-
-def _validation_spread(explorer):
-    """The validation long-short spread the factor explorer computed, per bar: mean, Sharpe and observation count.
-
-    Null when the Run has no cross-sectional spread (temporal or relative-value Runs, payloads without the block).
-    """
-    summary = explorer.get("spreadSummary")
-    if not isinstance(summary, dict) or summary.get("status") != "available":
-        return None
-    split = next(
-        (
-            s
-            for s in summary.get("splits") or []
-            if isinstance(s, dict) and s.get("split") == "validation"
-        ),
-        None,
-    )
-    if split is None:
-        return None
-    return {
-        "meanPerBar": split.get("meanPerBar"),
-        "sharpePerBar": split.get("sharpePerBar"),
-        "observations": split.get("observations"),
     }
 
 
@@ -267,7 +242,7 @@ def library_projection(project, snapshot, workspace_root):
             "dataset": _run_dataset(run, snapshot.get("intake"))
             if run is not None
             else None,
-            "validationSpread": _validation_spread(explorer) if exact else None,
+            "validationSpread": validation_spread(explorer) if exact else None,
         }
         result["factor"]["buildStrategy"] = observed_strategy_route(
             project,
