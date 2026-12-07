@@ -144,6 +144,27 @@ export const TEAR_SHEET_METRICS = {
     core: { en: 'Per bar, the group mean minus the universe mean, then averaged over the full split path. The universe mean is the group-size-weighted mean of the group means, which equals the equal-weight mean of every grouped name.', zh: '逐 K 线用分组均值减全体均值，再在划分完整路径上平均。全体均值是各分组均值按组内标的数加权的平均，等于全部入组标的的等权平均。' },
     caveat: { en: 'The universe is the names grouped on that bar, not a market index or the Study benchmark. Weighted by group size, the excesses of all groups offset one another.', zh: '全体指当根 K 线上被分组的标的，不是市场指数，也不是 Study 的基准。按组内标的数加权后，各分组的超额相互抵消。' },
   },
+  tearExcessVolatility: {
+    label: { en: 'Excess volatility per bar', zh: '每 K 线超额波动率' },
+    definition: { en: 'The sample standard deviation of the per-bar outcome of a group minus the universe mean. Also called tracking error.', zh: '某一分组逐 K 线结果减全体均值后的样本标准差，也叫跟踪误差。' },
+    read: { en: 'How far the group strays from the average name bar by bar. A large excess with a small excess volatility is steadier evidence than the same excess earned in a few bars. Per bar, not annualized. Diagnostic only; it does not change the verdict.', zh: '该分组逐 K 线偏离平均标的的幅度。同样的超额，超额波动率越小越稳定，而不是靠少数几根 K 线挣来。按 K 线计，不年化。仅供诊断，不改变判定。' },
+    core: { en: 'Per bar, the group mean minus the universe mean; then the standard deviation with n minus 1 over the full split path.', zh: '逐 K 线用分组均值减全体均值，再在划分完整路径上取 n−1 标准差。' },
+    caveat: { en: 'The universe is the names grouped on that bar, not a market index or the Study benchmark.', zh: '全体指当根 K 线上被分组的标的，不是市场指数，也不是 Study 的基准。' },
+  },
+  tearExcessInformationRatio: {
+    label: { en: 'Information ratio per bar', zh: '每 K 线信息比率' },
+    definition: { en: 'The mean excess of a group over the universe divided by its excess volatility, both per bar.', zh: '某一分组相对全体均值的平均超额除以其超额波动率，两者都按 K 线计。' },
+    read: { en: 'Excess earned per unit of deviation from the average name. Compare groups within one Run; the size depends on the bar interval. Per bar, not annualized, so it is not comparable with an annualized information ratio from another tool. Diagnostic only; it does not change the verdict.', zh: '每承担一单位相对平均标的的偏离所得到的超额。用于同一个 Run 内各分组之间比较；数值大小取决于 K 线周期。按 K 线计，不年化，因此不能与其他工具给出的年化信息比率直接比较。仅供诊断，不改变判定。' },
+    core: { en: 'Mean of the per-bar excess / its sample standard deviation over the full split path. Empty when the excess does not vary.', zh: '划分完整路径上逐 K 线超额的均值 / 其样本标准差。超额没有波动时为空。' },
+    caveat: { en: 'With a primary horizon above one bar the per-bar outcomes overlap, which understates the deviation. No costs are charged.', zh: '主预测周期大于一根 K 线时逐 K 线结果相互重叠，会低估波动。未计成本。' },
+  },
+  tearExcessDrawdown: {
+    label: { en: 'Excess max drawdown', zh: '超额最大回撤' },
+    definition: { en: 'The largest peak-to-trough fall of the group index divided by the universe index.', zh: '分组指数除以全体均值指数所得相对指数的最大峰谷跌幅。' },
+    read: { en: 'The worst stretch in which the group lagged the average name. At most 0. Not annualized. Diagnostic only; it does not change the verdict.', zh: '该分组落后于平均标的最严重的一段。最大为 0。不年化。仅供诊断，不改变判定。' },
+    core: { en: 'Running peak of the relative index from 1 on the full split path; the minimum of index / peak minus 1. Empty when the relative index is unavailable on any bar.', zh: '在划分完整路径上，相对指数从 1 起的滚动峰值；取 指数 / 峰值 − 1 的最小值。任一 K 线上相对指数不可用时为空。' },
+    caveat: { en: 'A ratio of two descriptive indices compounded every bar, with no costs. Empty for a risk outcome.', zh: '两个逐 K 线复利的描述性指数之比，未计成本。风险结果下为空。' },
+  },
   tearRelativeIndex: {
     label: { en: 'Group index relative to universe', zh: '分组相对全体均值指数' },
     definition: { en: 'The cumulative index of each group divided by the cumulative index of the universe, bar by bar.', zh: '逐 K 线用各分组的累计指数除以全体均值的累计指数。' },

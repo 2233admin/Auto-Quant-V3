@@ -10,7 +10,7 @@ const block = (marker: number): TearSeriesBlock => ({
 export const tearDerived = (marker = .0123): TearDerived => ({
   basis: 'per-bar equal-name group outcome at the primary horizon', authority: 'diagnostic-only', hacLag: 5, monotonicity: .7071,
   universe: block(marker / 5),
-  groups: Array.from({ length: 5 }, (_, i) => ({ ...block(i === 4 ? marker : 0), group: i + 1, meanExcessPerBar: i === 4 ? marker * .8 : -marker / 5, meanTurnover: null })),
+  groups: Array.from({ length: 5 }, (_, i) => ({ ...block(i === 4 ? marker : 0), group: i + 1, meanExcessPerBar: i === 4 ? marker * .8 : -marker / 5, excess: { observations: 42, shortSample: false, meanPerBar: i === 4 ? marker * .8 : -marker / 5, volatilityPerBar: i === 4 ? .004 : null, informationRatioPerBar: i === 4 ? 2.46 : null, hacTStatistic: null, hitRate: null, maximumDrawdown: i === 4 ? -.0321 : null }, meanTurnover: null })),
   spread: { gross: block(marker), net: null },
 })
 

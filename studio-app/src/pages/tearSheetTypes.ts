@@ -18,8 +18,14 @@ export type TearSeriesBlock = {
   /** Compounded; null when the outcome is not a return. At most 0 for the drawdown. */
   totalReturn: number | null; maximumDrawdown: number | null
 }
-/** `group` is 1-based, 1 = lowest factor. */
-export type TearGroupBlock = TearSeriesBlock & { group: number; meanExcessPerBar: number | null; meanTurnover: number | null }
+/** A group's per-bar outcome minus the universe mean. `maximumDrawdown` is that of the group index over the universe index. */
+export type TearExcessBlock = {
+  observations: number; shortSample: boolean
+  meanPerBar: number | null; volatilityPerBar: number | null; informationRatioPerBar: number | null
+  hacTStatistic: number | null; hitRate: number | null; maximumDrawdown: number | null
+}
+/** `group` is 1-based, 1 = lowest factor. `excess` is absent from a Core that predates it. */
+export type TearGroupBlock = TearSeriesBlock & { group: number; meanExcessPerBar: number | null; excess?: TearExcessBlock; meanTurnover: number | null }
 /** Core-derived statistics of one split's full group path; Studio draws them and computes none. */
 export type TearDerived = {
   basis: string; authority: 'diagnostic-only'; hacLag: number

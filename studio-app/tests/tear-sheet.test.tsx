@@ -25,17 +25,28 @@ test('per-group statistics table draws the published derived numbers row by row'
   assert.deepEqual(rows.map(r => r.key), ['q1', 'q2', 'q3', 'q4', 'q5', 'universe', 'gross'])
   assert.doesNotMatch(html, /Long-short net/)
   for (const name of ['Universe', 'Long-short gross', 'Per-group statistics']) assert.ok(html.includes(name), name)
-  // Columns: mean, volatility, Sharpe, HAC t, hit rate, monthly hit rate, total return, drawdown, excess, turnover.
-  assert.deepEqual(rows[4].cells, ['1.230%', '—', '—', '—', '100.0%', '100.0%', '1.23%', '0.00%', '0.984%', '—'])
+  // Columns: mean, volatility, Sharpe, HAC t, hit rate, monthly hit rate, total return, drawdown, excess,
+  // excess volatility, information ratio, excess drawdown, turnover.
+  assert.deepEqual(rows[4].cells, ['1.230%', '—', '—', '—', '100.0%', '100.0%', '1.23%', '0.00%', '0.984%', '0.400%', '2.460', '-3.21%', '—'])
+  // A published null in a group's excess block is the dash placeholder.
+  assert.deepEqual(rows[0].cells.slice(9, 12), ['—', '—', '—'])
   // Excess and turnover exist for groups only: the universe and spread rows leave those cells empty, not a dash.
-  assert.deepEqual(rows[5].cells, ['0.246%', '—', '—', '—', '100.0%', '100.0%', '0.25%', '0.00%', '', ''])
-  assert.deepEqual(rows[6].cells.slice(-2), ['', ''])
+  assert.deepEqual(rows[5].cells, ['0.246%', '—', '—', '—', '100.0%', '100.0%', '0.25%', '0.00%', '', '', '', '', ''])
+  assert.deepEqual(rows[6].cells.slice(-5), ['', '', '', '', ''])
   assert.match(html, /title="1 calendar months"/)
   assert.match(html, /Monotonicity across all 5 groups: <span class="mono">0\.71<\/span>/)
   assert.match(html, /Newey-West lag of 5 bars/)
   assert.ok(html.includes('per-bar equal-name group outcome at the primary horizon'), 'Core basis shown verbatim')
-  for (const id of ['tearSeriesMean', 'tearSeriesVolatility', 'tearSeriesSharpe', 'tearSeriesHacT', 'tearSeriesHitRate', 'tearMonthlyHitRate', 'tearSeriesTotalReturn', 'tearSeriesDrawdown', 'tearMeanExcess', 'tearMonotonicity', 'tearRelativeIndex']) assert.ok(html.includes(`data-metric="${id}"`), id)
+  for (const id of ['tearSeriesMean', 'tearSeriesVolatility', 'tearSeriesSharpe', 'tearSeriesHacT', 'tearSeriesHitRate', 'tearMonthlyHitRate', 'tearSeriesTotalReturn', 'tearSeriesDrawdown', 'tearMeanExcess', 'tearExcessVolatility', 'tearExcessInformationRatio', 'tearExcessDrawdown', 'tearMonotonicity', 'tearRelativeIndex']) assert.ok(html.includes(`data-metric="${id}"`), id)
   assert.doesNotMatch(html, /annuali[sz]ed (return|Sharpe|volatility)/i)
+})
+
+test('a Core without the excess block keeps the original ten columns', () => {
+  const study = tearStudy()
+  for (const group of study.tearSheet!.splits!.validation!.derived!.groups) delete group.excess
+  const html = renderToStaticMarkup(<FactorTearSheet study={study} />)
+  assert.equal(rowsOf(html)[4].cells.length, 10)
+  assert.doesNotMatch(html, /tearExcessVolatility/)
 })
 
 test('the net spread row appears only when Core publishes one', () => {
