@@ -96,8 +96,9 @@ construction labels `template`/`studyId` removed. Any mismatch aborts the
 transactional creation.
 
 Desk intake uses the lane-scoped floor already established by the frozen
-holdout desk: 180 daily rows for the required Factor and Portfolio lanes. The
-optional governed RL Judge keeps its own 240-row floor. When the data is
+holdout desk: 180 bars, at the package's own interval, for the required Factor
+and Portfolio lanes. The optional governed RL Judge keeps its own 240-bar
+floor. When the data is
 shorter, the lineage records `marketData.rlLane.sufficient = false` and Studio
 says RL cannot run here; RL is never offered as if it could succeed.
 
@@ -170,8 +171,9 @@ prioritization only, exactly as before, and only the Judge decides the Run.
   source is convertible, and otherwise shows the exact refusal.
 
 The browser shows displayed starting values (long-only roles, equal-weight
-tradable benchmark, daily cadence, 10 bps cost and the documented reference
-risk values) that the user must explicitly confirm; the confirmation checkbox
+tradable benchmark, a decision on every bar at the package's own interval
+counted from the dataset start, 10 bps cost and the documented reference risk
+values) that the user must explicitly confirm; the confirmation checkbox
 is reset whenever a fact changes. Preview runs every Core check without
 writing, returns the exact argv, mandate, composed request, inherited trial
 count and command hash. Launch requires `confirm`, the unchanged hash and
@@ -199,6 +201,7 @@ opens `?view=strategy&id=<new-id>` at lifecycle Defined.
   Workspace staging (or supplied explicitly) are convertible.
 - The inherited count is a distinct-source upper bound; it is not an estimate
   of effective independent trials.
-- The mandate covers the request's Portfolio policy fields; per-asset caps
-  beyond the global cap are passed as an empty map in V1 Studio.
+- The mandate covers the request's Portfolio policy fields. The Studio dialog
+  offers an optional per-asset cap no looser than the global cap (blank keeps
+  the global cap) and fixed benchmark weights; Core checks both.
 - Adding a Portfolio Study to an existing desk is not part of V1.

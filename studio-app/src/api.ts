@@ -19,11 +19,17 @@ export type FactorSummary = {
   buildStrategy?: StrategyRoute
   studyId: string; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
   question: string; expression: string; bound: boolean
-  request: { horizonPolicy: { primaryForwardBars: number }; factorPolicy: { predictionAssets: string[] } } | null
+  /** The Project's request file as written; one made by `aq project intake` carries neither policy, so both are optional. */
+  request: { horizonPolicy?: { primaryForwardBars?: number }; factorPolicy?: { predictionAssets?: string[] } } | null
   evidence: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: SelectionIntegrity['selectionAdjustment'] } | null
-  validation: { meanRankIc?: number | null; hacTStatistic?: number | null } | null
+  /** The latest Run's validation summary as the factor explorer publishes it (`summary.validation`): per bar, never annualised. */
+  validation: { meanRankIc?: number | null; hacTStatistic?: number | null; rankIcir?: number | null; rankHitRate?: number | null } | null
   trials: number; updatedAt: string | null; points: LibraryPoint[]
   protocol: { testRole?: string }; testAudit: boolean
+  /** Dataset the latest Run bound, as that Run or its dataset snapshot publishes it; null fields are not published. Older Cores omit it. */
+  dataset?: { id: string | null; version: string | null; frequency: string | null } | null
+  /** The latest Run's validation long-short spread, per bar and never annualised; null without a cross-sectional spread. Older Cores omit it. */
+  validationSpread?: { meanPerBar: number | null; sharpePerBar: number | null; observations: number | null } | null
 }
 export type StrategyMandate = {
   schemaVersion: 1; kind: 'autoquant-strategy-mandate'; question: string; direction: 'long' | 'short' | 'long-short'
@@ -451,7 +457,13 @@ export type FactorDiagnostics = {
   tearSheet?: FactorTearSheet
   redundancy?: FactorRedundancy
   run: { id: string; studyId: string; startedAt: string; completedAt: string; inputHash?: string; studyHash?: string; sourceHash?: string }
-  dataset: { id: string; version: string; hash?: string; universe: string[]; timeRange: { start?: string; end?: string } | null }
+  dataset: {
+    id: string; version: string; hash?: string; universe: string[]; timeRange: { start?: string; end?: string } | null
+    /** The bar interval the Run's hashed dataset snapshot records ("1d", "1h", ...); null when it records none. Older servers do not send it. */
+    baseInterval?: string | null
+  }
+  /** The outcome the factor claims to predict and its fixed score direction. Typed optional: a payload without it shows the direction as not published. */
+  factorOutcome?: { kind: string; label: string; targetSemantics: string; scoreDirection: string }
   harness?: { id?: string; version?: string; commit?: string; dirty?: boolean; buildProvenance?: string; python?: string; sourceHash?: string }
   researchHorizon?: {
     primaryForwardBars: number

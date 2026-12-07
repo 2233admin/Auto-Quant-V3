@@ -1,6 +1,5 @@
 import { actionCall, ActionHttpError } from './client'
-import type { ActionsBootstrap, Job, Preview } from './types'
-import { isTerminal } from './types'
+import type { ActionsBootstrap, Preview } from './types'
 
 /**
  * Typed client for the candidate editor routes (docs/design/studio-local-actions.md, "Candidate editor and session actions").
@@ -49,12 +48,13 @@ export async function saveCandidate(
   return actionCall<SaveResult>(bootstrap, 'POST', '/api/v1/actions', { actionId: SAVE_ID, project, params, confirm: true })
 }
 
-/** Preview an action; the preview carries the exact command, its hash and, where it applies, the trial number. */
-export function previewAction(bootstrap: ActionsBootstrap, actionId: string, project: string, params: Record<string, unknown>, signal?: AbortSignal) {
-  return actionCall<Preview>(bootstrap, 'POST', '/api/v1/actions/preview', { actionId, project, params }, signal)
+/** Preview an action; the preview carries the exact command, its hash and, where it applies, the trial number. An action with its own preview shape names it as T. */
+export function previewAction<T = Preview>(bootstrap: ActionsBootstrap, actionId: string, project: string, params: Record<string, unknown>, signal?: AbortSignal) {
+  return actionCall<T>(bootstrap, 'POST', '/api/v1/actions/preview', { actionId, project, params }, signal)
 }
 
-export function launchPreviewed(bootstrap: ActionsBootstrap, preview: Preview, second: boolean) {
+/** Launch sends back exactly the params Core echoed in the preview, whatever their shape. */
+export function launchPreviewed(bootstrap: ActionsBootstrap, preview: Pick<Preview, 'actionId' | 'project' | 'commandHash'> & { params: Record<string, unknown> }, second: boolean) {
   return actionCall<{ jobId: string }>(bootstrap, 'POST', '/api/v1/actions', {
     actionId: preview.actionId,
     project: preview.project,
@@ -63,21 +63,4 @@ export function launchPreviewed(bootstrap: ActionsBootstrap, preview: Preview, s
     commandHash: preview.commandHash,
     secondConfirm: second,
   })
-}
-
-export type CheckOutcome = { ok: boolean; text: string }
-
-/** session.check is a fixed bounded preflight: no trial, no second confirmation. Runs it and waits for the answer. */
-export async function runCheck(bootstrap: ActionsBootstrap, project: string, session: string, signal?: AbortSignal): Promise<CheckOutcome> {
-  const preview = await previewAction(bootstrap, CHECK_ID, project, { session }, signal)
-  const { jobId } = await launchPreviewed(bootstrap, preview, false)
-  for (;;) {
-    if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
-    const job = await actionCall<Job>(bootstrap, 'GET', `/api/v1/jobs/${encodeURIComponent(jobId)}`, undefined, signal)
-    if (isTerminal(job.status)) {
-      const tail = (job.stderrTail || job.stdoutTail || '').trim().split('\n').slice(-6).join('\n')
-      return { ok: job.status === 'succeeded', text: job.status === 'succeeded' ? 'Preflight passed.' : tail || `Preflight ${job.status}.` }
-    }
-    await new Promise((resolve) => window.setTimeout(resolve, 600))
-  }
 }

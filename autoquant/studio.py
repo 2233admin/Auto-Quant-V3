@@ -2642,6 +2642,10 @@ def _handler(
 
                 if serve_evolution(self, path, directory, project_id, head_only):
                     return
+                from .studio_versions import serve_versions
+
+                if serve_versions(self, path, directory, project_id, head_only):
+                    return
                 from .studio_openalice import OPENALICE_HANDOFF_PATH, openalice_handoff
 
                 if path == OPENALICE_HANDOFF_PATH:

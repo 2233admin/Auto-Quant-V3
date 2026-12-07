@@ -3,7 +3,9 @@
 Status: alignment table, audited 2026-12-07 against `main` at `9adec55`, then
 updated for the result-page batches tracked in
 [issue 87](https://github.com/2233admin/Auto-Quant-V3/issues/87) and
-[issue 88](https://github.com/2233admin/Auto-Quant-V3/issues/88); section C
+[issue 88](https://github.com/2233admin/Auto-Quant-V3/issues/88) and for the
+factor research pages tracked in
+[issue 90](https://github.com/2233admin/Auto-Quant-V3/issues/90); section C
 was re-checked against the R2 branch code on 2026-12-07.
 
 Related: [[docs/design/panda-display-gap-matrix]],
@@ -40,18 +42,20 @@ copies the reference product's look, text or marks.
 
 | Section | Rows | have | partial | missing |
 | --- | --- | --- | --- | --- |
-| A Factor library and factor object | 17 | 6 | 9 | 2 |
+| A Factor library and factor object | 17 | 12 | 4 | 1 |
 | B Analysis parameters and data | 13 | 4 | 4 | 5 |
 | C Result page | 27 | 26 | 0 | 1 |
 | D AI iteration | 11 | 2 | 8 | 1 |
-| E Factor to strategy and tuning | 9 | 3 | 4 | 2 |
-| Total | 77 | 41 | 25 | 11 |
+| E Factor to strategy and tuning | 9 | 3 | 5 | 1 |
+| Total | 77 | 47 | 21 | 9 |
 
 Counts are have / partial / missing. Before the result-page batches, section C
 stood at 15 / 6 / 6 and the total at 30 / 31 / 16; after R1 (issue 87), at
-22 / 2 / 3 and 37 / 27 / 13. R2 (issue 88, with the annualization decision of
-issue 91) moved C5, C17, C21 and C24 to `have`; the one remaining gap, C10,
-waits for the owner's decision.
+22 / 2 / 3 and 37 / 27 / 13. The factor research pages (issue 90) moved
+section A from 6 / 9 / 2 to 12 / 4 / 1 and section E from 3 / 4 / 2 to
+3 / 5 / 1. R2 (issue 88, with the annualization decision of issue 91) moved
+C5, C17, C21 and C24 to `have`; the one remaining gap in section C, C10, waits
+for the owner's decision.
 
 ## Work packages
 
@@ -72,23 +76,23 @@ gets its own issue and `plans/` entry before work starts.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| A1 | Factor library list | have | `studio-app/src/library/FactorLibrary.tsx:55`; one factor is one Project | |
-| A2 | Tabs by market | missing | Library tabs split by verdict, not by market | L |
-| A3 | Search | partial | Matches name, question and expression only | L |
+| A1 | Factor library list | have | `studio-app/src/library/FactorLibrary.tsx:90`; one factor is one Project | |
+| A2 | Tabs by market | have | Asset-class tabs with counts (`studio-app/src/library/FactorLibrary.tsx:140`), read from the bound research request that Core's library projection publishes; a prediction population with any member that declares no class shows as Undeclared (`studio-app/src/library/factorFacets.ts:59`) | |
+| A3 | Search | have | Matches name, Project id, question, expression, description, request title and hypotheses, declared and prediction assets, asset class and the latest Run's dataset id (`studio-app/src/library/factorFacets.ts:88`); research references match their own fields (`studio-app/src/library/FactorResearch.tsx:22`) | |
 | A4 | Sort | have | Library sort controls | |
-| A5 | Card with mini curve | partial | List rows draw a mini curve (`studio-app/src/library/LibraryCards.tsx:63`); cards do not | L |
+| A5 | Card with mini curve | have | Cards draw the mini curve, a bar-frequency tag and Core's validation long-short mean per bar (`studio-app/src/library/FactorLibrary.tsx:46`); list rows draw the same curve | |
 | A6 | Card and table views | have | Both views exist | |
-| A7 | Screen factors on one basis | partial | `aq run compare` takes 2 to 4 Runs under one evaluation authority; no library-wide recompute | L |
+| A7 | Screen factors on one basis | partial | `aq run compare` takes 2 to 4 Runs under one evaluation authority; Run history marks each Run's published protocol differences from the first pick before Core answers (`studio-app/src/library/runBasis.ts:41`); no library-wide recompute | L |
 | A8 | Factor centre with add-to-pool | missing | Read-only `references.json`, none shipped, no add action | L |
-| A9 | Formula mode | partial | `studio-app/src/pages/ideaEditor.ts:6` wraps a pandas one-liner; no operator language | L |
-| A10 | Python mode | have | `aq candidate save`; `studio-app/src/pages/IdeaWorkbench.tsx:206` | |
-| A11 | Code editor | partial | Plain textarea (`studio-app/src/components/CodeField.tsx:7`); needs `--allow-actions` | L |
-| A12 | Validation badge | have | `aq session check` | |
-| A13 | Named versions | partial | Experiments carry KEEP / REVERT / CRASH; no V1, V2 naming | L |
-| A14 | Roll back to a version | partial | Automatic restore to the leader only (`autoquant/sessions.py:2697`) | L |
-| A15 | Compare versions | partial | Core publishes a diff path; Studio shows no code diff | L |
-| A16 | Run history | partial | `studio-app/src/library/RunHistory.tsx:24` filters; no tabs, no market split | L |
-| A17 | Run selector | have | `studio-app/src/pages/Factor.tsx:237` | |
+| A9 | Formula mode | partial | `studio-app/src/pages/ideaEditor.ts:6` wraps a pandas expression; a help popover lists the names and columns it may use (`studio-app/src/pages/ExpressionHelp.tsx:6`); no operator language | L |
+| A10 | Python mode | have | `aq candidate save`; `studio-app/src/pages/IdeaWorkbench.tsx:214` | |
+| A11 | Code editor | have | A textarea with a line-number gutter and Python highlighting drawn under its text (`studio-app/src/components/CodeField.tsx:24`), in the idea workbench and the factor editor; editing needs `--allow-actions` | |
+| A12 | Validation badge | have | `aq session check` behind a badge that tells passed, failed, did not finish and unreadable apart (`studio-app/src/pages/CheckBadge.tsx:58`); a verdict is shown only when a re-read sha256 proves the checked file is the text in the field (`studio-app/src/pages/candidateCheck.ts:49`) | |
+| A13 | Named versions | have | V1, V2 … numbered per Study in evaluation order, each with its KEEP / REVERT / CRASH decision (`studio-app/src/pages/factorVersionsData.ts:36`); display labels only, Core stores no version name | |
+| A14 | Roll back to a version | partial | Automatic restore to the leader only (`autoquant/sessions.py:2697`); the Versions tab is read-only and offers no restore to a chosen version (`studio-app/src/pages/FactorVersions.tsx:177`) | L |
+| A15 | Compare versions | have | Line diff of each changed file against the leader the version was judged against (a file over the size limit or not UTF-8 is withheld with its reason), from `GET /api/v1/experiment-sources` (`autoquant/studio_versions.py:90`, `studio-app/src/pages/VersionDiff.tsx:23`); line-ending changes are marked | |
+| A16 | Run history | partial | Lane tabs with counts, an asset-class filter and a Dataset column with the base interval (`studio-app/src/library/RunHistory.tsx:81`, `studio-app/src/library/RunFilters.tsx:29`), and a per-factor Analysis history tab (`studio-app/src/pages/FactorAnalysisHistory.tsx:12`); rows draw no thumbnail curve | L |
+| A17 | Run selector | have | `studio-app/src/pages/Factor.tsx:240` | |
 
 ## B Analysis parameters and data
 
@@ -155,7 +159,7 @@ Factor Run.
 | D4 | Pin a factor into the conversation | partial | Local fallback only | I |
 | D5 | Optimise with AI | partial | `aq research run --session --agent-command`; Studio cannot start it | I |
 | D6 | Action trail | partial | Session experiment log; no per-action trail in the conversation | I |
-| D7 | Before and after table | have | `studio-app/src/library/Tuning.tsx:186` | |
+| D7 | Before and after table | have | `studio-app/src/library/Tuning.tsx:165` | |
 | D8 | Honest failure and restore | partial | Core restores the leader; the interface does not explain a failed attempt | I |
 | D9 | Automatic or approve-each mode | partial | Decided by how the agent command is launched, not in Studio | I |
 | D10 | Model picker | missing | The host owns model choice | I |
@@ -165,12 +169,12 @@ Factor Run.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| E1 | Constraint form | partial | `studio-app/src/actions/ConvertStrategyDialog.tsx:45`; no top-N, weighting, minimum hold or stops | S |
+| E1 | Constraint form | partial | `studio-app/src/actions/ConvertStrategyDialog.tsx:65` offers every mandate field Core accepts, per-asset caps and fixed benchmark weights included; no top-N, weighting scheme, minimum hold or stops | S |
 | E2 | Quality gate before conversion | have | Conversion requires a tested factor | |
 | E3 | Backtest page | have | `studio-app/src/pages/portfolio/Portfolio.tsx:346` | |
 | E4 | User-declared tuning grid | missing | No grid declaration | S |
-| E5 | Status matrix | partial | Session decision matrix; not a parameter grid | S |
-| E6 | Overlaid equity curves | missing | Curves are drawn one Run at a time | S |
+| E5 | Status matrix | partial | Attempt matrix, one cell per attempt in evaluation order with its decision and objective value, plus a run chart of the objective (`studio-app/src/library/TuningMatrix.tsx:91`); not a parameter grid | S |
+| E6 | Overlaid equity curves | partial | The tuning page overlays the published curves of two to four picked attempts from `/api/v1/run-compare` (`studio-app/src/library/TuningCurves.tsx:25`); Factor lane only; other lanes publish no per-attempt curve | S |
 | E7 | Sortable result table | have | Tuning table | |
 | E8 | Apply the best parameters | partial | Advise not building a one-click apply: it bypasses trial counting | D |
 | E9 | Multi-factor combination | partial | Factor components and conversion by reference; no combination builder | S |

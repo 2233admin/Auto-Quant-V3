@@ -98,7 +98,7 @@
 }
 .factors-library .library-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); border: 0; margin-bottom: var(--space-3); padding: 0; }
 .factor-controls, .factor-facets, .factor-order { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
-.factors-library .factor-controls input { flex: 0 1 264px; margin-left: 0; background: var(--raised); }
+.factors-library .factor-controls input { flex: 0 1 320px; margin-left: 0; background: var(--raised); }
 .factor-controls select { background: var(--raised); color: var(--text); max-width: 100%; }
 .factor-controls .wb-actions, .factor-facets .factor-layout { margin-inline-start: auto; }
 .factor-facets .library-facets, .factor-facets .library-filter { flex-wrap: wrap; height: auto; gap: var(--space-2); }
@@ -140,6 +140,14 @@
 .factor-card footer { margin-top: auto; align-items: center; }
 .factor-card footer .abtn { min-height: 32px; border-color: var(--muted); color: var(--text); }
 .factor-card footer .abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+/* Asset-class tag beside the verdict, then the same mini curve as the list row with the latest Run's per-bar line. */
+.factor-card-tags { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.factor-card-kind { padding: 0 var(--space-1); border: 1px solid var(--line-strong); color: var(--muted); font: var(--type-label); white-space: nowrap; }
+/* The same tags at the end of a list row's split line; compact density hides that line with them. */
+.library-sub .factor-card-kind { display: inline-block; margin-inline-start: var(--space-2); }
+.factor-card-trend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; color: var(--muted); }
+.factor-card-latest { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); min-width: 0; font: var(--type-small); }
+.factor-card-latest .mono { font: var(--type-small-mono); color: var(--text); }
 @media (max-width: 1100px) { .factor-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .factors-library .factor-controls input { flex: 1 0 100%; }

@@ -87,15 +87,24 @@ construction policy. See
 
 ## Run history and comparison
 
-Open `?view=runs` for every verified immutable Run across the Workspace. Filter
-by object kind, lane, retained Core verdict, Project and inclusive UTC date range;
-search Run/Study/subject/metric/Project/source identities and sort table columns.
-History loads bounded pages rather than fetching every Project's diagnostic tree.
+Open `?view=runs` for every verified immutable Run across the Workspace. Lane
+tabs with counts (All Runs, then one tab per lane present, in Core's lane order)
+split the list; inside a tab, filter by object kind, asset class, retained Core
+verdict, Project and inclusive UTC date range; search
+Run/Study/subject/metric/Project/source identities and sort table columns. The
+asset class is the one the Run's own dataset block records; its filter is left
+out while no Run publishes one. A Dataset column shows the Run's dataset id
+and, when the Run records one, its base interval. Each history row carries both
+as `assetClass` and `baseInterval` (null when the Run records none). History
+loads bounded pages rather than fetching every Project's diagnostic tree.
 Workspace diagnostics remain available alongside verified measurements.
 
-Select two to four Runs to enable **Compare N Runs**. A visible reason explains
-an incomplete selection, pending verification or, per Run, every protocol field
-that differs from the first (reference) Run.
+Select two to four Runs to enable **Compare N Runs**. Picks are lettered A to D
+in order; before Core answers, every other row marks the published protocol
+fields on which it is not on A's evaluation baseline, and a toggle hides those
+Runs (picked Runs stay listed). A visible reason explains an incomplete
+selection, pending verification or, per Run, every protocol field that differs
+from the first (reference) Run.
 The server requires matching object kind, lane, exact Study authority, dataset
 identity and bytes, split windows, horizon, cost policy and objective. Different
 candidate sources are allowed. Missing authority refuses comparison. Old Runs
@@ -1010,6 +1019,16 @@ The HTTP projection exposes only:
   (the `aq run report --episodes-csv` bytes)
 - `GET /api/v1/run-analogs?project=P&id=RUN&start=S&end=E[&asset=A][&k=N][&forwardBars=N][&distance=D]`
   (the `aq analogs` payload)
+- `GET /api/v1/experiment-sources?project=P&session=S&experiment=E`
+  (`autoquant-experiment-sources`: for every file the verified Experiment's
+  change record lists, the text its leader Run and its candidate Run froze
+  under `sources/`. Each parameter is required exactly once. A side over
+  256 KiB, a file past the 1 MiB response budget or non-UTF-8 bytes is marked
+  `withheld` rather than truncated. An unknown or out-of-scope Project, Session
+  or Experiment, a Run whose source hash differs from the Experiment, a file
+  whose bytes differ from the change record and a path that resolves outside
+  its Run, through a symlink or a directory junction, are refused with 422
+  `validation.failed`)
 
 There is no arbitrary file, shell, command, mutation, Experiment, or promotion
 endpoint. Browser responses use a restrictive Content Security Policy and do

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import hashlib
 import json
 import math
 import threading
@@ -3921,6 +3922,60 @@ def _coverage(report: dict[str, Any], universe: list[str]) -> list[dict[str, Any
     ]
 
 
+def _dataset_base_interval(project: ProjectContext, run: RunContext) -> str | None:
+    """The base bar interval recorded by the dataset snapshot this Run hashed.
+
+    Read only from the one AutoQuant OHLCV snapshot listed in the Run's own
+    dataset ``sourceHashes``, and only while its bytes still match that hash:
+    ``frequency`` for a daily package, ``intervalSurface.baseInterval`` for a
+    multi-interval package. Nothing is inferred from timestamps or names. A
+    Run whose dataset has no such snapshot, or whose snapshot changed, gets
+    None, so older Runs stay readable.
+    """
+
+    from .intake import DATASET_SNAPSHOT_KIND
+
+    hashes = run.result["dataset"].get("sourceHashes")
+    if not isinstance(hashes, dict):
+        return None
+    snapshots = [
+        relative
+        for relative in hashes
+        if isinstance(relative, str)
+        and (
+            relative == "ohlcv/snapshot.json"
+            or relative.endswith("/ohlcv/snapshot.json")
+        )
+    ]
+    if len(snapshots) != 1:
+        return None
+    relative = snapshots[0]
+    try:
+        data_root = confined_path(
+            project.root_dir,
+            project.manifest.directories["data"],
+            "project/directories/data",
+        )
+        raw = confined_path(data_root, relative, "dataset/sourceHashes").read_bytes()
+    except (AutoQuantValidationError, OSError):
+        return None
+    if hashlib.sha256(raw).hexdigest() != hashes[relative]:
+        return None
+    try:
+        snapshot = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(snapshot, dict) or snapshot.get("kind") != DATASET_SNAPSHOT_KIND:
+        return None
+    surface = snapshot.get("intervalSurface")
+    value = (
+        surface.get("baseInterval")
+        if isinstance(surface, dict)
+        else snapshot.get("frequency")
+    )
+    return value if isinstance(value, str) and value else None
+
+
 def _load_factor_diagnostics_unlocked(
     project: ProjectContext,
     run_id: str,
@@ -4239,6 +4294,7 @@ def _load_factor_diagnostics_unlocked(
             "hash": run.result["dataset"]["hash"],
             "timeRange": run.result["dataset"]["time_range"],
             "universe": universe,
+            "baseInterval": _dataset_base_interval(project, run),
         },
         "harness": run.result["harness"],
         "researchHorizon": research_horizon,
@@ -4782,7 +4838,15 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
         "run": {"type": "object"},
         "dataset": {
             "type": "object",
-            "required": ["id", "version", "hash", "timeRange", "universe"],
+            "required": [
+                "id",
+                "version",
+                "hash",
+                "timeRange",
+                "universe",
+                "baseInterval",
+            ],
+            "properties": {"baseInterval": {"type": ["string", "null"]}},
         },
         "harness": {"type": "object"},
         "researchHorizon": RESEARCH_HORIZON_JSON_SCHEMA,

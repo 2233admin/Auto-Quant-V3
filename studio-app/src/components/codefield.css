@@ -1,9 +1,23 @@
-/* Line-numbered code field. Tokens only. Gutter and textarea share font, size and line height so rows align. */
-.cf { display: grid; gap: var(--space-1); min-width: 0; }
+/* Line-numbered code field. Tokens only. Gutter, textarea and highlight layer share font, size, line height and left
+   inset so rows and columns align; the gutter widens with the line count (--cf-digits, set by the component). */
+.cf { --cf-gutter: calc((var(--cf-digits, 2) + 1) * 1ch + 2 * var(--space-2)); display: grid; gap: var(--space-1); min-width: 0; }
 .cf-box { position: relative; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--bg); overflow: hidden; }
 .cf.is-focused .cf-box { outline: var(--focus-ring); outline-offset: 2px; }
-.cf-gutter, .cf-area { font-family: var(--font-mono); font-size: var(--size-small); line-height: 18px; margin: 0; padding-top: var(--space-2); padding-bottom: var(--space-2); }
-.cf-gutter { position: absolute; top: 0; bottom: 0; left: 0; width: 42px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; overflow: hidden; padding-left: var(--space-2); padding-right: var(--space-2); color: var(--faint); background: var(--rail); border-right: 1px solid var(--line); user-select: none; }
-.cf-area { display: block; width: 100%; min-width: 0; box-sizing: border-box; padding-left: 52px; padding-right: var(--space-2); border: 0; outline: 0; resize: none; background: transparent; color: var(--text); white-space: pre; overflow: auto; tab-size: 4; }
-.cf.is-readonly .cf-area { color: var(--muted); }
+.cf-gutter, .cf-area, .cf-hl-code { font-family: var(--font-mono); font-size: var(--size-small); font-weight: 400; font-style: normal; line-height: 18px; letter-spacing: normal; word-spacing: normal; text-transform: none; text-indent: 0; font-variant-ligatures: none; tab-size: 4; margin: 0; }
+.cf-hl-code, .cf-hl-code span { font-feature-settings: normal; }
+.cf-gutter { position: absolute; top: 0; bottom: 0; left: 0; width: var(--cf-gutter); box-sizing: border-box; overflow: hidden; color: var(--faint); background: var(--rail); border-right: 1px solid var(--line); user-select: none; }
+.cf-gutter-in { display: flex; flex-direction: column; align-items: flex-end; padding: var(--space-2); will-change: transform; }
+.cf-area, .cf-hl-code { padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--cf-gutter) + var(--space-2)); white-space: pre; }
+/* The textarea keeps caret, selection, keyboard, IME and paste; its glyphs are transparent and the layer below draws them. */
+.cf-area { display: block; width: 100%; min-width: 0; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--text); overflow: auto; }
+.cf-area::selection { background: color-mix(in srgb, var(--text) 28%, transparent); }
+.cf-hl { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; pointer-events: none; }
+.cf-hl-code { display: block; box-sizing: border-box; min-width: 100%; color: var(--text); will-change: transform; }
+.cf-tk-kw { font-weight: 700; }
+.cf-tk-str { color: var(--muted); }
+.cf-tk-com { color: var(--faint); }
+.cf-tk-num { color: var(--signal); }
+.cf.is-readonly .cf-hl-code, .cf.is-readonly .cf-tk-num { color: var(--muted); }
+.cf.is-composing .cf-area { color: var(--text); -webkit-text-fill-color: currentColor; }
+.cf.is-composing .cf-hl { visibility: hidden; }
 .cf-hint { margin: 0; }

@@ -59,14 +59,21 @@ badge. The left card remains an editor after an answer exists. Its fixed header
 contains Factor and History tabs, a quiet Save, the primary Run analysis action
 and a small Trial N of M chip. The question wraps to three lines and can expand;
 its lock Info holds the frozen-question rule and support/refutation wording.
-Parameters default to a compact population/horizon/selection summary. Expand
-reveals six label/value rows: Dataset, Horizon, Assets, Validation window, Test
-role and Selection. Values wrap completely, with identifiers in monospace.
-The line-numbered CodeField fills the remaining pane height. Expression and
-Python are always visible tabs because the expression adapter produces the
-candidate Python. Arbitrary Python remains Python rather than being guessed
-back into an expression. The source status distinguishes Saved, Unsaved changes,
-Needs check and Check passed. After the first attempt a pinned one-line trial
+An Analysis parameters panel, open by default and foldable, lists what the
+Study froze, one row each with a "?" and a lock: analysis window, dataset, bar
+interval, universe, forward horizon, groups, direction, cost model and split
+protocol. Values wrap completely, with identifiers in monospace. The answer
+card's Parameters action keeps the six summary rows (Dataset, Horizon, Assets,
+Validation window, Test role and Selection).
+The line-numbered CodeField with Python highlighting fills the remaining pane
+height. Expression and Python are always visible tabs because the expression
+adapter produces the candidate Python; in Expression mode a "?" beside them
+lists the names and columns an expression may use. Arbitrary Python remains
+Python rather than being guessed back into an expression. The source status
+distinguishes Saved, Unsaved changes, Needs check, Check passed, Check failed,
+Check did not finish and Check result unreadable. A check verdict belongs to
+the exact text it ran on, and is kept only when the file on disk still held
+that text after the check. After the first attempt a pinned one-line trial
 note accepts 8–500 characters; the first attempt uses the frozen question.
 Ctrl+Enter in either editor or note invokes the enabled Run action.
 Save alone does not spend a trial; Run
@@ -117,7 +124,8 @@ reference: an 8px canvas margin, 240px sidebar, 56px title, 16px column gap,
 35:65 editor/result split and 22px card corners. The chart occupies 49 percent
 of viewport height. Metrics follow with an 11px gap and three-column tiles;
 their remaining rows and the small conclusion scroll inside the result card.
-The editor's expanded authority rows trade code height for fully readable values.
+The editor's Analysis parameters panel trades code height for fully readable
+values; Hide folds it to its heading.
 The action-chip row is naturally shorter when fewer operations are
 available; it contains no placeholder actions. Chart and metric sizing are local
 to the idea page and preserve shared colours, typography and tokens. Factors
