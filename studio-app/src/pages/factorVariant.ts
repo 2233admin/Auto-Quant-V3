@@ -1,4 +1,4 @@
-import { getJson, type FactorDiagnostics, type ProjectResponse } from '../api'
+import { getJson, type FactorDiagnostics, type ProjectResponse, type TrialRef } from '../api'
 import { actionCall } from '../actions/client'
 import { launchPreviewed, previewAction, START_ID } from '../actions/candidateApi'
 import { isTerminal, type ActionsBootstrap, type Job, type Preview } from '../actions/types'
@@ -94,11 +94,12 @@ export function suggestVariantId(project: string, changes: VariantChanges): stri
 }
 
 /**
- * The preview body. `session` names the candidate the editor shows. `confirmTrial` is the explicit cross-Project
- * acknowledgement; the dialog's second confirmation is the researcher's act that sends it.
+ * The preview body. `session` names the candidate the editor shows; `trial` instead names one Session trial (baseline
+ * or Experiment) whose frozen source the new Project takes, and then no `session` is sent. Without `changes` the field is
+ * left out. `confirmTrial` is the explicit cross-Project acknowledgement; the dialog's second confirmation sends it.
  */
-export function variantParams(study: string, newProject: string, changes: VariantChanges, session: string | null) {
-  return { study, newProject, changes, ...(session ? { session } : {}), confirmTrial: true }
+export function variantParams(study: string, newProject: string, changes: VariantChanges | undefined, session: string | null, trial?: TrialRef | null) {
+  return { study, newProject, ...(changes ? { changes } : {}), ...(trial ? { trial } : session ? { session } : {}), confirmTrial: true }
 }
 
 export const previewStudyVariant = (b: ActionsBootstrap, project: string, params: ReturnType<typeof variantParams>) =>

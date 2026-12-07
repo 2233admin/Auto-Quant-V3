@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
+import type { TrialRef } from '../api'
 import type { ActionsBootstrap } from '../actions/types'
 import { ActionRow, type ActionButton } from '../components/workbench'
 import { uiText, uiValue } from '../i18n'
@@ -9,13 +10,14 @@ export type ChangeLine = { label: string; from: string; to: string }
 
 /**
  * Preview and confirm `factor.variant` in one dialog. The generated target id is editable; an edited id is previewed
- * again before it can be confirmed, so the confirmed hash always belongs to the displayed id.
+ * again before it can be confirmed, so the confirmed hash always belongs to the displayed id. `trial` takes one Session
+ * trial's frozen source instead of the editor's candidate; `changes` may then be left out.
  */
-export function FactorVariantDialog({ b, projectId, study, session, changes, lines, onClose, onLaunched }: {
-  b: ActionsBootstrap; projectId: string; study: string; session: string | null; changes: VariantChanges
+export function FactorVariantDialog({ b, projectId, study, session, changes, trial, lines, onClose, onLaunched }: {
+  b: ActionsBootstrap; projectId: string; study: string; session: string | null; changes?: VariantChanges; trial?: TrialRef | null
   lines: ChangeLine[]; onClose: () => void; onLaunched: (launched: VariantLaunch) => void
 }) {
-  const [id, setId] = useState(() => suggestVariantId(projectId, changes))
+  const [id, setId] = useState(() => suggestVariantId(projectId, changes ?? {}))
   const [preview, setPreview] = useState<VariantPreview | null>(null)
   const [second, setSecond] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -25,7 +27,7 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, lin
   const review = async (target: string) => {
     if (!validVariantId(target, projectId)) return
     setBusy(true); setError(''); setPreview(null); setSecond(false)
-    try { setPreview(await previewStudyVariant(b, projectId, variantParams(study, target, changes, session))) }
+    try { setPreview(await previewStudyVariant(b, projectId, variantParams(study, target, changes, session, trial))) }
     catch (e) { setError(analysisError(e)) } finally { setBusy(false) }
   }
   // Preview the generated id once on open; the ref keeps a development double-mount from sending a second preview.
@@ -47,7 +49,7 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, lin
     <div className="adialog-scroll">
       <label className="afield">{uiText('New Project id')}<input className="fe-input mono" value={id} maxLength={64} spellCheck={false} aria-invalid={idReason ? true : undefined}
         onChange={e => { setId(e.target.value); setPreview(null); setSecond(false); setError('') }} onKeyDown={e => { if (e.key === 'Enter' && !preview && !idReason && !busy) { e.preventDefault(); void review(id) } }} /></label>
-      <dl className="akv">{lines.map(l => <Fragment key={l.label}><dt>{l.label}</dt><dd><span className="mono" translate="no">{l.from}</span> → <span className="mono" translate="no">{l.to}</span></dd></Fragment>)}</dl>
+      <dl className="akv">{trial && <><dt>{uiText('Trial')}</dt><dd><span className="mono" translate="no" data-trial-session={trial.session}>{trial.run}</span></dd></>}{lines.map(l => <Fragment key={l.label}><dt>{l.label}</dt><dd><span className="mono" translate="no">{l.from}</span> → <span className="mono" translate="no">{l.to}</span></dd></Fragment>)}</dl>
       {busy && !preview && <p className="small muted" role="status">{uiText('Loading…')}</p>}
       {preview && <>
         {preview.trial?.notice && <p className="small">{uiValue(preview.trial.notice)}</p>}

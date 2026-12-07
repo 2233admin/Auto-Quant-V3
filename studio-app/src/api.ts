@@ -15,6 +15,20 @@ export type ValidationSpread = {
   meanPerBar?: number | null; sharpePerBar?: number | null; observations?: number | null
   totalReturn?: number | null; maximumDrawdown?: number | null; annualizedReturn?: number | null; annualizedSharpe?: number | null
 }
+/** A Session trial as `factor.variant` accepts it: that Session's baseline or Experiment Run. */
+export type TrialRef = { session: string; run: string }
+/** A Portfolio trial's validation net figures (`docs/STUDIO.md`, "Session trial evidence"); returns and drawdown are fractions. */
+export type ValidationNet = { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null; sortino?: number | null }
+/** One row of `GET /api/v1/session-trials`: the baseline (`sequence` 0) or one Experiment. Every field past `trial` may be absent on older Cores. */
+export type SessionTrialRow = {
+  trial: TrialRef; sequence: number; experimentId?: string | null; role?: string; verdict?: string | null; status?: string
+  sourceHash?: string; objective?: { metric?: string; direction?: string; minimumImprovement?: number | null } | null
+  objectiveValue?: number | null; parameters?: Record<string, unknown> | null
+  /** Factor rows carry a Factor curve kind; Portfolio rows `portfolio-net-growth`, whose points are `{timestamp,split,value}`. */
+  curveKind?: FactorCurveKind | 'portfolio-net-growth' | null; points?: FactorPoint[]
+  validationSpread?: ValidationSpread | null; validationNet?: ValidationNet | null
+}
+export type SessionTrials = { kind?: string; projectId: string; studyId: string; sessionId: string; trials: SessionTrialRow[] }
 export type FactorRedundancy = {
   schemaVersion: number; status: 'available' | 'no-comparable-peers' | 'unavailable'
   reason: string | null; split: 'validation'; authority: 'diagnostic-only'; evaluationMode?: string

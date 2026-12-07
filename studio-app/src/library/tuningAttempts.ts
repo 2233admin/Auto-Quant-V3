@@ -1,4 +1,4 @@
-import type { ExperimentRow, SessionSnapshot, TrialRow } from '../api'
+import type { ExperimentRow, SessionSnapshot, SessionTrialRow, TrialRow } from '../api'
 import { MAX_COMPARE } from './runHistoryApi'
 
 /** The Session decision as Core wrote it; anything else stays visible as OTHER rather than being dropped. */
@@ -102,4 +102,91 @@ export function currentPicks(stored: string[] | undefined, attempts: Attempt[]):
 export function declaredSelectionSplit(session: SessionSnapshot): string | null {
   const s = session.selectionIntegrity?.selectionSplit
   return s && s !== 'unspecified' ? s : null
+}
+
+// ------------------------------------------------------------------------------------------ status card
+
+type Phase = 'queued' | 'running' | 'done' | 'failed'
+
+/** Maps the server's trial status string to a counter. Unknown words count as failed so nothing is silently dropped. */
+export function phaseOf(t: Pick<TrialRow, 'status' | 'verdict'>): Phase {
+  const s = t.status.toLowerCase()
+  if (s === 'succeeded' && t.verdict !== 'CRASH') return 'done'
+  if (s === 'queued' || s === 'pending' || s === 'proposed') return 'queued'
+  if (s === 'running' || s === 'started' || s === 'in-progress') return 'running'
+  return 'failed'
+}
+
+export type TuningState = 'finished' | 'running' | 'stopped' | 'open'
+/** `percent` is finished over total attempts, null without attempts; `reason` is Core's authority issue text when stopped. */
+export type SessionProgress = { state: TuningState; total: number; finished: number; failed: number; percent: number | null; reason: string | null }
+
+/**
+ * Counts for the status card, from the Project snapshot's attempts. An attempt is finished unless its Run status is still
+ * queued or running (an Experiment without a matrix row was recorded with its verdict, so it is finished); it failed on a
+ * CRASH or a Run status other than succeeded. A completed or promoted Session is finished; an active one is running while
+ * an attempt is live, stopped when Core marks its authority invalid, and otherwise open.
+ */
+export function sessionProgress(session: SessionSnapshot, attempts: Attempt[]): SessionProgress {
+  const phase = (a: Attempt) => (a.status === null ? (a.decision === 'CRASH' ? 'failed' : 'done') : phaseOf({ status: a.status, verdict: a.verdict }))
+  const live = attempts.filter((a) => phase(a) === 'queued' || phase(a) === 'running').length
+  const failed = attempts.filter((a) => phase(a) === 'failed').length
+  const finished = attempts.filter((a) => phase(a) === 'done' || phase(a) === 'failed').length
+  const status = session.session?.status ?? session.status ?? ''
+  const state: TuningState = status === 'completed' || status === 'promoted' ? 'finished' : live > 0 ? 'running' : session.authority?.valid === false ? 'stopped' : 'open'
+  const reason = state === 'stopped' ? session.authority?.issues?.map((i) => i.message).join('; ') || null : null
+  return { state, total: attempts.length, finished, failed, percent: attempts.length ? (finished / attempts.length) * 100 : null, reason }
+}
+
+// -------------------------------------------------------------------------------- session trial rows
+
+const isBaselineRow = (r: SessionTrialRow) => r.sequence === 0 || r.role === 'baseline'
+export const trialDecision = (r: SessionTrialRow): Decision => decisionOf(isBaselineRow(r) ? 'baseline' : 'candidate', r.verdict ?? '')
+
+/** A Portfolio trial: Core's Portfolio objective or its published net figures. Its row is not a Factor variant input. */
+export const isPortfolioTrial = (r: SessionTrialRow) => r.curveKind === 'portfolio-net-growth' || r.validationNet != null || r.objective?.metric === 'validation_net_sharpe'
+
+/** A Factor trial, the only kind `factor.variant` takes: the Factor objective, curve or spread figures, or a Factor Session. */
+export const isFactorTrial = (r: SessionTrialRow, family: string | null) =>
+  !isPortfolioTrial(r) && (family === 'factor' || r.objective?.metric === 'validation_mean_ic' || r.curveKind === 'long-short-growth' || r.curveKind === 'rank-ic-by-horizon' || r.validationSpread != null)
+
+export type TrialFigures = { totalReturn: number | null; sharpe: number | null; maxDrawdown: number | null; sortino: number | null }
+
+/** The figures a row publishes: Portfolio `validationNet`, else the Factor `validationSpread` (annualised Sharpe). Absent is null. */
+export function trialFigures(r: SessionTrialRow): TrialFigures {
+  if (isPortfolioTrial(r)) {
+    const n = r.validationNet
+    return { totalReturn: finite(n?.totalReturn), sharpe: finite(n?.sharpe), maxDrawdown: finite(n?.maximumDrawdown), sortino: finite(n?.sortino) }
+  }
+  const s = r.validationSpread
+  return { totalReturn: finite(s?.totalReturn), sharpe: finite(s?.annualizedSharpe), maxDrawdown: finite(s?.maximumDrawdown), sortino: null }
+}
+
+/** Parameters shown when no key differs from the baseline: window, primary horizon and group count, as published. */
+export const DEFAULT_PARAMETER_KEYS = ['window', 'primaryForwardBars', 'quantiles'] as const
+const PARAMETER_NAME: Record<string, string> = { primaryForwardBars: 'horizon' }
+export const parameterName = (key: string) => PARAMETER_NAME[key] ?? key
+
+const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '…')
+/** One published parameter value as text: a window as `start–end`, a list joined by commas, an object as JSON. */
+export function parameterText(value: unknown): string {
+  if (value === null || value === undefined) return '—'
+  if (Array.isArray(value)) return value.map(parameterText).join(',')
+  if (typeof value === 'object') {
+    const o = value as Record<string, unknown>
+    return 'start' in o || 'end' in o ? `${day(o.start)}–${day(o.end)}` : JSON.stringify(value)
+  }
+  return String(value)
+}
+
+/**
+ * The parameter pairs of a row: the keys whose published value differs from the baseline row's; when there is no
+ * baseline, or nothing differs (`same`), the window, primary horizon and group count.
+ */
+export function parameterPairs(row: SessionTrialRow, baseline: SessionTrialRow | undefined): { pairs: [string, string][]; same: boolean } {
+  const p = row.parameters ?? {}
+  const b = baseline && baseline !== row ? baseline.parameters ?? {} : null
+  const differing = b ? [...new Set([...Object.keys(p), ...Object.keys(b)])].filter((k) => JSON.stringify(p[k]) !== JSON.stringify(b[k])) : []
+  const keys = differing.length ? differing : DEFAULT_PARAMETER_KEYS.filter((k) => k in p)
+  return { pairs: keys.map((k) => [parameterName(k), parameterText(p[k])]), same: !!b && differing.length === 0 }
 }
