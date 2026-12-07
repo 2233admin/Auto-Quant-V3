@@ -9,27 +9,43 @@ const LOOK: Record<StageState, { glyph: GlyphKind; word: string; cls: string }> 
   failed: { glyph: 'error', get word() { return uiText("failed") }, cls: 'is-failed' },
   skipped: { glyph: 'dropped', get word() { return uiText("blocked") }, cls: 'is-blocked' },
   pending: { glyph: 'proposed', get word() { return uiText("waiting") }, cls: 'is-pending' },
+  unreported: { glyph: 'empty', get word() { return uiText("not reported by this Run") }, cls: 'is-unreported' },
+}
+
+function measuredLabel(id: string): string {
+  switch (id) {
+    case 'inputs-frozen': return uiText("inputs frozen")
+    case 'judge-started': return uiText("judge started")
+    case 'panel-built': return uiText("panel built")
+    case 'candidate-evaluated': return uiText("candidate evaluated")
+    case 'cross-section-applied': return uiText("cross section applied")
+    case 'tear-sheet-published': return uiText("tear sheet published")
+    case 'judge-exited': return uiText("judge exited")
+    case 'evidence-validated': return uiText("evidence validated")
+    case 'run-recorded': return uiText("run recorded")
+    default: return id
+  }
 }
 
 /**
- * The compact horizontal stage pipeline: data checked, split frozen, candidate run, selection, test audit.
- * Each step carries its state as a shape and a word, so colour is never the only signal. For a
- * whole-action job Studio only knows the action as a whole, and says so rather than faking progress.
+ * Each stage carries its state as a shape and a word. Whole-action jobs describe a plan;
+ * measured jobs show the stages Core actually included in the receipt, in its order.
  */
 export function StagePipeline({ job }: { job: Pick<Job, 'stages' | 'stageMode' | 'status'> }) {
   const whole = job.stageMode === 'whole-action'
+  const measured = job.stageMode === 'measured'
   return (
     <div className="stages">
-      <ol className="stages-list" aria-label={uiText("Planned stages")}>
+      <ol className="stages-list" aria-label={measured ? uiText("Measured stages") : uiText("Planned stages")}>
         {job.stages.map((stage, index) => {
           const look = LOOK[stage.state] ?? LOOK.pending
           return (
             <li key={stage.id} className={`stage ${look.cls}`}>
               <span className="stage-n" aria-hidden="true">{index + 1}</span>
-              <span className="stage-label">{uiValue(stage.label)}</span>
+              <span className="stage-label">{measured ? measuredLabel(stage.id) : uiValue(stage.label)}</span>
               <span className="stage-state">
                 <Glyph kind={look.glyph} />
-                {uiValue(look.word)}
+                {look.word}
               </span>
             </li>
           )
