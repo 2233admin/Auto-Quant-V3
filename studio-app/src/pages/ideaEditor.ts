@@ -11,7 +11,10 @@ export function expressionSource(expression: string, fallback: string): string {
 export const QUANTILE_CHOICES = [3, 5, 10] as const
 export const DEFAULT_QUANTILES = 3
 
-/** Params of the intake preview. The default count is left out, so the frozen Study keeps its original bytes. */
-export function intakeParams(dataset: string, horizon: number, predictionAssets: string[], quantiles: number) {
-  return { dataset, horizon, predictionAssets, ...(quantiles === DEFAULT_QUANTILES ? {} : { quantiles }) }
+/**
+ * Params of the intake preview. The default count and an undeclared bars per year (`null`) are left out, so the frozen
+ * Study keeps its original bytes; a declared bars per year is sent exactly as the caller typed it, never defaulted.
+ */
+export function intakeParams(dataset: string, horizon: number, predictionAssets: string[], quantiles: number, periodsPerYear: number | null) {
+  return { dataset, horizon, predictionAssets, ...(quantiles === DEFAULT_QUANTILES ? {} : { quantiles }), ...(periodsPerYear === null ? {} : { periodsPerYear }) }
 }

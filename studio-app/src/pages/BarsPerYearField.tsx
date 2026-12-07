@@ -17,12 +17,6 @@ export function parseBarsPerYear(text: string): BarsPerYear {
   return { ok: true, value }
 }
 
-/** The intake preview addition: nothing for an empty or invalid field, so an undeclared Study keeps its original bytes. */
-export function barsPerYearParam(text: string): { periodsPerYear?: number } {
-  const parsed = parseBarsPerYear(text)
-  return parsed.ok && parsed.value !== null ? { periodsPerYear: parsed.value } : {}
-}
-
 /**
  * Optional bars per year of a new idea, beside its tear-sheet group count. It is frozen with the Study and only adds
  * diagnostic annualized figures; the caller owns the number and Core never infers it.
@@ -34,7 +28,7 @@ export function BarsPerYearField({ value, onChange }: { value: string; onChange:
       <label className="afield">{uiText("Bars per year (optional)")}
         <input aria-label={uiText("Bars per year (optional)")} className="fe-input" type="text" inputMode="decimal" value={value} aria-invalid={parsed.ok ? undefined : true} onChange={(e) => onChange(e.target.value)} />
       </label>
-      <p className="small muted">{uiText("You own this number; Core never infers it. A 24/7 hourly series has 8760 bars per year, a 24/7 daily series 365, an exchange daily series roughly 240 to 252 depending on the market. Leave it empty for no annualized figures.")}</p>
+      <p className="small muted">{uiText("Your declaration of how many bars of this dataset's bar interval make one year; Core never infers it from the data. It is frozen with the Study and only adds annualized figures, which are diagnostics and never change the verdict. A 24/7 hourly series has 8760 bars per year, a 24/7 daily series 365, an exchange daily series roughly 240 to 252 depending on the market. Leave it empty to declare nothing; figures then stay per bar.")}</p>
       {!parsed.ok && <p className="sig small" role="alert">{uiText("Bars per year must be a number from 1 to 525600, or empty.")}</p>}
     </>
   )

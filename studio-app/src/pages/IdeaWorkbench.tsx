@@ -16,6 +16,7 @@ import { Icon } from '../design/icons'
 import { routeHref } from '../route'
 import { candidateExpression, DEFAULT_QUANTILES, expressionSource, intakeParams } from './ideaEditor'
 import { QuantileSelect } from './QuantileSelect'
+import { BarsPerYearField, parseBarsPerYear } from './BarsPerYearField'
 import { SessionRecovery } from './FactorEditorState'
 import { STATE_COPY } from '../components/stateCopy'
 import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from '../actions/FamilyDeclaration'
@@ -34,6 +35,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const [assets, setAssets] = useState<string[]>([])
   const [horizon, setHorizon] = useState(1)
   const [quantiles, setQuantiles] = useState(DEFAULT_QUANTILES)
+  // Empty declares nothing; nothing is defaulted or read from the dataset interval.
+  const [barsPerYear, setBarsPerYear] = useState('')
   const [accepted, setAccepted] = useState(false)
   const [doc, setDoc] = useState<CandidateDoc | null>(null)
   const [draft, setDraft] = useState('')
@@ -110,7 +113,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
 
   const source = advanced ? draft : expressionSource(expression, draft)
   const busyReason = busy || (job && !isTerminal(job.status) ? 'An analysis is running. Wait for it to finish.' : '')
-  const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? (!dataset ? 'Select a staged dataset package.' : !assets.length ? 'Select the assets this factor will predict.' : !accepted ? 'Confirm the prediction claim and evidence limits below.' : null) : !doc ? (latest && !sessionId ? 'The first Run failed without a Session. Inspect its failure before repairing the canonical candidate through the CLI.' : 'Loading…') : !doc.editable ? doc.blockedReason ?? 'This candidate is read-only.' : !source.trim() ? 'Enter a factor expression or author Python before running.' : latest && (note.trim().length < 8 || note.trim().length > 500) ? 'Describe this next trial in at least 8 characters.' : sessionId && source === doc.source && !savedForTrial ? 'Edit the candidate before spending another trial.' : null)
+  const bars = parseBarsPerYear(barsPerYear)
+  const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? (!dataset ? 'Select a staged dataset package.' : !assets.length ? 'Select the assets this factor will predict.' : !bars.ok ? bars.reason : !accepted ? 'Confirm the prediction claim and evidence limits below.' : null) : !doc ? (latest && !sessionId ? 'The first Run failed without a Session. Inspect its failure before repairing the canonical candidate through the CLI.' : 'Loading…') : !doc.editable ? doc.blockedReason ?? 'This candidate is read-only.' : !source.trim() ? 'Enter a factor expression or author Python before running.' : latest && (note.trim().length < 8 || note.trim().length > 500) ? 'Describe this next trial in at least 8 characters.' : sessionId && source === doc.source && !savedForTrial ? 'Edit the candidate before spending another trial.' : null)
 
   const prepare = async () => {
     if (!b || !idea || reason) return
@@ -118,7 +122,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     try {
       if (!idea.bound) {
         setBusy('Checking the staged package…')
-        setPreview(await previewAction(b, 'project.intake', project.id, intakeParams(dataset, horizon, assets, quantiles)))
+        setPreview(await previewAction(b, 'project.intake', project.id, intakeParams(dataset, horizon, assets, quantiles, bars.ok ? bars.value : null)))
       } else {
         if (!doc) return
         setBusy('Saving the candidate…')
@@ -197,6 +201,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
           <label className="afield">{uiText("Forward horizon (completed daily bars)")}<input className="fe-input" type="number" min={1} max={60} value={horizon} onChange={e => { setHorizon(Number(e.target.value)); setAccepted(false) }} /></label>
           <p className="small muted">{uiText("The fixed protocol also reports a ")}{horizon === 5 ? 20 : 5}{uiText("-bar context horizon; it does not select the candidate.")}</p>
           <QuantileSelect value={quantiles} onChange={next => { setQuantiles(next); setAccepted(false) }} />
+          <BarsPerYearField value={barsPerYear} onChange={next => { setBarsPerYear(next); setAccepted(false) }} />
           <label className="asecond"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><button className="abtn" onClick={() => void reload()}>{uiText("Refresh staged data")}</button></div>}
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}

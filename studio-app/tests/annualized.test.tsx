@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, FactorSpreadSplit } from '../src/api'
 import { setLanguage } from '../src/i18n'
-import { BarsPerYearField, barsPerYearParam, parseBarsPerYear, PERIODS_PER_YEAR_MAXIMUM, PERIODS_PER_YEAR_MINIMUM } from '../src/pages/BarsPerYearField'
+import { BarsPerYearField, parseBarsPerYear, PERIODS_PER_YEAR_MAXIMUM, PERIODS_PER_YEAR_MINIMUM } from '../src/pages/BarsPerYearField'
 import { FactorHero, spreadGroups } from '../src/pages/GroupReturn'
 import { TearGroupStats } from '../src/pages/TearGroupStats'
 import { declareBarsPerYear, tearDerived, tearStudy } from './tearSheetFixture'
@@ -100,21 +100,15 @@ test('long-short headline and tiles add annualized return and Sharpe only when C
   assert.match(renderToStaticMarkup(<>{spreadGroups(heroStudy(spread(), null), false)[0].info}</>), /per-bar not annualised/)
 })
 
-test('bars per year accepts empty or Core bounds and sends nothing when empty', () => {
+test('bars per year accepts empty or Core bounds; empty declares nothing', () => {
   assert.equal(PERIODS_PER_YEAR_MINIMUM, 1)
   assert.equal(PERIODS_PER_YEAR_MAXIMUM, 525600)
-  for (const text of ['', '   ']) {
-    assert.deepEqual(parseBarsPerYear(text), { ok: true, value: null })
-    assert.deepEqual(barsPerYearParam(text), {})
-    assert.equal('periodsPerYear' in barsPerYearParam(text), false)
-  }
+  for (const text of ['', '   ']) assert.deepEqual(parseBarsPerYear(text), { ok: true, value: null })
   for (const [text, value] of [['1', 1], ['8760', 8760], [' 365 ', 365], ['252.5', 252.5], ['525600', 525600]] as const) {
     assert.deepEqual(parseBarsPerYear(text), { ok: true, value })
-    assert.deepEqual(barsPerYearParam(text), { periodsPerYear: value })
   }
   for (const text of ['0', '0.5', '525601', '-252', '1e3', 'NaN', 'Infinity', 'daily', '252,5', '.5']) {
     assert.equal(parseBarsPerYear(text).ok, false, text)
-    assert.deepEqual(barsPerYearParam(text), {}, text)
   }
 })
 
@@ -122,8 +116,10 @@ test('the bars-per-year field explains who owns the number, in English and Chine
   setLanguage('en')
   const empty = renderToStaticMarkup(<BarsPerYearField value="" onChange={() => {}} />)
   assert.match(empty, /Bars per year \(optional\)/)
-  assert.match(empty, /You own this number; Core never infers it\. A 24\/7 hourly series has 8760 bars per year, a 24\/7 daily series 365, an exchange daily series roughly 240 to 252/)
-  assert.match(empty, /Leave it empty for no annualized figures/)
+  assert.match(empty, /Your declaration of how many bars of this dataset&#x27;s bar interval make one year; Core never infers it from the data\./)
+  assert.match(empty, /only adds annualized figures, which are diagnostics and never change the verdict\./)
+  assert.match(empty, /A 24\/7 hourly series has 8760 bars per year, a 24\/7 daily series 365, an exchange daily series roughly 240 to 252/)
+  assert.match(empty, /Leave it empty to declare nothing; figures then stay per bar\./)
   assert.doesNotMatch(empty, /role="alert"|aria-invalid/)
   const bad = renderToStaticMarkup(<BarsPerYearField value="0" onChange={() => {}} />)
   assert.match(bad, /aria-invalid="true"/)
@@ -132,7 +128,8 @@ test('the bars-per-year field explains who owns the number, in English and Chine
   try {
     const zh = renderToStaticMarkup(<BarsPerYearField value="0" onChange={() => {}} />)
     assert.match(zh, /每年 K 线数（可选）/)
-    assert.match(zh, /这个数字由你负责，Core 从不推断/)
+    assert.match(zh, /由你声明：按本数据集的 K 线周期，一年有多少根 K 线；Core 从不根据数据推断/)
+    assert.match(zh, /年化数字仅供诊断，从不改变判定/)
     assert.match(zh, /8760/)
     assert.match(zh, /每年 K 线数必须是 1 到 525600 之间的数字，或留空/)
   } finally { setLanguage('en') }
