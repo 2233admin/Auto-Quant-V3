@@ -61,3 +61,11 @@ JSON integer (`10**400`) overflowed float conversion and produced HTTP 500.
 Treating overflow as the existing `factor.number` validation issue preserves
 the verified row and other Runs' curves. The real HTTP, Session and Factor
 reader rerun passed 21 tests (`f802bb8`).
+
+The 17-module focused pytest run passed 93 tests and 94 subtests. The broader
+133-case unittest run first reported the overflowing figure and three variant
+failures. The corrected history case and all three variant workflows passed
+on rerun. The final variant module had one fixture preflight exceed its fixed
+8-second limit; the unchanged test passed alone. No trial gate or timeout
+was overridden. With pytest imports disabled, unittest discovery collected
+1,114 tests without import errors. Discovery count is not execution count.
