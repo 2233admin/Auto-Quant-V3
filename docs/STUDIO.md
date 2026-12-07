@@ -1148,3 +1148,15 @@ Test points require a visible audit. From the permitted published path of N
 points compact readers keep all through 60, otherwise indices
 `floor(i*(N-1)/59)` for `i=0..59`, including both endpoints. Compare keeps
 the longer Run path. Missing evidence yields no curve kind and absent/empty points.
+
+### Restart a stale Session with an editor draft
+
+Use `session.start` with `{study,request?,restartFrom,source,baseSha256}`.
+The last three fields travel together; `baseSha256` is from the stale
+Session's candidate read. Preview substitutes `sourceSha256` and `sourceBytes`
+for the text. Confirm with the same inputs, `commandHash`, `confirm:true` and
+`secondConfirm:true`. The ordinary start job reuses or evaluates the canonical
+baseline, then saves the draft **only** to the new Session worktree before it
+releases the Project. It does not evaluate the draft. Poll `createdRefs.sessionId`
+and `runId`, then GET the new candidate. If the save fails after start, the job
+fails but its created refs remain valid; save to that Session rather than restarting.

@@ -513,6 +513,7 @@ class JobRunner:
         audit_fields: dict[str, Any] | None = None,
         stages: tuple[tuple[str, str], ...] | None = None,
         factor_progress: bool = False,
+        on_success: Callable[[Job], None] | None = None,
     ) -> Job:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         job = Job(
@@ -571,7 +572,7 @@ class JobRunner:
             ) from error
         job.status = "running"
         threading.Thread(
-            target=self._run, args=(job, cwd), name=job.id, daemon=True
+            target=self._run, args=(job, cwd, on_success), name=job.id, daemon=True
         ).start()
         return job
 
@@ -627,7 +628,7 @@ class JobRunner:
         except (OSError, ValueError):
             return
 
-    def _run(self, job: Job, cwd: str) -> None:
+    def _run(self, job: Job, cwd: str, on_success=None) -> None:
         status = "failed"
         try:
             environment = self._environment().copy()
@@ -687,6 +688,11 @@ class JobRunner:
             else:
                 status = outcome
             self._extract_result(job)
+            if status == "succeeded" and on_success is not None:
+                if job.cancel_requested.is_set():
+                    status = "cancelled"
+                else:
+                    on_success(job)
         except Exception as error:  # spawn failure or runner bug
             _append_capped(
                 job.stderr, f"studio runner error: {error}\n".encode(), self._cap, job
@@ -1252,6 +1258,7 @@ class Prepared:
     fingerprint: str
     trial: dict[str, Any] | None
     factor_progress: bool = False
+    on_success: Callable[[Job], None] | None = None
 
 
 class ActionService:
@@ -1607,6 +1614,17 @@ class ActionService:
                     "maxLength": 64,
                 },
                 "request": {"type": "string", "optional": True, "maxLength": 1024},
+                "restartFrom": {"type": "string", "optional": True},
+                "source": {
+                    "type": "string",
+                    "optional": True,
+                    "maxBytes": CANDIDATE_SAVE_MAX_BYTES,
+                },
+                "baseSha256": {
+                    "type": "string",
+                    "optional": True,
+                    "pattern": SHA256_HEX.pattern,
+                },
             },
             CHECK_ID: {"session": {"type": "string", "pattern": SESSION_ID.pattern}},
             SAVE_ID: {
@@ -1786,13 +1804,22 @@ class ActionService:
             return Prepared(
                 project, action_id, params, argv, self._fingerprint(project), None
             )
-        params = validate_start_params(body.get("params"))
+        from .studio_restart import prepare_draft
+
+        supplied = _params_object(
+            body.get("params"),
+            {"study", "request", "restartFrom", "baseSha256", "source"},
+        )
+        params = validate_start_params(
+            {k: v for k, v in supplied.items() if k in ("study", "request")}
+        )
         if params["study"] not in self._study_ids(project):
             raise _validation(
                 "params/study", "study.missing", f"Unknown Study: {params['study']}"
             )
         study = self._start_block(project, params["study"])
         confirm_trial = _studio_trial_gate(project, params["study"])
+        draft, apply_draft = prepare_draft(self, project, params["study"], supplied)
         argv = self._base_argv("session", "start", pid) + ["--study", params["study"]]
         if confirm_trial:
             argv.append("--confirm-trial")
@@ -1809,11 +1836,13 @@ class ActionService:
         return Prepared(
             project,
             action_id,
-            params,
+            {**params, **draft},
             argv,
-            self._fingerprint(project),
+            self._fingerprint(project)
+            + (json.dumps(draft, sort_keys=True) if draft else ""),
             self._start_trial(project, params["study"]),
             factor_progress=study.definition.judge.entrypoint not in NON_FACTOR_JUDGES,
+            on_success=apply_draft,
         )
 
     def preview(self, body: Any) -> dict[str, Any]:
@@ -1943,6 +1972,7 @@ class ActionService:
             cwd=str(self.root),
             audit_fields=binding(self, project, prepared.params.get("hypothesis")),
             factor_progress=prepared.factor_progress,
+            on_success=prepared.on_success,
         )
         return {"jobId": job.id, "status": job.status, "commandHash": expected}
 
@@ -2009,67 +2039,70 @@ class ActionService:
             raise ActionError(400, "studio.confirm-required", "confirm must be true")
         pid = self._project(body.get("project")).manifest.id
         with self.runner.hold(pid):
-            project, params, _, path, raw = self._save_target(body, check_busy=False)
-            encoded = params["source"].encode("utf-8")
-            changed = encoded != raw
-            display = _display_path(path, self.root, project)
-            save_id = f"save-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(2)}"
+            return self._save_candidate_held(body, pid)
+
+    def _save_candidate_held(self, body, pid):
+        project, params, _, path, raw = self._save_target(body, check_busy=False)
+        encoded = params["source"].encode("utf-8")
+        changed = encoded != raw
+        display = _display_path(path, self.root, project)
+        save_id = f"save-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(2)}"
+        try:
+            self.audit.append(
+                {
+                    "event": "candidate-save-started",
+                    "saveId": save_id,
+                    "actionId": SAVE_ID,
+                    "project": pid,
+                    "session": params["session"],
+                    "path": display,
+                    "beforeSha256": _sha256(raw),
+                    "afterSha256": _sha256(encoded),
+                    "beforeBytes": len(raw),
+                    "afterBytes": len(encoded),
+                    "tokenId": self.token_id,
+                    "startedAt": _now(),
+                },
+                fsync=True,
+            )
+        except OSError as error:
+            raise ActionError(
+                500, "studio.audit", f"Cannot write the action audit log: {error}"
+            ) from error
+        status = "unchanged"
+        try:
+            if changed:
+                self._atomic_write(path, encoded)
+                status = "saved"
+        except OSError as error:
+            status = "failed"
+            raise ActionError(
+                500, "studio.write-failed", f"Cannot write the candidate: {error}"
+            ) from error
+        finally:
             try:
                 self.audit.append(
                     {
-                        "event": "candidate-save-started",
+                        "event": "candidate-save-finished",
                         "saveId": save_id,
-                        "actionId": SAVE_ID,
-                        "project": pid,
-                        "session": params["session"],
-                        "path": display,
-                        "beforeSha256": _sha256(raw),
-                        "afterSha256": _sha256(encoded),
-                        "beforeBytes": len(raw),
-                        "afterBytes": len(encoded),
-                        "tokenId": self.token_id,
-                        "startedAt": _now(),
+                        "status": status,
+                        "endedAt": _now(),
                     },
                     fsync=True,
                 )
-            except OSError as error:
-                raise ActionError(
-                    500, "studio.audit", f"Cannot write the action audit log: {error}"
-                ) from error
-            status = "unchanged"
-            try:
-                if changed:
-                    self._atomic_write(path, encoded)
-                    status = "saved"
-            except OSError as error:
-                status = "failed"
-                raise ActionError(
-                    500, "studio.write-failed", f"Cannot write the candidate: {error}"
-                ) from error
-            finally:
-                try:
-                    self.audit.append(
-                        {
-                            "event": "candidate-save-finished",
-                            "saveId": save_id,
-                            "status": status,
-                            "endedAt": _now(),
-                        },
-                        fsync=True,
-                    )
-                except OSError:
-                    pass
-            return {
-                "actionId": SAVE_ID,
-                "project": pid,
-                "session": params["session"],
-                "path": display,
-                "sha256": _sha256(encoded),
-                "bytes": len(encoded),
-                "previousSha256": _sha256(raw),
-                "previousBytes": len(raw),
-                "changed": changed,
-            }
+            except OSError:
+                pass
+        return {
+            "actionId": SAVE_ID,
+            "project": pid,
+            "session": params["session"],
+            "path": display,
+            "sha256": _sha256(encoded),
+            "bytes": len(encoded),
+            "previousSha256": _sha256(raw),
+            "previousBytes": len(raw),
+            "changed": changed,
+        }
 
     @staticmethod
     def _atomic_write(path: Path, data: bytes) -> None:
