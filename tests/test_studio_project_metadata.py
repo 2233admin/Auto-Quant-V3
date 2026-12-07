@@ -94,10 +94,15 @@ class StudioProjectMetadataTests(unittest.TestCase):
             body = {
                 "actionId": "project.describe",
                 "project": "factor",
-                "params": {"name": "Display name", "description": "A short display note."},
+                "params": {
+                    "name": "Display name",
+                    "description": "A short display note.",
+                },
             }
             preview = actions.preview(body)
-            actions.create({**body, "commandHash": preview["commandHash"], "confirm": True})
+            actions.create(
+                {**body, "commandHash": preview["commandHash"], "confirm": True}
+            )
             row = build_workspace_summary(ws.root_dir)["projects"][0]
             self.assertEqual(
                 (row["id"], row["name"], row["description"]),
@@ -123,17 +128,26 @@ class StudioProjectMetadataTests(unittest.TestCase):
             ("long-description", json.dumps({"description": "x" * 501}).encode()),
         ]
         for case_id, content in cases:
-            with self.subTest(id=case_id), _factor_workspace() as (root, sidecar, actions):
+            with (
+                self.subTest(id=case_id),
+                _factor_workspace() as (root, sidecar, actions),
+            ):
                 sidecar.write_bytes(content)
                 summary = build_workspace_summary(root)
                 canonical = ("factor", "Canonical factor", "From the manifest.")
                 self.assertEqual(_project_display(summary), canonical)
-                self.assertEqual(summary["source"]["workspace"]["defaultProject"], "factor")
+                self.assertEqual(
+                    summary["source"]["workspace"]["defaultProject"], "factor"
+                )
                 (diagnostic,) = summary["diagnostics"]
                 self.assertEqual(diagnostic["category"], "project-metadata:factor")
                 self.assertEqual(diagnostic["code"], "studio.invalid-project-metadata")
 
-                body = {"actionId": "project.restore", "project": "factor", "params": {}}
+                body = {
+                    "actionId": "project.restore",
+                    "project": "factor",
+                    "params": {},
+                }
                 preview = actions.preview(body)
                 self.assertEqual(sidecar.read_bytes(), content)
                 actions.create(
@@ -162,11 +176,17 @@ class StudioProjectMetadataTests(unittest.TestCase):
                 "params": {"name": "New display name", "description": "Repaired note."},
             }
             preview = actions.preview(body)
-            actions.create({**body, "confirm": True, "commandHash": preview["commandHash"]})
+            actions.create(
+                {**body, "confirm": True, "commandHash": preview["commandHash"]}
+            )
 
             repaired = build_workspace_summary(root)
             self.assertEqual(
-                _project_display(repaired), ("factor", "New display name", "Repaired note.")
+                _project_display(repaired),
+                ("factor", "New display name", "Repaired note."),
             )
             self.assertEqual(repaired["diagnostics"], [])
-            self.assertEqual(_available_metadata_actions(actions), {"project.archive", "project.describe"})
+            self.assertEqual(
+                _available_metadata_actions(actions),
+                {"project.archive", "project.describe"},
+            )

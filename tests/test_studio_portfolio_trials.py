@@ -29,8 +29,12 @@ class StudioPortfolioTrialsTests(unittest.TestCase):
                 "baseline": {"value": run.result["metrics"]["validation_net_sharpe"]},
             },
         )
-        self.enterContext(patch.object(studio_trials, "load_session", lambda *_: session))
-        self.enterContext(patch.object(studio_trials, "list_experiments", lambda *_: []))
+        self.enterContext(
+            patch.object(studio_trials, "load_session", lambda *_: session)
+        )
+        self.enterContext(
+            patch.object(studio_trials, "list_experiments", lambda *_: [])
+        )
         self.portfolio_baseline = project, run
 
     def assert_portfolio_row(self, project, run):
@@ -55,7 +59,9 @@ class StudioPortfolioTrialsTests(unittest.TestCase):
         splits = report["splitProtocol"]["splits"]
         growth = 1.0
         growth_by_date = {}
-        with (artifacts / "daily-portfolio.csv").open(encoding="utf-8", newline="") as f:
+        with (artifacts / "daily-portfolio.csv").open(
+            encoding="utf-8", newline=""
+        ) as f:
             for bar in csv.DictReader(f):
                 growth *= 1 + float(bar["net_return"])
                 growth_by_date[bar["timestamp"]] = growth
@@ -69,7 +75,10 @@ class StudioPortfolioTrialsTests(unittest.TestCase):
             self.assertLessEqual(date, window["end"])
             expected = growth_by_date[date]
             self.assertAlmostEqual(
-                point["value"], expected, delta=max(abs(expected) * 1e-12, 1e-12), msg=date
+                point["value"],
+                expected,
+                delta=max(abs(expected) * 1e-12, 1e-12),
+                msg=date,
             )
 
     def test_portfolio_trial_matches_validation_net_and_withholds_hidden_test(self):
@@ -80,6 +89,8 @@ class StudioPortfolioTrialsTests(unittest.TestCase):
     def test_portfolio_trial_withholds_test_even_with_visible_run_audit(self):
         project, run = self.portfolio_baseline
         metrics = run.result["metrics"]
-        self.assertEqual(metrics["research_integrity"]["test_role"], "visible-diagnostic")
+        self.assertEqual(
+            metrics["research_integrity"]["test_role"], "visible-diagnostic"
+        )
         self.assertTrue(metrics["portfolio"]["test"]["net"])
         self.assert_portfolio_row(project, run)

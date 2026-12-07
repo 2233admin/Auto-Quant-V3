@@ -40,13 +40,21 @@ class StudioMetadataGuardsTests(unittest.TestCase):
         for case_id, has_sidecar in [("new", False), ("archived-false", True)]:
             with self.subTest(id=case_id), TemporaryDirectory() as directory:
                 ws = initialize_workspace(Path(directory) / "desk")
-                project = create_project(ws.root_dir, "factor", template="ohlcv-factor-lab")
+                project = create_project(
+                    ws.root_dir, "factor", template="ohlcv-factor-lab"
+                )
                 if has_sidecar:
                     path = metadata_path(ws.root_dir, project)
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text('{"archived": false}', encoding="utf-8")
-                body = {"actionId": "project.restore", "project": "factor", "params": {}}
-                with create_studio_server(ws.root_dir, port=0, allow_actions=True) as server:
+                body = {
+                    "actionId": "project.restore",
+                    "project": "factor",
+                    "params": {},
+                }
+                with create_studio_server(
+                    ws.root_dir, port=0, allow_actions=True
+                ) as server:
                     with self.assertRaises(ActionError) as refused:
                         server.actions.preview(body)
                     self.assertEqual(
@@ -56,20 +64,36 @@ class StudioMetadataGuardsTests(unittest.TestCase):
 
     def test_archive_and_restore_require_a_factor_project(self):
         for action, archived in [("project.archive", False), ("project.restore", True)]:
-            with self.subTest(id=f"{action}-{archived}"), TemporaryDirectory() as directory:
+            with (
+                self.subTest(id=f"{action}-{archived}"),
+                TemporaryDirectory() as directory,
+            ):
                 ws = initialize_workspace(Path(directory) / "desk")
-                project = create_project(ws.root_dir, "portfolio", template="ohlcv-portfolio-lab")
+                project = create_project(
+                    ws.root_dir, "portfolio", template="ohlcv-portfolio-lab"
+                )
                 # Give each action an eligible archive state so only the Project kind blocks it.
                 path = metadata_path(ws.root_dir, project)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({"archived": archived}), encoding="utf-8")
-                with create_studio_server(ws.root_dir, port=0, allow_actions=True) as server:
-                    with self.assertRaisesRegex(ActionError, "Factor Project") as refused:
+                with create_studio_server(
+                    ws.root_dir, port=0, allow_actions=True
+                ) as server:
+                    with self.assertRaisesRegex(
+                        ActionError, "Factor Project"
+                    ) as refused:
                         server.actions.preview(
-                            {"actionId": action, "project": project.manifest.id, "params": {}}
+                            {
+                                "actionId": action,
+                                "project": project.manifest.id,
+                                "params": {},
+                            }
                         )
                     self.assertEqual(
                         (refused.exception.status, refused.exception.code),
                         (409, "studio.blocked"),
                     )
-                    self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"archived": archived})
+                    self.assertEqual(
+                        json.loads(path.read_text(encoding="utf-8")),
+                        {"archived": archived},
+                    )

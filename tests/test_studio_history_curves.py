@@ -60,7 +60,9 @@ class StudioHistoryCurvesTests(unittest.TestCase):
 
         self.assertEqual({r["id"] for r in project["runs"]}, {older, latest})
         self.assertEqual(project["factorExplorer"]["run"]["id"], latest)
-        self.assertEqual([call.args[0].result["id"] for call in parse.call_args_list], [latest])
+        self.assertEqual(
+            [call.args[0].result["id"] for call in parse.call_args_list], [latest]
+        )
 
     def test_older_history_page_carries_that_runs_exact_curve_and_spread(self):
         root, project, older, _ = self.desk
@@ -127,4 +129,6 @@ class StudioHistoryCurvesTests(unittest.TestCase):
         self.assertFalse(row.get("points"))
         self.assertIsNone(row.get("validationSpread"))
         for diagnostics in (snapshot["diagnostics"], page["diagnostics"]):
-            self.assertNotIn(f"factor-card:{older}", [d["category"] for d in diagnostics])
+            self.assertNotIn(
+                f"factor-card:{older}", [d["category"] for d in diagnostics]
+            )

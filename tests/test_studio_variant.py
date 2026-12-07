@@ -118,7 +118,8 @@ class StudioVariantTests(unittest.TestCase):
             with self.assertRaises(ActionError) as refusal:
                 actions.preview(body)
             self.assertEqual(
-                (refusal.exception.status, refusal.exception.code), (409, "studio.blocked")
+                (refusal.exception.status, refusal.exception.code),
+                (409, "studio.blocked"),
             )
             self.assertFalse((ws.projects_dir / "variant").exists())
 
@@ -146,7 +147,9 @@ class StudioVariantTests(unittest.TestCase):
             ):
                 command = confirmed(actions, body)
                 busy = actions.runner.create(
-                    action_id="session.start" if busy_project == "source" else "factor.variant",
+                    action_id="session.start"
+                    if busy_project == "source"
+                    else "factor.variant",
                     project=busy_project,
                     argv=["occupied"],
                     display="Occupied job slot",
@@ -161,7 +164,8 @@ class StudioVariantTests(unittest.TestCase):
                     with self.assertRaises(ActionError) as refusal:
                         actions.create(command)
                     self.assertEqual(
-                        (refusal.exception.status, refusal.exception.code), (409, "studio.busy")
+                        (refusal.exception.status, refusal.exception.code),
+                        (409, "studio.busy"),
                     )
                     self.assertFalse((ws.projects_dir / "variant").exists())
                 finally:
@@ -169,7 +173,9 @@ class StudioVariantTests(unittest.TestCase):
 
     def test_variant_runs_selected_trial_not_current_draft(self):
         with variant_case() as (ws, session, body, actions):
-            (session.worktree_project.root_dir / CANDIDATE).write_bytes(b"not the trial")
+            (session.worktree_project.root_dir / CANDIDATE).write_bytes(
+                b"not the trial"
+            )
             body["params"]["title"] = "Momentum over additional horizons"
             command = confirmed(actions, body)
             self.assertFalse((ws.projects_dir / "variant").exists())
@@ -177,24 +183,34 @@ class StudioVariantTests(unittest.TestCase):
             self.assertEqual(job.status, "succeeded", job.to_dict())
             variant = load_project(ws.projects_dir / "variant")
             self.assertEqual(variant.manifest.name, "Momentum over additional horizons")
-            self.assertEqual(list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), [])
+            self.assertEqual(
+                list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), []
+            )
             new = load_session(variant, job.created_refs["sessionId"])
             run = new.baseline_run
-            self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+            self.assertEqual(
+                (run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+            )
             self.assertEqual(
                 run.result["metrics"]["research_horizon"]["diagnosticForwardBars"],
                 [1, 3, 7],
             )
             self.assertEqual(load_tearsheet(run)["costModel"]["baseCostBps"], 4)
-            self.assertEqual((ws.projects_dir / "source" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+            self.assertEqual(
+                (ws.projects_dir / "source" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+            )
 
     def test_variant_retry_does_not_adopt_unrelated_empty_project(self):
         with variant_case() as (ws, _, body, actions):
-            unrelated = create_project(ws.root_dir, "variant", template="ohlcv-factor-lab")
+            unrelated = create_project(
+                ws.root_dir, "variant", template="ohlcv-factor-lab"
+            )
             with self.assertRaises(ActionError) as refusal:
                 actions.preview(body)
             self.assertEqual(refusal.exception.status, 409)
-            self.assertEqual(load_project(unrelated.root_dir).manifest, unrelated.manifest)
+            self.assertEqual(
+                load_project(unrelated.root_dir).manifest, unrelated.manifest
+            )
             self.assertEqual(list_sessions(unrelated), [])
 
     def test_variant_retries_owned_intake_after_failed_start(self):
@@ -214,9 +230,13 @@ class StudioVariantTests(unittest.TestCase):
             with patch.object(worker, "main", side_effect=refuse_start) as start:
                 failed = self.run_job(actions, confirmed(actions, body))
             start.assert_called_once()
-            self.assertEqual((failed.status, failed.exit_code), ("failed", 1), failed.to_dict())
+            self.assertEqual(
+                (failed.status, failed.exit_code), ("failed", 1), failed.to_dict()
+            )
             self.assertEqual(list_sessions(load_project(target)), [])
-            self.assertEqual(list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), [])
+            self.assertEqual(
+                list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), []
+            )
 
             params = body["params"]
             different = {**params["changes"], "referenceHorizons": [2, 6]}
@@ -233,4 +253,6 @@ class StudioVariantTests(unittest.TestCase):
             (session,) = list_sessions(variant)
             run = load_session(variant, session.id).baseline_run
             self.assertEqual(run.result["status"], "succeeded")
-            self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+            self.assertEqual(
+                (run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+            )
