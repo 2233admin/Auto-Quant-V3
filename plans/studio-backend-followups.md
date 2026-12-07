@@ -11,9 +11,9 @@ Issue #104 traced a read-only Project GET through Workspace projection into full
 ## Acceptance and work
 
 - [x] Measured first Workspace and Project GETs on 30 × 30,000 generated hourly rows. Both had zero interval loads and zero normalized CSV opens; the Project GET projected only its target.
-- [ ] Reproduce a prospective family declaration refusal, exercise its resolution, and reject resume when the target's factor file set or bytes change.
-- [ ] Publish historical timestamps, Strategy curves and validation Sharpe, recorded Session facts and per-row evidence gaps.
-- [ ] Publish archived Project names and a typed confirmation descriptor, and document the exact client exchange.
+- [x] Reproduce the prospective refusal on a source that already declared a related family; complete the manual declaration and counted baseline. Changed, missing and extra target files refuse both preview and worker resume.
+- [x] Publish Run completion on objects and rows, Portfolio development curves and separate validation Sharpe, Session hypotheses and attributable live evaluations. Hidden and malformed Run evidence stays out of other rows.
+- [x] Publish archived Project names and a typed confirmation descriptor, and document the exact client exchange. The real HTTP test archived and restored both a dated and a legacy record.
 - [ ] Verify formatting, nearby tests, evidence boundaries and contract docs.
 
 ## Findings and decisions
@@ -48,3 +48,16 @@ endpoint per revision on a shared Windows host; startup and fixture setup were
 excluded, OS caches were not flushed. Timings describe this fixture, not a
 service-level guarantee. Set `AQ_STUDIO_BENCH_FULL=1` for the large fixture;
 the default regression runs both endpoints with four assets and 192 bars.
+
+An integration rerun on the retained large fixture returned the same route
+and zero market loads/opens for both endpoints (Project 11.6644 s, Workspace
+58.3321 s). The shared host was running other suites; these are separate
+first-request samples, not a percentile. The zero-load result was repeatable;
+subsecond latency was not.
+
+The cold history regression exposed another route into optional Factor evidence:
+the work brief requested a split contrast before history enrichment. A valid
+JSON integer (`10**400`) overflowed float conversion and produced HTTP 500.
+Treating overflow as the existing `factor.number` validation issue preserves
+the verified row and other Runs' curves. The real HTTP, Session and Factor
+reader rerun passed 21 tests (`f802bb8`).
