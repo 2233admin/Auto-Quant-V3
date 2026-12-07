@@ -13,6 +13,7 @@ import pandas as pd
 
 from autoquant.intervals import (
     IntervalContractError,
+    configurable_interval_surface,
     interval_surface,
     load_multi_interval_asset,
 )
@@ -125,6 +126,61 @@ class WideIntervalLoadingTests(unittest.TestCase):
                         load_multi_interval_asset(root, "A", start=when, end=when)
                     self.assertEqual(caught.exception.code, "interval.reconciliation")
                     path.write_bytes(original)
+
+    def test_session_loader_checks_grid_and_uses_short_terminal_bucket(self):
+        # Black Friday: three hourly bars plus a half hour to session close.
+        # Serialize a non-UTC offset; the canonical public frame is in UTC.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "ohlcv"
+            surface = configurable_interval_surface(
+                "1h",
+                ["3h", "1d"],
+                {
+                    "clock": "session",
+                    "calendar": "XNYS",
+                    "timezone": "America/New_York",
+                },
+            )
+            stamps = [
+                f"2024-11-29T{t}:00-05:00" for t in ("10:30", "11:30", "12:30", "13:00")
+            ]
+            for interval, closes, volumes in [
+                ("1h", stamps, [3, 5, 7, 11]),
+                ("3h", stamps[2:], [15, 11]),
+                ("1d", stamps[3:], [26]),
+            ]:
+                (directory / interval).mkdir(parents=True)
+                frame = pd.DataFrame(
+                    {
+                        "timestamp": closes,
+                        "open": 2,
+                        "high": 4,
+                        "low": 1,
+                        "close": 3,
+                        "volume": volumes,
+                    }
+                )
+                frame.to_csv(directory / interval / "A.csv", index=False)
+            (directory / "snapshot.json").write_text(
+                json.dumps({"schemaVersion": 3, "intervalSurface": surface.to_dict()}),
+                encoding="utf-8",
+            )
+            actual = load_multi_interval_asset(
+                root, "A", start=stamps[2], end=stamps[3]
+            )
+            pd.testing.assert_series_equal(
+                actual["timestamp"],
+                pd.Series(pd.to_datetime(stamps[2:], utc=True), name="timestamp"),
+            )
+            self.assertEqual(actual["volume__3h"].tolist(), [15, 11])
+            self.assertTrue(pd.isna(actual["volume__1d"].iloc[0]))
+            self.assertEqual(actual["volume__1d"].iloc[1], 26)
+            path = directory / "1h" / "A.csv"
+            pd.read_csv(path).iloc[1:].to_csv(path, index=False)
+            with self.assertRaises(IntervalContractError) as caught:
+                load_multi_interval_asset(root, "A", start=stamps[2], end=stamps[3])
+            self.assertEqual(caught.exception.code, "interval.session-panel")
 
     def test_30_assets_32000_hours_materialized_load_budget(self):
         # Construct each clock independently on an exact UTC grid. Integer

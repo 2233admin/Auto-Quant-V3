@@ -380,10 +380,12 @@ def _normalize_ohlcv_values(
     result = frame.copy(deep=True)
     try:
         raw = pd.to_datetime(result["timestamp"], errors="raise")
-        timestamps = pd.to_datetime(
-            result["timestamp"],
-            utc=True,
-            errors="raise",
+        # A uniformly aware series has already been parsed. Keep the legacy
+        # parser/error path for naive and mixed-offset inputs.
+        timestamps = (
+            raw.dt.tz_convert("UTC")
+            if isinstance(raw.dtype, pd.DatetimeTZDtype)
+            else pd.to_datetime(result["timestamp"], utc=True, errors="raise")
         )
     except (TypeError, ValueError) as error:
         raise IntervalContractError(
@@ -524,6 +526,13 @@ def validate_continuous_ohlcv(
             f"Unsupported base interval {base_interval}",
         )
     result = _normalize_ohlcv_values(frame, label=label)
+    _check_continuous_grid(result, base_interval, label)
+    return result
+
+
+def _check_continuous_grid(
+    result: pd.DataFrame, base_interval: str, label: str
+) -> None:
     duration = pd.Timedelta(minutes=INTERVAL_MINUTES[base_interval])
     timestamps = result["timestamp"]
     if len(timestamps) > 1:
@@ -540,7 +549,6 @@ def validate_continuous_ohlcv(
             "interval.boundary",
             f"{label} closes must land on exact UTC {base_interval} boundaries",
         )
-    return result
 
 
 def validate_continuous_hourly_ohlcv(
@@ -631,6 +639,12 @@ def _validated_xnys_base(
             + ", ".join(SESSION_BASE_INTERVALS),
         )
     result = _normalize_ohlcv_values(frame, label=label)
+    return result, _check_xnys_grid(result, base_interval, label)
+
+
+def _check_xnys_grid(
+    result: pd.DataFrame, base_interval: str, label: str
+) -> exchange_calendars.ExchangeCalendar:
     timestamps = pd.DatetimeIndex(result["timestamp"])
     calendar = _covered_xnys_calendar(timestamps)
     expected = _xnys_bucket_closes(calendar, timestamps, base_interval)
@@ -647,7 +661,7 @@ def _validated_xnys_base(
             f"{label} must contain exact complete XNYS regular sessions"
             + (f": {', '.join(detail)}" if detail else ""),
         )
-    return result, calendar
+    return calendar
 
 
 def validate_xnys_session_ohlcv(
@@ -739,6 +753,12 @@ def aggregate_continuous_ohlcv(
         market_clock="continuous",
     )
     base = validate_continuous_ohlcv(base_frame, base_interval)
+    return _aggregate_continuous_base(base, base_interval, interval)
+
+
+def _aggregate_continuous_base(
+    base: pd.DataFrame, base_interval: str, interval: str
+) -> pd.DataFrame:
     if base.empty:
         return pd.DataFrame(columns=OHLCV_COLUMNS)
     timestamps = pd.DatetimeIndex(base["timestamp"])
@@ -759,7 +779,21 @@ def aggregate_continuous_ohlcv(
     # Consecutive, on-grid rows ending at the label prove exact membership.
     complete = (sizes.to_numpy() == width) & (timestamps[stops - 1] == sizes.index)
     stops = stops[complete]
-    return _aggregate_buckets(base, stops - width, stops, sizes.index[complete])
+    # Complete continuous buckets are contiguous, equal-width slices. Sum
+    # each row along its contiguous axis in source dtype, then cast to float.
+    # Keep the scalar fallback for extension dtypes and less common volumes.
+    sums = None
+    volume = base["volume"]
+    if len(stops) and volume.dtype in (
+        np.dtype("float64"),
+        np.dtype("int64"),
+        np.dtype("uint64"),
+    ):
+        values = np.ascontiguousarray(volume.to_numpy()[stops[0] - width : stops[-1]])
+        sums = values.reshape(-1, width).sum(axis=1)
+    return _aggregate_buckets(
+        base, stops - width, stops, sizes.index[complete], volume_sums=sums
+    )
 
 
 def aggregate_completed_ohlcv(
@@ -808,6 +842,12 @@ def aggregate_xnys_session_ohlcv(
         market_clock="session",
     )
     base, calendar = _validated_xnys_base(base_frame, base_interval, label="base OHLCV")
+    return _aggregate_xnys_base(base, interval, calendar)
+
+
+def _aggregate_xnys_base(
+    base: pd.DataFrame, interval: str, calendar: exchange_calendars.ExchangeCalendar
+) -> pd.DataFrame:
     timestamps = pd.DatetimeIndex(base["timestamp"])
     closes = _xnys_bucket_closes(calendar, timestamps, interval)
     # Each scheduled edge is a verified base close, including short terminal
@@ -844,22 +884,23 @@ def _align_validated_intervals(
     base: pd.DataFrame,
     derived: Mapping[str, pd.DataFrame],
     intervals: tuple[str, ...],
+    *,
+    normalized_derived: bool = False,
 ) -> pd.DataFrame:
     if set(intervals) != set(derived):
         raise IntervalContractError(
             "interval.inventory",
             "Derived interval inventory is inconsistent",
         )
-    result = base.copy(deep=True)
+    parts = [base]
     ordinal = pd.Series(
-        np.arange(len(result), dtype=int),
-        index=pd.DatetimeIndex(result["timestamp"]),
+        np.arange(len(base), dtype=int),
+        index=pd.DatetimeIndex(base["timestamp"]),
     )
     for interval in intervals:
-        high = _normalize_ohlcv_values(
-            derived[interval],
-            label=f"{interval} OHLCV",
-        )
+        high = derived[interval]
+        if not normalized_derived:
+            high = _normalize_ohlcv_values(high, label=f"{interval} OHLCV")
         suffix = f"__{interval}"
         renamed = high.rename(
             columns={
@@ -867,9 +908,11 @@ def _align_validated_intervals(
                 **{column: f"{column}{suffix}" for column in OHLCV_COLUMNS[1:]},
             }
         )
+        # Each merge needs only decision times, not all the columns aligned
+        # so far. Normalization has already proved both inputs sorted.
         result = pd.merge_asof(
-            result.sort_values("timestamp"),
-            renamed.sort_values(f"bar_close{suffix}"),
+            base[["timestamp"]],
+            renamed,
             left_on="timestamp",
             right_on=f"bar_close{suffix}",
             direction="backward",
@@ -894,7 +937,8 @@ def _align_validated_intervals(
             index=visible.index,
             dtype="Int64",
         ).reindex(result.index)
-    return result.reset_index(drop=True)
+        parts.append(result.iloc[:, 1:])
+    return pd.concat(parts, axis=1).reset_index(drop=True)
 
 
 def align_completed_intervals(
@@ -1073,27 +1117,20 @@ def load_multi_interval_asset(
                 "interval.reconciliation",
                 f"{asset} {interval} OHLCV does not reconcile to {base_interval} bars",
             ) from error
-    base = (
-        validate_continuous_hourly_ohlcv(
-            frames[base_interval],
-            label=f"{asset} {base_interval}",
-        )
-        if schema_version == 2
-        else validate_base_ohlcv(
-            frames[base_interval],
-            expected_surface,
-            label=f"{asset} {base_interval}",
-        )
-    )
+    # All CSVs are normalized above, before checking the base clock. Keep
+    # that error precedence; reuse the validated base for every aggregate.
+    base = frames.pop(base_interval)
+    label = f"{asset} {base_interval}"
+    calendar = None
+    if expected_surface["marketClock"] == "continuous":
+        _check_continuous_grid(base, base_interval, label)
+    else:
+        calendar = _check_xnys_grid(base, base_interval, label)
     for interval in expected_surface["featureIntervals"]:
         expected = (
-            aggregate_completed_ohlcv(base, interval)
-            if schema_version == 2
-            else aggregate_interval_ohlcv(
-                base,
-                expected_surface,
-                interval,
-            )
+            _aggregate_continuous_base(base, base_interval, interval)
+            if calendar is None
+            else _aggregate_xnys_base(base, interval, calendar)
         )
         actual = frames[interval]
         if not _datetime_indexes_equal(
@@ -1118,17 +1155,11 @@ def load_multi_interval_asset(
                 "interval.reconciliation",
                 f"{asset} {interval} OHLCV does not reconcile to {base_interval} bars",
             )
-    derived = {
-        interval: frames[interval] for interval in expected_surface["featureIntervals"]
-    }
-    aligned = (
-        align_completed_intervals(base, derived)
-        if schema_version == 2
-        else align_configurable_intervals(
-            base,
-            derived,
-            expected_surface,
-        )
+    aligned = _align_validated_intervals(
+        base,
+        frames,
+        tuple(expected_surface["featureIntervals"]),
+        normalized_derived=True,
     )
     start_at = pd.Timestamp(start)
     end_at = pd.Timestamp(end)
