@@ -686,13 +686,17 @@ def _aggregate_buckets(
     starts: np.ndarray,
     stops: np.ndarray,
     closes: pd.DatetimeIndex,
+    *,
+    volume_sums: Iterable[float] | None = None,
 ) -> pd.DataFrame:
     """Reduce contiguous nonempty [start, stop) buckets in source order."""
     if not len(starts):
         return pd.DataFrame(columns=OHLCV_COLUMNS)
 
     volume = base["volume"]
-    if volume.dtype == np.dtype("float64"):
+    if volume_sums is not None:
+        sums = volume_sums
+    elif volume.dtype == np.dtype("float64"):
         # For finite float64, pandas nansum calls ndarray.sum in the source
         # dtype on the 1-D group, without replacing any values. Keep that exact
         # operation: a grouped or axis-wise sum need not use the same order.
@@ -738,15 +742,24 @@ def aggregate_continuous_ohlcv(
     if base.empty:
         return pd.DataFrame(columns=OHLCV_COLUMNS)
     timestamps = pd.DatetimeIndex(base["timestamp"])
-    base_minutes = INTERVAL_MINUTES[base_interval]
-    width = INTERVAL_MINUTES[interval] // base_minutes
-    # A complete right-closed bucket begins one base bar *after* a feature
-    # boundary. Validation proves that every subsequent base close is present.
-    first = timestamps[0]
-    slot = (first.hour * 60 + first.minute) // base_minutes
-    offset = (1 - slot) % width
-    stops = np.arange(offset + width, len(base) + 1, width)
-    return _aggregate_buckets(base, stops - width, stops, timestamps[stops - 1])
+    feature_minutes = INTERVAL_MINUTES[interval]
+    width = feature_minutes // INTERVAL_MINUTES[base_interval]
+    # Let pandas build exactly the legacy edges (including datetime limits),
+    # but count all buckets at once instead of constructing each group.
+    sizes = base.groupby(
+        pd.Grouper(
+            key="timestamp",
+            freq=pd.Timedelta(minutes=feature_minutes),
+            origin="start_day",
+            closed="right",
+            label="right",
+        )
+    ).size()
+    stops = sizes.to_numpy().cumsum()
+    # Consecutive, on-grid rows ending at the label prove exact membership.
+    complete = (sizes.to_numpy() == width) & (timestamps[stops - 1] == sizes.index)
+    stops = stops[complete]
+    return _aggregate_buckets(base, stops - width, stops, sizes.index[complete])
 
 
 def aggregate_completed_ohlcv(
@@ -761,6 +774,25 @@ def aggregate_completed_ohlcv(
         BASE_INTERVAL,
         normalized_interval,
     )
+
+
+def _sparse_session_sums(
+    base: pd.DataFrame, closes: pd.DatetimeIndex
+) -> Iterable[float]:
+    # Boolean DataFrame selection can promote SparseArray fill values and
+    # change the accumulator dtype. Preserve both legacy selection stages.
+    values = base[["timestamp", "volume"]]
+    for _, edges in pd.Series(closes).groupby(closes.normalize()):
+        session = values[
+            values["timestamp"].dt.normalize() == edges.iloc[0].normalize()
+        ]
+        previous = edges.iloc[0].normalize()
+        for close in edges:
+            group = session[
+                (session["timestamp"] > previous) & (session["timestamp"] <= close)
+            ]
+            yield float(group["volume"].sum())
+            previous = close
 
 
 def aggregate_xnys_session_ohlcv(
@@ -782,7 +814,12 @@ def aggregate_xnys_session_ohlcv(
     # bars. The first row after the previous edge starts the next bucket.
     stops = timestamps.searchsorted(closes, side="right")
     starts = np.r_[0, stops[:-1]]
-    return _aggregate_buckets(base, starts, stops, closes)
+    sparse_sums = (
+        _sparse_session_sums(base, closes)
+        if isinstance(base["volume"].dtype, pd.SparseDtype)
+        else None
+    )
+    return _aggregate_buckets(base, starts, stops, closes, volume_sums=sparse_sums)
 
 
 def aggregate_interval_ohlcv(

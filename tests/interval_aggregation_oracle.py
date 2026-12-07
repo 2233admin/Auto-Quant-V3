@@ -91,14 +91,11 @@ def session_history(
 
 
 def xnys(base: pd.DataFrame, schedule: pd.DataFrame, interval: str) -> pd.DataFrame:
-    # The fixture contains *exactly* these sessions, in order. Locate its
-    # per-session frames once instead of scanning the entire panel at every
-    # open. Inside a session use the old right-closed filter literally.
-    ends = pd.DatetimeIndex(base["timestamp"]).searchsorted(schedule["close"], "right")
     rows = []
-    start = 0
-    for session, end in zip(schedule.itertuples(), ends, strict=True):
-        session_frame = base.iloc[start:end]
+    for session in schedule.itertuples():
+        session_frame = base[
+            (base["timestamp"] > session.open) & (base["timestamp"] <= session.close)
+        ]
         previous = session.open
         for bucket_close in session_closes(session.open, session.close, interval):
             group = session_frame[
@@ -111,5 +108,4 @@ def xnys(base: pd.DataFrame, schedule: pd.DataFrame, interval: str) -> pd.DataFr
                 )
             rows.append(_aggregate_rows(group, bucket_close))
             previous = bucket_close
-        start = end
     return pd.DataFrame(rows, columns=COLUMNS)

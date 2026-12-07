@@ -166,6 +166,46 @@ class IntervalAggregationTests(unittest.TestCase):
                     self.assertEqual(expected["volume"].iloc[0], float(first_sum))
                     self.assert_exact_bars(actual, expected)
 
+    def test_continuous_datetime_limits_match_grouper(self) -> None:
+        early = market_bars(
+            pd.date_range("1677-09-21 04:00", periods=3, freq="h", tz="UTC", unit="ns"),
+            seed=7,
+        )
+        self.assert_exact_bars(
+            aggregate_continuous_ohlcv(early, "1h", "3h"),
+            legacy.continuous(early, "1h", "3h"),
+        )
+        late = market_bars(
+            pd.date_range("2262-04-11 23:00", periods=1, freq="h", tz="UTC", unit="ns"),
+            seed=7,
+        )
+        for aggregate in (legacy.continuous, aggregate_continuous_ohlcv):
+            with self.assertRaises(pd.errors.OutOfBoundsDatetime):
+                aggregate(late, "1h", "1d")
+
+    def test_sparse_session_volume_preserves_boolean_selection_dtype(self) -> None:
+        schedule = exchange_calendars.get_calendar(
+            "XNYS", start="2024-11-29", end="2024-12-02"
+        ).schedule
+        times, schedule = legacy.session_history(schedule, "1h", min_rows=11)
+        bars = market_bars(times, seed=7)
+        bars["volume"] = pd.arrays.SparseArray(
+            np.resize(np.array([2**63, 2**63, 1, 1], dtype="uint64"), len(bars)),
+            fill_value=1,
+        )
+        for length in (4, 11):
+            frame = bars.iloc[:length]
+            for feature in ("3h", "1d"):
+                with self.subTest(length=length, feature=feature):
+                    self.assert_exact_bars(
+                        aggregate_xnys_session_ohlcv(frame, "1h", feature),
+                        legacy.xnys(
+                            frame,
+                            schedule.iloc[:1] if length == 4 else schedule,
+                            feature,
+                        ),
+                    )
+
     def test_continuous_no_complete_bucket_has_object_columns(self) -> None:
         times = pd.date_range("2024-11-29T02:00Z", periods=3, freq="h")
         bars = market_bars(times, seed=32)
