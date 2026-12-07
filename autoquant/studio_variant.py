@@ -9,12 +9,13 @@ import tempfile
 
 from . import intake
 from .briefs import validate_research_request
+from .cli_contract import CliCommandError
 from .factor_conversion import discover_dataset_package, verify_same_market_data
 from .factor_tearsheet import published_cost_model
-from .horizons import normalize_horizon_policy
+from .horizons import build_research_horizon, normalize_horizon_policy
 from .sessions import list_sessions, load_session, _run_source_hashes
 from .studies import hash_bytes, hash_file, hash_json, load_study, snapshot_patterns
-from .studio_actions import ActionError, START_NOTICE, _params_object
+from .studio_actions import ActionError, START_NOTICE, START_WRITES, _params_object
 from .studio_data import checked_inputs, validated
 from .studio_ideas import (
     ANALYSIS_PARAMS,
@@ -24,9 +25,13 @@ from .studio_ideas import (
     safe_path,
 )
 from .studio_trials import resolve_trial
-from .workspace import load_workspace
+from .templates import OHLCV_STUDY_ID, factor_lab_family_fields
+from .trial_families import question_fingerprint
+from .trial_gate import prospective_gate
+from .workspace import confined_path, load_project, load_workspace
 
 ACTION = "factor.variant"
+RECEIPT = ".studio-variant-origin"
 
 
 def catalog_entry():
@@ -144,8 +149,34 @@ def prepare_inputs(plan, request_path):
     )
 
 
+def resumable_target(service, plan, identity):
+    ws = load_workspace(service.root)
+    target = safe_path(service, str(ws.projects_dir / plan["project"]))
+    if not target.exists():
+        return None
+    project = load_project(target, expected_id=plan["project"])
+    receipt = confined_path(target, RECEIPT, "variant origin")
+    sessions = confined_path(
+        target, project.manifest.directories["sessions"], "sessions"
+    )
+    if (
+        not receipt.is_file()
+        or receipt.read_bytes() != identity.encode("ascii")
+        or any(sessions.iterdir())
+    ):
+        raise blocked("This Project id already exists; choose a new id")
+    bound = intake.load_project_intake(project)
+    if (
+        not bound
+        or not bound["study"]["current"]
+        or bound["request"] != plan["request"]
+    ):
+        raise blocked("Inputs changed; preview again")
+    return project
+
+
 @validated
-def prepare(service, body):
+def prepare(service, body, *, held=False):
     if service.scope != "workspace":
         raise blocked("Idea creation requires serving a Workspace")
     from .workspace import PROJECT_ID
@@ -157,10 +188,11 @@ def prepare(service, body):
     new = params.get("newProject")
     if not isinstance(new, str) or not PROJECT_ID.fullmatch(new):
         raise ValueError("Choose a path-safe Project id")
-    ws = load_workspace(service.root)
-    if safe_path(service, str(ws.projects_dir / new)).exists():
-        raise blocked("This Project id already exists; choose a new id")
     p = service._project(body.get("project"))
+    if (
+        not held and service.runner.active_job(p.manifest.id)
+    ) or service.runner.active_job(new):
+        raise ActionError(409, "studio.busy", "This Project already has a running job")
     bound = intake.load_project_intake(p)
     if (
         not bound
@@ -271,7 +303,6 @@ def prepare(service, body):
         "sourceTrial": params.get("trial"),
         "sourceSession": params.get("session"),
         "bindCost": bind_cost,
-        "confirmTrial": params.get("confirmTrial", False),
     }
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "request.json"
@@ -286,6 +317,37 @@ def prepare(service, body):
         packageHash=hash_file(manifest),
         assetHashes={a.symbol: a.source_hash for a in prepared.assets},
         tableHash=table_hash,
+    )
+    identity = hash_json(plan)
+    resume = resumable_target(service, plan, identity) is not None
+    fingerprint = question_fingerprint(
+        factor_lab_family_fields(),
+        r,
+        build_research_horizon(r),
+        package["frequency"],
+        r["question"],
+    )
+    try:
+        gate = prospective_gate(
+            service.root,
+            new,
+            OHLCV_STUDY_ID,
+            fingerprint,
+            confirmed=params.get("confirmTrial", False),
+        )
+    except CliCommandError as error:
+        raise ActionError(
+            409, error.code, str(error), error.issues, error.context
+        ) from error
+    trial = {
+        k: gate[k]
+        for k in ("familyId", "otherProjects", "otherProjectTrials", "nextTrial")
+    }
+    plan.update(
+        identity=identity,
+        resume=resume,
+        confirmTrial=gate["confirmationRequired"],
+        trial=trial,
     )
     key = hash_json(plan)
     target = safe_path(service, f".autoquant/variant-inputs/{key}.json")
@@ -302,9 +364,18 @@ def prepare(service, body):
         "newProject": new,
         "params": params,
         "argv": argv,
-        "display": f"project.intake {new}; session.start {new}",
-        "writes": "Creates a new Factor Project and starts its baseline Session.",
-        "trial": {"notice": START_NOTICE, "confirmTrial": plan["confirmTrial"]},
+        "display": f"session.start {new}"
+        if resume
+        else f"project.intake {new}; session.start {new}",
+        "writes": START_WRITES
+        if resume
+        else "Creates a new Factor Project and starts its baseline Session.",
+        "trial": {
+            **trial,
+            "notice": START_NOTICE,
+            "confirmTrial": plan["confirmTrial"],
+        },
+        "resume": resume,
         "commandHash": service.command_hash(ACTION, p.manifest.id, argv, key),
         "requiresSecondConfirm": True,
         "sourceHash": source_hash,
@@ -316,7 +387,7 @@ def prepare(service, body):
 
 def launch(service, body):
     with service.runner.hold(service._project(body.get("project")).manifest.id):
-        preview, path, plan = prepare(service, body)
+        preview, path, plan = prepare(service, body, held=True)
         if body.get("confirm") is not True or body.get("secondConfirm") is not True:
             raise ActionError(
                 400,

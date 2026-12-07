@@ -10,7 +10,7 @@ import tempfile
 from types import SimpleNamespace
 
 from .cli import main
-from .studio_variant import prepare_inputs
+from .studio_variant import RECEIPT, prepare_inputs, resumable_target
 from .studio_ideas import safe_path
 from .studies import hash_bytes, hash_file, hash_json
 from .workspace import create_project, confined_path
@@ -20,6 +20,7 @@ from .templates import OHLCV_STUDY_ID
 @dataclass
 class CandidateSeed:
     files: dict
+    identity: str
 
     def apply(self, project):
         # Only the fresh Factor template's editable closure can be replaced.
@@ -37,6 +38,8 @@ class CandidateSeed:
             )
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(base64.b64decode(data, validate=True))
+        # Publish the digest with the staged Project, never the encoded source plan.
+        (project.root_dir / RECEIPT).write_text(self.identity, encoding="ascii")
 
 
 def execute(root, key):
@@ -64,18 +67,22 @@ def execute(root, key):
         != plan["tableHash"]
     ):
         raise ValueError("Inputs changed; preview again")
-    p = create_project(
-        root,
-        plan["project"],
-        name=plan["request"]["title"],
-        description=plan["request"]["question"],
-        template="ohlcv-factor-lab",
-        template_intake=replace(
-            prepared,
-            factor_seed=CandidateSeed(plan["files"]),
-            bind_factor_cost=plan["bindCost"],
-        ),
-    )
+    p = resumable_target(service, plan, plan["identity"])
+    if (p is not None) != plan["resume"]:
+        raise ValueError("Inputs changed; preview again")
+    if p is None:
+        p = create_project(
+            root,
+            plan["project"],
+            name=plan["request"]["title"],
+            description=plan["request"]["question"],
+            template="ohlcv-factor-lab",
+            template_intake=replace(
+                prepared,
+                factor_seed=CandidateSeed(plan["files"], plan["identity"]),
+                bind_factor_cost=plan["bindCost"],
+            ),
+        )
     return main(
         [
             "session",

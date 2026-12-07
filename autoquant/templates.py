@@ -780,6 +780,23 @@ def _externalize_intake_guidance(
         path.write_text(text, encoding="utf-8")
 
 
+_FACTOR_LAB_SUBJECT = StudySubject("factor", "candidate-factor", "working")
+_FACTOR_LAB_OBJECTIVE = StudyObjective("validation_mean_ic", "maximize", 0.01)
+_FACTOR_LAB_ENTRY = "judges/ohlcv_factor.py"
+
+
+def factor_lab_family_fields():
+    """Study fields used by the trial-family fingerprint before strict intake."""
+    return {
+        "subject": {"kind": _FACTOR_LAB_SUBJECT.kind},
+        "objective": {
+            "metric": _FACTOR_LAB_OBJECTIVE.metric,
+            "direction": _FACTOR_LAB_OBJECTIVE.direction,
+        },
+        "judge": {"entrypoint": _FACTOR_LAB_ENTRY},
+    }
+
+
 def _apply_ohlcv_factor_lab(
     project: ProjectContext,
     intake: PreparedIntake | None = None,
@@ -838,11 +855,11 @@ def _apply_ohlcv_factor_lab(
             else "Mine a causal cross-sectional factor on a content-locked market snapshot"
         ),
         program="program.md",
-        subject=StudySubject("factor", "candidate-factor", "working"),
+        subject=_FACTOR_LAB_SUBJECT,
         editable={"paths": ["factors/**"]},
         judge=StudyJudge(
             "python",
-            "judges/ohlcv_factor.py",
+            _FACTOR_LAB_ENTRY,
             [
                 "judges/ohlcv_factor.py",
                 "judges/factor_diagnostics.py",
@@ -853,7 +870,7 @@ def _apply_ohlcv_factor_lab(
             periods_per_year=intake.periods_per_year if intake is not None else None,
             cross_section=intake.cross_section if intake is not None else None,
         ),
-        objective=StudyObjective("validation_mean_ic", "maximize", 0.01),
+        objective=_FACTOR_LAB_OBJECTIVE,
         dataset=StudyDataset(
             str(dataset["id"]),
             str(dataset["version"]),

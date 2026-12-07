@@ -1237,7 +1237,8 @@ Example preview body:
 {"actionId":"factor.variant","project":"timing","params":{"study":"ohlcv-factor-quality","newProject":"timing-h5","changes":{"horizon":5,"referenceHorizons":[1,20]},"trial":{"session":"session-…","run":"run-…"},"confirmTrial":true}}
 ```
 
-`project` is the source, `newProject` must be unused. `trial` selects that
+`project` is the source. `newProject` must be unused unless resuming the same
+variant as described below. `trial` selects that
 Session's frozen baseline or candidate (including reverted/failed candidates);
 `session` instead selects a working candidate. Without either, the unique
 active Session of the Study supplies the candidate, otherwise the canonical
@@ -1256,16 +1257,21 @@ request and Study. The daily V1/V4 intake contract accepts:
 | `crossSection` | Complete replacement using the wizard's `table`, `universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`, `minListedDays`, `winsorizeTailBps` and `neutralizeGroups` keys; null clears it. Inheritance requires a matching staged table digest when table-backed. |
 | `costModel` | Null removes costs; `{model:"linear-traded-notional-v1",baseCostBps,portfolioPolicy?}` binds the rate. Supply a complete caller-owned `portfolioPolicy` if the source request has none. Only the new explicitly costed Study locks the request dependency. |
 
-The preview returns the target `newProject`, `sourceHash`, exact `request`,
-wizard window/cross-section preview, `argv`, `commandHash`, and
-`trial:{notice,confirmTrial}`. `params.confirmTrial:true` explicitly authorizes
-cross-Project repetition; it does not override a required family declaration
-or budget exhaustion. Confirm with `confirm:true`, `secondConfirm:true` and
+The preview returns `newProject`, `sourceHash`, the exact `request`, wizard
+window/cross-section preview, `argv`, `commandHash`, `resume`, and
+`trial:{notice,confirmTrial,familyId,otherProjects,otherProjectTrials,nextTrial}`.
+The preview checks the **target** family's live and registered trials. If
+cross-Project repetition requires acknowledgement, preview returns HTTP 409
+`trial-gate.confirmation-required` without creating anything. Preview again
+with `params.confirmTrial:true` to acknowledge; it cannot override a required
+family declaration or an exhausted budget. Confirm with `confirm:true`, `secondConfirm:true` and
 the unchanged hash. Follow the returned `{project,jobId,status,commandHash}`;
 `project` is now the **target**. A successful job publishes
-`createdRefs:{sessionId,runId}`. If the ordinary Session start refuses after
-intake, the target remains intact. Inspect the job's Core error and resume
-from that Project; do not create a second variant to evade a refusal.
+`createdRefs:{sessionId,runId}`. If Core refuses after intake, preview the
+same `newProject` with the same source and construction inputs. `resume:true`
+means confirm will start the baseline in the unchanged intake, not rebuild it.
+A digest-only receipt is published with the new Project. A mismatched receipt,
+changed inputs or an existing Session prevents reuse. No Runs are deleted.
 
 ### IC lag diagnostics already available
 

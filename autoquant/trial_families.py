@@ -186,6 +186,13 @@ def study_fingerprint(project: ProjectContext, study_id: str) -> dict[str, Any] 
     horizon = _dependency(
         project, study, "research-horizon.json", "strategies/research-horizon.json"
     )
+    return question_fingerprint(
+        study, request, horizon, bar_interval(project), project.manifest.description
+    )
+
+
+def question_fingerprint(study, request, horizon, interval, description):
+    """Use the same caller-owned facts for existing and prospective Studies."""
     factor_policy = (request or {}).get("factorPolicy") if request else None
     factor_policy = factor_policy if isinstance(factor_policy, dict) else {}
     objective = (
@@ -202,9 +209,7 @@ def study_fingerprint(project: ProjectContext, study_id: str) -> dict[str, Any] 
     primary = horizon.get("primaryForwardBars") if isinstance(horizon, dict) else None
     if primary is None and request and isinstance(request.get("horizonPolicy"), dict):
         primary = request["horizonPolicy"].get("primaryForwardBars")
-    question = normalize_question(
-        request.get("question") if request else project.manifest.description
-    )
+    question = normalize_question(request.get("question") if request else description)
     scope = {
         "objectKind": (study.get("subject") or {}).get("kind"),
         "objective": {"metric": metric, "direction": objective.get("direction")},
@@ -221,7 +226,7 @@ def study_fingerprint(project: ProjectContext, study_id: str) -> dict[str, Any] 
             "primaryForwardBars": primary
             if isinstance(primary, int) and not isinstance(primary, bool)
             else None,
-            "barInterval": bar_interval(project),
+            "barInterval": interval,
         },
         "splitProtocol": {
             "selectionSplit": metric.split("_", 1)[0]
@@ -536,11 +541,31 @@ def family_state(
     fingerprint = study_fingerprint(project, study_id)
     if root is None or fingerprint is None:
         return None
+    return family_for_fingerprint(
+        root,
+        project.manifest.id,
+        study_id,
+        fingerprint,
+        cutoff=cutoff,
+        exclude_projects=exclude_projects,
+    )
+
+
+def family_for_fingerprint(
+    root,
+    project_id,
+    study_id,
+    fingerprint,
+    *,
+    cutoff=None,
+    exclude_projects=frozenset(),
+):
+    """Resolve a question against the desk's declarations, ledger and live trials."""
     ledger = load_ledger(root)
     live = _live_index(root)
-    resolution = _resolve(ledger, live, project.manifest.id, study_id, fingerprint)
+    resolution = _resolve(ledger, live, project_id, study_id, fingerprint)
     family_id = resolution["familyId"]
-    members = _members(ledger, live, family_id) | {(project.manifest.id, study_id)}
+    members = _members(ledger, live, family_id) | {(project_id, study_id)}
     registered = list(ledger.get(family_id, {}).get("trials", []))
     known = {(t["projectId"], t["studyId"], t["runId"]) for t in registered}
     trials = registered + (
@@ -568,9 +593,7 @@ def family_state(
         ):
             first_seen[key] = trial["completedAt"]
     other = sorted(
-        k
-        for k in first_seen
-        if k[0] != project.manifest.id and k[0] not in exclude_projects
+        k for k in first_seen if k[0] != project_id and k[0] not in exclude_projects
     )
     return {
         "schemaVersion": SCHEMA_VERSION,

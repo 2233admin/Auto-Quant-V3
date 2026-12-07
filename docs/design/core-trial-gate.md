@@ -76,6 +76,12 @@ cross-Project family, and Core enforces again when the command
 runs. The Assistant keeps its owner-chosen per-conversation trial cap as an
 additional, narrower limit; the desk budget is authoritative.
 
+For `factor.variant`, the proposed target is not the source Project: a source
+trial can already require cross-Project acknowledgement. Preview applies the
+same fingerprint, live/registered-family resolution and budget to the strict
+intake request and new Project id, without creating the target. Execution still
+passes through the ordinary CLI gate.
+
 ## External holdout custody
 
 When AutoQuant is hosted, the external holdout is held by the host
