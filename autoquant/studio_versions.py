@@ -16,7 +16,7 @@ from .runs import RunContext, load_run, run_read_memo
 from .sessions import _run_source_hashes, load_experiment, load_session
 from .studies import hash_bytes
 from .studio_charts import resolve_studio_project
-from .workspace import AutoQuantValidationError, ValidationIssue
+from .workspace import AutoQuantValidationError, ValidationIssue, confined_path
 
 EXPERIMENT_SOURCES_PATH = "/api/v1/experiment-sources"
 EXPERIMENT_SOURCES_KIND = "autoquant-experiment-sources"
@@ -63,7 +63,10 @@ def _side(
         return None, 0, None
     if hashes.get(relative) != expected:
         raise _inconsistent(run, relative)
-    path = run.root_dir / "sources" / relative
+    # Resolved inside the Run: a junction is no symlink to Path.is_symlink() yet can point outside.
+    path = confined_path(
+        run.root_dir, f"sources/{relative}", f"{run.root_dir}/sources/{relative}"
+    )
     size = path.stat().st_size
     if size > MAX_SIDE_BYTES:
         return None, size, "too-large"
