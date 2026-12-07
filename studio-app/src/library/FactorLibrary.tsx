@@ -125,6 +125,7 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
     <LibraryTitle count={rows.length + references.length} />
     <div className="library-toolbar" data-measure="toolbar">
       <div className="factor-controls">
+        <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
         <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={searchCopy.placeholder} title={searchCopy.title} value={query} onChange={e => setQuery(e.target.value)} />
         {showFormal && <>
           <select className="library-split" aria-label={uiText('Split')} value={evidence} onChange={e => setEvidence(e.target.value)}>{SPLITS.map(s => <option key={s} value={s}>{s === 'All' ? uiText('All splits') : uiText(s)} ({splitCounts[s]})</option>)}</select>
@@ -133,7 +134,6 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
             <button type="button" className="abtn abtn--quiet" onClick={() => setSort(nextSort(sort, sort.key))}>{sort.dir === 1 ? t('Ascending ↑', '升序 ↑') : t('Descending ↓', '降序 ↓')}</button>
           </div>
         </>}
-        <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
       </div>
       <div className="factor-facets">
         {showFormal && <>

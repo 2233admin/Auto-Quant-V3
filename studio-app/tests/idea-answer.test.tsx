@@ -410,7 +410,14 @@ function withWindow<T>(render: () => T): T {
   try { return render() } finally { if (previous) Object.defineProperty(globalThis, 'window', previous); else delete (globalThis as { window?: unknown }).window }
 }
 
-test('Factor library lists only Factor Projects; strategies and multi-lane desks go to the Strategy library', () => {
+/** The list view is opt-in since cards became the default; these assertions are about list rows. */
+function pinListLayout(t: { after: (fn: () => void) => void }) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => key === 'aq-studio-factor-layout' ? 'list' : null, setItem() {} } })
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'localStorage', previous); else Reflect.deleteProperty(globalThis, 'localStorage') })
+}
+test('Factor library lists only Factor Projects; strategies and multi-lane desks go to the Strategy library', t => {
+  pinListLayout(t)
   const factor = (verdict: string) => ({ verdict, trials: 1, points: [], updatedAt: null, validation: null, redundancy: null, protocol: {}, testAudit: false, question: '', expression: '', studyId: 's' })
   const strategy = { state: 'Defined', net: null, points: [], updatedAt: null }
   const projects = [

@@ -29,7 +29,7 @@ export function useLibraryView() {
 
 export function useFactorLibraryLayout() {
   const key = 'aq-studio-factor-layout'
-  const [layout, setLayout] = useState<'list' | 'cards'>(() => read(key) === 'cards' ? 'cards' : 'list')
+  const [layout, setLayout] = useState<'list' | 'cards'>(() => read(key) === 'list' ? 'list' : 'cards')
   return [layout, (next: typeof layout) => { setLayout(next); write(key, next) }] as const
 }
 

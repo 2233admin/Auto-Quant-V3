@@ -97,7 +97,14 @@ test('library view helpers: sort puts missing values last, groups keep order, he
   assert.equal(meanOf([null]), null)
 })
 
-test('a synthetic 120-factor library renders every row with sortable headers, density and group controls', () => {
+/** The list view is opt-in since cards became the default; these assertions are about list rows. */
+function pinListLayout(t: { after: (fn: () => void) => void }) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => key === 'aq-studio-factor-layout' ? 'list' : null, setItem() {} } })
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'localStorage', previous); else Reflect.deleteProperty(globalThis, 'localStorage') })
+}
+test('a synthetic 120-factor library renders every row with sortable headers, density and group controls', t => {
+  pinListLayout(t)
   const workspace = syntheticWorkspace(syntheticFactors(120))
   for (const language of ['en', 'zh'] as const) {
     setLanguage(language)
