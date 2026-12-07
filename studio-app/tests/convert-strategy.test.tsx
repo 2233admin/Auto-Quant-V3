@@ -18,8 +18,8 @@ const defaults: StrategyMandate = {
   portfolioPolicy: { grossLimit: 1, maxAbsWeight: 0.3, assetMaxAbsWeights: {}, annualizedVolatilityCeiling: 0.15, baseCostBps: 10, noTradeOneWay: 0.05, referenceNav: 1e6, decisionSchedule: { kind: 'every-bars', bars: 1, anchor: 'dataset-start' } },
   callerConfirmed: false,
 }
-const conversion = (mandate: StrategyMandate = defaults) => ({
-  sourceRunId: 'run-anchor', sourceHash: 'a'.repeat(64), inheritedSourceTrials: 3, sourceFamilies: [], assets: ASSETS, predictionAssets: ASSETS,
+const conversion = (mandate: StrategyMandate = defaults, assets = Object.keys(mandate.positionRoles)) => ({
+  sourceRunId: 'run-anchor', sourceHash: 'a'.repeat(64), inheritedSourceTrials: 3, sourceFamilies: [], assets, predictionAssets: assets,
   datasetPackage: 'staging/pkg/dataset.json', observations: 260, rlLaneSufficient: true, suggestedProjectId: 'source-strategy', defaultsNotice: 'n', defaults: mandate,
 }) as NonNullable<StrategyRoute['conversion']>
 const bootstrap = { enabled: true, token: 't', tokenHeader: 'X', catalog: '/c' }
@@ -30,6 +30,7 @@ const only = (over: Partial<MandateForm>) => validateMandate(form(over))
 /** The opening tag of the control with this id. */
 const control = (html: string, id: string) => html.match(new RegExp(`<(?:input|select|textarea)\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? ''
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1]
+const assetInput = (html: string, label: string) => (html.match(/<input\b[^>]*>/g) ?? []).find(tag => attr(tag, 'aria-label') === label) ?? ''
 const plain = (markup: string) => markup.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 /** Every dt of a rendered definition list mapped to the plain text of its dd. */
 const rows = (html: string) => Object.fromEntries([...html.matchAll(/<dt>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map(([, dt, dd]) => [plain(dt), plain(dd)]))
@@ -153,6 +154,9 @@ test('the dialog shows every field with unit, Core bound and help, and starts wi
     assert.match(html, language === 'en' ? /260 bars, proven identical by hash/ : /260 根 K 线，哈希证明完全相同/)
     assert.doesNotMatch(html, /daily bars|根日线/)
     assert.match(html, language === 'en' ? /reaches this value; below it the drifted book is kept, though risk and constraint repairs can still trade/ : /低于该值时保留漂移后的持仓，但风险与约束修复仍可能交易/)
+    assert.match(html, language === 'en'
+      ? /id="convert-help-bars">Ordinary rebalances may trade every N bars, counted from the anchor\. Risk or constraint repairs may trade between scheduled decisions\./
+      : /id="convert-help-bars">从锚点起，每隔 N 根 K 线可进行常规调仓。若需降低风险或修正违反约束的持仓，也可能在两次计划决策之间交易。/)
     const bad = dialog({ ...defaults, portfolioPolicy: { ...defaults.portfolioPolicy, baseCostBps: 1001, assetMaxAbsWeights: { AAPL: 0.4 } } })
     assert.equal(bad.match(/aria-invalid="true"/g)?.length, 2)
     assert.match(bad, language === 'en' ? /baseCostBps is outside its supported bound \(0 ≤ x ≤ 1,000\)/ : /baseCostBps 超出支持范围（0 ≤ x ≤ 1,000）/)
@@ -196,6 +200,39 @@ test('a label names its control by the caption alone; unit, help, bound and refu
   for (const key of ['scheduleKind', 'anchor']) assert.equal(attr(control(html, `convert-field-${key}`), 'aria-describedby'), `convert-help-${key}`)
   for (const symbol of ASSETS) assert.equal(attr(html.match(new RegExp(`<input[^>]*aria-label="${symbol} position cap"[^>]*>`))?.[0] ?? '', 'aria-describedby'), 'convert-help-assetCaps')
   assert.match(html, /<p class="small muted" id="convert-help-assetCaps">Position cap:/)
+})
+
+test('distinct asset caps describe their own refusal even when the symbols differ only by punctuation', () => {
+  const html = dialog({ ...defaults, positionRoles: { 'BRK.B': 'long-only', BRK_B: 'context-only' }, benchmarkPolicy: { kind: 'cash', symbol: null },
+    portfolioPolicy: { ...defaults.portfolioPolicy, assetMaxAbsWeights: { 'BRK.B': 0.4, BRK_B: 0.1 } } })
+  const ids = new Set<string>()
+  for (const [symbol, reason] of [['BRK.B', 'Per-asset caps must be positive'], ['BRK_B', 'A context-only asset cannot receive a position cap']]) {
+    const input = assetInput(html, `${symbol} position cap`)
+    assert.equal(attr(input, 'aria-invalid'), 'true')
+    const id = attr(input, 'aria-describedby')?.split(' ').find(value => value.startsWith('convert-err-'))
+    assert.ok(id, symbol)
+    assert.equal(html.split(`id="${id}"`).length - 1, 1, symbol)
+    assert.ok(html.includes(`id="${id}">${reason}`), symbol)
+    ids.add(id)
+  }
+  assert.equal(ids.size, 2)
+})
+
+test('prototype-named assets keep missing fields blank and validate and send their own entries', () => {
+  const roles = { constructor: 'long-only', toString: 'long-only' } as const
+  const mandate: StrategyMandate = { ...defaults, positionRoles: roles, benchmarkPolicy: { kind: 'fixed-weights', weights: { toString: 1 } },
+    portfolioPolicy: { ...defaults.portfolioPolicy, assetMaxAbsWeights: { constructor: 0.2 } } }
+  const html = dialog(mandate)
+  assert.doesNotMatch(html, /aria-invalid/)
+  assert.equal(attr(assetInput(html, 'constructor position cap'), 'value'), '0.2')
+  assert.equal(attr(assetInput(html, 'toString position cap'), 'value'), '')
+  assert.equal(attr(assetInput(html, 'constructor benchmark weight'), 'value'), '')
+  assert.equal(attr(assetInput(html, 'toString benchmark weight'), 'value'), '1')
+  const start = formDefaults(mandate, Object.keys(roles))
+  const payload = mandateFrom(mandate.question, roles, start.benchmark, start.benchmarkAsset, start.policy, true, start.extras)
+  assert.deepEqual(JSON.parse(JSON.stringify(payload)), { ...mandate, callerConfirmed: true })
+  const bad = only({ roles, extras: { ...start.extras, assetCaps: { constructor: '0.4' } } })
+  assert.match(bad['cap:constructor'].en, /no greater than maxAbsWeight/)
 })
 
 test('direction and benchmark-sum refusals mark and describe the controls they concern', () => {

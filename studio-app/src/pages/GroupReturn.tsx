@@ -190,7 +190,7 @@ export const spreadAnnualized = (s: FactorSpreadSplit) => typeof s.annualizedRet
 
 const spreadTiles = (s: FactorSpreadSplit): MetricGroup['tiles'] => [
   { label: uiText("Total return"), value: spct(s.totalReturn, 1), metric: 'spreadTotalReturn' },
-  { label: uiText("Max drawdown"), value: spct(s.maximumDrawdown, 1), metric: 'spreadMaxDrawdown' },
+  { label: uiText("Max drawdown"), value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, '%'), metric: 'spreadMaxDrawdown' },
   { label: uiText("Sharpe per bar"), value: num(s.sharpePerBar, 3), metric: 'spreadSharpePerBar' },
   ...(spreadAnnualized(s) ? [
     { label: uiText("Annualized return"), value: spct(s.annualizedReturn, 1), metric: 'spreadAnnualizedReturn' as const },

@@ -98,6 +98,9 @@ residualization is unsupported in this version and disclosed as unavailable.
 
 The Factor answer, diagnostics workbench and library card quote the highest
 absolute overlap. Evidence lists every peer with exact Run identity and counts.
+When the peer belongs to the target Project, both views identify it as another
+Run of this Project and show its Run id. A live peer is not necessarily older
+than the selected Run; Project names alone do not establish identity.
 The bilingual metric catalogue's `?` explains both statistics and boundaries.
 “Possible duplicate” is a display heuristic only:
 

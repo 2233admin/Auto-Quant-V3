@@ -13,6 +13,7 @@ import { checkVerdict, runCandidateCheck, type CheckVerdict } from '../src/pages
 import { CheckBadge, CheckIssue, checkCopy, checkState, verdictLine, type CheckMark } from '../src/pages/CheckBadge'
 import { ExpressionHelp } from '../src/pages/ExpressionHelp'
 import { FactorEditor } from '../src/pages/FactorEditor'
+import { IdeaWorkbench } from '../src/pages/IdeaWorkbench'
 import { candidateExpression, EXPRESSION_EXAMPLES, expressionSource, PANEL_COLUMNS } from '../src/pages/ideaEditor'
 import { StudyParams, studyParamRows } from '../src/pages/StudyParams'
 
@@ -284,7 +285,7 @@ test('the validation badge describes only the text it checked, with its meaning 
   // The explanation is in an Info popover (a button), not only in a title on a span that cannot take focus.
   assert.doesNotMatch(badge, /title=/)
   assert.match(badge, /<button type="button" class="info-btn"[^>]*aria-label="What this check state means"/)
-  assert.match(badge, /<p>This exact source failed the fixed preflight. Edit it, then check again.<\/p>/)
+  assert.match(badge, /Preflight failed\. The saved file hash matched after the check\./)
   for (const state of ['none', 'stale', 'unreadable', 'not-run', 'passed', 'running'] as const) {
     assert.ok(renderToStaticMarkup(<CheckBadge state={state} />).includes(`<p>${checkCopy(state, en)[1]}</p>`), state)
   }
@@ -299,7 +300,7 @@ test('the validation badge describes only the text it checked, with its meaning 
 })
 
 /** Studio's routes for one session.check, answered in memory: the job ends with `final`, then the candidate re-read returns `diskSha256`. */
-async function withCheckServer<T>(final: Job, diskSha256: string, run: () => Promise<T>): Promise<{ value: T; calls: string[] }> {
+async function withCheckServer<T>(final: Job | (() => Job), diskSha256: string | (() => string), run: () => Promise<T>): Promise<{ value: T; calls: string[] }> {
   const calls: string[] = []
   const previousFetch = globalThis.fetch
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
@@ -308,10 +309,14 @@ async function withCheckServer<T>(final: Job, diskSha256: string, run: () => Pro
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     calls.push(`${init?.method ?? 'GET'} ${url}`)
-    if (url === '/api/v1/actions/preview') return reply({ actionId: 'session.check', project: 'p', params: { session: 's' }, commandHash: 'h' })
+    if (url === '/api/v1/actions/preview') {
+      const { params } = JSON.parse(String(init?.body))
+      assert.deepEqual(params, { session: 's' })
+      return reply({ actionId: 'session.check', project: 'p', params, commandHash: 'h' })
+    }
     if (url === '/api/v1/actions') return reply({ jobId: 'j' })
-    if (url === '/api/v1/jobs/j') return reply(final)
-    if (url.startsWith('/api/v1/candidate?')) return reply({ path: 'factors/candidate.py', source: 'x', sha256: diskSha256, bytes: 1, editable: true })
+    if (url === '/api/v1/jobs/j') return reply(typeof final === 'function' ? final() : final)
+    if (url.startsWith('/api/v1/candidate?')) return reply({ path: 'factors/candidate.py', source: 'x', sha256: typeof diskSha256 === 'function' ? diskSha256() : diskSha256, bytes: 1, editable: true })
     throw new Error(`unexpected ${url}`)
   }) as typeof fetch
   try {
@@ -343,6 +348,23 @@ test('a check is attributed to the editor text only when the file still has the 
   const idea = readFileSync(resolve(SRC, 'pages/IdeaWorkbench.tsx'), 'utf8')
   assert.match(idea, /runCandidateCheck\(b, project\.id, sessionId, saved\.sha256\)/)
   assert.match(idea, /setMark\(sameFile \? \{ source, verdict \} : null\)/)
+})
+
+test('a post-check hash match cannot detect a temporary replacement restored before the re-read', async () => {
+  const bootstrap: ActionsBootstrap = { enabled: true, token: 't', tokenHeader: 'X-Token', catalog: '' }
+  const saved = 'sha-a'
+  let disk = 'sha-b' // An external writer replaced A after the editor saved it.
+  let checked: string | undefined
+  const finish = () => {
+    checked = disk
+    const result = job('succeeded', { data: { status: disk === saved ? 'passed' : 'failed' } })
+    disk = saved
+    return result
+  }
+  const { value } = await withCheckServer(finish, () => disk, () => runCandidateCheck(bootstrap, 'p', 's', saved))
+  assert.equal(checked, 'sha-b')
+  assert.equal(value.verdict.kind, 'failed')
+  assert.equal(value.sameFile, true)
 })
 
 test('both editors draw the badge, the inline line and the chip from the shared verdict mapping', () => {
@@ -397,4 +419,23 @@ test('the Factor editor card shows the parameter panel in place of the old chip 
   assert.equal((html.match(/<div class="sp-row"/g) ?? []).length, 11)
   assert.doesNotMatch(html, /wb-chiprow/)
   assert.doesNotMatch(html, /2099-/)
+})
+
+test('both editors quote the selected Session ledger, including zero candidate attempts', () => {
+  const selected = study()
+  for (const [candidateTrials, uniqueSourceTrials] of [[0, 1], [7, 8]]) {
+    const project = {
+      id: 'p', name: 'P', description: 'Question', runs: [], studies: [],
+      sessions: [
+        { id: 'other', studyId: 'other-study', selectionIntegrity: { candidateTrials: 90 } },
+        { id: 'selected', studyId: selected.run.studyId, status: 'active', selectionIntegrity: {
+          candidateTrials, researchFamily: { totalExecutions: 12, uniqueSourceTrials },
+        } },
+      ],
+    } as unknown as ProjectSnapshot
+    for (const editor of [<FactorEditor project={project} study={selected} />, <IdeaWorkbench project={project} />]) {
+      const html = withWindow(() => renderToStaticMarkup(<ActionsProvider workspace={{ projects: [] } as unknown as WorkspaceSummary} routeKey="editor" go={() => {}} refresh={() => {}}>{editor}</ActionsProvider>))
+      assert.ok(html.includes(`Session candidate attempts (excluding baseline): ${candidateTrials} · Distinct family sources (including baseline): ${uniqueSourceTrials}`))
+    }
+  }
 })

@@ -26,9 +26,9 @@ export type MandateErrors = Record<string, Bi>
 
 type Bound = { min: number; minInclusive: boolean; max?: number; integer?: boolean }
 
-export const POLICY_FIELDS: Record<PolicyKey, { label: Bi; unit: Bi; help: Bi }> = {
+export const POLICY_FIELDS: Record<PolicyKey, { label: Bi; unit: Bi; help: Bi | string }> = {
   bars: { label: { en: 'Decision cadence (every N bars)', zh: '决策频率（每 N 根 K 线）' }, unit: { en: 'bars', zh: '根 K 线' },
-    help: { en: 'The Portfolio rebalances only on every Nth bar of the dataset, counted from the anchor.', zh: '组合只在数据集每第 N 根 K 线处调仓，从锚点起算。' } },
+    help: 'Ordinary rebalances may trade every N bars, counted from the anchor. Risk or constraint repairs may trade between scheduled decisions.' },
   baseCostBps: { label: { en: 'Cost model: linear cost per traded notional', zh: '成本模型：按成交名义金额线性计费' }, unit: { en: 'bps', zh: '基点' },
     help: { en: 'Charged on every traded notional; 1 bp = 0.01%.', zh: '对每笔成交名义金额计费；1 个基点 = 0.01%。' } },
   noTradeOneWay: { label: { en: 'No-trade band (one-way weight)', zh: '不交易带（单边权重）' }, unit: { en: 'fraction of NAV', zh: '占净值比例' },
@@ -52,7 +52,8 @@ export function parseNumber(text: string): number | null {
   return Number.isFinite(number) ? number : null
 }
 const sent = (text: string) => parseNumber(text) ?? Number.NaN
-const filled = (values: Record<string, string>, symbols: string[]) => symbols.filter(s => (values[s] ?? '').trim() !== '')
+export const assetText = (values: Record<string, string>, symbol: string): string => Object.hasOwn(values, symbol) ? values[symbol] : ''
+const filled = (values: Record<string, string>, symbols: string[]) => symbols.filter(s => assetText(values, s).trim() !== '')
 
 /** Direction follows the confirmed roles exactly as Core checks it; it is shown, never chosen silently. */
 export function directionFor(roles: Record<string, Role>): StrategyMandate['direction'] | null {
@@ -89,7 +90,7 @@ export function formDefaults(d: StrategyMandate, assets: string[]): { policy: Po
   const text = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([symbol, value]) => [symbol, String(value)]))
   const b = d.benchmarkPolicy
   const tradable = assets.filter(symbol => d.positionRoles[symbol] !== 'context-only')
-  const equal = b.kind === 'fixed-weights' && tradable.length > 0 && Object.keys(b.weights).length === tradable.length && tradable.every(symbol => Math.abs((b.weights[symbol] ?? 0) - 1 / tradable.length) <= 1e-12)
+  const equal = b.kind === 'fixed-weights' && tradable.length > 0 && Object.keys(b.weights).length === tradable.length && tradable.every(symbol => Object.hasOwn(b.weights, symbol) && Math.abs(b.weights[symbol] - 1 / tradable.length) <= 1e-12)
   return {
     policy: { grossLimit: String(p.grossLimit), maxAbsWeight: String(p.maxAbsWeight), annualizedVolatilityCeiling: String(p.annualizedVolatilityCeiling), baseCostBps: String(p.baseCostBps), noTradeOneWay: String(p.noTradeOneWay), referenceNav: String(p.referenceNav), bars: String(s.kind === 'every-bars' ? s.bars : 1) },
     benchmark: b.kind === 'cash' ? 'cash' : b.kind === 'asset' ? 'asset' : equal ? 'equal-weight' : 'fixed-weights',

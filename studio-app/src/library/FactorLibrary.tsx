@@ -118,7 +118,7 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
     const v = validationOf(p)
     return <LibraryRow key={p.id} name={p.name} badge={s.verdict} metric={v ? factorMetricLine(s) : uiTemplate('{0} · Trials {1}', [uiText(s.verdict), s.trials])}
       headline={v ? { value: v.meanRankIc, digits: 3, label: 'Rank IC' } : undefined} numbers={[hacText(p), s.trials]}
-      overlap={<OverlapLine redundancy={s.redundancy} validationIc={v?.meanRankIc} />} points={v ? factorPoints(s) : []}
+      overlap={<OverlapLine projectId={p.id} redundancy={s.redundancy} validationIc={v?.meanRankIc} />} points={v ? factorPoints(s) : []}
       updated={s.updatedAt} href={factorHref(p)} go={go} actionLabel={t('Factor analysis', '因子分析')} tags={<FactorTags assetClass={classOf(p)} dataset={s.dataset} />} />
   }
   return <div className="pg object-library factors-library" data-layout={layout}>

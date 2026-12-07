@@ -10,9 +10,10 @@ import { StudyParams } from './StudyParams'
 import { ConfirmActionDialog, validateHypothesis } from '../actions/ConfirmActionDialog'
 import { CopyButton } from '../actions/CopyButton'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
-import { useCatalog } from '../actions/useCatalog'
+import { useCatalog, type CatalogLoad } from '../actions/useCatalog'
+import type { CatalogSession } from '../actions/types'
 import { CodeField } from '../components/CodeField'
-import { pickIntegrity } from '../components/TrialCounter'
+import { sessionTrialLabel } from '../components/TrialCounter'
 import { num, when } from '../format'
 import { ActionRow, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
 import { Modal } from '../shell/Modal'
@@ -126,10 +127,9 @@ type Note = { kind: 'ok' | 'error' | 'info'; text: string } | null
 
 /** The left card of the Factor workbench. */
 export function FactorEditor({ project, study }: { project: ProjectSnapshot; study: Tested }) {
-  const { state, setActiveJobId, activeJobId, version } = useActions()
+  const { state } = useActions()
   const catalog = useCatalog(project.id)
   const studyId = study.run.studyId
-  const bootstrap = state.mode === 'on' ? state.bootstrap : null
 
   // Which Session takes the candidate: an active Session of this Study, as the server's catalog lists it.
   const studyOf = useMemo(() => new Map(project.sessions.map((s) => [s.session?.id ?? s.id, s.session?.studyId ?? s.studyId])), [project.sessions])
@@ -140,6 +140,20 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
   // With actions off the catalog is unavailable; a read-only look still needs a Session id from the snapshot.
   const readOnlySession = state.mode === 'off' ? project.sessions.find((s) => (s.session?.studyId ?? s.studyId) === studyId) : undefined
   const loadSession = sessionId ?? (readOnlySession ? readOnlySession.session?.id ?? readOnlySession.id ?? null : null)
+  return <CandidateEditor key={JSON.stringify([project.id, studyId, loadSession])} project={project} study={study} catalog={catalog} picked={picked} loadSession={loadSession} />
+}
+
+function CandidateEditor({ project, study, catalog, picked, loadSession }: {
+  project: ProjectSnapshot
+  study: Tested
+  catalog: CatalogLoad & { reload: () => void }
+  picked: CatalogSession | null
+  loadSession: string | null
+}) {
+  const { state, setActiveJobId, activeJobId, version } = useActions()
+  const studyId = study.run.studyId
+  const sessionId = picked?.session ?? null
+  const bootstrap = state.mode === 'on' ? state.bootstrap : null
 
   const [load, setLoad] = useState<Load>({ state: 'idle' })
   const [draft, setDraft] = useState('')
@@ -182,7 +196,6 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
   const editable = !!doc && doc.editable && state.mode === 'on' && !!sessionId
   const hypProblem = validateHypothesis(hypothesis, HYP_MIN, HYP_MAX)
   const showHypProblem = touched && hypProblem
-  const fam = pickIntegrity(project)?.researchFamily
   const activeJob = catalog.state === 'ready' ? catalog.target.activeJob : null
   const busy = phase !== 'idle' || !!activeJob || !!activeJobId
 
@@ -294,9 +307,6 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
   const [tab, setTab] = useState<'candidate' | 'history'>('candidate')
   const [expanded, setExpanded] = useState(false)
   const integrity = project.sessions.find((x) => (x.session?.id ?? x.id) === (sessionId ?? loadSession))?.selectionIntegrity
-  const trialN = (integrity?.candidateTrials ?? fam?.totalExecutions ?? 0) + 1
-  const trialM = (fam?.uniqueSourceTrials ?? 0) + 1
-  const trialTitle = 'Each run counts as a trial and cannot be removed. The confirm step shows the exact trial N of M and the selection adjustment.'
   const mainReason = noSession ? startBlock : reason
   const on = state.mode === 'on'
   const checked = checkState(mark, draft, phase === 'checking')
@@ -407,10 +417,8 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
                 <StudyParams
                   study={study}
                   aside={
-                    on && !noSession ? (
-                      <span className="fe-trial-chip" title={trialTitle} aria-label={uiTemplate("Trial {0} of {1}. {2}", [trialN, trialM, trialTitle])}>
-                        <span aria-hidden="true">{uiTemplate("Trial {0} of {1}", [trialN, trialM])}</span>
-                      </span>
+                    loadSession ? (
+                      <span className="fe-trial-chip">{sessionTrialLabel(integrity)}</span>
                     ) : undefined
                   }
                   footer={

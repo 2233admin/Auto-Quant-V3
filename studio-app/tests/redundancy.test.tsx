@@ -21,7 +21,7 @@ test('duplicate is a strict display heuristic, with null and zero boundaries', (
 })
 
 test('answer quotes peer and residual, with accessible catalogue help', () => {
-  const html = renderToStaticMarkup(<OverlapLine redundancy={evidence} validationIc={0.1} />)
+  const html = renderToStaticMarkup(<OverlapLine projectId="other" redundancy={evidence} validationIc={0.1} />)
   assert.match(html, /Five-day reversal/)
   assert.match(html, /−0.98/)
   assert.match(html, /0.01/)
@@ -33,14 +33,25 @@ test('table preserves peer identity and discloses temporal residual boundary', (
   const temporal = structuredClone(evidence)
   temporal.peers[0].residualRankIc = null
   temporal.peers[0].residualReason = 'cross-sectional-residualization-not-applicable'
-  const html = renderToStaticMarkup(<RedundancyTable redundancy={temporal} />)
+  const html = renderToStaticMarkup(<RedundancyTable projectId="other" redundancy={temporal} />)
   assert.match(html, /run-peer/)
   assert.match(html, /does not apply to temporal Runs/)
   assert.doesNotMatch(html, / · Possible duplicate/)
 })
 
+test('same-Project comparisons identify the Run without changing the published winner', () => {
+  for (const Component of [OverlapLine, RedundancyTable]) {
+    const own = renderToStaticMarkup(<Component projectId="peer" redundancy={evidence} />)
+    assert.match(own, /another Run of this Project \(run-peer\)/)
+    assert.match(own, /−0.98/)
+    const external = renderToStaticMarkup(<Component projectId="other" redundancy={evidence} />)
+    assert.match(external, /Five-day reversal/)
+    assert.doesNotMatch(external, /another Run of this Project/)
+  }
+})
+
 test('unavailable states invent no numbers and catalogue defines both languages', () => {
-  const html = renderToStaticMarkup(<OverlapLine />)
+  const html = renderToStaticMarkup(<OverlapLine projectId="other" />)
   assert.match(html, /unavailable/)
   assert.doesNotMatch(html, /−0.98| · Possible duplicate/)
   for (const id of ['overlapCorrelation', 'residualRankIc'] as const) {

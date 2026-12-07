@@ -6,9 +6,11 @@ const block = (marker: number): TearSeriesBlock => ({
   hitRate: 1, months: 1, monthlyHitRate: 1, totalReturn: marker, maximumDrawdown: 0,
 })
 
+const groupBasis = 'per-bar equal-name group outcome at the primary horizon inside each purged split, gross of costs unless stated, not annualized; the universe mean is the group-size-weighted mean of the group means, which equals the equal-weight mean of every grouped name; totalReturn and maximumDrawdown compound the per-bar outcome from a starting value of 1 and overlap when the primary horizon exceeds one bar; a group\'s excess is its per-bar outcome minus the universe mean, its volatility is the tracking error per bar, the information ratio is their quotient, and the excess maximumDrawdown is the largest fall of the group index divided by the universe index'
+
 /** Core-derived statistics as published: five groups, the universe and a gross spread; no cost model, so `net` is null. */
 export const tearDerived = (marker = .0123): TearDerived => ({
-  basis: 'per-bar equal-name group outcome at the primary horizon', authority: 'diagnostic-only', hacLag: 5, monotonicity: .7071,
+  basis: groupBasis, authority: 'diagnostic-only', hacLag: 5, monotonicity: .7071,
   universe: block(marker / 5),
   groups: Array.from({ length: 5 }, (_, i) => ({ ...block(i === 4 ? marker : 0), group: i + 1, meanExcessPerBar: i === 4 ? marker * .8 : -marker / 5, excess: { observations: 42, shortSample: false, meanPerBar: i === 4 ? marker * .8 : -marker / 5, volatilityPerBar: i === 4 ? .004 : null, informationRatioPerBar: i === 4 ? 2.46 : null, hacTStatistic: null, hitRate: null, maximumDrawdown: i === 4 ? -.0321 : null }, meanTurnover: null })),
   spread: { gross: block(marker), net: null },
@@ -48,6 +50,7 @@ export function declareBarsPerYear(study: FactorDiagnostics, periodsPerYear = 87
   for (const split of Object.values(study.tearSheet!.splits!)) {
     const derived = split.derived!
     derived.periodsPerYear = periodsPerYear
+    derived.basis = groupBasis.replace('not annualized;', 'per bar;') + `; the Study declares P = ${periodsPerYear} bars per year; with primary horizon h = ${study.tearSheet!.primaryHorizon} bars the annualized return is the mean per bar x P / h, the annualized volatility is the volatility per bar x sqrt(P / h), and the annualized Sharpe or information ratio is their quotient; for h > 1 the per-bar outcomes overlap, so this scaling is an approximation that assumes independent bars; annualized values exist only for a forward-return outcome and maximumDrawdown, hit rates, HAC t and IC statistics are never annualized`
     for (const block of [derived.universe, derived.spread.gross, ...(derived.spread.net ? [derived.spread.net] : []), ...derived.groups]) block.annualized = { return: .3141, volatility: .2718, sharpe: 1.1557 }
     for (const group of derived.groups) if (group.excess) group.excess.annualized = { return: .0421, volatility: group.excess.volatilityPerBar === null ? null : .1123, informationRatio: group.excess.informationRatioPerBar === null ? null : .3749 }
   }

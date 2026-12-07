@@ -70,12 +70,12 @@ export function factorRuns(project: ProjectSnapshot): RunRow[] {
   return project.runs.filter((r) => r.subject.kind === 'factor' && !otherLaneOf(project, r.id)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 
-/** The Project's other factor Studies, each with its newest Factor Run (null when it has none), to switch to through the factor route. */
+/** Link other factor Studies to their newest Run with diagnostics, if one exists. */
 export function otherFactorStudies(project: ProjectSnapshot, studyId: string): { id: string; run: RunRow | null }[] {
   const runs = factorRuns(project)
   return project.studies
     .filter((s) => s.subjectKind === 'factor' && s.id !== studyId)
-    .map((s) => ({ id: s.id, run: runs.find((r) => r.studyId === s.id) ?? null }))
+    .map((s) => ({ id: s.id, run: runs.find((r) => r.studyId === s.id && r.status === 'succeeded') ?? null }))
 }
 
 /**

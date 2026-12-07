@@ -1,7 +1,7 @@
 import type { SessionSnapshot } from '../api'
 import { Glyph, type GlyphKind } from '../design/icons'
 import { num } from '../format'
-import { coreWord, translate, uiValue, useLanguage } from '../i18n'
+import { coreWord, translate, uiTemplate, uiValue, useLanguage } from '../i18n'
 import { decisionCounts, DECISIONS, MAX_PICKS, type Attempt, type Decision } from './tuningAttempts'
 import './tuning.css'
 
@@ -38,15 +38,12 @@ export function selectionSplitNote(split: string | null, tr: Tr): string {
     : tr('Core declares no selection split for this Study.', 'Core 未为此研究声明选择数据段。')
 }
 
-/**
- * How many attempts the Session has spent, as Core counts them: `selectionIntegrity.candidateTrials`, then the
- * matrix scope, then the Experiment list. The research family count is quoted beside it when published.
- */
+/** The Session ledger and the uncapped matrix scope count candidate Experiments, not the baseline. */
 export function TrialSpend({ session, shown }: { session: SessionSnapshot; shown: number }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
   const si = session.selectionIntegrity
-  const spent = si?.candidateTrials ?? session.decisionMatrix?.scope?.totalCandidateTrials ?? session.experiments?.length ?? null
+  const spent = si?.candidateTrials ?? session.decisionMatrix?.scope?.totalCandidateTrials ?? null
   const family = si?.researchFamily?.totalExecutions
   return (
     <p className="tn-spend" role="note" data-trials={spent ?? undefined}>
@@ -54,8 +51,8 @@ export function TrialSpend({ session, shown }: { session: SessionSnapshot; shown
       <span>
         {spent === null
           ? tr('Core publishes no attempt count for this Session', 'Core 没有发布此会话的尝试次数')
-          : tr(`${spent} ${spent === 1 ? 'attempt' : 'attempts'} spent in this Session`, `此会话已花费 ${spent} 次尝试`)}
-        {typeof family === 'number' && tr(`; ${family} executions counted in its research family`, `；所属研究族共计 ${family} 次执行`)}
+          : uiTemplate('Session candidate attempts (excluding baseline): {0}', [spent])}
+        {typeof family === 'number' && uiTemplate('; family Run executions (including baseline and repeats): {0}', [family])}
         {tr('. The more attempts, the weaker the best of them is as evidence.', '。尝试越多，其中最好的结果作为证据就越弱。')}
       </span>
       {spent !== null && shown < spent + 1 && <span className="faint small">{tr(`${shown} cells shown.`, `显示 ${shown} 格。`)}</span>}
