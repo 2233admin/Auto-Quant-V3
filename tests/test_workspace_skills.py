@@ -1170,6 +1170,7 @@ class WorkspaceSkillTests(unittest.TestCase):
             "fetch-twse-ohlcv",
             "fetch-vndirect-ohlcv",
             "fetch-yahoo-ohlcv",
+            "package-autoquant-cross-section-table",
             "package-autoquant-ohlcv",
         }
         self.assertEqual(
