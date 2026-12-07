@@ -213,22 +213,25 @@ class IntakeWindowTests(unittest.TestCase):
         snapshot = (root / "data/ohlcv/snapshot.json").read_bytes()
         manifest = (root / "intake.json").read_bytes()
         study = load_study(load_project(root), OHLCV_STUDY_ID)
-        # Raw files from b4ee0f4, the integrated pre-fix writer. Its Judge
-        # differs from pre-P (9a55479), so its studyInputHash differs too.
-        self.assertEqual(json.loads(manifest)["studyInputHash"], study.input_hash)
+        # Judge source upgrades deliberately change the combined input hash,
+        # not the admitted window, dataset bytes, or Study definition.
+        receipt = json.loads(manifest)
+        self.assertEqual(receipt["studyInputHash"], study.input_hash)
+        self.assertEqual(receipt["studyHash"], study.study_hash)
+        self.assertEqual(receipt["datasetHash"], study.dataset_hash)
+        self.assertEqual(receipt["datasetSnapshotHash"], sha(snapshot))
+        self.assertNotIn("requestedWindow", receipt)
         if windows:
             expected = (
                 "024808dc7d4058a2f0c7aeceb8a90d6fdd66e6d145ce54c8004f13436aa0bc75",
-                "e13b745902c250ecd5ed7a7670bdae40bd674cebce63390e9279738e8e5392be",
                 "c4ab4c0cb8d336142ba17fd3269c6ae99618fdf50659eea122776444734d4c90",
             )
         else:
             expected = (
                 "cb02c919d283af541fe7370059ad057a6ec96b5631a743c86f8b490a78a89d49",
-                "e89f577de8d549b0d24a100d8647e1bd74dc00ad4b47492f0e989e4924f62bf8",
                 "4ff4de738c2ba719ce8ab8c9489a75f2dcb0073475c3cfd21494a4a22d160096",
             )
         self.assertEqual(
-            (sha(snapshot), sha(manifest), sha(study.manifest_path.read_bytes())),
+            (sha(snapshot), sha(study.manifest_path.read_bytes())),
             expected,
         )

@@ -111,6 +111,12 @@ asset at 256 timestamps. Missing reference metadata preserves first-two-asset
 behavior; malformed fixed mandate metadata fails explicitly rather than
 silently changing the exercised contract.
 
+New Factor intakes freeze `runner.timeoutSeconds` using the full materialized
+base rows read for the selected symbols, **before** truncation to 256 rows.
+For `S` such rows, the allowance is `min(60, max(8, ceil(8 * S / 1_000_000)))`
+seconds. Feature intervals do not count as separate observations. This changes
+neither an existing preflight's deadline nor its candidate checks.
+
 ## Output protocol
 
 Fixed preflight output contains:

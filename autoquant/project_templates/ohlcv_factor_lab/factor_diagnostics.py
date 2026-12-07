@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 
 from autoquant.factor_daily_ic import daily_pearson_correlation, daily_rank_correlation
+from autoquant.factor_rank_residual import cross_sectional_rank_residual
+from autoquant.factor_tertiles import daily_quantile_outcomes
 from autoquant.intervals import timestamp_label
 
 HORIZONS = (1, 5, 10)
@@ -263,48 +265,6 @@ def descriptive_ic(
     }
 
 
-def daily_quantile_outcomes(
-    factors: pd.DataFrame,
-    returns: pd.DataFrame,
-    *,
-    minimum_assets: int = 4,
-) -> pd.DataFrame:
-    rows: list[dict[str, Any]] = []
-    for timestamp in factors.index.intersection(returns.index):
-        pair = pd.DataFrame(
-            {
-                "factor": factors.loc[timestamp],
-                "outcome": returns.loc[timestamp],
-            }
-        ).dropna()
-        if len(pair) < minimum_assets or pair["factor"].nunique() < 3:
-            continue
-        ordered = pair.sort_values(
-            ["factor"],
-            kind="mergesort",
-        )
-        groups = np.array_split(np.arange(len(ordered)), 3)
-        low, middle, high = (
-            float(ordered.iloc[group]["outcome"].mean())
-            for group in groups
-        )
-        rows.append(
-            {
-                "timestamp": timestamp,
-                "low": low,
-                "middle": middle,
-                "high": high,
-                "high_minus_low": high - low,
-            }
-        )
-    if not rows:
-        return pd.DataFrame(
-            columns=("low", "middle", "high", "high_minus_low"),
-            index=pd.DatetimeIndex([], name="timestamp"),
-        )
-    return pd.DataFrame(rows).set_index("timestamp").sort_index()
-
-
 def quantile_summary(
     daily: pd.DataFrame,
     *,
@@ -390,46 +350,6 @@ def style_proxy_panels(
             volumes / volumes.rolling(20, min_periods=20).mean() - 1.0
         ),
     }
-
-
-def cross_sectional_rank_residual(
-    candidate: pd.DataFrame,
-    style: pd.DataFrame,
-    *,
-    minimum_assets: int = 4,
-) -> pd.DataFrame:
-    """Remove one contemporaneous style exposure from candidate ranks."""
-
-    index = candidate.index.intersection(style.index)
-    columns = candidate.columns.intersection(style.columns)
-    output = pd.DataFrame(np.nan, index=index, columns=columns, dtype=float)
-    for timestamp in index:
-        pair = pd.DataFrame(
-            {
-                "candidate": candidate.loc[timestamp, columns],
-                "style": style.loc[timestamp, columns],
-            }
-        ).dropna()
-        if (
-            len(pair) < minimum_assets
-            or pair["candidate"].nunique() < 2
-            or pair["style"].nunique() < 2
-        ):
-            continue
-        candidate_rank = pair["candidate"].rank(method="average", pct=True)
-        style_rank = pair["style"].rank(method="average", pct=True)
-        candidate_centered = candidate_rank - float(candidate_rank.mean())
-        style_centered = style_rank - float(style_rank.mean())
-        denominator = float(np.dot(style_centered, style_centered))
-        if denominator <= 1e-15:
-            continue
-        beta = float(
-            np.dot(style_centered, candidate_centered) / denominator
-        )
-        output.loc[timestamp, pair.index] = (
-            candidate_centered - beta * style_centered
-        )
-    return output
 
 
 def equal_rank_blend(
