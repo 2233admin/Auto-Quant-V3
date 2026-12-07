@@ -31,6 +31,7 @@ import { TrialCounter } from '../components/TrialCounter'
 import './factor.css'
 import { DiagnosticText } from '../components/DiagnosticText'
 import { OverlapLine, RedundancyTable } from './FactorRedundancy'
+import { PrintHeader, printAction } from '../components/PrintAction'
 
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
@@ -336,6 +337,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     { label: uiText("Open Project"), href: routeHref({ view: 'project', id: project.id }) },
     { label: uiText("Run summary"), href: routeHref({ view: 'run', id: project.id, run: study.run.id }) },
     exportButton,
+    printAction(),
   ]
   const metricGroups = [...coreGroups({ study, project, validation, testAudit: study.summary.testAudit, testVisible, defs: study.protocol.semantics }), ...(study.quantileEvidence.status === 'available' ? spreadGroups(study, testVisible) : []), ...wholeRunGroups(study)]
   return (
@@ -354,6 +356,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
           }
           status={
             <div className="fr-status">
+              <PrintHeader title={uiText("Factor evidence")} identity={{ project: project.name, runId: study.run.id, studyId: study.run.studyId, inputHash: study.run.inputHash, studyHash: study.run.studyHash, sourceHash: study.run.sourceHash }} />
               {runState && runRow && (
                 <StatusLine
                   state={runState}
