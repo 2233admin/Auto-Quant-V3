@@ -1,6 +1,6 @@
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, RunBuildStrategy } from './DeclaredCrossSectionPanel'
-import { StagePipeline } from '../actions/StagePipeline'
+import { measuredStageText, StagePipeline } from '../actions/StagePipeline'
 import { lockedFacts, VariantAction } from './FactorEditor'
 import { useState } from 'react'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
@@ -63,9 +63,13 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     ? jobError(job)
     : `The analysis command failed${!run ? ' before producing a Run' : ''}. This retained job receipt has no error details; inspect the candidate before retrying.`
   const word = pending ? 'In progress' : !hasAttempt ? 'Not tested' : status
-  const stages = job?.stages ?? []
-  const done = stages.filter(s => s.state === 'done').length
-  const stageText = job?.stageMode === 'whole-action' ? uiText('Command-level progress') : stages.length ? uiTemplate('{0}/{1} stages complete', [done, stages.length]) : uiText('Stage count not recorded')
+  const stageText = job?.stageMode === 'measured' ? measuredStageText(job)
+    : job?.stageMode === 'whole-action' ? uiText('Command-level progress')
+    : job ? uiText('No stage timings were retained for this job.')
+    : uiText('This Studio session did not start this Run. No stage timings are available.')
+  const statusText = pending ? (job?.stageMode === 'measured' ? stageText : uiText(busy) || uiText('Analysis in progress'))
+    : !hasAttempt ? uiText('Not tested · author a candidate to begin')
+    : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`
   const duration = run?.durationMs != null ? `${(run.durationMs / 1000).toFixed(1)}s` : job?.startedAt && job.endedAt ? `${((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 1000).toFixed(1)}s` : uiText('Duration not recorded')
   const exportJson = () => {
     // Export exactly the evidence already allowed on this page, never hidden test payloads.
@@ -95,7 +99,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
       ]} /></div>
       </div>
-      <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={pending ? uiText(busy) || uiText('Analysis in progress') : !hasAttempt ? uiText('Not tested · author a candidate to begin') : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`}
+      <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={statusText}
         percent={job?.stageMode === 'measured' ? undefined : pending ? null : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
         details={job?.stageMode === 'measured' && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
       {!answered && build}

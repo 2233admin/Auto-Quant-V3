@@ -70,6 +70,9 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const runs = project.runs.filter(r => r.studyId === STUDY).sort((a, z) => z.startedAt.localeCompare(a.startedAt) || z.id.localeCompare(a.id))
   const latest = runs[0] ?? null
   const shownRun = runs.find(r => r.id === selectedRun) ?? latest
+  // A successful job belongs to its named Run, not necessarily to the latest Run.
+  const shownJob = shownRun?.id === latest?.id && job && (job.status !== 'succeeded' || job.createdRefs.runId === shownRun?.id)
+    ? job : (shownRun && idea?.jobs.find(j => j.createdRefs.runId === shownRun.id)) ?? null
   const selectedPackage = packages?.datasets.find(d => d.path === dataset)
 
   const reload = useCallback(async () => {
@@ -225,7 +228,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
         {error && <details open><summary className="sig">{uiText("Action needs attention")}</summary><pre className="cmd small" role="alert">{error}</pre></details>}
       </div>
       {editorTab === 'history' && <div className="idea-history" role="tabpanel" aria-label={uiText("History")}><h2 className="set-title">{runs.length}{uiText(" immutable Runs")}</h2>{runs.length ? <ol>{runs.map((r, i) => <li key={r.id}><button className="linklike" onClick={() => setSelectedRun(r.id)}>{uiText("Trial ")}{runs.length - i} · {uiValue(r.status)}</button><p className="small muted">{r.startedAt}</p><a className="small" href={routeHref({ view: 'run', id: project.id, run: r.id })}>{r.id}</a></li>)}</ol> : <p className="small muted">{uiText("No trials yet. Preflight alone creates no Run.")}</p>}</div>}
-    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={evidenceRun === shownRun?.id ? evidence : null} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownRun?.id === latest?.id ? job : idea.jobs.find(j => j.createdRefs?.runId === shownRun?.id) ?? null} busy={busy || (shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id ? uiText('Loading…') : '')} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
+    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={evidenceRun === shownRun?.id ? evidence : null} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy || (shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id ? uiText('Loading…') : '')} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
     <Modal open={!!preview} onClose={() => setPreview(null)} label={uiText("Confirm analysis")} className="adialog">
       {preview && <div className="adialog-body"><header className="adialog-head"><h2>{preview.actionId === 'project.intake' ? uiText("Confirm dataset") : preview.requiresSecondConfirm ? uiText("Confirm trial") : uiText("Confirm dataset")}</h2><p className="small">{idea?.hypothesis}</p></header>
         <div className="adialog-scroll">

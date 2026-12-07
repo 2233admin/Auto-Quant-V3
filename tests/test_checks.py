@@ -180,6 +180,26 @@ class CandidateCheckTests(unittest.TestCase):
             request=request,
         )
 
+    def test_baseline_preflight_cannot_report_run_progress(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project, definition = self._project_with_preflight(directory)
+            script = project.root_dir / "judges/preflight.py"
+            with script.open("a", encoding="utf-8") as preflight:
+                preflight.write(
+                    '\nassert "AUTOQUANT_PROGRESS_PATH" not in os.environ\n'
+                )
+            sink = Path(directory) / "progress.jsonl"
+            sink.touch()
+            with mock.patch.dict(os.environ, AUTOQUANT_PROGRESS_PATH=str(sink)):
+                session = start_session(project, definition.id)
+            self.assertEqual(
+                session.manifest["baselineGuard"]["preflight"]["status"], "passed"
+            )
+            marks = [
+                json.loads(line)["stage"] for line in sink.read_bytes().splitlines()
+            ]
+            self.assertIn("run-recorded", marks)
+
     def test_first_candidate_preflight_is_atomic_and_retained_on_success(
         self,
     ) -> None:

@@ -99,7 +99,9 @@ as `assetClass` and `baseInterval` (null when the Run records none). History
 loads bounded pages rather than fetching every Project's diagnostic tree.
 Workspace diagnostics remain available alongside verified measurements.
 
-Select two to four Runs to enable **Compare N Runs**. Picks are lettered A to D
+Select two to four comparable Runs to enable **Compare N Runs**. If Core refuses
+the comparison, **View protocol differences** opens the same selection without
+metric comparisons or charts. Picks are lettered A to D
 in order; before Core answers, every other row marks the published protocol
 fields on which it is not on A's evaluation baseline, and a toggle hides those
 Runs (picked Runs stay listed). A visible reason explains an incomplete
@@ -1121,7 +1123,9 @@ original Study. Review the copied question, prediction assets and effective
 window, select the staged data, and confirm Core's preview. Table-backed
 settings can only be copied from a staged table with the frozen digest.
 
-During evaluation, measured stages display the marks that Core actually
-received. A stage marked **not reported by this Run** is neither waiting nor
-complete. With no measured marks, Studio continues to report the command as
-a whole. See [[docs/design/declared-factor-cross-section]].
+Studio shows measured evaluation stages for both a candidate Run and a fresh
+Session baseline Run. Baseline marks cover the Run only: preflight is separate,
+and Session creation can still fail after the Run is recorded. When Core reuses
+an exact baseline it does not evaluate it again, so the job shows command-level
+progress. A missing mark is not a completed stage. Runs started outside Studio
+have no Studio stage timings. See [[docs/design/studio-local-actions]].

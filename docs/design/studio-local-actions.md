@@ -271,9 +271,13 @@ a single job regularly exceeds 10 minutes.
 
 ### Stages
 
-Only `experiment.evaluate` receives an `AUTOQUANT_PROGRESS_PATH` created by
-Studio in the OS temporary directory. Job polling returns `stageMode: "measured"`
-after the child reports a valid completion mark. The harness stages are
+`experiment.evaluate` and `session.start` receive an `AUTOQUANT_PROGRESS_PATH`
+created by Studio in the OS temporary directory. A fresh Session baseline uses
+the ordinary Run evaluator. Its preflight child does not receive the path;
+baseline reuse skips evaluation and produces no marks. Baseline marks do not
+measure Session creation. Job polling returns `stageMode: "measured"` and
+`stageCounts` (completed and total displayed stages) only after a valid mark.
+The harness stages are
 `inputs-frozen`, `judge-started`, `judge-exited`, `evidence-validated` and
 `run-recorded`. Between Judge start and exit Studio includes `panel-built`,
 `candidate-evaluated`, `cross-section-applied` and `tear-sheet-published` in

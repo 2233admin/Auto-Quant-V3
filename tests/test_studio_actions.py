@@ -446,6 +446,7 @@ class StudioActionsTests(unittest.TestCase):
             for action, factor in (
                 ("experiment.evaluate", False),
                 ("experiment.evaluate", True),
+                ("session.start", True),
                 ("session.check", False),
             ):
                 with self.subTest(action=action, factor=factor):
@@ -512,6 +513,13 @@ class StudioActionsTests(unittest.TestCase):
                         ]
                         self.assertEqual(
                             [(s["id"], s["state"]) for s in state["stages"]], expected
+                        )
+                        self.assertEqual(
+                            state["stageCounts"],
+                            {
+                                "completed": 5 if factor else 4,
+                                "total": 8 if factor else 7,
+                            },
                         )
                     finally:
                         handle.release.set()
@@ -1403,6 +1411,56 @@ class StudioActionsTests(unittest.TestCase):
             json_type=False,
             **kw,
         )
+
+    def test_session_start_measures_only_a_fresh_baseline_run(self):
+        from autoquant.runs import execute_study, list_runs
+
+        for reuse in (False, True):
+            with self.subTest(reuse=reuse), tempfile.TemporaryDirectory() as directory:
+                workspace, project = make_project(directory)
+                judge = project.root_dir / "judges/evaluate.py"
+                with judge.open("a", encoding="utf-8") as script:
+                    script.write(
+                        '\nfrom autoquant.progress import mark\nmark("tear-sheet-published")\n'
+                    )
+                create_study(project, study_definition())
+                prior = execute_study(project, "factor-quality") if reuse else None
+                server = self._serve(workspace)
+                params = {"study": "factor-quality"}
+                status, preview = self._post(server, "session.start", params)
+                self.assertEqual(status, 200, preview)
+                status, result = self._post(
+                    server,
+                    "session.start",
+                    params,
+                    path="/api/v1/actions",
+                    commandHash=preview["data"]["commandHash"],
+                    confirm=True,
+                    secondConfirm=True,
+                )
+                self.assertEqual(status, 202, result)
+                job = self._wait(server, result["data"]["jobId"])
+                self.assertEqual(job["status"], "succeeded", job)
+                self.assertEqual(
+                    [r.id for r in list_runs(project)], [job["createdRefs"]["runId"]]
+                )
+                if prior:
+                    self.assertEqual(job["createdRefs"]["runId"], prior.result["id"])
+                    self.assertEqual(job["stageMode"], "whole-action")
+                    self.assertNotIn("stageCounts", job)
+                else:
+                    self.assertEqual(job["stageMode"], "measured")
+                    self.assertEqual(
+                        [s["id"] for s in job["stages"] if s["state"] == "done"],
+                        [
+                            "inputs-frozen",
+                            "judge-started",
+                            "tear-sheet-published",
+                            "judge-exited",
+                            "evidence-validated",
+                            "run-recorded",
+                        ],
+                    )
 
     def test_session_start_preview_second_confirm_and_trial_count(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

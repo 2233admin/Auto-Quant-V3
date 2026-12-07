@@ -64,6 +64,7 @@ export type Job = {
   startedAt: string | null
   endedAt: string | null
   stageMode?: string
+  stageCounts?: { completed: number; total: number }
   stages: { id: string; label: string; state: StageState }[]
   stdoutTail: string
   stderrTail: string
