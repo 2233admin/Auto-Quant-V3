@@ -1,6 +1,6 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getJson, type FactorDiagnostics, type FactorNoiseFrontier, type ProjectSnapshot, type RankSummary, type RunRow } from '../api'
 import { Glyph, Icon } from '../design/icons'
 import { signedNumber } from '../design/signConvention'
@@ -297,7 +297,11 @@ function LoopStatus({ loop, project }: { loop: Loop; project: ProjectSnapshot })
   )
 }
 
-function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagnostics; project: ProjectSnapshot; loadingRun?: boolean; go: (href: string) => void; loop: Loop }) {
+/**
+ * Every evidence section of one Run, in tabs: the full report, the checks behind the verdict, stability, provenance,
+ * versions and analysis history. Both Factor pages render it, so the idea workbench shows what the diagnostics page shows.
+ */
+export function FactorEvidenceSections({ study, project, selectRef }: { study: FactorDiagnostics; project: ProjectSnapshot; selectRef?: { current: ((id: TabId) => void) | undefined } }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const runRow: RunRow | undefined = project.runs.find((r) => r.id === study.run.id)
@@ -326,73 +330,8 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     { id: 'versions', label: tr('Versions', '版本') },
     { id: 'analyses', label: tr('Analysis history', '分析历史') },
   ]
-  const [paramsOpen, setParamsOpen] = useState(false)
-  const stats = factorStats(validation, study.protocol.primaryHorizon, adjustment)
-  const duration = typeof runRow?.durationMs === 'number' ? `${(runRow.durationMs / 1000).toFixed(1)} s` : undefined
-  // Which candidate this Run came from: the candidate source hash the Run publishes, and its trial number in the Session ledger (omitted when the ledger has no Experiment for this Run).
-  const trialOfRun = project.sessions.flatMap((x) => x.experiments ?? []).find((e) => e.runId === study.run.id)?.sequence
-  const sourceSha = study.run.sourceHash ? study.run.sourceHash.slice(0, 7) : null
-  const candidateNote = `${sourceSha ? ` · ${uiText('Candidate')} ${sourceSha}` : ''}${trialOfRun !== undefined ? ` · ${uiText('Trial')} ${trialOfRun}` : ''}`
-  const runState = runRow ? (runRow.status === 'succeeded' ? 'done' : 'failed') : null
-  const exportButton: ActionButton = testVisible
-    ? { label: uiText("Export JSON"), onClick: () => downloadJson(`${study.run.id}-factor-evidence.json`, study), title: uiText("Download the Factor evidence snapshot of this Run as JSON") }
-    : { label: uiText("Export JSON"), disabled: true, disabledReason: uiTemplate("{0}: the raw snapshot is exported only when every number in it may be shown.", [uiText(TEST_HIDDEN_NOTE)]) }
-  const resultActions: ActionButton[] = [
-    { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study") },
-    ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectTab('provenance') }] : []),
-    { label: uiText("Compare"), href: routeHref({ view: 'compare', id: project.id, a: study.run.id }) },
-    { label: uiText("Open Project"), href: routeHref({ view: 'project', id: project.id }) },
-    { label: uiText("Run summary"), href: routeHref({ view: 'run', id: project.id, run: study.run.id }) },
-    exportButton,
-    printAction(),
-  ]
-  const metricGroups = [...coreGroups({ study, project, validation, testAudit: study.summary.testAudit, testVisible, defs: study.protocol.semantics }), ...(study.quantileEvidence.status === 'available' ? spreadGroups(study, testVisible) : []), ...wholeRunGroups(study)]
+  if (selectRef) selectRef.current = selectTab
   return (
-    <WorkbenchShell
-      id="factor"
-      ratio={40}
-      left={<FactorEditor project={project} study={study} />}
-      right={
-        <PaneCard
-          label={uiText("Factor evidence")}
-          actions={
-            <div className="wb-resultbar">
-              <RunSelector project={project} shown={study.run.id} loading={!!loadingRun} go={go} />
-              <ActionRow secondary={resultActions} />
-            </div>
-          }
-          status={
-            <div className="fr-status">
-              <PrintHeader title={uiText("Factor evidence")} identity={{ project: project.name, runId: study.run.id, studyId: study.run.studyId, inputHash: study.run.inputHash, studyHash: study.run.studyHash, sourceHash: study.run.sourceHash }} />
-              {runState && runRow && (
-                <StatusLine
-                  state={runState}
-                  text={uiTemplate("{0} · {1} UTC{2}", [runRow.status === 'succeeded' ? uiText('Run succeeded') : uiTemplate('Run {0}', [uiText(runRow.status)]), when(runRow.startedAt), candidateNote])}
-                  elapsed={duration}
-                />
-              )}
-              <div className="answer-strip" data-measure="answer">
-                <FactorVerdict study={study} adjustment={adjustment} />
-                <StatChips label={uiText("Headline numbers of this Run")} scope="Validation · development" stats={stats} />
-              </div>
-              <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
-              <LoopStatus loop={loop} project={project} />
-              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
-              <RunTools projectId={project.id} runId={study.run.id} />
-            </div>
-          }
-        >
-          <h1 className="sr-only">{uiText("Factor evidence ")}<span translate="no">{study.run.id}</span></h1>
-          <div className="result-pair">
-            <div className="result-figure"><FactorHero study={study} /></div>
-            {validation ? (
-              <MetricGrid groups={metricGroups} hiddenNote={testVisible && study.summary.testAudit ? undefined : uiText(TEST_HIDDEN_NOTE)} />
-            ) : (
-              <p className="muted small">{uiText("The Run published no validation summary.")}</p>
-            )}
-          </div>
-          <TrialCounter project={project} />
-
           <Tabs
             label={uiText("Factor evidence sections")}
             tabs={tabs}
@@ -474,6 +413,84 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               analyses: <FactorAnalysisHistory project={project} shownRunId={study.run.id} />,
             }}
           />
+  )
+}
+
+function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagnostics; project: ProjectSnapshot; loadingRun?: boolean; go: (href: string) => void; loop: Loop }) {
+  const runRow: RunRow | undefined = project.runs.find((r) => r.id === study.run.id)
+  const adjustment = adjustmentOf(project)
+  const primary = study.horizonProfile.find((row) => row.horizon === study.protocol.primaryHorizon)
+  const validation = study.summary.validation ?? primary?.validation
+  const testVisible = studyTestVisible(study)
+  const selectSection = useRef<(id: TabId) => void>(undefined)
+  const [paramsOpen, setParamsOpen] = useState(false)
+  const stats = factorStats(validation, study.protocol.primaryHorizon, adjustment)
+  const duration = typeof runRow?.durationMs === 'number' ? `${(runRow.durationMs / 1000).toFixed(1)} s` : undefined
+  // Which candidate this Run came from: the candidate source hash the Run publishes, and its trial number in the Session ledger (omitted when the ledger has no Experiment for this Run).
+  const trialOfRun = project.sessions.flatMap((x) => x.experiments ?? []).find((e) => e.runId === study.run.id)?.sequence
+  const sourceSha = study.run.sourceHash ? study.run.sourceHash.slice(0, 7) : null
+  const candidateNote = `${sourceSha ? ` · ${uiText('Candidate')} ${sourceSha}` : ''}${trialOfRun !== undefined ? ` · ${uiText('Trial')} ${trialOfRun}` : ''}`
+  const runState = runRow ? (runRow.status === 'succeeded' ? 'done' : 'failed') : null
+  const exportButton: ActionButton = testVisible
+    ? { label: uiText("Export JSON"), onClick: () => downloadJson(`${study.run.id}-factor-evidence.json`, study), title: uiText("Download the Factor evidence snapshot of this Run as JSON") }
+    : { label: uiText("Export JSON"), disabled: true, disabledReason: uiTemplate("{0}: the raw snapshot is exported only when every number in it may be shown.", [uiText(TEST_HIDDEN_NOTE)]) }
+  const resultActions: ActionButton[] = [
+    { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study") },
+    ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectSection.current?.('provenance') }] : []),
+    { label: uiText("Compare"), href: routeHref({ view: 'compare', id: project.id, a: study.run.id }) },
+    { label: uiText("Open Project"), href: routeHref({ view: 'project', id: project.id }) },
+    { label: uiText("Run summary"), href: routeHref({ view: 'run', id: project.id, run: study.run.id }) },
+    exportButton,
+    printAction(),
+  ]
+  const metricGroups = [...coreGroups({ study, project, validation, testAudit: study.summary.testAudit, testVisible, defs: study.protocol.semantics }), ...(study.quantileEvidence.status === 'available' ? spreadGroups(study, testVisible) : []), ...wholeRunGroups(study)]
+  return (
+    <WorkbenchShell
+      id="factor"
+      ratio={40}
+      left={<FactorEditor project={project} study={study} />}
+      right={
+        <PaneCard
+          label={uiText("Factor evidence")}
+          actions={
+            <div className="wb-resultbar">
+              <RunSelector project={project} shown={study.run.id} loading={!!loadingRun} go={go} />
+              <ActionRow secondary={resultActions} />
+            </div>
+          }
+          status={
+            <div className="fr-status">
+              <PrintHeader title={uiText("Factor evidence")} identity={{ project: project.name, runId: study.run.id, studyId: study.run.studyId, inputHash: study.run.inputHash, studyHash: study.run.studyHash, sourceHash: study.run.sourceHash }} />
+              {runState && runRow && (
+                <StatusLine
+                  state={runState}
+                  text={uiTemplate("{0} · {1} UTC{2}", [runRow.status === 'succeeded' ? uiText('Run succeeded') : uiTemplate('Run {0}', [uiText(runRow.status)]), when(runRow.startedAt), candidateNote])}
+                  elapsed={duration}
+                />
+              )}
+              <div className="answer-strip" data-measure="answer">
+                <FactorVerdict study={study} adjustment={adjustment} />
+                <StatChips label={uiText("Headline numbers of this Run")} scope="Validation · development" stats={stats} />
+              </div>
+              <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
+              <LoopStatus loop={loop} project={project} />
+              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
+              <RunTools projectId={project.id} runId={study.run.id} />
+            </div>
+          }
+        >
+          <h1 className="sr-only">{uiText("Factor evidence ")}<span translate="no">{study.run.id}</span></h1>
+          <div className="result-pair">
+            <div className="result-figure"><FactorHero study={study} /></div>
+            {validation ? (
+              <MetricGrid groups={metricGroups} hiddenNote={testVisible && study.summary.testAudit ? undefined : uiText(TEST_HIDDEN_NOTE)} />
+            ) : (
+              <p className="muted small">{uiText("The Run published no validation summary.")}</p>
+            )}
+          </div>
+          <TrialCounter project={project} />
+
+          <FactorEvidenceSections study={study} project={project} selectRef={selectSection} />
           <p className="muted small fr-note">
             <DiagnosticText value={study.warning} />{' '}
             <Info label={uiText("Why test is shown but not used for selection")} align="start">

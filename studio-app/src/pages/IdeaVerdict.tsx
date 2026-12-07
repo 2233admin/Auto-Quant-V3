@@ -2,7 +2,7 @@ import { uiTemplate, uiText, uiValue } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { measuredStageText, StagePipeline } from '../actions/StagePipeline'
 import { lockedFacts, VariantAction } from './FactorEditor'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
 import { jobError, type Idea, type IdeaBinding } from '../actions/ideaApi'
 import { isTerminal, type Job } from '../actions/types'
@@ -35,7 +35,7 @@ export function ideaMetricGroups(study: FactorDiagnostics, project: ProjectSnaps
   ]
 }
 
-export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean }) {
+export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false, sections }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean; /** The shown Run's full report, rendered under the headline figures. */ sections?: ReactNode }) {
   const [parameters, setParameters] = useState(false)
   const sessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === run?.studyId)
   const integrity = sessions[0]?.selectionIntegrity
@@ -116,7 +116,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         <details className="idea-reading" data-measure="reading"><summary>{uiText("How to read this answer")}</summary>
           <ol className="reading-order">{readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map((step, i) => <li key={i}>{step}</li>)}</ol>
         </details>
-        {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /><p className="small muted idea-conclusion">{uiText(sentence)}</p></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} /></>}
+        {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /><p className="small muted idea-conclusion">{uiText(sentence)}</p></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} />{sections && <div className="idea-sections" data-measure="sections">{sections}</div>}</>}
         {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
         {build}
         {run?.id && <RunTools projectId={project.id} runId={run.id} />}
