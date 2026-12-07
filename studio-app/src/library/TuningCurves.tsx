@@ -1,12 +1,13 @@
 import { FigureCard } from '../components/workbench/FigureCard'
 import { num } from '../format'
-import { translate, useLanguage } from '../i18n'
+import { coreWord, translate, useLanguage } from '../i18n'
 import { CURVE_DASH, PairedCurve } from '../pages/compare/PairedCurve'
 import { slotsRoute } from '../pages/compare/compareRoute'
+import { testVisible } from '../pages/testGate'
 import { routeHref } from '../route'
 import { compareUrl, RUN_LETTERS, useRead, type Comparison } from './runHistoryApi'
-import { attemptName, attemptTitle, decisionWord } from './TuningMatrix'
-import { drawable, splitSegment, type Attempt } from './tuningAttempts'
+import { attemptName, attemptTitle, decisionWord, selectionSplitNote } from './TuningMatrix'
+import { drawable, type Attempt } from './tuningAttempts'
 import './tuning.css'
 
 type Tr = (en: string, zh: string) => string
@@ -17,16 +18,20 @@ export function curveAttempts(attempts: Attempt[], picks: string[]): Attempt[] {
 }
 
 /**
- * Published cumulative high-minus-low curves of the picked attempts on one chart. The curves come from the read-only
- * Run comparison (`/api/v1/run-compare`), which already strips unaudited test points; this view keeps only the
- * selection split. Only the Factor lane publishes such curves.
+ * Published cumulative high-minus-low curves of the picked attempts on one chart, drawn whole as the read-only Run
+ * comparison (`/api/v1/run-compare`) publishes them: train and validation, test only past the shared test gate. Only
+ * the Factor lane publishes such curves; `family` is Core's metric family of the Session, null when not published.
  */
-export function OverlaidCurves({ projectId, attempts, picks, split, factorLane }: { projectId: string; attempts: Attempt[]; picks: string[]; split: string; factorLane: boolean }) {
+export function OverlaidCurves({ projectId, attempts, picks, family }: { projectId: string; attempts: Attempt[]; picks: string[]; family: string | null }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
+  const factorLane = family === 'factor'
   const drawn = factorLane ? curveAttempts(attempts, picks) : []
   const url = drawn.length >= 2 ? compareUrl(drawn.map((a) => ({ project: projectId, run: a.runId }))) : undefined
   const state = useRead<Comparison>(url)
+  if (family === null) {
+    return <p className="muted small tn-note">{tr('Core publishes no metric family for this Session, so no per-attempt curve is overlaid. The run chart below draws the published values in order.', 'Core 没有发布此会话的指标族，因此不叠加逐次曲线。下方的序列图按顺序绘制已发布的数值。')}</p>
+  }
   if (!factorLane) {
     return <p className="muted small tn-note">{tr('This Session’s lane publishes one objective value per attempt and no per-attempt curve, so no curves are overlaid. The run chart below draws the published values in order.', '此会话所属方向每次尝试只发布一个目标值，没有逐次曲线，因此不叠加曲线。下方的序列图按顺序绘制已发布的数值。')}</p>
   }
@@ -35,10 +40,10 @@ export function OverlaidCurves({ projectId, attempts, picks, split, factorLane }
   }
   if (!state) return <p className="muted small tn-note" role="status">{tr('Loading the published curves…', '正在加载已发布的曲线……')}</p>
   if (state.error || !state.data) return <p className="muted small tn-note" role="alert">{tr('Core could not compare these Runs: ', 'Core 无法比较这些运行：')}<span className="mono">{state.error}</span></p>
-  return <CurveFigure comparison={state.data} drawn={drawn} split={split} projectId={projectId} tr={tr} />
+  return <CurveFigure comparison={state.data} drawn={drawn} projectId={projectId} tr={tr} />
 }
 
-export function CurveFigure({ comparison: c, drawn, split, projectId, tr }: { comparison: Comparison; drawn: Attempt[]; split: string; projectId: string; tr: Tr }) {
+export function CurveFigure({ comparison: c, drawn, projectId, tr }: { comparison: Comparison; drawn: Attempt[]; projectId: string; tr: Tr }) {
   const compareHref = routeHref(slotsRoute(projectId, drawn.map((a) => ({ project: projectId, run: a.runId }))))
   const link = <a href={compareHref}>{tr('Open these Runs in the Run comparison', '在运行对比中打开这些运行')}</a>
   if (c.status !== 'comparable') {
@@ -48,7 +53,10 @@ export function CurveFigure({ comparison: c, drawn, split, projectId, tr }: { co
   if (!c.factors || c.factors.length !== drawn.length) {
     return <p className="muted small tn-note">{tr('Core published no curve for these Runs. ', 'Core 没有为这些运行发布曲线。')}{link}</p>
   }
-  const series = c.factors.map((f) => splitSegment(f, split))
+  // Each level compounds from the Run's first published bar, so a validation-only slice would still carry the train
+  // split. The whole published curve is drawn instead, as on the Run comparison page; test passes the shared gate.
+  const series = c.factors.map((f) => f.points.filter((p) => p.split !== 'test' || testVisible(f.protocol, f.summary)))
+  const splits = (i: number) => [...new Set(series[i].map((p) => p.split))].map(coreWord).join(tr(', ', '、'))
   const dash = (i: number) => (i === 0 ? tr('grey', '灰色') : CURVE_DASH[i] ? tr(i === 2 ? 'dashed' : 'dotted', i === 2 ? '虚线' : '点线') : tr('solid', '实线'))
   const legend = (
     <span className="tn-curve-legend">
@@ -57,18 +65,18 @@ export function CurveFigure({ comparison: c, drawn, split, projectId, tr }: { co
   )
   const table = (
     <table className="tbl">
-      <caption className="small muted">{tr(`Drawn curves, ${split} split`, `已绘制曲线，${split} 数据段`)}</caption>
-      <thead><tr><th scope="col">{tr('Line', '线')}</th><th scope="col">{tr('Attempt', '尝试')}</th><th scope="col">{tr('Points drawn', '绘制点数')}</th><th scope="col">{tr('Last published level', '最后发布水平')}</th></tr></thead>
-      <tbody>{drawn.map((a, i) => <tr key={a.runId}><td className="mono">{RUN_LETTERS[i]}</td><th scope="row">{attemptName(a, tr)}</th><td className="mono">{series[i].length}</td><td className="mono">{num(series[i].at(-1)?.spread, 4)}</td></tr>)}</tbody>
+      <caption className="small muted">{tr('Drawn curves: each level is a growth multiple compounded from the first published bar', '已绘制曲线：每个水平都是自首个发布的 K 线起复利的增长倍数')}</caption>
+      <thead><tr><th scope="col">{tr('Line', '线')}</th><th scope="col">{tr('Attempt', '尝试')}</th><th scope="col">{tr('Splits drawn', '已绘制数据段')}</th><th scope="col">{tr('Points drawn', '绘制点数')}</th><th scope="col">{tr('Level at the last drawn point (growth multiple compounded from the first published bar)', '最后绘制点的水平（自首个发布的 K 线起复利的增长倍数）')}</th></tr></thead>
+      <tbody>{drawn.map((a, i) => <tr key={a.runId}><td className="mono">{RUN_LETTERS[i]}</td><th scope="row">{attemptName(a, tr)}</th><td>{splits(i)}</td><td className="mono">{series[i].length}</td><td className="mono">{num(series[i].at(-1)?.spread, 4)}</td></tr>)}</tbody>
     </table>
   )
   return (
     <>
       <FigureCard
         title={tr('Overlaid curves of the picked attempts', '所选尝试的叠加曲线')}
-        subtitle={tr(`Cumulative high-minus-low level, ${split} split only, as published; not rebased.`, `高减低累计水平，仅 ${split} 数据段，按发布值绘制，未重新定基。`)}
+        subtitle={tr('Cumulative high-minus-low growth multiple, compounded from the first published bar across the train and validation splits (test only where Core publishes a visible test audit); as published, not rebased.', '高减低累计增长倍数，自首个发布的 K 线起跨训练集和验证集复利（测试集仅在 Core 发布可见的测试审计时绘制）；按发布值绘制，未重新定基。')}
         label={tr('FIG T1', '图 T1')}
-        caption={tr('Line A is grey; the others share one accent and differ by dash. Gross of costs, overlapping forward returns; this is no executed portfolio and picks no winner.', '线 A 为灰色，其余共用一种强调色并以线型区分。未扣成本，前向收益有重叠；这不是实际执行的组合，也不挑选胜者。')}
+        caption={tr('Line A is grey; the others share one accent and differ by dash. Every level carries all compounding before it, train split included, so a gap between lines in the validation split can come from the train split. Gross of costs; with a horizon above 1 bar the forward returns overlap, which can overstate compounded growth. This is no executed portfolio and picks no winner.', '线 A 为灰色，其余共用一种强调色并以线型区分。每个水平都包含此前的全部复利（含训练集），因此验证集中线与线的差距可能来自训练集。未扣成本；周期大于 1 根 K 线时前向收益有重叠，可能夸大复利增长。这不是实际执行的组合，也不挑选胜者。')}
         development
         legend={legend}
         table={table}
@@ -135,7 +143,8 @@ export function AttemptChart({ attempts, width, height, tr }: { attempts: Attemp
   )
 }
 
-export function AttemptRunChart({ attempts, metric }: { attempts: Attempt[]; metric: string | null }) {
+/** `split` is the selection split Core declares for the Study, null when it declares none. */
+export function AttemptRunChart({ attempts, metric, split }: { attempts: Attempt[]; metric: string | null; split: string | null }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
   const name = metric ?? tr('objective', '目标')
@@ -151,7 +160,7 @@ export function AttemptRunChart({ attempts, metric }: { attempts: Attempt[]; met
       title={tr('Objective value across attempts', '各次尝试的目标值')}
       subtitle={tr(`${name}, in sequence order; every attempt the Session recorded.`, `${name}，按顺序；包括会话记录的每一次尝试。`)}
       label={tr('FIG T2', '图 T2')}
-      caption={tr('Squares are attempts (filled KEEP, hollow REVERT, dashed the baseline; a cross on the axis is a CRASH), the ring marks the current leader and the step line is the leader value each attempt was judged against. All values are in-sample on the selection split.', '方块代表尝试（实心为保留，空心为还原，虚线框为基线；轴上的叉为崩溃），圆环标出当前最佳，阶梯线为每次尝试所对照的最佳值。所有数值均为选择数据段上的样本内结果。')}
+      caption={tr(`Squares are attempts (filled KEEP, hollow REVERT, dashed the baseline; a cross on the axis is a CRASH), the ring marks the current leader and the step line is the leader value each attempt was judged against. ${selectionSplitNote(split, tr)}`, `方块代表尝试（实心为保留，空心为还原，虚线框为基线；轴上的叉为崩溃），圆环标出当前最佳，阶梯线为每次尝试所对照的最佳值。${selectionSplitNote(split, tr)}`)}
       development
       table={table}
       minHeight={220}
