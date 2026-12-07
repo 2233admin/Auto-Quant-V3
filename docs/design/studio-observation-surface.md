@@ -103,6 +103,19 @@ Run. History sorts and pages verified row headers first; only returned rows
 request their Run's compact curve and validation spread. Missing historical
 explorer evidence is not a Project validation error.
 
+Project and Workspace snapshots observe the **recorded dataset**, not the live
+contents of its market files. Studio verifies the intake request, dataset
+manifest and Study bindings and inspects the file inventory. For an older
+dataset without an intake manifest it can use an immutable Run's source
+hashes only for a matching declared dataset and file set. Without a recorded
+identity it leaves the digest unavailable. It does not hash or parse OHLCV
+to infer an interval, compute a fresh metric, or decide a Strategy route.
+`intake.marketDataVerification:"recorded-manifest"` distinguishes this from
+strict Core intake; action preview and the executing CLI still verify the
+actual dataset. A Project GET resolves its id under the effective Projects
+directory and builds one observation. Desk-wide family and peer evidence may
+still reference other Projects; their detail snapshots are not built.
+
 ## Mutable Researcher progress
 
 Terminal Runs, Experiments, Campaigns, and Research Reports are immutable

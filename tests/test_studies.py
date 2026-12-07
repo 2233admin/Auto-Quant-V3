@@ -7,6 +7,7 @@ from dataclasses import replace
 
 import jsonschema
 
+from autoquant.recorded_datasets import recorded_dataset_reads
 from autoquant.runs import execute_study
 from autoquant.studies import (
     StudyResearchRequest,
@@ -146,10 +147,22 @@ class StudyContractTests(unittest.TestCase):
             )
             before = load_study(project, "factor-quality")
             self.assertEqual(list(before.dataset_hashes), ["bars/AAA.csv"])
+            # A legacy dataset without intake or Run records stays inspectable
+            # but has no recorded identity. Do not fabricate one by hashing {}.
+            with recorded_dataset_reads():
+                observed = load_study(project, "factor-quality")
+                self.assertEqual(observed.definition, before.definition)
+                self.assertIsNone(observed.dataset_hash)
+                self.assertIsNone(observed.input_hash)
+            run = execute_study(project, "factor-quality")
             source.write_text("timestamp,close\n2026-01-01,2\n", encoding="utf-8")
             after = load_study(project, "factor-quality")
             self.assertNotEqual(before.dataset_hash, after.dataset_hash)
             self.assertNotEqual(before.input_hash, after.input_hash)
+            with recorded_dataset_reads():
+                observed = load_study(project, "factor-quality")
+                self.assertEqual(observed.dataset_hash, run.result["dataset"]["hash"])
+                self.assertEqual(observed.input_hash, before.input_hash)
 
     def test_fixed_dependency_changes_input_without_becoming_editable_source(
         self,

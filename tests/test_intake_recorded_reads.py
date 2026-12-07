@@ -101,7 +101,8 @@ class IntakeRecordedReadTests(unittest.TestCase):
             with self.assertRaises(AutoQuantValidationError) as mismatch:
                 load_study_dataset_snapshot(project, study)
             self.assertIn(
-                "study.dataset-file-hash", {issue.code for issue in mismatch.exception.issues}
+                "study.dataset-file-hash",
+                {issue.code for issue in mismatch.exception.issues},
             )
 
         (project.root_dir / "data" / record["normalizedPath"]).unlink()
@@ -146,7 +147,8 @@ class IntakeRecordedReadTests(unittest.TestCase):
                 with self.assertRaises(AutoQuantValidationError) as invalid:
                     load_project_intake(project)
                 self.assertIn(
-                    "intake.record-path", {issue.code for issue in invalid.exception.issues}
+                    "intake.record-path",
+                    {issue.code for issue in invalid.exception.issues},
                 )
 
     def test_observation_still_binds_valid_mandate_to_request(self):
@@ -163,5 +165,6 @@ class IntakeRecordedReadTests(unittest.TestCase):
             with self.assertRaises(AutoQuantValidationError) as mismatch:
                 load_project_intake(project)
         self.assertIn(
-            "intake.portfolio-mandate", {issue.code for issue in mismatch.exception.issues}
+            "intake.portfolio-mandate",
+            {issue.code for issue in mismatch.exception.issues},
         )

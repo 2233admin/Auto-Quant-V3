@@ -444,6 +444,19 @@ def discover_dataset_package(
     return None
 
 
+def base_observations(snapshot: dict[str, Any]) -> int:
+    """Minimum available base bars across the recorded market universe."""
+    base = (snapshot.get("intervalSurface") or {}).get("baseInterval")
+    return min(
+        next(
+            row["observations"] for row in asset["intervals"] if row["interval"] == base
+        )
+        if base
+        else asset["observations"]
+        for asset in snapshot["assets"]
+    )
+
+
 def verify_same_market_data(prepared: Any, snapshot: dict[str, Any]) -> None:
     if hash_file(prepared.package_path) != snapshot.get("packageManifestHash"):
         raise refusal("conversion.data-mismatch", "Package manifest hash differs.")
@@ -595,7 +608,7 @@ def plan_conversion(
     inherited = evidence["distinctSources"]
     anchor = evidence["anchor"].result
     market_identity = snapshot_market_identity(snapshot)
-    observations = min(int(item["observations"]) for item in snapshot["assets"])
+    observations = base_observations(snapshot)
     lineage = {
         "schemaVersion": FACTOR_LINEAGE_SCHEMA_VERSION,
         "kind": FACTOR_LINEAGE_KIND,

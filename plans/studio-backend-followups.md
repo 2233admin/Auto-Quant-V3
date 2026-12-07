@@ -20,6 +20,8 @@ Issue #104 traced a read-only Project GET through Workspace projection into full
 
 A card may route the caller to a strict preview; it cannot substitute historical evidence for present-day conversion authority. A failed partial variant may already own a counted Run; its files must not be overwritten during recovery.
 
+Inspection found strict intake can be reached through orientation and the research program as well as conversion. Study loading also hashes `ohlcv/**`. The tests therefore count normalized CSV opens as well as interval loads. On PR #103, selection already filtered observations, but still opened sibling Project manifests before filtering. Read the selected Project directly and retain desk-level family/peer evidence.
+
 ## Verification and progress
 
 2026-12-08 — Registered after reviewing the Studio contract and the reported call chain. Benchmark setup and regression reproduction are separate from implementation.

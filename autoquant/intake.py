@@ -4317,10 +4317,9 @@ def _snapshot_annualization(
     target_symbol: str | None,
     recorded_periods: int | None,
 ) -> int:
-    if (
-        snapshot.get("schemaVersion") not in MULTI_INTERVAL_SNAPSHOT_VERSIONS
-        or not snapshot.get("assets")
-    ):
+    if snapshot.get(
+        "schemaVersion"
+    ) not in MULTI_INTERVAL_SNAPSHOT_VERSIONS or not snapshot.get("assets"):
         return 252
     # For intraday authorities the only independent check of this validated
     # record is inference from market rows, which is reserved for strict Core.
@@ -4411,7 +4410,11 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
         for record_path in (request_path, snapshot_path):
             if record_path.suffix.lower() != ".json":
                 raise AutoQuantValidationError(
-                    [_issue(record_path, "intake.record-path", "Expected a JSON record")]
+                    [
+                        _issue(
+                            record_path, "intake.record-path", "Expected a JSON record"
+                        )
+                    ]
                 )
     request = validate_research_request(
         _read_json(request_path, "research request"),
@@ -4573,7 +4576,9 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                 )
             )
     data_root = confined_path(
-        project.root_dir, project.manifest.directories["data"], "project/directories/data"
+        project.root_dir,
+        project.manifest.directories["data"],
+        "project/directories/data",
     )
     study = load_study(project, manifest.get("studyId", ""))
     ragged_dates_by_symbol: dict[str, list[str]] = {}
@@ -4604,7 +4609,9 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                 )
                 continue
             digest = (
-                study.dataset_hashes.get(normalized_path.relative_to(data_root).as_posix())
+                study.dataset_hashes.get(
+                    normalized_path.relative_to(data_root).as_posix()
+                )
                 if recorded
                 else hash_file(normalized_path)
             )
@@ -4840,7 +4847,8 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
             target_symbol=target_symbol,
             recorded_periods=(
                 mandate["construction"]["riskPolicy"]["annualizationPeriods"]
-                if recorded else None
+                if recorded
+                else None
             ),
         )
         expected_mandate = build_portfolio_mandate(
@@ -5081,7 +5089,9 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                 snapshot_path,
                 data_root,
                 target_symbol=target_symbol,
-                recorded_periods=allocation["annualizationPeriods"] if recorded else None,
+                recorded_periods=allocation["annualizationPeriods"]
+                if recorded
+                else None,
             )
             expected_allocation = build_allocation_contract(
                 request,

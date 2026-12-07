@@ -14,6 +14,7 @@ from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .recorded_datasets import observing_records, recorded_dataset
 from .workspace import (
     SCHEMA_VERSION,
     AutoQuantValidationError,
@@ -173,8 +174,8 @@ class StudyContext:
     dependency_hash: str | None
     upstream_evidence_hash: str | None
     dataset_hashes: dict[str, str]
-    dataset_hash: str
-    input_hash: str
+    dataset_hash: str | None
+    input_hash: str | None
 
 
 @dataclass(frozen=True)
@@ -1050,7 +1051,7 @@ def snapshot_patterns(
     return dict(sorted(files.items()))
 
 
-def _snapshot_data_pattern(data_root: Path, pattern: str) -> dict[str, str]:
+def _data_pattern_paths(data_root: Path, pattern: str) -> dict[str, Path]:
     closure = pattern.endswith("/**")
     relative = pattern[:-3] if closure else pattern
     root = confined_path(data_root, relative, f"dataset/{pattern}")
@@ -1065,7 +1066,7 @@ def _snapshot_data_pattern(data_root: Path, pattern: str) -> dict[str, str]:
                     )
                 ]
             )
-        files: dict[str, str] = {}
+        files: dict[str, Path] = {}
         for path in sorted(root.rglob("*")):
             if path.is_symlink():
                 raise AutoQuantValidationError(
@@ -1079,7 +1080,7 @@ def _snapshot_data_pattern(data_root: Path, pattern: str) -> dict[str, str]:
                 )
             if path.is_file():
                 data_relative = path.relative_to(data_root).as_posix()
-                files[data_relative] = hash_file(path)
+                files[data_relative] = path
         if not files:
             raise AutoQuantValidationError(
                 [
@@ -1101,30 +1102,27 @@ def _snapshot_data_pattern(data_root: Path, pattern: str) -> dict[str, str]:
                 )
             ]
         )
-    return {relative: hash_file(root)}
+    return {relative: root}
 
 
-def snapshot_dataset(
-    data_root: Path,
-    patterns: list[str],
-) -> dict[str, str]:
+def _dataset_paths(data_root: Path, patterns: list[str]) -> dict[str, Path]:
     raw_root = data_root.expanduser().absolute()
     if raw_root.is_symlink() or not raw_root.is_dir():
         raise AutoQuantValidationError(
             [_issue(raw_root, "dataset.root", "Dataset root must be a real directory")]
         )
     resolved_root = raw_root.resolve()
-    files: dict[str, str] = {}
+    files: dict[str, Path] = {}
     for pattern in patterns:
-        for relative, content_hash in _snapshot_data_pattern(
-            resolved_root,
-            pattern,
-        ).items():
-            previous = files.get(relative)
-            if previous is not None and previous != content_hash:
-                raise RuntimeError(f"Conflicting dataset identity for {relative}")
-            files[relative] = content_hash
-    return dict(sorted(files.items()))
+        files.update(_data_pattern_paths(resolved_root, pattern))
+    return files
+
+
+def snapshot_dataset(data_root: Path, patterns: list[str]) -> dict[str, str]:
+    return {
+        name: hash_file(path)
+        for name, path in sorted(_dataset_paths(data_root, patterns).items())
+    }
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -1477,26 +1475,26 @@ def _load_study_root(
     program_hash = hash_file(program_path)
     judge_hash = hash_json(judge_hashes)
     source_hash = hash_json(editable_hashes)
-    dataset_hashes = (
-        snapshot_dataset(
-            data_root
-            or confined_path(
-                project.root_dir,
-                project.manifest.directories["data"],
-                "project/directories/data",
-            ),
-            definition.dataset.paths,
+    dataset_hashes = {}
+    if definition.dataset.paths is not None:
+        root_dir = data_root or confined_path(
+            project.root_dir,
+            project.manifest.directories["data"],
+            "project/directories/data",
         )
-        if definition.dataset.paths is not None
-        else {}
-    )
-    dataset_hash = hash_json(
-        {
-            "definition": definition_dict["dataset"],
-            "sourceHashes": dataset_hashes,
-        }
-        if definition.dataset.paths is not None
-        else definition_dict["dataset"]
+        dataset_hashes = (
+            recorded_dataset(upstream_project or project, root_dir, definition.dataset)
+            if observing_records()
+            else snapshot_dataset(root_dir, definition.dataset.paths)
+        )
+    dataset_hash = (
+        None
+        if dataset_hashes is None
+        else hash_json(
+            {"definition": definition_dict["dataset"], "sourceHashes": dataset_hashes}
+            if definition.dataset.paths is not None
+            else definition_dict["dataset"]
+        )
     )
     input_identity = {
         "studyHash": study_hash,
@@ -1509,7 +1507,7 @@ def _load_study_root(
         input_identity["dependencyHash"] = dependency_hash
     if upstream_evidence_hash is not None:
         input_identity["upstreamEvidenceHash"] = upstream_evidence_hash
-    input_hash = hash_json(input_identity)
+    input_hash = hash_json(input_identity) if dataset_hash is not None else None
     return StudyContext(
         root_dir=root,
         manifest_path=manifest_path,
@@ -1524,7 +1522,7 @@ def _load_study_root(
         dependency_hashes=dependency_hashes,
         dependency_hash=dependency_hash,
         upstream_evidence_hash=upstream_evidence_hash,
-        dataset_hashes=dataset_hashes,
+        dataset_hashes=dataset_hashes or {},
         dataset_hash=dataset_hash,
         input_hash=input_hash,
     )

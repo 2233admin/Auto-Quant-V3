@@ -46,6 +46,7 @@ from .intake import (
     load_study_dataset_snapshot,
 )
 from .holdouts import load_holdout_status
+from .recorded_datasets import recorded_dataset_reads
 from .orientation import build_agent_work_brief
 from .portfolio_explorer import (
     DEFAULT_PORTFOLIO_POINTS,
@@ -81,6 +82,7 @@ from .studio_bound_factor import bound_factor_parameters
 from .studio_frontier import factor_noise_frontier
 from .studies import hash_json, list_studies, load_study
 from .workspace import (
+    PROJECT_ID,
     PROJECT_MANIFEST,
     SCHEMA_VERSION,
     WORKSPACE_MANIFEST,
@@ -365,7 +367,15 @@ def _workspace_projects(
     projects: list[ProjectContext] = []
     discovered_ids: set[str] = set()
     diagnostics: list[dict[str, str]] = []
-    for entry in sorted(workspace.projects_dir.iterdir(), key=lambda item: item.name):
+    if selected_project is None:
+        entries = sorted(workspace.projects_dir.iterdir(), key=lambda item: item.name)
+    else:
+        entries = (
+            [confined_path(workspace.projects_dir, selected_project, "project")]
+            if PROJECT_ID.fullmatch(selected_project)
+            else []
+        )
+    for entry in entries:
         if entry.name.startswith("."):
             continue
         if entry.is_symlink() or not entry.is_dir():
@@ -386,10 +396,13 @@ def _workspace_projects(
             diagnostics.extend(_diagnostics("workspace", error))
             continue
         discovered_ids.add(project.manifest.id)
-        if selected_project is None or project.manifest.id == selected_project:
-            projects.append(project)
+        projects.append(project)
     default_project = workspace.manifest.default_project
-    if default_project is not None and default_project not in discovered_ids:
+    if (
+        selected_project is None
+        and default_project is not None
+        and default_project not in discovered_ids
+    ):
         diagnostics.append(
             {
                 "category": "workspace",
@@ -1904,10 +1917,11 @@ def build_studio_snapshot(
     project_id: str | None = None,
     host: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    scope, root, workspace, projects, diagnostics = _resolve_source(
-        directory,
-        project_id,
-    )
+    return _observe_source(_resolve_source(directory, project_id), project_id, host)
+
+
+def _observe_source(source, project_id, host=None):
+    scope, root, workspace, projects, diagnostics = source
     if workspace is not None:
         from .studio_project_metadata import metadata
 
@@ -1918,7 +1932,7 @@ def build_studio_snapshot(
             projects = [p for p in projects if p.manifest.id not in archived]
         if workspace.get("defaultProject") in archived:
             workspace["defaultProject"] = None
-    with run_read_memo():
+    with run_read_memo(), recorded_dataset_reads():
         observations = [
             _project_snapshot(project, root if workspace else None)
             for project in projects
@@ -2046,16 +2060,16 @@ def build_project_snapshot(
         )
     root = Path(directory).expanduser().absolute()
     direct = (root / PROJECT_MANIFEST).is_file()
-    snapshot = build_studio_snapshot(
-        directory,
-        project_id=None if direct else (project_id or requested_id),
-    )
-    for project in snapshot["projects"]:
-        if project["id"] == requested_id:
-            return {**snapshot, "projects": [project]}
-    raise AutoQuantValidationError(
-        [_issue(requested_id, "project.unknown", f"Unknown Project: {requested_id}")]
-    )
+    source = _resolve_source(directory, None if direct else requested_id)
+    if not source[3] or source[3][0].manifest.id != requested_id:
+        raise AutoQuantValidationError(
+            [
+                _issue(
+                    requested_id, "project.unknown", f"Unknown Project: {requested_id}"
+                )
+            ]
+        )
+    return _observe_source(source, requested_id)
 
 
 @run_read_memo()
@@ -2212,7 +2226,8 @@ def _fingerprint_paths(directory: Path, scope_id: str | None) -> list[Path]:
         root / WORKSPACE_MANIFEST,
         workspace.configuration_path,
         root / ".autoquant/studio-projects",
-        base / scope_id if scope_id else base,
+        root / "staging",
+        confined_path(base, scope_id, "project") if scope_id else base,
     ]
     # The Workspace-level research library (studio_research.py) is part of
     # the Workspace's observed state.
@@ -2954,10 +2969,9 @@ def create_studio_server(
                 )
             ]
         )
-    build_studio_snapshot(root, project_id=project_id)
+    scope, resolved, _, _, _ = _resolve_source(root, project_id)
     actions: ActionService | None = None
     if allow_actions:
-        scope, resolved, _, _, _ = _resolve_source(root, project_id)
 
         def load_projects() -> dict[str, ProjectContext]:
             return {
