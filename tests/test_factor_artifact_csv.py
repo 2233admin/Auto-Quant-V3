@@ -23,7 +23,9 @@ def reference_bytes(daily, quantiles, qualification, availability):
     quantiles["timestamp"] = quantiles["timestamp"].map(timestamp_label)
     return {
         "daily-factor-evidence.csv": indexed(daily, "%.17g"),
-        "factor-quantiles.csv": quantiles.to_csv(index=False, float_format="%.17g").encode("utf-8"),
+        "factor-quantiles.csv": quantiles.to_csv(
+            index=False, float_format="%.17g"
+        ).encode("utf-8"),
         "factor-qualification.csv": indexed(qualification, "%.17g"),
         "factor-availability.csv": indexed(availability),
     }
@@ -36,7 +38,9 @@ class FactorArtifactCsvTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             artifacts = Path(directory)
             write_factor_csvs(artifacts, *frames)
-            self.assertEqual({p.name: p.read_bytes() for p in artifacts.iterdir()}, expected)
+            self.assertEqual(
+                {p.name: p.read_bytes() for p in artifacts.iterdir()}, expected
+            )
         for original, frame in zip(originals, frames):
             pd.testing.assert_frame_equal(original, frame, check_exact=True)
 
@@ -44,17 +48,27 @@ class FactorArtifactCsvTests(unittest.TestCase):
         for tz in (None, "America/New_York"):
             with self.subTest(tz=tz):
                 rng = np.random.default_rng(328)
-                times = pd.date_range("2023-11-05 00:00:00.000000123", periods=24, freq="h", tz=tz)
+                times = pd.date_range(
+                    "2023-11-05 00:00:00.000000123", periods=24, freq="h", tz=tz
+                )
                 values = rng.normal(size=16)
                 values[:5] = [np.nan, -0.0, np.nextafter(1.0, 2.0), 3.7e-297, np.inf]
-                daily = pd.DataFrame({"split": ['train,\"α\"\nfold', None] * 8, "ic": values}, index=times[:16])
-                quantiles = pd.DataFrame({
-                    "timestamp": times.take(rng.integers(0, 24, 40)),
-                    "horizon": [1, 4] * 20,
-                    "low": rng.normal(size=40),
-                }, index=rng.permutation(40))
+                daily = pd.DataFrame(
+                    {"split": ['train,"α"\nfold', None] * 8, "ic": values},
+                    index=times[:16],
+                )
+                quantiles = pd.DataFrame(
+                    {
+                        "timestamp": times.take(rng.integers(0, 24, 40)),
+                        "horizon": [1, 4] * 20,
+                        "low": rng.normal(size=40),
+                    },
+                    index=rng.permutation(40),
+                )
                 qualification = daily.iloc[::-2].copy()
-                availability = pd.DataFrame({"count": range(12), "fraction": 0.1}, index=times[12:])
+                availability = pd.DataFrame(
+                    {"count": range(12), "fraction": 0.1}, index=times[12:]
+                )
                 self.assert_publication(daily, quantiles, qualification, availability)
 
     def test_empty_quantile_artifact(self):

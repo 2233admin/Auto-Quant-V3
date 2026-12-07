@@ -27,10 +27,10 @@ def wide_hourly_project(root):
         assets=ASSETS,
         horizon_policy={
             "primaryForwardBars": PRIMARY,
-            "diagnosticForwardBars": list(HORIZONS),
+            "diagnosticForwardBars": [h for h in HORIZONS if h != PRIMARY],
         },
     )
-    intake = prepare_project_intake(request, package, "ohlcv-factor-lab")
+    intake = prepare_project_intake(request, package, "ohlcv-factor-lab", quantiles=5)
     return create_project(
         initialize_workspace(root / "workspace").root_dir,
         "wide-hourly",
@@ -59,7 +59,12 @@ class WideHourlyFactorJudgeTests(unittest.TestCase):
             )
             self.assertEqual(
                 {c["id"] for c in metrics["factor_components"]["components"]},
-                {"base_momentum_10", "momentum_3h_4", "momentum_12h_2", "momentum_1d_3"},
+                {
+                    "base_momentum_10",
+                    "momentum_3h_4",
+                    "momentum_12h_2",
+                    "momentum_1d_3",
+                },
             )
 
             artifacts = run.root_dir / "artifacts"
@@ -80,11 +85,14 @@ class WideHourlyFactorJudgeTests(unittest.TestCase):
                         )
             self.assertEqual(result["objective"]["metric"], "validation_mean_ic")
             self.assertAlmostEqual(
-                metrics["validation_mean_ic"], validation[f"rank_ic_h{PRIMARY}"].mean(), 12
+                metrics["validation_mean_ic"],
+                validation[f"rank_ic_h{PRIMARY}"].mean(),
+                12,
             )
 
             sheet = json.loads((artifacts / "factor-tear-sheet.json").read_bytes())
             evidence = sheet["evidence"]
+            self.assertEqual(evidence["quantiles"], 5)
             self.assertEqual(evidence["latestCrossSection"]["ranked"], len(ASSETS))
             path = evidence["splits"]["validation"]
             self.assertEqual(len(path["path"]), validation_hours - PRIMARY)
