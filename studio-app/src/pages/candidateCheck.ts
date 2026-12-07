@@ -38,10 +38,8 @@ export function checkVerdict(job: Pick<Job, 'status' | 'result' | 'stdoutTail' |
 }
 
 /**
- * A verdict and whether it can be attributed to the bytes the caller expected on disk. `aq session check` takes only the
- * Session id and checks whatever file is there, so after the job the candidate is read again: `sameFile` is true only
- * when its sha256 is still `expectedSha256`. Core's `candidateSourceHash` is a hash over the editable closure's file
- * hashes, not the file's sha256, so it cannot be compared with the editor's document.
+ * The post-check comparison detects a different final file, not a temporary edit that was restored.
+ * Core's `candidateSourceHash` covers the editable closure; it is not this file's sha256.
  */
 export type CheckRun = { verdict: CheckVerdict; sameFile: boolean }
 

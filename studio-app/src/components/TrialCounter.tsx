@@ -11,6 +11,17 @@ export function pickIntegrity(project: ProjectSnapshot): SelectionIntegrity | un
   return all.find((s) => s.selectionMetric === 'validation_mean_ic' && s.researchFamily) ?? all.find((s) => s.researchFamily) ?? all[0]
 }
 
+/** Current counts, not the next trial ordinal or a trial budget. */
+export function sessionTrialLabel(integrity?: SelectionIntegrity): string {
+  return uiTemplate('Session candidate attempts (excluding baseline): {0} · Distinct family sources (including baseline): {1}', [
+    integrity?.candidateTrials ?? '—', integrity?.researchFamily?.uniqueSourceTrials ?? '—',
+  ])
+}
+
+export function nextCandidateLabel(n: number, m: number): string {
+  return uiTemplate('Next Session candidate attempt: {0} · Effective family trial count if the source is new: {1}', [n, m])
+}
+
 /**
  * One slim line: the in-sample warning plus the adjustment verdict, with the trial count, method and holdout
  * wording behind the "?" button. Quotes `researchFamily.totalExecutions`, `.uniqueSourceTrials` and

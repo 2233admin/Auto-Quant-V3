@@ -10,6 +10,7 @@
 //   CHROME_PATH=... node scripts/smoke-routes.mjs
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -201,6 +202,15 @@ async function main() {
       for (const problem of problems) console.log(`       ${problem}`)
       if (problems.length) failures.push(route.query)
     }
+    // Exercise React reconciliation in an isolated page; the fixture never sends an action to Studio.
+    await page.send('Page.navigate', { url: 'about:blank' })
+    const require = createRequire(import.meta.url)
+    const { buildSync } = createRequire(require.resolve('vite/package.json'))('esbuild')
+    const bundle = buildSync({ entryPoints: [join(import.meta.dirname, '../tests/editorScope.browser.tsx')], bundle: true, write: false, globalName: 'editorScope', jsx: 'automatic', loader: { '.css': 'empty' }, define: { 'process.env.NODE_ENV': '"production"' } })
+    await page.evaluate(bundle.outputFiles[0].text)
+    const scopeError = await page.evaluate('editorScope.verify().then(() => null, e => String(e))')
+    if (scopeError) throw new Error(scopeError)
+    console.log('ok   candidate check remains with its editor after navigation')
     page.ws.close()
     console.log(`\n${routes.length - failures.length}/${routes.length} routes passed`)
     process.exitCode = failures.length ? 1 : 0

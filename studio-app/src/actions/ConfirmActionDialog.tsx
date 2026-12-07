@@ -2,6 +2,7 @@ import { uiTemplate, uiText } from '../i18n'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
 import { Notice } from '../Notice'
+import { nextCandidateLabel } from '../components/TrialCounter'
 import { actionCall, ActionHttpError, errorCopy, type ErrorCopy } from './client'
 import { CopyButton } from './CopyButton'
 import { EVALUATE_ID } from './useCatalog'
@@ -237,7 +238,7 @@ export function ConfirmActionDialog({
               </dl>
               {trial && (
                 <div className="trial atrial" role="note">
-                  <p className="trial-head">{uiText("This will be trial ")}{trial.n}{uiText(" of ")}{trial.m}{uiText(" in this research family")}</p>
+                  <p className="trial-head">{nextCandidateLabel(trial.n, trial.m)}</p>
                   <p className="small">{adjustmentLine(ready)}</p>
                   <p className="small">
                     {trial.notice ? `${trial.notice[0].toUpperCase()}${trial.notice.slice(1)}.` : ''}
@@ -262,7 +263,7 @@ export function ConfirmActionDialog({
       {ready && action.requiresSecondConfirm && (
         <div className="asecond">
           <input id={ids.second} type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} />
-          <label htmlFor={ids.second}>{uiText("I understand this adds trial ")}{trial?.n}{uiText(" of ")}{trial?.m}{uiText(" to the family permanently and shows test audit values.")}</label>
+          <label htmlFor={ids.second}>{uiText('I understand this permanently records a candidate attempt and shows test audit values.')}</label>
         </div>
       )}
       </div>

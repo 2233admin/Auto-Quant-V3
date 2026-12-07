@@ -16,6 +16,7 @@ import { Modal } from '../shell/Modal'
 import { IdeaVerdict } from './IdeaVerdict'
 import { NewIdeaDialog } from './NewIdeaDialog'
 import { Info } from '../components/Info'
+import { nextCandidateLabel, sessionTrialLabel } from '../components/TrialCounter'
 import { Icon } from '../design/icons'
 import { routeHref } from '../route'
 import { candidateExpression, DEFAULT_QUANTILES, expressionSource, intakeParams } from './ideaEditor'
@@ -49,7 +50,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const [expandedQuestion, setExpandedQuestion] = useState(false)
   const [editorTab, setEditorTab] = useState('hypothesis')
   const [selectedRun, setSelectedRun] = useState<string | null>(null)
-  // The last check: the exact source it ran on and Core's verdict, recorded only when the file still held that source.
+  // Keep the saved text with the verdict only when the post-check file hash matches.
   const [mark, setMark] = useState<CheckMark | null>(null)
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
@@ -191,11 +192,9 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     try { setPreview(await previewAction(b, 'session.start', project.id, { study: STUDY })) }
     catch (e) { failStart(e) } finally { setBusy('') }
   }
-  // Core's verdict on exactly this text, if a check ran on it.
+  // An editor change makes the retained verdict stale.
   const checked = mark?.source === source ? mark.verdict : null
-  const currentIntegrity = session?.selectionIntegrity
-  const familyTrials = idea?.evidence?.researchFamily?.uniqueSourceTrials ?? currentIntegrity?.researchFamily?.uniqueSourceTrials ?? runs.length
-  const trialChip = uiTemplate("Trial {0} of {1}", [latest ? Math.max(1, currentIntegrity?.candidateTrials ?? familyTrials) : 0, familyTrials])
+  const trialChip = sessionTrialLabel(session?.selectionIntegrity)
   const enableCommand = `aq studio serve '${(project.rootDir ?? '.').replaceAll("'", "''")}' --allow-actions --port ${window.location.port || '8881'}`
   return <div className="pg idea-workbench">
     <TitleCard title={project.name} subtitle={question} backHref={routeHref({ view: 'factors' })} type="Factor" micro="FACTOR" />
@@ -231,7 +230,14 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     <Modal open={!!preview} onClose={() => setPreview(null)} label={uiText("Confirm analysis")} className="adialog">
       {preview && <div className="adialog-body"><header className="adialog-head"><h2>{preview.actionId === 'project.intake' ? uiText("Confirm dataset") : preview.requiresSecondConfirm ? uiText("Confirm trial") : uiText("Confirm dataset")}</h2><p className="small">{idea?.hypothesis}</p></header>
         <div className="adialog-scroll">
-          {preview.trial && <div className="trial atrial idea-trial"><p className="trial-head">{uiText("Trial ")}{preview.trial.n}{uiText(" of ")}{preview.trial.m}</p><p className="small">{preview.actionId === 'experiment.evaluate' ? uiText("N is this Session’s candidate-trial index; M is the family source count including the baseline. These are counts, not a trial budget.") : uiText("Counted source trials in this family after this attempt, not a trial budget. A reused baseline does not add a source; failed preflight creates no Run.")}</p>{preview.actionId === 'experiment.evaluate' && <p className="small">{preview.trial.notice}{uiText(". Prior visible test evidence cannot serve as a sealed holdout; independent confirmation is required.")}</p>}</div>}
+          {preview.trial && <div className="trial atrial idea-trial">
+            <p className="trial-head">{preview.actionId === 'experiment.evaluate'
+              ? nextCandidateLabel(preview.trial.n, preview.trial.m)
+              : uiTemplate('Effective family trial count if the baseline source is new: {0}', [preview.trial.m])}</p>
+            <p className="small">{preview.actionId === 'experiment.evaluate'
+              ? <>{preview.trial.notice}{uiText(". Prior visible test evidence cannot serve as a sealed holdout; independent confirmation is required.")}</>
+              : uiText('Reusing a baseline does not add a source; failed preflight creates no Run.')}</p>
+          </div>}
           <pre className="cmd mono">{preview.display}</pre><p className="small muted">{preview.writes}</p>
           {!preview.requiresSecondConfirm && <p className="small">{uiText("Prediction population: ")}{assets.join(', ')} · {horizon}{uiText(" daily bars · decision-signal / forward-return.")}</p>}
           <p className="small">{uiText("No sealed holdout is opened. Every completed or failed Run remains in history.")}</p>

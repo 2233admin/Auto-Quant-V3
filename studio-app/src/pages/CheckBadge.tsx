@@ -1,4 +1,4 @@
-import { translate, useLanguage } from '../i18n'
+import { translate, uiText, useLanguage } from '../i18n'
 import { Info } from '../components/Info'
 import type { JobStatus } from '../actions/types'
 import type { CheckVerdict } from './candidateCheck'
@@ -6,7 +6,7 @@ import './checkBadge.css'
 
 type Tr = (en: string, zh: string) => string
 
-/** The last check this page ran: the exact source it checked and Core's verdict. Recorded only when the file on disk still held that source after the check. */
+/** Saved editor text and Core's verdict, retained only after the post-check file hash matched. */
 export type CheckMark = { source: string; verdict: CheckVerdict }
 export type CheckState = 'none' | 'running' | CheckVerdict['kind'] | 'stale'
 
@@ -23,8 +23,8 @@ export function checkCopy(state: CheckState, tr: Tr): [label: string, meaning: s
   const copy: Record<CheckState, [string, string]> = {
     none: [tr('Not checked', '未检查'), tr('No check has run on this text yet. Check runs the fixed preflight (aq session check); it creates no trial.', '尚未检查这段源码。检查会运行固定预检（aq session check），不产生试验。')],
     running: [tr('Checking…', '检查中…'), tr('The fixed preflight is running on the saved source.', '正在对已保存的源码运行固定预检。')],
-    passed: [tr('Check passed', '检查通过'), tr('This exact source passed the fixed preflight.', '这份源码通过了固定预检。')],
-    failed: [tr('Check failed', '检查未通过'), tr('This exact source failed the fixed preflight. Edit it, then check again.', '这份源码未通过固定预检。修改后再检查。')],
+    passed: [tr('Check passed', '检查通过'), uiText('Preflight passed. The saved file hash matched after the check.')],
+    failed: [tr('Check failed', '检查未通过'), uiText('Preflight failed. The saved file hash matched after the check. Edit the candidate and check again.')],
     'not-run': [tr('Check did not finish', '检查未完成'), tr('The check ended without a preflight verdict: Core refused it, it timed out, it was cancelled or the command stopped with an error. It says nothing about whether this source passes.', '检查结束时没有预检结论：Core 拒绝了检查、检查超时、被取消，或命令出错退出。这并不说明这份源码是否通过。')],
     unreadable: [tr('Check result unreadable', '检查结果无法读取'), tr('The check ended without a result Studio could read. Run aq session check to see it.', '检查结束，但 Studio 无法读取其结果。请运行 aq session check 查看。')],
     stale: [tr('Needs check', '需要检查'), tr('The text changed after the last check, so that verdict no longer applies.', '上次检查后文本已修改，那次结论不再适用。')],

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ExperimentRow, FactorCumulativePoint, ProjectSnapshot, SessionSnapshot, TrialRow } from '../src/api'
 import { setLanguage, translate } from '../src/i18n'
-import { SessionView } from '../src/library/Tuning'
+import { SessionView, TuningIndex } from '../src/library/Tuning'
 import { AttemptChart, AttemptRunChart, CurveFigure, OverlaidCurves, curveAttempts } from '../src/library/TuningCurves'
 import { AttemptMatrix, MatrixLegend, TrialSpend } from '../src/library/TuningMatrix'
 import { MAX_PICKS, attemptsOf, decisionCounts, defaultPicks, drawable, togglePick } from '../src/library/tuningAttempts'
@@ -51,6 +51,13 @@ function inChinese<T>(run: () => T): T {
   setLanguage('zh')
   try { return run() } finally { setLanguage('en') }
 }
+
+test('tuning counts evaluated Runs including baseline, not rows in a capped matrix', () => {
+  const snapshot = project(session({ selectionIntegrity: { candidateTrials: 7, evaluatedRuns: 8 } }))
+  const html = renderToStaticMarkup(<TuningIndex all={[{ project: snapshot, summary: { id: 'p', name: 'P' } as never, state: 'ready' }]} go={() => {}} />)
+  assert.match(html, /Session evaluated Runs \(including baseline\)/)
+  assert.match(html, />8<\/td>/)
+})
 
 test('attempts list every Experiment in sequence after the baseline, copied from Core', () => {
   const attempts = attemptsOf(session())
@@ -116,7 +123,6 @@ test('the matrix shows decision glyph, word, objective value and leader per cell
   assert.equal(count(html, /not listed in the ranked table/g), 4)
   for (const [d, n] of [['BASELINE', 1], ['KEEP', 2], ['REVERT', 2], ['CRASH', 1]] as const) assert.match(html, new RegExp(`data-decision="${d}"><svg[\\s\\S]*?data-count="${n}"`))
   assert.doesNotMatch(html, /data-decision="OTHER"><svg/)
-  assert.match(html, /5 attempts spent in this Session; 9 executions counted in its research family\. The more attempts, the weaker the best of them is as evidence\./)
   // The ranked table highlights the picks it lists.
   assert.equal(count(html, /<tr class="is-open is-picked"/g), 3)
   assert.match(html, /Picked for the curves and table: 3 of at most 4<\/span>/)
@@ -160,7 +166,7 @@ test('a Session whose decision matrix Core could not publish still shows its att
   const html = view(session({ decisionMatrix: null }))
   assert.doesNotMatch(html, /no recorded trials/)
   assert.equal(count(html, /<button type="button" class="tn-cell /g), 5)
-  assert.match(html, /5 attempts spent in this Session; 9 executions counted in its research family\. The more attempts/)
+  assert.match(html, /Session candidate attempts \(excluding baseline\): 5; family Run executions \(including baseline and repeats\): 9/)
   assert.match(html, /5 cells shown\./)
   // Counters and the ranked table read matrix rows, so they say there are none instead of showing zeros.
   assert.doesNotMatch(html, /id="tn-counters"/)
@@ -171,7 +177,7 @@ test('a Session whose decision matrix Core could not publish still shows its att
 
 test('the trial spend line reads Core counts in order and stays one well-formed sentence', () => {
   const html = inChinese(() => renderToStaticMarkup(<><TrialSpend session={session()} shown={6} /><AttemptMatrix attempts={attemptsOf(session())} picks={[]} metric="validation_mean_ic" onToggle={() => {}} released={null} /></>))
-  assert.match(html, /此会话已花费 5 次尝试；所属研究族共计 9 次执行。尝试越多，其中最好的结果作为证据就越弱。/)
+  assert.match(html, /会话候选尝试（不含基线）：5；研究族运行次数（含基线及重复执行）：9/)
   for (const word of ['基线', '保留', '还原', '崩溃', '最佳']) assert.ok(html.includes(word), word)
   const none = renderToStaticMarkup(<TrialSpend session={{}} shown={0} />)
   assert.match(none, /Core publishes no attempt count for this Session\. The more attempts, the weaker the best of them is as evidence\./)
@@ -180,15 +186,15 @@ test('the trial spend line reads Core counts in order and stays one well-formed 
   assert.match(noneZh, /Core 没有发布此会话的尝试次数。尝试越多/)
   assert.doesNotMatch(noneZh, /。。/)
   const familyOnly = { selectionIntegrity: { researchFamily: { id: 'fam', uniqueSourceTrials: 6, totalExecutions: 9, trialCountAssumption: 'distinct-source', reproducible: true } } }
-  assert.match(renderToStaticMarkup(<TrialSpend session={familyOnly} shown={0} />), /Core publishes no attempt count for this Session; 9 executions counted in its research family\. The more/)
+  assert.match(renderToStaticMarkup(<TrialSpend session={familyOnly} shown={0} />), /Core publishes no attempt count for this Session; family Run executions \(including baseline and repeats\): 9/)
   // A capped view says how many cells it shows; one attempt is singular.
   assert.match(renderToStaticMarkup(<TrialSpend session={session()} shown={4} />), /4 cells shown\./)
-  assert.match(renderToStaticMarkup(<TrialSpend session={{ selectionIntegrity: { candidateTrials: 1 } }} shown={2} />), /1 attempt spent in this Session\. The more/)
-  // Without candidateTrials the matrix scope answers before the Experiment list.
+  assert.match(renderToStaticMarkup(<TrialSpend session={{ selectionIntegrity: { candidateTrials: 0 } }} shown={1} />), /excluding baseline\): 0/)
+  // The complete matrix scope is authoritative; a partial Experiment list is not.
   const scoped = { decisionMatrix: { scope: { trialLimit: 3, totalCandidateTrials: 7, displayedCandidateTrials: 3, omittedCandidateTrials: 4 } }, experiments: [experiment(1, 'KEEP', 0.01, 0.01)] }
-  assert.match(renderToStaticMarkup(<TrialSpend session={scoped} shown={8} />), /7 attempts spent in this Session\./)
+  assert.match(renderToStaticMarkup(<TrialSpend session={scoped} shown={8} />), /excluding baseline\): 7/)
   const listed = { experiments: [experiment(1, 'KEEP', 0.01, 0.01), experiment(2, 'REVERT', 0.01, 0.01), experiment(3, 'KEEP', 0.02, 0.01)] }
-  assert.match(renderToStaticMarkup(<TrialSpend session={listed} shown={4} />), /3 attempts spent in this Session\./)
+  assert.match(renderToStaticMarkup(<TrialSpend session={listed} shown={4} />), /Core publishes no attempt count/)
 })
 
 test('overlaid curves draw the full published curve of each pick, test only past the shared gate, and say what the level is', () => {

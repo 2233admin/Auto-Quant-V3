@@ -23,8 +23,9 @@ can be saved only after intake and before any Run or Session exists. Later
 edits use the existing Session candidate save, check and evaluate operations.
 The first `session.start` runs Core's preflight before the baseline. A failed
 guard spends no trial and is not research evidence. A failed Run remains a
-counted immutable execution. Confirmation always discloses trial N of M;
-these are the existing ledger counts, not a newly introduced search budget.
+counted immutable execution. Before a candidate evaluation, confirmation names
+the next Session candidate ordinal and the effective family count if the source
+is new. Neither is a search budget.
 
 The card uses four words, with deliberately limited reach. Supported means
 the existing Core projection publishes the exact `decision-signal-positive`
@@ -57,7 +58,9 @@ The desktop workbench keeps a full-width title card above two floating cards.
 The title contains the Factors return link, idea name, frozen question and Factor
 badge. The left card remains an editor after an answer exists. Its fixed header
 contains Factor and History tabs, a quiet Save, the primary Run analysis action
-and a small Trial N of M chip. The question wraps to three lines and can expand;
+and counts of recorded Session candidate attempts (excluding baseline) and
+distinct family sources (including baseline). Neither count is a budget.
+The question wraps to three lines and can expand;
 its lock Info holds the frozen-question rule and support/refutation wording.
 An Analysis parameters panel, open by default and foldable, lists what the
 Study froze, one row each with a "?" and a lock: analysis window, dataset, bar
@@ -71,16 +74,17 @@ adapter produces the candidate Python; in Expression mode a "?" beside them
 lists the names and columns an expression may use. Arbitrary Python remains
 Python rather than being guessed back into an expression. The source status
 distinguishes Saved, Unsaved changes, Needs check, Check passed, Check failed,
-Check did not finish and Check result unreadable. A check verdict belongs to
-the exact text it ran on, and is kept only when the file on disk still held
-that text after the check. After the first attempt a pinned one-line trial
+Check did not finish and Check result unreadable. Studio retains the verdict
+only if the file hash after the check matches the saved hash. Core reads the
+file on disk, not a pinned copy: an intervening edit restored before the
+post-check read is undetectable. After the first attempt a pinned one-line trial
 note accepts 8–500 characters; the first attempt uses the frozen question.
 Ctrl+Enter in either editor or note invokes the enabled Run action.
 Save alone does not spend a trial; Run
 still saves, checks and opens the counted confirmation. Cancelling confirmation
 does not discard the saved candidate. A blocked or stale Session remains visibly
 read-only, with its exact reason and a Restart session action above the editor.
-The action previews session.start and discloses Trial N of M before confirmation.
+The action previews session.start and discloses the family count if a new baseline source is evaluated.
 It starts from the canonical candidate, preserving old Session worktrees and
 every immutable Run; it does not migrate unsaved stale candidate edits. An active
 Session with valid authority still blocks another start. With actions disabled,

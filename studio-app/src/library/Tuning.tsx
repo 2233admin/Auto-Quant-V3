@@ -63,10 +63,9 @@ function tasksOf(all: Loaded[]): Task[] {
   )
 }
 
-function Index({ workspace, go }: { workspace: WorkspaceSummary | null; go: (href: string) => void }) {
+export function TuningIndex({ all, go }: { all: Loaded[]; go: (href: string) => void }) {
   const language = useLanguage()
   const t = (en: string, zh: string) => translate(language, en, zh)
-  const all = useAllProjects(workspace)
   const rows = useMemo(() => tasksOf(all), [all])
   const { loading } = loadState(all)
   const reserved = useReservedRows('tuning-index', loading > 0 ? null : rows.length, 4)
@@ -88,9 +87,9 @@ function Index({ workspace, go }: { workspace: WorkspaceSummary | null; go: (hre
     { id: 'study', label: t('Study', '研究'), sort: (t) => t.studyId, render: (t) => <span className="mono small" translate="no">{t.studyId}</span> },
     { id: 'status', label: t('Status', '状态'), sort: (t) => t.status, render: (t) => t.status ? uiText(t.status) : '—' },
     { id: 'objective', label: t('Objective', '目标'), sort: (t) => t.metric, render: (row) => (row.metric ? <span className="mono small" translate="no">{row.metric}</span> : <span className="faint small">{t('not published', '未发布')}</span>) },
-    { id: 'trials', label: t('Trials', '试验'), align: 'r', sort: (t) => t.trials.length, render: (t) => t.trials.length },
-    { id: 'done', label: t('Done', '已完成'), align: 'r', sort: (t) => count(t, 'done'), render: (t) => count(t, 'done') },
-    { id: 'failed', label: t('Failed', '失败'), align: 'r', sort: (t) => count(t, 'failed'), render: (t) => count(t, 'failed') },
+    { id: 'trials', label: uiText('Session evaluated Runs (including baseline)'), align: 'r', sort: (t) => t.session.selectionIntegrity?.evaluatedRuns ?? null, render: (t) => t.session.selectionIntegrity?.evaluatedRuns ?? '—' },
+    { id: 'done', label: uiText('Done (displayed rows)'), align: 'r', sort: (t) => count(t, 'done'), render: (t) => count(t, 'done') },
+    { id: 'failed', label: uiText('Failed (displayed rows)'), align: 'r', sort: (t) => count(t, 'failed'), render: (t) => count(t, 'failed') },
     { id: 'updated', label: t('Updated (UTC)', '更新时间 (UTC)'), sort: (t) => t.updated, render: (t) => <span className="mono">{when(t.updated)}</span> },
   ]
   return (
@@ -270,10 +269,9 @@ export function SessionView({ project, session, go, picks: held, onPicks }: { pr
   )
 }
 
-function Detail({ workspace, id, go }: { workspace: WorkspaceSummary | null; id: string; go: (href: string) => void }) {
+function Detail({ workspace, all, id, go }: { workspace: WorkspaceSummary | null; all: Loaded[]; id: string; go: (href: string) => void }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
-  const all = useAllProjects(workspace)
   const item = all.find((l) => l.summary.id === id)
   const [chosen, setChosen] = useState('')
   // Picks per Session live here: Detail stays mounted while a new Run reloads the Project, SessionView does not.
@@ -312,5 +310,6 @@ function Detail({ workspace, id, go }: { workspace: WorkspaceSummary | null; id:
 }
 
 export function TuningPage({ workspace, id, go }: { workspace: WorkspaceSummary | null; id?: string; go: (href: string) => void }) {
-  return id ? <Detail workspace={workspace} id={id} go={go} /> : <Index workspace={workspace} go={go} />
+  const all = useAllProjects(workspace)
+  return id ? <Detail workspace={workspace} all={all} id={id} go={go} /> : <TuningIndex all={all} go={go} />
 }
