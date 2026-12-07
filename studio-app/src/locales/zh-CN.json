@@ -235,6 +235,8 @@
   "Subject (D)": "对照运行 (D)",
   "Subject Run": "对照运行",
   "Compare {0} Runs": "比较 {0} 次运行",
+  "View protocol differences": "查看协议差异",
+  "Candidate {0}": "候选{0}",
   "Same evaluation baseline for all {0} Runs; validation only. Best and worst mark each row for display; there is no overall winner.": "全部 {0} 次运行的评估基准一致，仅验证集。每行的最好与最差标记仅用于展示，没有总体胜者。",
   "Best and worst mark each row by its declared direction for display only. There is no overall winner or combined score; selection stays with the validation Judge.": "最好与最差按每个指标声明的方向逐行标记，仅用于展示。没有总体胜者，也没有综合得分；选择仍由验证集评判器决定。",
   "Higher is better": "越高越好",

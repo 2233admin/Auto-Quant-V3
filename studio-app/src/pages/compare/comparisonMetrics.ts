@@ -1,8 +1,13 @@
 import type { Comparison, SetMetric } from '../../library/runHistoryApi'
-import type { MetricId } from '../../metrics/catalogue'
+import { bi, metricEntry, type MetricId } from '../../metrics/catalogue'
 import { testVisible } from '../testGate'
 
 export const primaryMetricId = (metric: string): MetricId => ({ validation_mean_ic: 'meanRankIc', validation_net_sharpe: 'netSharpe' }[metric] as MetricId | undefined) ?? 'primaryObjective'
+/** A custom objective with no catalogue entry keeps its Study-authored name. */
+export function primaryMetricLabel(metric: string): string {
+  const id = primaryMetricId(metric)
+  return id === 'primaryObjective' ? metric : bi(metricEntry(id).label)
+}
 const FACTOR_IDS: Record<string, MetricId> = { meanRankIc: 'meanRankIc', rankIcir: 'rankIcir', hacTStatistic: 'hacT', hacNormalPValue: 'hacP', rankHitRate: 'rankHitRate', observations: 'observations' }
 export type MetricRow = SetMetric & { id: MetricId; scopeLabel: string }
 

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CompareSelection } from '../src/library/RunHistory'
+import { ComparePage } from '../src/pages/compare/ComparePage'
+import type { ProjectSnapshot } from '../src/api'
 import { compareReason, deltaText, fieldLabel } from '../src/pages/compare/comparisonCopy'
 import { comparisonMetrics } from '../src/pages/compare/comparisonMetrics'
 import { ComparisonResults, ProtocolFacts, RefusalReasons, TrialCount } from '../src/pages/compare/ComparisonResults'
@@ -62,6 +64,40 @@ test('compare stays disabled outside two to four Runs and enables for 2, 3 and 4
     assert.match(html, new RegExp(`Compare ${count} Runs`))
   }
   assert.match(compareReason(3, set([row, run('b', 0.1), run('c', 0.2)])), /all 3 Runs.*no overall winner/)
+})
+
+test('a refused selection links to the exact protocols across four Projects without comparing metrics', () => {
+  const runs = ['a', 'b', 'c', 'd'].map(letter => run(`run-${letter}`, 1, { project: { id: `p-${letter}`, name: letter } }))
+  const comparison: ProtocolComparison = { ...refused('study', 'different', runs), protocolDifferences: [[], [], [{ path: 'judge.quantiles', a: 3, b: 5 }]] }
+  const selection = (decision?: Comparison) => renderToStaticMarkup(<CompareSelection count={4} decision={decision} onCompare={() => {}} />)
+  const html = selection(comparison)
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Compare 4 Runs/)
+  const href = /href="([^"]+)">View protocol differences<\/a>/.exec(html)?.[1]
+  assert.ok(href)
+  assert.deepEqual(parseRoute(href.replaceAll('&amp;', '&').slice(1)), { view: 'compare', id: 'p-a', a: 'run-a', b: 'run-b', projectB: 'p-b', c: 'run-c', projectC: 'p-c', d: 'run-d', projectD: 'p-d' })
+  for (const state of [undefined, set(runs)]) assert.doesNotMatch(selection(state), /View protocol differences/)
+  const result = renderToStaticMarkup(<ComparisonResults comparison={comparison} />)
+  assert.match(result, /Protocol differences.*Tear-sheet groups.*5 groups/s)
+  assert.doesNotMatch(result, /Headline metrics|Delta \(B - A\)|cmp-figures/)
+})
+
+test('baseline and subject pickers show localized candidate kinds and metric names with the original scores', () => {
+  const common = { status: 'succeeded', studyId: 'study', summary: '', startedAt: row.startedAt }
+  const runs = [
+    { ...common, id: 'run-a', primaryMetric: 'validation_mean_ic', primaryValue: 0.894, subject: { kind: 'factor', name: 'candidate-factor' } },
+    { ...common, id: 'run-b', primaryMetric: 'validation_net_sharpe', primaryValue: -1.25, subject: { kind: 'model', name: 'rl-state-encoder' } },
+  ]
+  try {
+    for (const language of ['en', 'zh'] as const) {
+      setLanguage(language)
+      const page = renderToStaticMarkup(<ComparePage project={{ id: 'p', runs } as ProjectSnapshot} a="run-a" b="run-b" go={() => {}} />)
+      const selected = [...page.matchAll(/<option value="run-[ab]" selected="">([^<]+)<\/option>/g)].map(m => m[1])
+      assert.equal(selected.length, 2)
+      assert.ok(selected[0].includes(language === 'en' ? 'Candidate factor · Mean rank IC 0.8940' : '候选因子 · 平均秩 IC 0.8940'))
+      assert.ok(selected[1].includes(language === 'en' ? 'Candidate model · Net Sharpe -1.2500' : '候选模型 · 净夏普 -1.2500'))
+      assert.doesNotMatch(page, /candidate-factor|rl-state-encoder|validation_mean_ic|validation_net_sharpe/)
+    }
+  } finally { setLanguage('en') }
 })
 
 test('one Core endpoint carries one project per Run, in order', () => {
@@ -298,7 +334,7 @@ test('protocol fact formatter: short hashes, readable split windows, horizon and
   assert.equal(rows.datasetHash.values[0].full, 'sha256:' + H('e'))
   assert.equal(rows.horizon.values[0].text, '1 bars primary · diagnostic 5')
   assert.equal(rows.costModel.values[0].text, 'None (Factor measurement)')
-  assert.equal(rows.objective.values[0].text, 'Maximize validation_mean_ic · minimum improvement 0.01')
+  assert.equal(rows.objective.values[0].text, 'Maximize Mean rank IC · minimum improvement 0.01')
   assert.equal(rows.sourceHash.state, 'Intended change')
   assert.ok(protocolFactRows(c).filter(r => r.key !== 'sourceHash').every(r => r.state === 'Same'))
   const html = renderToStaticMarkup(<ProtocolFacts comparison={c} />)

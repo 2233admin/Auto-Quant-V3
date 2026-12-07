@@ -13,12 +13,17 @@ import { compareReason, runLabel } from '../pages/compare/comparisonCopy'
 import { slotsRoute } from '../pages/compare/compareRoute'
 import './runHistory.css'
 
+const runSlots = (runs: HistoryRun[]) => runs.map(r => ({ project: r.project.id, run: r.id }))
+
 /** Core's decision text stays as Core words it; `hint` (the published-protocol preview) shows only until Core answers. */
-export function CompareSelection({ count, decision, error, hint, onCompare }: { count: number; decision?: Comparison; error?: string; hint?: string; onCompare: () => void }) {
+export function CompareSelection({ count, decision, error, hint, onCompare }: { count: number; decision?: Comparison; error?: string; hint?: string; onCompare: (href: string) => void }) {
   const reason = compareReason(count, decision, error)
+  const inRange = count >= MIN_COMPARE && count <= MAX_COMPARE
+  const href = inRange && decision && !error ? routeHref(slotsRoute(decision.runs[0].project.id, runSlots(decision.runs))) : undefined
   return <div className="lib-bar">
-    <button className="abtn abtn--primary" disabled={count < MIN_COMPARE || count > MAX_COMPARE || decision?.status !== 'comparable'} aria-describedby="compare-reason" onClick={onCompare}>{count >= MIN_COMPARE && count <= MAX_COMPARE ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
+    <button className="abtn abtn--primary" disabled={!href || decision?.status !== 'comparable'} aria-describedby="compare-reason" onClick={() => href && onCompare(href)}>{inRange ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
     <span id="compare-reason" role="status" className="small muted">{reason}{hint && !decision && <> <span className="run-basis-hint">{hint}</span></>}</span>
+    {href && decision?.status === 'not-comparable' && <a className="small" href={href}>{uiText('View protocol differences')}</a>}
   </div>
 }
 
@@ -95,7 +100,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const tabs = lane ? [] : laneTabs(rows, filters, keep)
   const tabId = laneTabId(tabs, filters.lane)
   const inTab = filters.lane ? rows.filter(r => r.lane === filters.lane) : rows
-  const chosen = chosenRows.map(r => ({ project: r.project.id, run: r.id }))
+  const chosen = runSlots(chosenRows)
   const inRange = chosen.length >= MIN_COMPARE && chosen.length <= MAX_COMPARE
   const check = useRead<Comparison>(inRange ? compareUrl(chosen) : undefined)
   const toggle = (k: string) => {
@@ -106,9 +111,6 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()
   const clear = () => { focusCount(); setPicked([]); setSameBasis(false) }
-  const openCompare = () => {
-    if (inRange) go(routeHref(slotsRoute(chosen[0].project, chosen)))
-  }
   const href = (r: HistoryRun) => routeHref({ view: 'run', id: r.project.id, run: r.id })
   const empty = emptyRunMessage(language, { total: rows.length, inTab: inTab.length, projectId, lane, tabLane: filters.lane })
   return <div className="pg run-history">
@@ -121,7 +123,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
       <RunFilters rows={rows} value={filters} onChange={setFilters} laneTabs={!lane} />
       <div className="run-bar">
         <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, inTab.length])}</p>
-        <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={openCompare} />
+        <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
         {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
       </div>
       <SelectedRuns runs={chosenRows} onRemove={toggle} onEmptied={focusCount} sameBasis={sameBasis} onSameBasis={setSameBasis} />

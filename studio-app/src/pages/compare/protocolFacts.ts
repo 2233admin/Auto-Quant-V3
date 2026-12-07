@@ -1,6 +1,7 @@
 import { getLanguage, translate, uiTemplate, uiText } from '../../i18n'
 import type { Comparison, HistoryRun } from '../../library/runHistoryApi'
 import { testVisible, TEST_HIDDEN_NOTE } from '../testGate'
+import { primaryMetricLabel } from './comparisonMetrics'
 
 /** One side of one fact: `text` is the single readable line, `full` the complete value for hover, copy and expansion. */
 export type FactValue = { text: string; full: string; hash: boolean }
@@ -58,7 +59,7 @@ export function objectiveText(objective: unknown): string {
   const o = obj(objective)
   if (!o) return NONE
   const direction = o.direction === 'maximize' ? uiText('Maximize') : o.direction === 'minimize' ? uiText('Minimize') : String(o.direction ?? '')
-  const parts = [`${direction} ${String(o.metric ?? NONE)}`.trim()]
+  const parts = [`${direction} ${typeof o.metric === 'string' ? primaryMetricLabel(o.metric) : NONE}`.trim()]
   if (typeof o.minimumImprovement === 'number') parts.push(uiTemplate('minimum improvement {0}', [o.minimumImprovement]))
   return parts.join(' · ')
 }

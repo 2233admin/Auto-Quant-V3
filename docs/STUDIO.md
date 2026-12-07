@@ -99,7 +99,9 @@ as `assetClass` and `baseInterval` (null when the Run records none). History
 loads bounded pages rather than fetching every Project's diagnostic tree.
 Workspace diagnostics remain available alongside verified measurements.
 
-Select two to four Runs to enable **Compare N Runs**. Picks are lettered A to D
+Select two to four comparable Runs to enable **Compare N Runs**. If Core refuses
+the comparison, **View protocol differences** opens the same selection without
+metric comparisons or charts. Picks are lettered A to D
 in order; before Core answers, every other row marks the published protocol
 fields on which it is not on A's evaluation baseline, and a toggle hides those
 Runs (picked Runs stay listed). A visible reason explains an incomplete

@@ -1,10 +1,11 @@
-import { uiTemplate, uiText, uiValue } from '../../i18n'
+import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import type { RunRow } from '../../api'
 import { num, when } from '../../format'
+import { primaryMetricLabel } from '../compare/comparisonMetrics'
 
 /** Labels carry the headline number so the choice is informed; the value is the immutable Run id. */
 export function runLabel(run: RunRow): string {
-  return `${when(run.startedAt)} · ${run.subject.name} · ${run.primaryMetric} ${num(run.primaryValue, 4)} · ${uiText(run.status)}`
+  return `${when(run.startedAt)} · ${uiTemplate('Candidate {0}', [coreWord(run.subject.kind)])} · ${primaryMetricLabel(run.primaryMetric)} ${num(run.primaryValue, 4)} · ${uiText(run.status)}`
 }
 
 /** `compact`: timestamp and status only. The headline number then sits in the page's stat chips, not in the option text. */
