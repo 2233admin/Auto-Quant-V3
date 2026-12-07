@@ -28,6 +28,10 @@ MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 100_000
 # Version 1 predates `signalDelay` and `latestCrossSection`; both read as null.
 SUPPORTED_VERSIONS = (1, 2)
+SIGNAL_DELAY_KEYS = {"delay", "value", "observations", "shortSample"}
+CROSS_SECTION_KEYS = {"timestamp", "split", "quantiles", "total", "assets"}
+# `ranked` joined the version 2 header later; an earlier artifact omits it.
+CROSS_SECTION_HEADERS = (CROSS_SECTION_KEYS, CROSS_SECTION_KEYS | {"ranked"})
 
 
 def _require(condition, message):
@@ -130,7 +134,16 @@ def _correlation_stat(value, bound):
 def _validate_signal_delay(values, ic_decay, maximum, primary, split_rows):
     _require(
         isinstance(values, list)
-        and [v["delay"] for v in values] == list(range(maximum + 1)),
+        and all(
+            isinstance(v, dict)
+            and set(v) == SIGNAL_DELAY_KEYS
+            and type(v["delay"]) is int
+            for v in values
+        ),
+        "Invalid signal-delay entry",
+    )
+    _require(
+        [v["delay"] for v in values] == list(range(maximum + 1)),
         "Incomplete signal-delay axis",
     )
     for value in values:
@@ -145,7 +158,7 @@ def _validate_signal_delay(values, ic_decay, maximum, primary, split_rows):
 def _validate_cross_section(cross, count, metrics, primary):
     _require(
         isinstance(cross, dict)
-        and set(cross) == {"timestamp", "split", "quantiles", "total", "assets"}
+        and set(cross) in CROSS_SECTION_HEADERS
         and isinstance(cross["timestamp"], str),
         "Invalid latest cross-section",
     )
@@ -161,6 +174,15 @@ def _validate_cross_section(cross, count, metrics, primary):
         and 1 <= len(rows) <= MAX_CROSS_SECTION,
         "Invalid cross-section size",
     )
+    if "ranked" in cross:
+        # Every finite name is ranked; the highest MAX_CROSS_SECTION are listed.
+        ranked = cross["ranked"]
+        _require(
+            type(ranked) is int
+            and len(rows) == min(ranked, MAX_CROSS_SECTION)
+            and ranked <= len(metrics["prediction_universe"]["prediction_assets"]),
+            "Invalid ranked count",
+        )
     for row in rows:
         _require(
             set(row) == {"asset", "factor", "rank", "group"},

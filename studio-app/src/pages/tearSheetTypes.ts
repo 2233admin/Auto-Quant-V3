@@ -58,6 +58,8 @@ export type TearCrossSection = {
   quantiles: number
   /** Number of assets listed, at most 256. */
   total: number
+  /** Number of assets with a factor value on that bar, all ranked; `total` of them are listed. Absent from an older Core. */
+  ranked?: number
   assets: TearCrossSectionAsset[]
 }
 export type FactorTearSheet = {

@@ -17,13 +17,14 @@ import pandas as pd
 import jsonschema
 
 from autoquant.factor_tearsheet import (
+    SPLITS,
     compute_tearsheet,
     group_path,
     published_cost_model,
     quantile_count,
     summary_of,
 )
-from autoquant.factor_tearsheet_reader import load_tearsheet
+from autoquant.factor_tearsheet_reader import _validate_cross_section, load_tearsheet
 from autoquant.factor_explorer import (
     load_factor_diagnostics,
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
@@ -351,7 +352,9 @@ class SignalDelayAndCrossSectionTests(unittest.TestCase):
             cross = tear(factors, closes, count)["latestCrossSection"]
             self.assertEqual(cross["timestamp"], factors.index[116].isoformat())
             self.assertEqual(cross["split"], "test")
-            self.assertEqual((cross["quantiles"], cross["total"]), (count, 18))
+            self.assertEqual(
+                (cross["quantiles"], cross["total"], cross["ranked"]), (count, 18, 18)
+            )
             self.assertEqual(
                 cross["assets"], reference_cross_section(factors.iloc[116], count)
             )
@@ -382,7 +385,7 @@ class SignalDelayAndCrossSectionTests(unittest.TestCase):
         self.assertEqual(cross["assets"], reference_cross_section(factors.iloc[119], 3))
         factors.iloc[119, 2:] = np.nan
         cross = tear(factors, closes, 3)["latestCrossSection"]
-        self.assertEqual(cross["total"], 2)
+        self.assertEqual((cross["total"], cross["ranked"]), (2, 2))
         self.assertEqual([r["group"] for r in cross["assets"]], [None, None])
         unavailable = tear(factors, closes, mode="single-asset-temporal")
         self.assertIsNone(unavailable["latestCrossSection"])
@@ -391,8 +394,58 @@ class SignalDelayAndCrossSectionTests(unittest.TestCase):
         wide, wide_closes = panel(rows=30, width=300)
         cross = tear(wide, wide_closes, 10, maximum=2)["latestCrossSection"]
         full = reference_cross_section(wide.iloc[-1], 10)
-        self.assertEqual(cross["total"], 256)
+        # The 256 highest of 300 ranked names are listed; both counts published.
+        self.assertEqual((cross["total"], cross["ranked"]), (256, 300))
         self.assertEqual(cross["assets"], full[:256])
+
+    def test_cross_section_validator_size_and_ranked_bounds(self):
+        names = [f"N{i:03}" for i in range(300)]
+        window = {"signalStart": "2021-01-01", "signalEnd": "2021-01-02"}
+        metrics = {
+            "prediction_universe": {"prediction_assets": names},
+            "split_protocol": {
+                "splits": {
+                    "train": {"start": "2020-01-01"},
+                    "test": {"end": "2020-12-31"},
+                },
+                "horizons": {"1": dict.fromkeys(SPLITS, window)},
+            },
+        }
+
+        def cross(listed, **extra):
+            return {
+                "timestamp": "2020-06-01T00:00:00",
+                "split": None,
+                "quantiles": 3,
+                "total": listed,
+                "assets": [
+                    {
+                        "asset": names[i],
+                        "factor": -float(i),
+                        "rank": i + 1,
+                        "group": None,
+                    }
+                    for i in range(listed)
+                ],
+                **extra,
+            }
+
+        # A capped list, a complete one, and an earlier version 2 header.
+        for valid in (cross(256, ranked=300), cross(40, ranked=40), cross(40)):
+            _validate_cross_section(valid, 3, metrics, 1)
+        with self.assertRaisesRegex(ValueError, "Invalid cross-section size"):
+            _validate_cross_section(cross(257), 3, metrics, 1)
+        for invalid in (
+            cross(256, ranked=255),  # fewer ranked than listed
+            cross(255, ranked=300),  # a capped list lists the full cap
+            cross(40, ranked=41),  # an uncapped list lists every ranked name
+            cross(256, ranked=301),  # more ranked than the prediction universe
+            cross(40, ranked=40.0),
+            cross(1, ranked=True),
+        ):
+            with self.subTest(ranked=invalid["ranked"], listed=invalid["total"]):
+                with self.assertRaisesRegex(ValueError, "Invalid ranked count"):
+                    _validate_cross_section(invalid, 3, metrics, 1)
 
 
 class TearSheetRunTests(unittest.TestCase):
@@ -513,6 +566,16 @@ class TearSheetRunTests(unittest.TestCase):
             {r["asset"] for r in cross["assets"]}, set(universe["prediction_assets"])
         )
         self.assertNotIn(None, [r["group"] for r in cross["assets"]])
+        self.assertEqual(cross["ranked"], cross["total"])
+        self.assertEqual(summary["latestCrossSection"]["ranked"], cross["ranked"])
+
+    def test_version_two_without_ranked_count_stays_readable(self):
+        def earlier(payload, evidence):
+            del evidence["latestCrossSection"]["ranked"]
+
+        cross = load_tearsheet(self.tampered(earlier))["latestCrossSection"]
+        self.assertNotIn("ranked", cross)
+        self.assertEqual(cross["total"], len(cross["assets"]))
 
     def test_version_one_artifact_reads_with_null_new_fields(self):
         def downgrade(payload, evidence):
@@ -552,7 +615,20 @@ class TearSheetRunTests(unittest.TestCase):
             )["evidence"]
         )["assets"]
         self.assertNotIn(None, [r["group"] for r in rows])
+        self.assertNotEqual(rows[0]["group"], rows[-1]["group"])
         self.assertGreater(rows[0]["factor"], rows[1]["factor"])
+
+        def swap_groups(p, e):
+            first, last = cross(e)["assets"][0], cross(e)["assets"][-1]
+            first["group"], last["group"] = last["group"], first["group"]
+
+        def over_population(p, e):
+            # The last delay, so the delay-0 identity is untouched; the entry
+            # stays a valid statistic, only above its split's bound.
+            entry = e["splits"]["validation"]["signalDelay"][-1]
+            entry.update(observations=100_000, shortSample=False)
+            if entry["value"] is None:
+                entry["value"] = 0.1
 
         def swap_ranks(p, e):
             first, second = cross(e)["assets"][:2]
@@ -567,6 +643,17 @@ class TearSheetRunTests(unittest.TestCase):
             entry["value"] = -entry["value"] if entry["value"] else 0.5
 
         cases = {
+            "Invalid signal-delay entry": [
+                lambda p, e: at("validation", "signalDelay")(p, e)[0].update(
+                    delay=False
+                ),
+                lambda p, e: at("validation", "signalDelay")(p, e)[1].update(
+                    delay=True
+                ),
+                lambda p, e: at("train", "signalDelay")(p, e)[1].update(delay=1.0),
+                lambda p, e: at("test", "signalDelay")(p, e)[0].update(pValue=0.01),
+                lambda p, e: at("test", "signalDelay")(p, e)[1].pop("shortSample"),
+            ],
             "Incomplete signal-delay axis": [
                 lambda p, e: at("validation", "signalDelay")(p, e).pop(),
                 lambda p, e: at("test", "signalDelay")(p, e).pop(0),
@@ -575,6 +662,7 @@ class TearSheetRunTests(unittest.TestCase):
             "Correlation out of bounds": [
                 lambda p, e: at("train", "signalDelay")(p, e)[1].update(value=1.5)
             ],
+            "Statistic exceeds split population": [over_population],
             "Cross-section rank order mismatch": [swap_ranks, swap_factors],
             "Foreign or duplicate cross-section asset": [
                 lambda p, e: cross(e)["assets"][0].update(asset="ZZZ"),
@@ -586,9 +674,31 @@ class TearSheetRunTests(unittest.TestCase):
                 lambda p, e: cross(e)["assets"][0].update(group=4),
                 lambda p, e: cross(e)["assets"][-1].update(group=0),
                 lambda p, e: cross(e)["assets"][0].update(group=None),
+                swap_groups,
+            ],
+            "Invalid latest cross-section": [
+                lambda p, e: cross(e).update(extra=1),
+                lambda p, e: cross(e).pop("split"),
+                lambda p, e: cross(e).update(timestamp=20240101),
+            ],
+            "Invalid cross-section row": [
+                lambda p, e: cross(e)["assets"][0].update(extra=1),
+            ],
+            "Nonfinite tear-sheet number": [
+                lambda p, e: cross(e)["assets"][0].update(factor=float("inf")),
+                lambda p, e: cross(e)["assets"][0].update(factor="1"),
             ],
             "Invalid cross-section size": [
-                lambda p, e: cross(e).update(total=cross(e)["total"] + 1)
+                lambda p, e: cross(e).update(total=cross(e)["total"] + 1),
+                lambda p, e: cross(e).update(assets=[], total=0),
+            ],
+            "Invalid ranked count": [
+                lambda p, e: cross(e).update(ranked=cross(e)["ranked"] + 1),
+                lambda p, e: cross(e).update(ranked=cross(e)["ranked"] - 1),
+                lambda p, e: cross(e).update(ranked=float(cross(e)["ranked"])),
+            ],
+            "Cross-section outside the panel": [
+                lambda p, e: cross(e).update(timestamp="1900-01-01T00:00:00"),
             ],
             "Cross-section quantiles differ": [
                 lambda p, e: cross(e).update(quantiles=5)

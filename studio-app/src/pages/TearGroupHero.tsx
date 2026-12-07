@@ -8,10 +8,10 @@ import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
 import { signRole } from '../design/signConvention'
 import { niceTicks, SPLIT_LABEL } from './factorMath'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
+import { utcDay, utcMs } from '../format'
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 const growth = (v: number | null | undefined) => (finite(v) ? `${v.toFixed(3)}×` : '—')
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 /** Declared group counts the hero draws from the tear sheet; a three-group Study keeps the tertile curve. */
 const HERO_QUANTILES = [5, 10]
@@ -44,6 +44,18 @@ function groupSeries(n: number): Series[] {
 const groupValue = (p: TearPoint, q: number) => p.groupCumulative[q] ?? null
 
 const m = { l: 56, r: 16, t: 22, b: 40 }
+const READOUT_COLUMN = 124
+
+/**
+ * The hover readout for a pointer at `px` on a plot `W` wide: right of the pointer, flipped to its left when it would cross
+ * the right margin, and always inside the plot. More than five groups take two columns, but only when both fit.
+ */
+export function readoutBox(px: number, W: number, quantiles: number, entries: number) {
+  const columns = quantiles > 5 && 2 * READOUT_COLUMN + 8 <= W ? 2 : 1
+  const width = columns * READOUT_COLUMN + 8
+  const want = px + 12 + width > W - m.r ? px - 12 - width : px + 12
+  return { x: Math.max(0, Math.min(W - width, want)), width, perColumn: Math.ceil(entries / columns) }
+}
 
 /** Runs of consecutive finite points, so a null value breaks the line instead of joining across it. */
 function runs(values: (number | null)[], x: (i: number) => number, y: (v: number) => number): CurvePoint[][] {
@@ -65,7 +77,7 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
   const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const series = groupSeries(quantiles)
-  const t = rows.map((p) => Date.parse(p.timestamp))
+  const t = rows.map((p) => utcMs(p.timestamp))
   const t0 = t[0]
   const t1 = t[t.length - 1]
   const all = rows.flatMap((p) => [...series.map((_, q) => groupValue(p, q)), p.grossCumulative]).filter(finite)
@@ -95,13 +107,10 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
     setHover((h) => Math.max(0, Math.min(rows.length - 1, (h ?? (e.key === 'ArrowRight' ? -1 : rows.length)) + (e.key === 'ArrowRight' ? 1 : -1))))
   }
   const hp = hover !== null ? rows[hover] : null
-  // Readout: the spread first, then the groups from the top; two columns once there are more than five groups.
+  // Readout: the spread first, then the groups from the top.
   const entries = hp ? [{ name: spreadName, value: hp.grossCumulative, spread: true }, ...series.map((s, q) => ({ name: s.name, value: groupValue(hp, q), spread: false })).reverse()] : []
-  const perColumn = quantiles > 5 ? Math.ceil(entries.length / 2) : entries.length
-  const colW = 124
-  const boxW = (quantiles > 5 ? 2 : 1) * colW + 8
-  const boxH = 30 + perColumn * 16
-  const bx = hover !== null ? (x(hover) + 12 + boxW > W - m.r ? x(hover) - 12 - boxW : x(hover) + 12) : 0
+  const box = readoutBox(hover !== null ? x(hover) : 0, W, quantiles, entries.length)
+  const boxH = 30 + box.perColumn * 16
 
   return (
     <svg
@@ -132,8 +141,8 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
             <text x={xMs(yr)} y={H - m.b + 16} textAnchor="middle" className="ax">{new Date(yr).getUTCFullYear()}</text>
           </g>
         ))}
-      <text x={m.l} y={H - 8} textAnchor="start" className="ax faint">{day(t0)}</text>
-      <text x={W - m.r} y={H - 8} textAnchor="end" className="ax faint">{day(t1)}</text>
+      <text x={m.l} y={H - 8} textAnchor="start" className="ax faint">{utcDay(rows[0].timestamp)}</text>
+      <text x={W - m.r} y={H - 8} textAnchor="end" className="ax faint">{utcDay(rows[rows.length - 1].timestamp)}</text>
       {series.map((s, q) => (
         <path key={s.name} data-series={s.name} d={pathOf(runs(rows.map((p) => groupValue(p, q)), x, y))} fill="none" stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash} opacity={s.opacity} strokeLinejoin="round" strokeLinecap={s.round ? 'round' : undefined} />
       ))}
@@ -152,10 +161,10 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
             return finite(v) ? <circle key={s.name} cx={x(hover)} cy={y(v)} r="3" fill={s.stroke} stroke="var(--bg)" strokeWidth="1.5" /> : null
           })}
           {finite(hp.grossCumulative) && <circle cx={x(hover)} cy={y(hp.grossCumulative)} r="3.2" fill="var(--text)" stroke="var(--bg)" strokeWidth="1.5" />}
-          <rect x={bx} y={m.t + 4} width={boxW} height={boxH} fill="var(--raised)" stroke="var(--line-strong)" />
-          <text x={bx + 8} y={m.t + 20} className="ax">{hp.timestamp.slice(0, 10)} · {SPLIT_LABEL[split]}</text>
+          <rect x={box.x} y={m.t + 4} width={box.width} height={boxH} fill="var(--raised)" stroke="var(--line-strong)" />
+          <text x={box.x + 8} y={m.t + 20} className="ax">{utcDay(hp.timestamp)} · {SPLIT_LABEL[split]}</text>
           {entries.map((e, i) => (
-            <text key={e.name} x={bx + 8 + Math.floor(i / perColumn) * colW} y={m.t + 38 + (i % perColumn) * 16} className="val" data-sign={e.spread && finite(e.value) ? signRole(e.value - 1) : undefined}>
+            <text key={e.name} x={box.x + 8 + Math.floor(i / box.perColumn) * READOUT_COLUMN} y={m.t + 38 + (i % box.perColumn) * 16} className="val" data-sign={e.spread && finite(e.value) ? signRole(e.value - 1) : undefined}>
               {e.name}: {growth(e.value)}
             </text>
           ))}
@@ -181,7 +190,7 @@ export function TearGroupTable({ rows, quantiles, spreadName }: { rows: TearPoin
       <tbody>
         {rows.map((p) => (
           <tr key={p.timestamp}>
-            <td className="mono">{p.timestamp.slice(0, 10)}</td>
+            <td className="mono">{utcDay(p.timestamp)}</td>
             {names.map((name, q) => <td key={name} className="r mono">{growth(groupValue(p, q))}</td>)}
             <td className="r mono">{growth(p.grossCumulative)}</td>
           </tr>
@@ -205,7 +214,7 @@ export function TearGroupHero({ study, splits, toggle, minHeight }: { study: Fac
   const data = split ? sheet?.splits?.[split] : undefined
   if (!sheet || !split || !data) return null
   const n = sheet.quantiles ?? 0
-  const rows = [...data.path].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+  const rows = [...data.path].sort((a, b) => utcMs(a.timestamp) - utcMs(b.timestamp))
   const testShown = studyTestVisible(study)
   const splitName = (s: FactorSplit) => s === 'validation' ? tr('Validation', '验证集') : s === 'train' ? tr('Train', '训练集') : tr('Test audit', '测试审计')
   const spreadName = tr('Long-short gross', '多空毛收益')

@@ -5,13 +5,12 @@ import { FigureCard, SegmentedToggle, StatChips, type MetricGroup } from '../com
 import { signedNumber, signRole } from '../design/signConvention'
 import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
 import { groupReturnCaption } from './figureEvidence'
-import { num, pct } from '../format'
+import { num, pct, utcDay, utcMs } from '../format'
 import { IcByHorizonCard } from './FactorCharts'
 import { niceTicks, SPLIT_LABEL } from './factorMath'
 import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearGroupHero, tearHeroSplits } from './TearGroupHero'
 
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const int = (v: number) => v.toLocaleString('en-US')
 const growth = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(3)}×` : '—')
 /** Signed percentage of a per-bar fraction; `digits` is the decimals of the percent. */
@@ -33,7 +32,7 @@ const m = { l: 56, r: 16, t: 22, b: 40 }
 export function GroupPlot({ points, width: W, height: H, label }: { points: FactorCumulativePoint[]; width: number; height: number; label: string }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
-  const t = points.map((p) => Date.parse(p.timestamp))
+  const t = points.map((p) => utcMs(p.timestamp))
   const t0 = t[0]
   const t1 = t[t.length - 1]
   const all = points.flatMap((p) => [p.low, p.middle, p.high, p.spread]).filter(Number.isFinite)
@@ -103,8 +102,8 @@ export function GroupPlot({ points, width: W, height: H, label }: { points: Fact
           <text x={x(yr)} y={H - m.b + 16} textAnchor="middle" className="ax">{new Date(yr).getUTCFullYear()}</text>
         </g>
       ))}
-    <text x={m.l} y={H - 8} textAnchor="start" className="ax faint">{day(t0)}</text>
-    <text x={W - m.r} y={H - 8} textAnchor="end" className="ax faint">{day(t1)}</text>
+    <text x={m.l} y={H - 8} textAnchor="start" className="ax faint">{utcDay(points[0].timestamp)}</text>
+    <text x={W - m.r} y={H - 8} textAnchor="end" className="ax faint">{utcDay(points[points.length - 1].timestamp)}</text>
     {LINES.filter((l) => l.key !== 'spread').map((l) => (
       <path key={l.key} d={path(l.key)} fill="none" stroke={l.stroke} strokeWidth={l.width} strokeDasharray={l.dash} strokeLinejoin="round" strokeLinecap={l.round ? 'round' : undefined} />
     ))}
@@ -118,7 +117,7 @@ export function GroupPlot({ points, width: W, height: H, label }: { points: Fact
           <circle key={l.key} cx={x(t[hover])} cy={y(hp[l.key])} r="3.2" fill={l.stroke} stroke="var(--bg)" strokeWidth="1.5" />
         ))}
         <rect x={bx} y={m.t + 4} width={boxW} height={boxH} fill="var(--raised)" stroke="var(--line-strong)" />
-        <text x={bx + 8} y={m.t + 20} className="ax">{hp.timestamp.slice(0, 10)} · {SPLIT_LABEL[hp.split]}</text>
+        <text x={bx + 8} y={m.t + 20} className="ax">{utcDay(hp.timestamp)} · {SPLIT_LABEL[hp.split]}</text>
         {[...LINES].reverse().map((l, i) => (
           <text key={l.key} x={bx + 8} y={m.t + 38 + i * 18} className="val" data-sign={l.key === 'spread' ? signRole(hp.spread - 1) : undefined}>
             {l.key === 'spread' ? uiText("Long-short") : l.label.replace(' group', '')}: {growth(hp[l.key])}
@@ -163,7 +162,7 @@ export function GroupTable({ points }: { points: FactorCumulativePoint[] }) {
     <tbody>
       {points.map((p) => (
         <tr key={p.timestamp}>
-          <td className="mono">{p.timestamp.slice(0, 10)}</td>
+          <td className="mono">{utcDay(p.timestamp)}</td>
           <td>{SPLIT_LABEL[p.split]}</td>
           <td className="r mono">{growth(p.low)}</td>
           <td className="r mono">{growth(p.middle)}</td>
@@ -216,7 +215,7 @@ export function groupCurvePoints(study: FactorDiagnostics): FactorCumulativePoin
   const testShown = studyTestVisible(study)
   return [...(study.quantilePath?.cumulative?.points ?? [])]
     .filter((p) => testShown || p.split !== 'test')
-    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+    .sort((a, b) => utcMs(a.timestamp) - utcMs(b.timestamp))
 }
 
 type View = 'group' | 'ic'

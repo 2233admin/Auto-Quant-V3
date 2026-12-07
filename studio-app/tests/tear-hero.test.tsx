@@ -4,12 +4,15 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics } from '../src/api'
 import { setLanguage } from '../src/i18n'
 import { FactorHero } from '../src/pages/GroupReturn'
-import { TearGroupPlot, tearHeroSplits } from '../src/pages/TearGroupHero'
+import { readoutBox, TearGroupPlot, tearHeroSplits } from '../src/pages/TearGroupHero'
 import type { TearPoint, TearSplit } from '../src/pages/tearSheetTypes'
 
-/** One published tear-sheet row: group `q` (0-based) sits at `base + q / 100`; the spread at `base + 0.5`. */
-const row = (timestamp: string, n: number, base: number): TearPoint => ({
-  timestamp, groupReturns: Array(n).fill(0), groupSizes: Array(n).fill(1), turnover: Array(n).fill(null), gross: 0, net: null, tradedNotional: 2,
+/**
+ * One published tear-sheet row dated `day`: group `q` (0-based) sits at `base + q / 100`; the spread at `base + 0.5`. The
+ * timestamp is offset-less, as Core writes a tz-naive bar.
+ */
+const row = (day: string, n: number, base: number): TearPoint => ({
+  timestamp: `${day}T00:00:00`, groupReturns: Array(n).fill(0), groupSizes: Array(n).fill(1), turnover: Array(n).fill(null), gross: 0, net: null, tradedNotional: 2,
   groupCumulative: Array.from({ length: n }, (_, q) => base + q / 100), grossCumulative: base + 0.5, netCumulative: null,
 })
 const split = (n: number, base: number, dates: string[]): TearSplit => ({
@@ -66,6 +69,9 @@ for (const n of [5, 10]) {
     // The drawing: one path per group and one signed long-short curve, N + 1 series.
     const svg = plot(s, n)
     assert.equal((svg.match(/data-series="Q\d+"/g) ?? []).length, n)
+    // The axis ends name the first and last published dates, as the data table does.
+    assert.deepEqual([...svg.matchAll(/class="ax faint"[^>]*>([^<]*)</g)].map(m => m[1]), ['2024-02-01', '2024-02-05'])
+    assert.match(html, /<tr><td class="mono">2024-02-01<\/td>[\s\S]*<tr><td class="mono">2024-02-05<\/td>/)
     assert.equal((svg.match(/data-testid="signed-curve"/g) ?? []).length, 1)
     // The data table is the drawn series (exempt from the metric audit by its caption); the chips keep their catalogue ids.
     const rest = html.replace(/<table class="tbl"><caption class="small muted">Compounded group growth multiples[\s\S]*?<\/table>/, '')
@@ -145,6 +151,19 @@ test('a null group or spread value is a gap in the line and a dash in the table,
   assert.equal(d('Q5').match(/[ML]/g)?.length, 2)
   // The spread's null splits it into two single-point runs, which draw nothing rather than a line through zero.
   assert.equal((svg.match(/data-testid="signed-curve"/g) ?? []).length, 0)
+})
+
+test('the hover readout stays inside the plot, with two columns for ten groups only where they fit', () => {
+  // Ten groups, W = 480, pointer at x = 250: flipping left of the pointer alone would place the box at x = -18.
+  for (const [W, px] of [[480, 250], [480, 70], [480, 460], [300, 150], [240, 120]]) {
+    const box = readoutBox(px, W, 10, 11)
+    assert.ok(box.x >= 0 && box.x + box.width <= W, `W ${W}, pointer ${px}: ${JSON.stringify(box)}`)
+  }
+  assert.deepEqual(readoutBox(250, 600, 10, 11), { x: 262, width: 256, perColumn: 6 })
+  assert.deepEqual(readoutBox(120, 250, 10, 11), { x: 0, width: 132, perColumn: 11 })
+  // With room on the right the box sits right of the pointer as before; five groups keep one column.
+  assert.equal(readoutBox(100, 600, 10, 11).x, 112)
+  assert.deepEqual(readoutBox(100, 600, 5, 6), { x: 112, width: 132, perColumn: 6 })
 })
 
 test('Chinese copy names the declared count, the drawn split and the per-split restart', () => {

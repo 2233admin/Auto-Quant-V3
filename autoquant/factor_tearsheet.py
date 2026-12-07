@@ -23,6 +23,8 @@ from .project_templates.ohlcv_factor_lab.factor_diagnostics import (
 
 ARTIFACT_KIND = "factor-tear-sheet"
 # Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`.
+# `latestCrossSection.ranked` was added to version 2 later; readers accept
+# its absence, so earlier version 2 artifacts stay readable.
 SCHEMA_VERSION = 2
 MAX_CROSS_SECTION = 256
 MIN_GROUP_MEMBERS = 1
@@ -189,7 +191,8 @@ def latest_cross_section(factors, count, masks):
     asset-column order), ordinal `array_split`, group 1 lowest, and the same
     refusal rule applied to the factor values alone. Rank 1 is the highest
     factor; rank is the reverse of that stable order, so groups never rise as
-    rank increases. At most the 256 highest-ranked names are listed.
+    rank increases. At most the 256 highest-ranked names are listed: `total`
+    rows of the `ranked` names that have a finite factor on that bar.
     """
     numeric = factors.astype(float)
     finite = numeric.where(np.isfinite(numeric))
@@ -213,6 +216,7 @@ def latest_cross_section(factors, count, masks):
         "split": next((s for s in SPLITS if masks[s].loc[timestamp]), None),
         "quantiles": count,
         "total": len(rows),
+        "ranked": n,
         "assets": rows,
     }
 

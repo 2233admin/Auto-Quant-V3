@@ -120,17 +120,21 @@ asks how much of that survives acting `k` bars late on the same outcome window.
 `latestCrossSection` lists the factor values of the last bar that has at
 least one finite factor value: `timestamp`, `split` (the split whose
 primary-horizon mask contains that bar, else null; the final bars are purged,
-so this is usually null), `quantiles`, `total` and `assets`. Each row has
-`asset`, `factor`, `rank` and `group`. Rank 1 is the highest factor. Groups
-use the path rule on the factor values alone, because that bar's outcome is
-not known yet: stable ascending order with ties kept in asset-column order,
+so this is usually null), `quantiles`, `total`, `ranked` and `assets`. Each
+row has `asset`, `factor`, `rank` and `group`. Rank 1 is the highest factor.
+Groups use the path rule on the factor values alone, since the list reads no
+outcome: stable ascending order with ties kept in asset-column order,
 ordinal `array_split`, group 1 the lowest. Rank is the reverse of the same
 stable order, so a tie straddling a group boundary never makes the group rise
 as rank increases. A bar with fewer than Q names or fewer than Q distinct
-values gets null groups for every row, still ranked. At most 256 rows are
-listed, the highest ranks first; the Factor panel itself is capped at 256
-names. The block carries no outcome or return. It is null when the status is
-`protocol-unavailable`.
+values gets null groups for every row, still ranked. `ranked` is the number of
+names with a finite factor on that bar, all of them ranked; at most 256 rows
+are listed, the highest ranks first, and `total` is the number listed. The
+Factor panel itself is capped at 256 names, so today `total` equals `ranked`.
+`ranked` was added to version 2 after its first artifacts; those omit it, and
+Studio then shows only the listed count and states the cap instead of
+implying a complete list. The block carries no outcome or return. It is null
+when the status is `protocol-unavailable`.
 
 Formulas follow [jqfactor_analyzer performance.py](https://github.com/JoinQuant/jqfactor_analyzer/blob/master/jqfactor_analyzer/performance.py)
 and [Alphalens-reloaded performance.py](https://github.com/stefan-jansen/alphalens-reloaded/blob/main/src/alphalens/performance.py).
@@ -156,16 +160,21 @@ and “Not published by this Run's Judge”, without recomputation or error.
 
 The reader accepts versions 1 and 2, with envelope and evidence equal. A
 version 1 artifact reads as before and returns `signalDelay: null` on every
-split and `latestCrossSection: null`. Version 2 is checked strictly: the delay
-axis is exactly 0..H, each entry is a bounded correlation statistic within the
-split population, and delay 0 equals the primary-horizon IC-decay entry. The
-cross-section must list unique names from the Run's prediction universe with
-finite factors, `total` equal to the row count and at most 256, ranks exactly
-1..total with non-increasing factor, groups all null or all in 1..Q and
-non-increasing, `quantiles` equal to the Study's, a timestamp inside the panel
-and a `split` that matches the primary-horizon signal windows. The Run metric
-keeps `signalDelay` like `icDecay` and the cross-section header without its
-rows, so the artifact and metric reconcile for both versions.
+split and `latestCrossSection: null`. Version 2 is checked strictly: each
+delay entry has exactly `delay`, `value`, `observations` and `shortSample`
+with an integer delay, the delay axis is exactly 0..H, each entry is a bounded
+correlation statistic within the split population, and delay 0 equals the
+primary-horizon IC-decay entry. The cross-section header has exactly the keys
+above (`ranked` may be absent), and the cross-section must list unique names
+from the Run's prediction universe with finite factors, `total` equal to the
+row count and at most 256, an integer `ranked`, when present, no larger than
+the prediction universe and with `total` equal to the smaller of `ranked` and
+256, ranks exactly 1..total with non-increasing factor, groups all null or all
+in 1..Q and non-increasing, `quantiles` equal to the Study's, a timestamp
+inside the panel and a `split` that matches the primary-horizon signal
+windows. The Run metric keeps `signalDelay` like `icDecay` and the
+cross-section header without its rows, so the artifact and metric reconcile
+for both versions.
 
 ### Read-side derived statistics
 
@@ -180,6 +189,18 @@ the drawn path never changes a statistic.
   the Newey-West t statistic of the mean, hit rate, calendar-month hit rate
   with the month count, compounded total return and maximum drawdown. Groups
   add the mean excess over the universe and the mean turnover.
+- Each group also carries `excess`, the statistics of its per-bar outcome
+  minus the universe outcome of the same bar: observations, `shortSample`,
+  `meanPerBar`, `volatilityPerBar` (the sample deviation with n - 1, i.e. the
+  tracking error per bar, null with fewer than two bars),
+  `informationRatioPerBar` (mean over that deviation, null when the deviation
+  is null or effectively zero), `hacTStatistic` (same estimator and lag as
+  below), `hitRate` (share of bars with an excess above zero) and
+  `maximumDrawdown`, the largest fall of `relativeCumulative` from a running
+  peak that starts at 1. The drawdown is null when the split has no bar or
+  any of its relative values is unavailable, which includes every outcome
+  that is not a forward return. The group's `meanExcessPerBar` equals
+  `excess.meanPerBar`. Nothing in the block is annualized.
 - The universe outcome of a bar is the group-size-weighted mean of the group
   means. Groups are disjoint and cover every grouped name, so this equals the
   equal-weight mean of those names exactly.
@@ -209,4 +230,6 @@ spread. Each has a takeaway, metric-catalogue help and a data table.
 The existing test-audit gate applies before values, captions, tables or split
 controls are read; validation is the default. Charts use neutral strokes and
 line patterns. Labels and definitions are English/Chinese; evidence numbers
-come exclusively from the published read model.
+come exclusively from the published read model. Core publishes bar times
+without an offset; Studio reads them as UTC, so a printed date never shifts
+with the viewer's time zone.

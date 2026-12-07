@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { setLanguage } from '../src/i18n'
 import { FactorTearSheet } from '../src/pages/FactorTearSheet'
 import { TearSheetPlot } from '../src/pages/TearSheetPlot'
-import { tearDerived, tearStudy } from './tearSheetFixture'
+import { olderRun, tearDerived, tearStudy } from './tearSheetFixture'
 
 const rowsOf = (html: string) => [...html.matchAll(/<tr data-row="([a-z0-9]+)">([\s\S]*?)<\/tr>/g)].map(m => ({ key: m[1], cells: [...m[2].matchAll(/<td class="r"[^>]*>([^<]*)<\/td>/g)].map(c => c[1]) }))
 
@@ -64,11 +64,9 @@ test('the net spread row appears only when Core publishes one', () => {
 })
 
 test('an older Core without derived statistics still renders the original six figures', () => {
-  const study = tearStudy()
-  delete study.tearSheet!.latestCrossSection
+  const study = olderRun(tearStudy(), 'absent')
   for (const split of Object.values(study.tearSheet!.splits!)) {
     delete split.derived
-    delete split.signalDelay
     for (const point of split.path) { delete point.relativeCumulative; delete point.universeReturn; delete point.universeCumulative }
   }
   const html = renderToStaticMarkup(<FactorTearSheet study={study} />)

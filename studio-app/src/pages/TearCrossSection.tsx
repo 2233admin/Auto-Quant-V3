@@ -6,6 +6,8 @@ import type { TearCrossSection as CrossSection, TearCrossSectionAsset } from './
 
 /** Rows kept at each end of a long cross-section before the gap row. */
 const EDGE = 10
+/** Core's `MAX_CROSS_SECTION`: it lists at most this many of the highest ranks. Quoted in copy only, never used to infer a count. */
+const CORE_LIST_CAP = 256
 
 /** The top and bottom `EDGE` rows of a long published list, or all of it. Slicing only: nothing is re-ranked or filtered. */
 export function crossSectionRows(assets: TearCrossSectionAsset[], showAll: boolean) {
@@ -24,8 +26,9 @@ export function TearCrossSection({ cross }: { cross: CrossSection | null | undef
 }
 
 /**
- * Factor values on the last bar that has them: rank, asset, value and group, exactly as published. No outcome exists for
- * that bar, and the list is diagnostic, not a trade list. A long list shows its two ends around a labelled gap row; the
+ * Factor values on the last bar that has them: rank, asset, value and group, exactly as published. No outcome is attached,
+ * and the list is diagnostic, not a trade list. The counts are Core's: `total` rows listed of `ranked` assets ranked; an
+ * older Run without `ranked` is not presented as complete. A long list shows its two ends around a labelled gap row; the
  * table scrolls inside its own container.
  */
 export function TearCrossSectionView({ cross, showAll, onToggle }: { cross: CrossSection | null | undefined; showAll: boolean; onToggle?: () => void }) {
@@ -39,6 +42,16 @@ export function TearCrossSectionView({ cross, showAll, onToggle }: { cross: Cros
     : cross.split === 'validation' ? tr('in the validation split', '位于验证集')
     : cross.split === 'test' ? tr('in the test split', '位于测试集')
     : tr('outside the evaluated splits', '不在已评估的数据划分内')
+  // Counts as Core published them: `total` rows listed, of `ranked` assets ranked on that bar (absent before Core published it).
+  const ranked = cross.ranked
+  const listed = typeof ranked === 'number'
+    ? tr(`${cross.total} of ${ranked} ranked assets listed`, `已排名 ${ranked} 个标的，列出 ${cross.total} 个`)
+    : tr(`${cross.total} assets listed`, `列出 ${cross.total} 个标的`)
+  const cap = typeof ranked !== 'number'
+    ? tr(`This Run does not publish how many assets were ranked. Core lists at most the ${CORE_LIST_CAP} highest ranks, so lower ranks may be missing.`, `本次运行未发布参与排名的标的数。Core 最多列出排名最高的 ${CORE_LIST_CAP} 个标的，排名更低的标的可能未列出。`)
+    : ranked > cross.total
+      ? tr(`Core lists only the ${cross.total} highest of ${ranked} ranks; the lower ranks are not published.`, `Core 只列出 ${ranked} 个排名中最高的 ${cross.total} 个；更低的排名未发布。`)
+      : null
   const { top, bottom, hidden } = crossSectionRows(cross.assets, showAll)
   const long = cross.assets.length > 2 * EDGE
   const columns: { id: MetricId; label: string }[] = [
@@ -54,10 +67,11 @@ export function TearCrossSectionView({ cross, showAll, onToggle }: { cross: Cros
   </tr>
   return <div className="tear-derived tear-cross" data-block="latest-cross-section">
     <h3 className="h-small">{heading}</h3>
-    <p className="tear-cross-head">{tr('Bar (UTC)', 'K 线时间（UTC）')} <span className="mono">{when(cross.timestamp)}</span> · {where} · {cross.total} {tr('assets', '个标的')} · {cross.quantiles} {tr('groups', '个分组')} <MetricInfo id="tearQuantiles" /></p>
+    <p className="tear-cross-head">{tr('Bar (UTC)', 'K 线时间（UTC）')} <span className="mono">{when(cross.timestamp)}</span> · {where} · {listed} · {cross.quantiles} {tr('groups', '个分组')} <MetricInfo id="tearQuantiles" /></p>
     <p className="small muted">{tr('Factor values only, with no outcome or return. The list is diagnostic and is not a recommendation to trade.', '仅为因子值，不含任何结果或收益。此列表仅供诊断，不构成交易建议。')}</p>
+    {cap && <p className="small" data-note="cross-section-cap">{cap}</p>}
     {long && <p className="small"><button type="button" className="wb-link" aria-expanded={showAll} onClick={onToggle}>
-      {showAll ? tr('Show the top and bottom 10 only', '只显示前 10 与后 10 个标的') : tr(`Show all ${cross.assets.length} assets`, `显示全部 ${cross.assets.length} 个标的`)}
+      {showAll ? tr('Show the first and last 10 listed only', '只显示所列的前 10 与后 10 个标的') : tr(`Show all ${cross.assets.length} listed assets`, `显示所列全部 ${cross.assets.length} 个标的`)}
     </button></p>}
     <div className="tablewrap tablewrap--tall tear-stats">
       <table className="tbl">
