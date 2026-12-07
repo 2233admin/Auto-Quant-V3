@@ -20,22 +20,20 @@ from tests.test_factor_explorer import make_lab, rehash_run
 from tests.test_studio_actions import FakeHandle
 
 
-class StudioTrialTests(unittest.TestCase):
-    def _hide_test_role(self, run):
-        # Keep the audit data; only its visibility changes. The explorer requires
-        # the Factor report's metrics to agree with the immutable RunResult.
-        for name in (
-            "result.json",
-            "artifacts/factor-report.json",
-            "judge-output.json",
-        ):
-            path = run.root_dir / name
-            record = json.loads(path.read_bytes())
-            self.assertTrue(record["metrics"]["test"])
-            record["metrics"]["research_integrity"]["test_role"] = "hidden"
-            path.write_text(json.dumps(record), encoding="utf-8")
-        rehash_run(run.root_dir)
+def _hide_test_role(run):
+    # Keep the audit data; only its visibility changes. The explorer requires
+    # the Factor report's metrics to agree with the immutable RunResult.
+    for name in ("result.json", "artifacts/factor-report.json", "judge-output.json"):
+        path = run.root_dir / name
+        record = json.loads(path.read_bytes())
+        if not record["metrics"]["test"]:
+            raise AssertionError(f"Expected test metrics before hiding {path}")
+        record["metrics"]["research_integrity"]["test_role"] = "hidden"
+        path.write_text(json.dumps(record), encoding="utf-8")
+    rehash_run(run.root_dir)
 
+
+class StudioTrialTests(unittest.TestCase):
     def _get_trials(self, server, project_id, session_id):
         query = urlencode({"project": project_id, "session": session_id})
         url = f"http://127.0.0.1:{server.server_port}/api/v1/session-trials?{query}"
@@ -56,7 +54,7 @@ class StudioTrialTests(unittest.TestCase):
         experiment = evaluate_experiment(project, sid, "Repeat the baseline signal.")
         pointer = experiment.result["candidate"]
         candidate_root = project.root_dir / "runs" / pointer["runId"]
-        self._hide_test_role(session.baseline_run)
+        _hide_test_role(session.baseline_run)
 
         with create_studio_server(workspace.root_dir, port=0) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
