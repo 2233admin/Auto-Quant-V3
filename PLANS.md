@@ -20,6 +20,7 @@ invariants live in `docs/design/`.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/factor-result-r2]] | Show signal-delay decay, the latest cross-section, the declared-group hero, group excess and a print view, with annualized figures only when the Study declares bars per year. | 2026-12-07 |
 | [[plans/factor-result-derived-statistics]] | Draw the group statistics table, universe-relative index and IC distribution on existing Factor Runs from published evidence, without a Judge change. | 2026-12-07 |
 | [[plans/multi-run-compare]] | Compare two to four Runs under one evaluation authority with display-only per-row marks and the desk trial count. | 2026-11-30 |
 | [[plans/lorentzian-knn-temporal-factor]] | Add a causal Lorentzian-distance KNN direction factor with declared components that passes the unchanged Factor Judge. | 2026-11-30 |

@@ -131,10 +131,13 @@ values gets null groups for every row, still ranked. `ranked` is the number of
 names with a finite factor on that bar, all of them ranked; at most 256 rows
 are listed, the highest ranks first, and `total` is the number listed. The
 Factor panel itself is capped at 256 names, so today `total` equals `ranked`.
-`ranked` was added to version 2 after its first artifacts; those omit it, and
-Studio then shows only the listed count and states the cap instead of
-implying a complete list. The block carries no outcome or return. It is null
-when the status is `protocol-unavailable`.
+`ranked` is optional in schema version 2 and stays optional: it was added
+after the first version 2 artifacts, which omit it and must keep loading, so
+the version number did not change. Every new artifact carries it; the reader
+checks it only when present and never fills it in. Without it Studio shows
+only the listed count and states the cap instead of implying a complete list.
+The block carries no outcome or return. It is null when the status is
+`protocol-unavailable`.
 
 Formulas follow [jqfactor_analyzer performance.py](https://github.com/JoinQuant/jqfactor_analyzer/blob/master/jqfactor_analyzer/performance.py)
 and [Alphalens-reloaded performance.py](https://github.com/stefan-jansen/alphalens-reloaded/blob/main/src/alphalens/performance.py).
@@ -143,8 +146,10 @@ rank autocorrelation and IC decay within 1e-9, and signal delay for 3/5/10
 groups. Intentional differences:
 Core retains ordinal `array_split` bins rather than value-boundary `qcut`, raw
 outcomes rather than default demeaning, independent split purges rather than
-cross-split history, and unannualized statistics. Core's existing HAC inference
-is unchanged; these curves have no new inferential or selection authority.
+cross-split history, and unannualized Judge statistics (read-side annualized
+figures exist only when the Study declares bars per year; see below). Core's
+existing HAC inference is unchanged; these curves have no new inferential or
+selection authority.
 
 ## Reader and Studio
 
@@ -200,7 +205,8 @@ the drawn path never changes a statistic.
   peak that starts at 1. The drawdown is null when the split has no bar or
   any of its relative values is unavailable, which includes every outcome
   that is not a forward return. The group's `meanExcessPerBar` equals
-  `excess.meanPerBar`. Nothing in the block is annualized.
+  `excess.meanPerBar`. Its only annualized figures are the optional
+  `annualized` block described below.
 - The universe outcome of a bar is the group-size-weighted mean of the group
   means. Groups are disjoint and cover every grouped name, so this equals the
   equal-weight mean of those names exactly.
@@ -213,11 +219,34 @@ the drawn path never changes a statistic.
   universe index.
 - The HAC lag is the larger of 5 and the primary horizon minus one, and the
   estimator is the Judge's Bartlett-weighted formula. Tests hold the two equal.
-- Nothing is annualized, for the reason given above. When the primary horizon
-  exceeds one bar the per-bar outcomes overlap, so a compounded figure
-  describes the published index and is not an investable return.
+- Nothing above is annualized; the optional annualized blocks are described
+  below. When the primary horizon exceeds one bar the per-bar outcomes
+  overlap, so a compounded figure describes the published index and is not an
+  investable return.
 - For an outcome that is not a forward return the compounded fields and the
   cumulative indices are null. `net` is null when the Study has no cost model.
+
+Annualized derived figures (2026-12-07, owner decision, issue 91).
+`derived.periodsPerYear` echoes the frozen Study's declared bars per year
+(`judge.periods_per_year`) or is null. Every series block (`groups[*]`,
+`universe`, `spread.gross`, `spread.net`) carries `annualized`: null or
+`{return, volatility, sharpe}`; every group's `excess` carries `annualized`:
+null or `{return, volatility, informationRatio}`. With P the declared bars per
+year and h the primary horizon: return = meanPerBar x P / h, volatility =
+volatilityPerBar x sqrt(P / h), ratio = return / volatility (null when the
+per-bar volatility is null or at most 1e-15). Blocks are null when nothing is
+declared or the outcome is not a forward return. Drawdowns, hit rates, HAC t,
+monotonicity and IC statistics are never annualized. For h > 1 the per-bar
+outcomes overlap, so the scaling is an approximation that assumes independent
+bars. Without a declaration `basis` is byte-identical to before; with one it
+reads "per bar" and appends the formula sentence. The number is the caller's:
+`aq study create --periods-per-year`, `aq project intake --periods-per-year`,
+or the optional Bars per year field beside the group count on the Studio idea
+workbench's data-binding step, which sends nothing when left empty. Core never
+infers it from timestamps, interval names or calendars. The reader refuses a
+frozen value outside the Study parser's own rule with
+`factor.periods-per-year`. Diagnostic only; never enters an objective, gate or
+verdict.
 
 The block states `authority: diagnostic-only`. It never enters an objective,
 a gate or a verdict.
