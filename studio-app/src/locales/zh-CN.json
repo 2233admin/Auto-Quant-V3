@@ -2551,7 +2551,6 @@
   "Workspace diagnostic": "工作区诊断",
   "Other": "其他",
   "Search factors": "搜索因子",
-  "Search name, question or expression": "搜索名称、问题或表达式",
   "Build portfolios from factors and inspect net-of-cost backtests.": "用因子构建组合，并查看扣除成本后的回测。",
   "Test factor ideas on staged data; every trial is counted.": "在暂存数据上检验因子想法；每次试验都会计数。",
   "No curve": "无曲线",

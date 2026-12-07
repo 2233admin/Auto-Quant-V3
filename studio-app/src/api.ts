@@ -21,9 +21,14 @@ export type FactorSummary = {
   question: string; expression: string; bound: boolean
   request: { horizonPolicy: { primaryForwardBars: number }; factorPolicy: { predictionAssets: string[] } } | null
   evidence: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: SelectionIntegrity['selectionAdjustment'] } | null
-  validation: { meanRankIc?: number | null; hacTStatistic?: number | null } | null
+  /** The latest Run's validation summary as the factor explorer publishes it (`summary.validation`): per bar, never annualised. */
+  validation: { meanRankIc?: number | null; hacTStatistic?: number | null; rankIcir?: number | null; rankHitRate?: number | null } | null
   trials: number; updatedAt: string | null; points: LibraryPoint[]
   protocol: { testRole?: string }; testAudit: boolean
+  /** Dataset the latest Run bound, as that Run or its dataset snapshot publishes it; null fields are not published. Older Cores omit it. */
+  dataset?: { id: string | null; version: string | null; frequency: string | null } | null
+  /** The latest Run's validation long-short spread, per bar and never annualised; null without a cross-sectional spread. Older Cores omit it. */
+  validationSpread?: { meanPerBar: number | null; sharpePerBar: number | null; observations: number | null } | null
 }
 export type StrategyMandate = {
   schemaVersion: 1; kind: 'autoquant-strategy-mandate'; question: string; direction: 'long' | 'short' | 'long-short'
