@@ -103,9 +103,10 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
   const selection = useMemo(() => selectFactors(index, { query, split: evidence, verdict: filter, assetClass }), [index, query, evidence, filter, assetClass])
   const splitCounts = filterCounts(rows, SPLITS, splitOf)
   const shown = useMemo(() => sortRows(selection.shown, sort, SORTERS[sort.key] ?? SORTERS.updated), [selection, sort])
-  const filtered = selection.filtered || sort !== DEFAULT_SORT
+  const sorted = sort.key !== DEFAULT_SORT.key || sort.dir !== DEFAULT_SORT.dir
+  const filtered = selection.filtered || sorted
   // How many of the second-row controls are off their default; the row opens with the page when any is.
-  const refined = [selection.assetClass !== 'All', evidence !== 'All', sort !== DEFAULT_SORT, view.grouped].filter(Boolean).length
+  const refined = [selection.assetClass !== 'All', evidence !== 'All', sorted, view.grouped].filter(Boolean).length
   const [more, setMore] = useState(refined > 0)
   const searchCopy = showFormal
     ? { placeholder: t('Search name, id, expression, notes or assets', '搜索名称、ID、表达式、备注或资产'), title: t('Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, asset class and dataset id.', '匹配名称、项目 ID、问题、表达式、描述、假设、声明资产与预测资产、资产类别以及数据集 ID。') }

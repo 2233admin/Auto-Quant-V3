@@ -94,6 +94,9 @@ test('with lane tabs the Lane select is not repeated and Clear filters keeps the
   const set = { ...emptyFilters, lane: 'Factor', q: 'x', verdict: 'KEEP' }
   assert.deepEqual(clearedFilters(set, true), { ...emptyFilters, lane: 'Factor' })
   assert.deepEqual(clearedFilters(set, false), emptyFilters)
+  // The object list owns the Project the way the tabs own the lane: Clear filters keeps both.
+  assert.deepEqual(clearedFilters({ ...set, project: 'desk' }, true, true), { ...emptyFilters, lane: 'Factor', project: 'desk' })
+  assert.deepEqual(clearedFilters({ ...set, project: 'desk' }, false, true), { ...emptyFilters, project: 'desk' })
 })
 
 test('the workspace page puts filters, selection and table inside the selected tab and links every row to its Run', () => {
@@ -342,10 +345,14 @@ test('the object list replaces the Project filter and drops the Project column o
   assert.doesNotMatch(all, /aria-label="Project"/)
   // Newest object first, each with the number of Runs the table would list for it.
   assert.deepEqual(runObjects([...rows, other], () => true).map(o => [o.id, o.count]), [['other', 1], ['desk', rows.length]])
+  // Counts follow the other filters; an object with none stays listed at 0 so the selection never vanishes.
+  assert.deepEqual(runObjects([...rows, other], r => r.verdict === 'REVERT').map(o => [o.id, o.count]), [['other', 0], ['desk', 1]])
+  // Without the Project column the start time is the row header.
   assert.match(all, /<th[^>]*>(<button[^>]*>)?Project/)
   const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
   assert.match(one, /aria-current="true" title="Other desk"/)
   assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
+  assert.match(one, /<th scope="row"/)
   // A Project's own page is one object already: no list, and the column stays.
   assert.doesNotMatch(html(<RunHistoryView history={{ rows, loading: false }} go={noop} projectId="desk" lane="Portfolio" />), /run-objects/)
 })

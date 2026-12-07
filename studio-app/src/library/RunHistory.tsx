@@ -133,7 +133,9 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
     setPicked(next)
     if (!next.length) setSameBasis(false)
   }
-  const cols = runColumns(keys, toggle, { full: keys.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) }).filter(c => !(objectList && filters.project && c.id === 'project'))
+  const allCols = runColumns(keys, toggle, { full: keys.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) })
+  // Without the Project column the start time names the row.
+  const cols = objectList && filters.project ? allCols.filter(c => c.id !== 'project').map(c => (c.id === 'started' ? { ...c, rowHeader: true } : c)) : allCols
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()
   const clear = () => { focusCount(); setPicked([]); setSameBasis(false) }

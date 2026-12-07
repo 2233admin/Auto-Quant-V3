@@ -461,3 +461,13 @@ test('project campaigns show completed rounds, reasons and verdict counts', () =
   const empty = renderToStaticMarkup(<CampaignBlock project={{ sessions: [] } as unknown as ProjectSnapshot} />)
   assert.match(empty, /No Researcher Campaign has completed/)
 })
+
+test('loading a finished Run’s evidence is not an analysis in progress, and a finished job never speaks for a new action', () => {
+  setLanguage('en')
+  const loading = answer({ study: null, loading: true })
+  assert.match(loading, /Loading this Run’s evidence…/)
+  assert.doesNotMatch(loading, /In progress|Analysis in progress/)
+  const done = { ...({} as Job), id: 'job-1', status: 'succeeded', stageMode: 'measured', stages: [], createdRefs: { runId: run.id } } as unknown as Job
+  const checking = answer({ job: done, busy: 'Checking the candidate…' })
+  assert.match(checking, /Checking the candidate…/)
+})

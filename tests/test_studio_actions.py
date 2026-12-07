@@ -431,6 +431,20 @@ class StudioActionsTests(unittest.TestCase):
                             "crossSection": prepared["crossSection"],
                         },
                     )
+                    # Unreadable bound parameters drop only that field: the Project
+                    # still lists with its intake card.
+                    for error in (ValueError("x"), OSError("x"), KeyError("x")):
+                        with mock.patch(
+                            "autoquant.studio.bound_factor_parameters",
+                            side_effect=error,
+                        ):
+                            wizard = next(
+                                p
+                                for p in build_studio_snapshot(root)["projects"]
+                                if p["id"] == "wizard"
+                            )
+                        self.assertEqual(wizard["intake"]["dataset"]["frequency"], "1d")
+                        self.assertNotIn("factorParameters", wizard["intake"]["study"])
 
     def test_case_35_progress_scope_lifetime_and_fallback(self):
         key = "AUTOQUANT_PROGRESS_PATH"

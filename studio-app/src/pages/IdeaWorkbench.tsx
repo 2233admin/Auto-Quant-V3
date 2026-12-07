@@ -74,8 +74,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const latest = runs[0] ?? null
   const shownRun = runs.find(r => r.id === selectedRun) ?? latest
   // A successful job belongs to its named Run, not necessarily to the latest Run.
-  const shownJob = shownRun?.id === latest?.id && job && (job.status !== 'succeeded' || job.createdRefs.runId === shownRun?.id)
-    ? job : (shownRun && idea?.jobs.find(j => j.createdRefs.runId === shownRun.id)) ?? null
+  const shownJob = shownRun?.id === latest?.id && job && (job.status !== 'succeeded' || job.createdRefs?.runId === shownRun?.id)
+    ? job : (shownRun && idea?.jobs.find(j => j.createdRefs?.runId === shownRun.id)) ?? null
   const selectedPackage = packages?.datasets.find(d => d.path === dataset)
 
   const reload = useCallback(async () => {

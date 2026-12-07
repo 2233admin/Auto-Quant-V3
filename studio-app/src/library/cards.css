@@ -101,7 +101,7 @@
 .factors-library .factor-controls input { flex: 1 1 200px; min-width: 0; margin-left: 0; background: var(--raised); }
 .factor-controls select { background: var(--raised); color: var(--text); max-width: 100%; }
 .factor-controls .factor-layout { margin-inline-start: auto; }
-.factor-controls { flex-wrap: nowrap; }
+.factor-controls .library-facets, .factor-controls .library-filter { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; height: auto; }
 .factor-facets[hidden] { display: none; }
 .factor-more-count { margin-inline-start: var(--space-1); color: var(--text); }
 .factor-facets .library-facets, .factor-facets .library-filter { flex-wrap: wrap; height: auto; gap: var(--space-2); }

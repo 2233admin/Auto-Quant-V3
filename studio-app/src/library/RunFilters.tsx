@@ -60,7 +60,7 @@ export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectL
     { key: 'object' as const, label: 'Object kind', all: 'All objects', values: uniq(rows.map(r => r.objectKind)) },
     { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: uniq(rows.map(r => r.lane)) },
     { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(classes) },
-    { key: 'verdict' as const, label: 'Session decision', all: 'All decisions', values: uniq(rows.map(r => r.verdict)) },
+    { key: 'verdict' as const, label: 'Run outcome', all: 'All outcomes', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
   ].filter(s => !(laneTabs && s.key === 'lane') && !(objectList && (s.key === 'project' || s.key === 'object')) && !(s.key === 'assetClass' && !s.values.length))
   const cleared = clearedFilters(f, laneTabs, objectList)

@@ -1292,7 +1292,14 @@ def _project_snapshot(
                 and item.id == intake["study"]["id"]
                 and not any(run.study_id == item.id for run in runs_raw)
             ):
-                parameters = bound_factor_parameters(project, study, intake)
+                # The bound parameters are an extra on the intake card: a Study whose sources
+                # cannot be read for them still lists, without the field.
+                try:
+                    parameters = bound_factor_parameters(project, study, intake)
+                except AutoQuantValidationError:
+                    raise
+                except (ValueError, OSError, KeyError):
+                    parameters = None
                 if parameters is not None:
                     intake["study"]["factorParameters"] = parameters
         except AutoQuantValidationError as error:

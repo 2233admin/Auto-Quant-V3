@@ -70,7 +70,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     : job ? uiText('No stage timings were retained for this job.')
     : uiText('This Studio session did not start this Run. No stage timings are available.')
   const statusText = loading ? uiText('Loading this Run’s evidence…')
-    : pending ? (job?.stageMode === 'measured' ? stageText : uiText(busy) || uiText('Analysis in progress'))
+    : pending ? (job && !isTerminal(job.status) && job.stageMode === 'measured' ? stageText : uiText(busy) || uiText('Analysis in progress'))
     : !hasAttempt ? uiText('Not tested · author a candidate to begin')
     : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`
   const duration = run?.durationMs != null ? `${(run.durationMs / 1000).toFixed(1)}s` : job?.startedAt && job.endedAt ? `${((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 1000).toFixed(1)}s` : uiText('Duration not recorded')
