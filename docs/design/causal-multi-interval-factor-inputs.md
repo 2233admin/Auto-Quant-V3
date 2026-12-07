@@ -93,7 +93,8 @@ For one complete group:
 - high = maximum base high;
 - low = minimum base low;
 - close = last base close;
-- volume = sum of base volume;
+- volume = the original one-dimensional sum of the ordered base volumes,
+  converted to float64 after summation (the materialized bits are locked);
 - timestamp = last base bar close.
 
 Missing, duplicate, out-of-order, or non-hourly base timestamps invalidate the
