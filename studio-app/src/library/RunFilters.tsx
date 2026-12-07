@@ -1,5 +1,6 @@
 import { translate, uiText, useLanguage } from '../i18n'
 import { TabList } from '../components/workbench/Tabs'
+import { assetClassLabel } from './factorFacets'
 import type { HistoryRun } from './runHistoryApi'
 import { Field, uniq } from './parts'
 
@@ -47,22 +48,25 @@ export const clearedFilters = (f: Filters, keepLane: boolean): Filters => (keepL
 
 /**
  * With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. The
- * Asset class select lists only the classes the rows publish, and is left out while no row publishes one.
+ * Asset class lists the published classes plus the active filter, and is omitted when neither exists.
  */
 export function RunFilters({ rows, value: f, onChange, laneTabs = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean }) {
+  const language = useLanguage()
   const set = (key: keyof Filters, value: string) => onChange({ ...f, [key]: value })
+  const classes = rows.flatMap(r => r.assetClass ? [r.assetClass] : [])
+  if (f.assetClass) classes.push(f.assetClass)
   const selects = [
     { key: 'object' as const, label: 'Object kind', all: 'All objects', values: uniq(rows.map(r => r.objectKind)) },
     { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: uniq(rows.map(r => r.lane)) },
-    { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(rows.flatMap(r => (r.assetClass ? [r.assetClass] : []))) },
+    { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(classes) },
     { key: 'verdict' as const, label: 'Verdict', all: 'All verdicts', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
-  ].filter(s => !(laneTabs && s.key === 'lane') && !(s.key === 'assetClass' && !s.values.length && !f.assetClass))
+  ].filter(s => !(laneTabs && s.key === 'lane') && !(s.key === 'assetClass' && !s.values.length))
   const cleared = clearedFilters(f, laneTabs)
   return <div className="lib-filters">
     <Field label={uiText('Search')}><input aria-label={uiText('Search')} type="search" value={f.q} onChange={e => set('q', e.target.value)} placeholder={uiText('Run, Study, metric')} /></Field>
     {selects.map(s => <Field key={s.key} label={uiText(s.label)}><select aria-label={uiText(s.label)} value={f[s.key]} onChange={e => set(s.key, e.target.value)}>
-      <option value="">{uiText(s.all)}</option>{s.values.map(v => <option key={v} value={v}>{s.key === 'project' ? rows.find(r => r.project.id === v)?.project.name : uiText(v)}</option>)}
+      <option value="">{uiText(s.all)}</option>{s.values.map(v => <option key={v} value={v}>{s.key === 'assetClass' ? assetClassLabel(v, language) : s.key === 'project' ? rows.find(r => r.project.id === v)?.project.name : uiText(v)}</option>)}
     </select></Field>)}
     <Field label={uiText('From (UTC)')} visible><input type="date" value={f.from} onChange={e => set('from', e.target.value)} /></Field>
     <Field label={uiText('To (UTC)')} visible><input type="date" value={f.to} onChange={e => set('to', e.target.value)} /></Field>

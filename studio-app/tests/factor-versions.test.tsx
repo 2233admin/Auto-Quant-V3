@@ -115,6 +115,21 @@ test('line endings and a missing final newline never invent lines, and are repor
   assert.deepEqual(lineDiff('', 'w = 1\n').lines.map((l) => `${l.kind}:${l.newNo}`), ['add:1'])
 })
 
+test('CR is a terminator throughout a source file, including empty lines and the last line', () => {
+  const before = 'x = 1\ry = 2\r'
+  const after = 'x = 1\ny = 2\n'
+  const diff = lineDiff(before, after)
+  assert.deepEqual([diff.added, diff.removed, diff.endings], [0, 0, 2])
+  assert.deepEqual(diff.lines.map(l => [l.kind, l.text, l.oldNo, l.newNo, l.ending]), [
+    ['eol', 'x = 1', 1, 1, { before: '\r', after: '\n' }],
+    ['eol', 'y = 2', 2, 2, { before: '\r', after: '\n' }],
+  ])
+  assert.deepEqual(endingNotes(before, after, diff), ['line-endings-changed'])
+  assert.deepEqual(splitLines('\rA\r\n\nB\rC'), ['', 'A', '', 'B', 'C'])
+  assert.deepEqual(endingNotes('x', 'x\r'), ['final-newline-added'])
+  assert.deepEqual(endingNotes('x\r', 'x'), ['final-newline-removed'])
+})
+
 test('a change confined to some line endings of a file with mixed endings is marked on those lines and noted', () => {
   for (const [before, after] of [['a\r\nb\r\n', 'a\r\nb\n'], ['a\r\nb\n', 'a\r\nb\r\n'], ['a\r\nb\nc\n', 'a\nb\r\nc\n']]) {
     const d = lineDiff(before, after)
@@ -134,7 +149,7 @@ test('a file changed only in its line endings is reported as such, not as unchan
   const html = renderToStaticMarkup(<FileDiff file={{ path: 'f.py', kind: 'modified', before: 'a\r\nb\r\n', after: 'a\r\nb\n', beforeBytes: 6, afterBytes: 5, withheld: null }} />)
   assert.match(html, /<span class="vd-kind small">line endings changed<\/span>/)
   assert.match(html, /· 1 line endings changed/)
-  assert.match(html, /Line endings changed between CRLF and LF\./)
+  assert.match(html, /Line ending styles differ\./)
   assert.match(html, /<tr class="vd-line vd-eol"><td class="vd-no">2<\/td><td class="vd-no">2<\/td><td class="vd-mark"><span aria-hidden="true">↵<\/span><span class="sr-only">line ending changed<\/span><\/td><td class="vd-code">b<span class="vd-ending">CRLF → LF<\/span><\/td><\/tr>/)
   assert.doesNotMatch(html, /unchanged lines/)
   const final = renderToStaticMarkup(<FileDiff file={{ path: 'f.py', kind: 'modified', before: 'a', after: 'a\n', beforeBytes: 1, afterBytes: 2, withheld: null }} />)
@@ -256,6 +271,14 @@ test('versions are numbered within one factor Study, never across the Project\'s
   assert.deepEqual(otherFactorStudies(project(), 'factor-quality'), [])
 })
 
+test('switching Studies offers the newest successful Run or no evidence link', () => {
+  const p = twoFactorStudies()
+  p.runs.find(r => r.id === M1)!.status = 'failed'
+  assert.equal(otherFactorStudies(p, 'factor-quality')[0].run?.id, MBASE)
+  p.runs.find(r => r.id === MBASE)!.status = 'failed'
+  assert.equal(otherFactorStudies(p, 'factor-quality')[0].run, null)
+})
+
 test('a value column is headed by one metric only when every row is measured in it', () => {
   assert.deepEqual(valueColumn('validation_mean_ic', ['validation_mean_ic', 'validation_mean_ic']), { metric: 'validation_mean_ic', perRow: false })
   assert.deepEqual(valueColumn('validation_mean_ic', []), { metric: 'validation_mean_ic', perRow: false })
@@ -303,6 +326,10 @@ test('the Versions tab shows the shown Run\'s Study only, names it, and points t
   assert.deepEqual(body.map((row) => row.split(' ')[0]), ['V3', 'V2', 'V1', 'Base'])
   assert.doesNotMatch(html, /Momentum move/)
   assert.match(html, /<h3 class="h-small fv-detail-h"><span translate="no">V3<\/span> · CRASH/)
+  assert.match(html, /Factor diagnostics require a successful Run\./)
+  assert.ok(!html.includes(`href="/?view=factor&amp;id=momentum&amp;run=${R3}"`))
+  const successDetail = renderToStaticMarkup(<FactorVersions project={p} studyId="factor-momentum" shownRunId={MBASE} />)
+  assert.ok(successDetail.includes(`href="/?view=factor&amp;id=momentum&amp;run=${M1}">Show its evidence</a>`))
   assert.match(html, /Versions of Study factor-quality/)
   assert.match(html, /This Project has one other factor Study; it numbers its own versions\./)
   assert.ok(html.includes(`<a href="/?view=factor&amp;id=momentum&amp;run=${M1}" translate="no">factor-momentum</a>`))
@@ -337,19 +364,20 @@ test('the Analysis history numbers versions within each Study and names each row
   assert.equal(/data-metric="([A-Za-z0-9]+)"/.exec(html.slice(html.indexOf('<thead>'), html.indexOf('</thead>')))?.[1], 'primaryObjective')
 })
 
-test('the Analysis history lists every Factor Run newest first and links each to its result view', () => {
+test('the Analysis history lists every Factor Run newest first and links only successful Runs to diagnostics', () => {
   setLanguage('en')
   const html = renderToStaticMarkup(<FactorAnalysisHistory project={project()} shownRunId={R1} />)
   const body = rowsOf(html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>')))
   assert.deepEqual(body, [
     '2026-12-01 04:00 factor-quality succeeded Not evaluated in a Session -0.0300 Show'.replace('-0.0300', '−0.0300'),
-    '2026-12-01 03:00 factor-quality failed V3 · CRASH — Show',
+    '2026-12-01 03:00 factor-quality failed V3 · CRASH — Factor diagnostics require a successful Run.',
     '2026-12-01 02:00 factor-quality succeeded V2 · REVERT +0.0200 Show',
     '2026-12-01 01:00 factor-quality succeeded V1 · KEEP +0.0500 Shown above',
     '2026-12-01 00:00 factor-quality succeeded Session baseline +0.0100 Show',
   ])
   assert.doesNotMatch(html, new RegExp(PORT))
   assert.ok(html.includes(`href="/?view=factor&amp;id=momentum&amp;run=${R2}"`))
+  assert.ok(!html.includes(`href="/?view=factor&amp;id=momentum&amp;run=${R3}"`), 'a failed Run has no diagnostics link')
   assert.ok(!html.includes(`run=${R1}"`), 'the shown Run has no link to itself')
   assert.match(html, /<tr class="is-selected" aria-current="true">/)
 })
@@ -400,6 +428,7 @@ test('every string of the panels has a Chinese rendering', () => {
     for (const text of ['研究 factor-quality 的版本', '决定', '假设', '时间（UTC）', '会话创建于', '领先版本', '当前显示', '基线', '保留', '还原', '崩溃', '正在加载两版源代码', '只读', '本项目还有 1 个其他因子研究']) assert.ok(versions.includes(text), text)
     assert.doesNotMatch(versions, />(Version|Decision|Hypothesis|Leader|Shown|Baseline|Base|Time \(UTC\)|Session created)</)
     const history = renderToStaticMarkup(<FactorAnalysisHistory project={twoFactorStudies()} shownRunId={R1} />)
+    assert.match(history, /只有成功的运行才有因子诊断。/)
     for (const text of ['分析历史', '开始时间（UTC）', '研究', '状态', '会话基线', '查看', '已在上方显示', '成功', '失败', '未在会话中评估', '平均秩 IC', '净夏普']) assert.ok(history.includes(text), text)
     assert.doesNotMatch(history, />(Show|Status|Study|Shown above|Session baseline|Not evaluated in a Session|Mean rank IC|Net Sharpe)</)
     const diff = renderToStaticMarkup(<FileDiff file={{ path: 'f.py', kind: 'modified', before: 'a\n', after: 'b\n', beforeBytes: 2, afterBytes: 2, withheld: null }} />)

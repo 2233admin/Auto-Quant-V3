@@ -5,7 +5,7 @@ import { Section } from '../design/layout'
 import { Icon } from '../design/icons'
 import { signedNumber, signRole } from '../design/signConvention'
 import { num, when } from '../format'
-import { translate, uiValue, useLanguage } from '../i18n'
+import { translate, uiText, uiValue, useLanguage } from '../i18n'
 import { isSignedMetric } from '../library/runColumns'
 import { useRead } from '../library/runHistoryApi'
 import { bi, metricEntry } from '../metrics/catalogue'
@@ -40,6 +40,7 @@ function Detail({ project, set, version, shownRunId }: { project: ProjectSnapsho
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const read = useRead<ExperimentSources>(experimentSourcesUrl(project.id, version))
   const e = version.experiment
+  const run = project.runs.find(r => r.id === e.runId)
   const base = read?.data ? comparedWith(set, read.data) : null
   const baseName = !base ? null : base.kind === 'baseline' ? tr('the Session baseline', '会话基线') : base.kind === 'version' ? base.label : base.runId
   const missingRoute = !!read?.error && /\b404\b/.test(read.error)
@@ -52,7 +53,9 @@ function Detail({ project, set, version, shownRunId }: { project: ProjectSnapsho
       <p className="fv-hyp-full">{e.hypothesis}</p>
       <p className="small muted">
         {baseName ? tr(`Code compared with ${baseName}: the leader this version was judged against.`, `代码对比对象：${baseName}，即评估此版本时的领先版本。`) : tr('Code compared with the leader this version was judged against.', '代码对比对象：评估此版本时的领先版本。')}{' '}
-        {e.runId === shownRunId ? (
+        {run?.status !== 'succeeded' ? (
+          <span className="muted">{uiText('Factor diagnostics require a successful Run.')}</span>
+        ) : e.runId === shownRunId ? (
           <span className="fv-shown">{tr('Its evidence is shown above.', '其证据显示在上方。')}</span>
         ) : (
           <a href={routeHref({ view: 'factor', id: project.id, run: e.runId })}>{tr('Show its evidence', '查看其证据')}</a>

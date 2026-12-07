@@ -1,8 +1,8 @@
 /** A line diff of two published source texts, for display only: no dependency, no statistic. */
 
-/** What ends a line: CRLF, LF, a lone CR at the end of the text, or nothing on a last line without a final newline. */
+/** A line ends with CRLF, LF or CR; the final line may be unterminated. */
 export type LineEnding = '\r\n' | '\n' | '\r' | ''
-/** `eol` is a line whose text is unchanged but whose ending changed (CRLF and LF, or a final newline added or removed). */
+/** `eol` is a line whose text is unchanged but whose terminator changed, was added or was removed. */
 export type DiffLine = { kind: 'same' | 'add' | 'del' | 'eol'; text: string; oldNo: number | null; newNo: number | null; ending?: { before: LineEnding; after: LineEnding } }
 /** `skip` stands for a run of unchanged lines folded away; it keeps them so the reader can unfold it in place. */
 export type DiffRow = DiffLine | { kind: 'skip'; lines: DiffLine[] }
@@ -15,18 +15,22 @@ export const MAX_LCS_CELLS = 2_000_000
 function split(text: string): { lines: string[]; ends: LineEnding[] } {
   const lines: string[] = []
   const ends: LineEnding[] = []
-  if (text === '') return { lines, ends }
-  const parts = text.split('\n')
-  const last = parts.pop() ?? ''
-  for (const part of parts) {
-    const crlf = part.endsWith('\r')
-    lines.push(crlf ? part.slice(0, -1) : part)
-    ends.push(crlf ? '\r\n' : '\n')
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch !== '\r' && ch !== '\n') continue
+    lines.push(text.slice(start, i))
+    if (ch === '\r' && text[i + 1] === '\n') {
+      ends.push('\r\n')
+      i++
+    } else {
+      ends.push(ch)
+    }
+    start = i + 1
   }
-  if (last !== '') {
-    const cr = last.endsWith('\r')
-    lines.push(cr ? last.slice(0, -1) : last)
-    ends.push(cr ? '\r' : '')
+  if (start < text.length) {
+    lines.push(text.slice(start))
+    ends.push('')
   }
   return { lines, ends }
 }
@@ -116,12 +120,12 @@ export function foldUnchanged(lines: DiffLine[], context = 3): DiffRow[] {
 
 export type EndingNote = 'final-newline-added' | 'final-newline-removed' | 'line-endings-changed'
 
-/** What a reader cannot see in the line text itself: a changed final newline, or line endings changed between CRLF and LF on any line. */
+/** Note changes to the final newline or to the style of line endings. */
 export function endingNotes(before: string, after: string, diff: LineDiff = lineDiff(before, after)): EndingNote[] {
   const notes: EndingNote[] = []
   if (before !== '' && after !== '') {
-    const was = before.endsWith('\n')
-    const is = after.endsWith('\n')
+    const was = before.endsWith('\n') || before.endsWith('\r')
+    const is = after.endsWith('\n') || after.endsWith('\r')
     if (was !== is) notes.push(is ? 'final-newline-added' : 'final-newline-removed')
     const switched = diff.lines.some((l) => l.kind === 'eol' && l.ending !== undefined && l.ending.before !== '' && l.ending.after !== '')
     if (switched || before.includes('\r\n') !== after.includes('\r\n')) notes.push('line-endings-changed')

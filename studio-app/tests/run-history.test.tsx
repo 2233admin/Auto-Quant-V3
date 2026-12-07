@@ -301,10 +301,10 @@ test('the asset class filter lists the published classes and intersects with the
   assert.deepEqual(laneTabs(classed, crypto).map(t => [t.lane, t.count]), [['', 2], ['Factor', 1], ['Portfolio', 1]])
   assert.deepEqual(laneTabs(classed, { ...crypto, lane: 'Factor', verdict: 'REVERT' }).map(t => t.count), [0, 0, 0])
   assert.deepEqual(clearedFilters({ ...crypto, lane: 'Factor' }, true), { ...emptyFilters, lane: 'Factor' })
-  for (const [language, label, all] of [['en', 'Asset class', 'All asset classes'], ['zh', '资产类别', '全部资产类别']] as const) {
+  for (const [language, label, all, cryptoLabel, equityLabel] of [['en', 'Asset class', 'All asset classes', 'Crypto', 'Equity'], ['zh', '资产类别', '全部资产类别', '加密资产', '股票']] as const) {
     setLanguage(language)
     const out = html(<RunFilters rows={classed} value={emptyFilters} onChange={noop} laneTabs />)
-    assert.ok(out.includes(`<span>${label}</span><select aria-label="${label}"><option value="" selected="">${all}</option><option value="crypto">crypto</option><option value="equity">equity</option></select>`), out)
+    assert.ok(out.includes(`<span>${label}</span><select aria-label="${label}"><option value="" selected="">${all}</option><option value="crypto">${cryptoLabel}</option><option value="equity">${equityLabel}</option></select>`), out)
   }
   setLanguage('en')
   // The classes come only from the payload: no select while no row publishes one.
@@ -313,6 +313,15 @@ test('the asset class filter lists the published classes and intersects with the
   assert.match(page, /2 of 4 Runs/)
   assert.match(page, /All Runs<span class="wb-tab-badge">2<\/span>/)
   assert.match(page, /Portfolio<span class="wb-tab-badge">1<\/span>/)
+})
+
+test('an active class absent from refreshed rows stays selected and can be cleared', () => {
+  setLanguage('en')
+  const out = html(<RunHistoryView history={{ rows: [run('equity-only')], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, assetClass: 'commodity' } }} />)
+  assert.match(out, /<option value="commodity" selected="">commodity<\/option>/)
+  assert.match(out, /<option value="equity">Equity<\/option>/)
+  assert.match(out, /0 of 1 Runs/)
+  assert.match(out, />Clear filters<\/button>/)
 })
 
 test('the dataset column shows the dataset id and, when the Run records one, its base interval', () => {

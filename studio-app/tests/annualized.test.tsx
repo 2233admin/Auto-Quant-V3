@@ -55,10 +55,20 @@ test('declared bars per year adds annualized columns after the per-bar ones and 
 test('the declared table reads in Chinese', () => {
   setLanguage('zh')
   try {
-    const derived = declareBarsPerYear(tearStudy(), 252).tearSheet!.splits!.validation!.derived!
+    const study = tearStudy()
+    study.tearSheet!.primaryHorizon = 3
+    const derived = declareBarsPerYear(study, 252).tearSheet!.splits!.validation!.derived!
     const html = renderToStaticMarkup(<TearGroupStats derived={derived} scope="验证集" />)
     for (const label of ['年化收益', '年化波动率', '年化夏普', '年化超额', '年化跟踪误差', '年化信息比率']) assert.ok(html.includes(label), label)
     assert.match(html, /年化各列使用 Study 声明的每年 252 根 K 线/)
+    assert.match(html, /研究声明每年 P = 252 根 K 线；主预测期限 h = 3 根 K 线/)
+    assert.doesNotMatch(html, /per-bar equal-name group outcome|the Study declares P/)
+    const plain = tearDerived()
+    const plainHtml = renderToStaticMarkup(<TearGroupStats derived={plain} scope="验证集" />)
+    assert.match(plainHtml, /除非另有说明，均未扣除成本，不年化/)
+    assert.doesNotMatch(plainHtml, /per-bar equal-name group outcome|研究声明每年 P/)
+    plain.basis = 'A different Core methodology.'
+    assert.match(renderToStaticMarkup(<TearGroupStats derived={plain} scope="验证集" />), /A different Core methodology\./)
   } finally { setLanguage('en') }
 })
 
@@ -98,6 +108,15 @@ test('long-short headline and tiles add annualized return and Sharpe only when C
   assert.deepEqual(group.tiles.slice(3, 5).map(t => t.value), ['+25.2%', '2.52'])
   assert.match(renderToStaticMarkup(<>{group.info}</>), /annualized figures use the Study&#x27;s declared 252 bars per year/)
   assert.match(renderToStaticMarkup(<>{spreadGroups(heroStudy(spread(), null), false)[0].info}</>), /per-bar not annualised/)
+})
+
+test('long-short drawdown has the same unsigned zero, negative sign and missing value in headline and tiles', () => {
+  setLanguage('en')
+  for (const [maximumDrawdown, expected] of [[0, '0.0%'], [-0, '0.0%'], [-0.0001, '0.0%'], [-0.1, '−10.0%'], [null, '—']] as const) {
+    const study = heroStudy(spread({ maximumDrawdown }), null)
+    assert.equal(chips(renderToStaticMarkup(<FactorHero study={study} />)).find(([label]) => label === 'Max drawdown')?.[1], expected)
+    assert.equal(spreadGroups(study, false)[0].tiles.find(t => t.metric === 'spreadMaxDrawdown')?.value, expected)
+  }
 })
 
 test('bars per year accepts empty or Core bounds; empty declares nothing', () => {

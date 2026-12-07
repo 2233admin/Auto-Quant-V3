@@ -1,4 +1,4 @@
-import { translate, useLanguage } from '../i18n'
+import { translate, uiValue, useLanguage } from '../i18n'
 import { num, pct } from '../format'
 import { MetricInfo, type MetricId } from '../components/MetricInfo'
 import type { TearDerived, TearExcessBlock, TearSeriesBlock } from './tearSheetTypes'
@@ -70,6 +70,6 @@ export function TearGroupStats({ derived, scope }: { derived: TearDerived; scope
       </table>
     </div>
     <p className="small muted">{tr('Method:', '方法：')} {derived.universe.observations} {tr('bars in', '根 K 线，覆盖')} {derived.universe.months} {tr('calendar months; HAC t uses a Newey-West lag of', '个自然月；HAC t 值使用的 Newey-West 滞后为')} {derived.hacLag} {tr('bars. Excess columns and mean turnover exist for groups only.', '根 K 线。超额各列与平均换手率仅分组行提供。')}</p>
-    <p className="small faint">{derived.basis}</p>
+    <p className="small faint">{uiValue(derived.basis)}</p>
   </div>
 }

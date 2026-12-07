@@ -251,7 +251,7 @@ function RunSelector({ project, shown, loading, go }: { project: ProjectSnapshot
       >
         {!runs.some((r) => r.id === shown) && <option value="">{uiText("Choose a Run…")}</option>}
         {runs.map((r) => (
-          <option key={r.id} value={r.id}>
+          <option key={r.id} value={r.id} disabled={r.status !== 'succeeded'}>
             {when(r.startedAt)}{uiText(" UTC · ")}{uiValue(r.status)}
             {r.id === latest ? uiText(" · latest") : ''}
             {r.id === shown && loading ? uiText(" · loading") : ''}
@@ -374,7 +374,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
                 <FactorVerdict study={study} adjustment={adjustment} />
                 <StatChips label={uiText("Headline numbers of this Run")} scope="Validation · development" stats={stats} />
               </div>
-              <OverlapLine redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
+              <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />
               <BuildStrategyAction projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
               <RunTools projectId={project.id} runId={study.run.id} />
@@ -400,7 +400,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
             panels={{
               evidence: (
                 <>
-                  <RedundancyTable redundancy={study.redundancy} />
+                  <RedundancyTable projectId={project.id} redundancy={study.redundancy} />
                   <FactorTearSheet study={study} />
                   <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />} micro="IC / TIME" caption={testVisible ? tr('Per-timestamp rank IC; validation drives selection, test is a visible audit.', '逐时间点的秩 IC；验证集用于选择，测试集作为可见审计。') : tr('Per-timestamp rank IC; validation drives selection.', '逐时间点的秩 IC；验证集用于选择。')}>
                     <IcOverTime study={study} />

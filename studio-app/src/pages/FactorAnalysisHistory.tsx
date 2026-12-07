@@ -2,13 +2,13 @@ import type { ProjectSnapshot } from '../api'
 import { Section } from '../design/layout'
 import { Icon } from '../design/icons'
 import { when } from '../format'
-import { translate, uiValue, useLanguage } from '../i18n'
+import { translate, uiText, uiValue, useLanguage } from '../i18n'
 import { routeHref } from '../route'
 import { factorRuns, factorVersions, runHeadline, valueColumn, versionOfRun } from './factorVersionsData'
 import { HeadlineHead, HeadlineValue } from './FactorVersions'
 import './versions.css'
 
-/** Every Factor Run of this Project, newest first, each opening the existing result view through the factor route. Read-only. */
+/** Every Factor Run of this Project, newest first; successful Runs can open their diagnostics. Read-only. */
 export function FactorAnalysisHistory({ project, shownRunId }: { project: ProjectSnapshot; shownRunId: string }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
@@ -62,7 +62,9 @@ export function FactorAnalysisHistory({ project, shownRunId }: { project: Projec
                     </td>
                     <HeadlineValue metric={headline.metric} value={headline.value} named={column.perRow} />
                     <td>
-                      {shown ? (
+                      {r.status !== 'succeeded' ? (
+                        <span className="muted">{uiText('Factor diagnostics require a successful Run.')}</span>
+                      ) : shown ? (
                         <span className="fv-shown">{tr('Shown above', '已在上方显示')}</span>
                       ) : (
                         <a href={routeHref({ view: 'factor', id: project.id, run: r.id })} aria-label={tr(`Show the evidence of the Run started ${when(r.startedAt)} UTC`, `查看 ${when(r.startedAt)} UTC 开始的运行的证据`)}>

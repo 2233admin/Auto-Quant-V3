@@ -98,7 +98,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       {pending ? <div className="idea-empty"><h2>{uiText("Analysis in progress")}</h2><p>{busy || uiText("The fixed Judge is running.")}</p><p className="small muted">{uiText("Preflight → baseline or candidate Run → validation evidence. Trial records are retained even if execution fails.")}</p><p className="small">{uiText("The original question and verdict wording are fixed for this attempt.")}</p></div>
       : !hasAttempt ? <div className="idea-empty"><h2>{uiText("Not tested")}</h2><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p><p className="small muted">{uiText("You will confirm the exact command and trial count before execution. Inconclusive is a valid stopping point.")}</p></div>
       : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} detail={sentence}>{status === 'Supported' ? uiText("Development evidence only") : status === 'Inconclusive' ? uiText("Not established, not disproved") : uiText("No scientific conclusion")}</VerdictBar>{runFacts}</div>
-        {study && <OverlapLine redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
+        {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
         {build}
         {run?.id && <RunTools projectId={project.id} runId={run.id} />}
         <details className="idea-reading" data-measure="reading"><summary>{uiText("How to read this answer")}</summary>

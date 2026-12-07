@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { translate, useLanguage } from '../i18n'
+import { translate, uiText, useLanguage } from '../i18n'
 import { endingNotes, foldUnchanged, lineDiff, rowKey, type DiffRow, type LineEnding } from './lineDiff'
 import type { ExperimentSourceFile } from './factorVersionsData'
 
@@ -13,9 +13,9 @@ const WITHHELD = {
   'not-utf8': ['One side is not UTF-8 text, so no line diff is drawn.', '其中一侧不是 UTF-8 文本，因此不绘制逐行差异。'],
 } as const
 const NOTE = {
-  'final-newline-added': ['A final newline was added.', '文件末尾新增了换行符。'],
-  'final-newline-removed': ['The final newline was removed.', '文件末尾的换行符被删除。'],
-  'line-endings-changed': ['Line endings changed between CRLF and LF.', '换行符在 CRLF 与 LF 之间发生了变化。'],
+  'final-newline-added': () => uiText('A final newline was added.'),
+  'final-newline-removed': () => uiText('The final newline was removed.'),
+  'line-endings-changed': () => uiText('Line ending styles differ.'),
 } as const
 const ENDING: Record<LineEnding, string> = { '\r\n': 'CRLF', '\n': 'LF', '\r': 'CR', '': '' }
 
@@ -57,7 +57,7 @@ export function FileDiff({ file }: { file: ExperimentSourceFile }) {
         <p className="small muted vd-note">{tr(WITHHELD[file.withheld][0], WITHHELD[file.withheld][1])}</p>
       ) : (
         <>
-          {notes.map((note) => <p key={note} className="small muted vd-note">{tr(NOTE[note][0], NOTE[note][1])}</p>)}
+          {notes.map((note) => <p key={note} className="small muted vd-note">{NOTE[note]()}</p>)}
           {diff && !diff.exact && <p className="small muted vd-note">{tr('The changed part is too long to match line by line, so it is shown as one removed block and one added block.', '改动部分过长，无法逐行匹配，因此以一个删除块和一个新增块展示。')}</p>}
           {rows.length === 0 ? (
             <p className="small muted vd-note">{tr('Both sides are empty.', '两侧均为空。')}</p>
