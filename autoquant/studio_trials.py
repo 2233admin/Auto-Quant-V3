@@ -2,7 +2,8 @@
 
 import json
 
-from .factor_cards import compact_factor, sample_points
+from .decision_matrix import BASELINE_HYPOTHESIS
+from .factor_cards import compact_factor
 from .runs import load_run, run_read_memo
 from .sessions import load_session, list_experiments
 from .workspace import AutoQuantValidationError, ValidationIssue
@@ -77,36 +78,63 @@ def trial_figures(project, run):
         or not any(a["kind"] == "portfolio-daily" for a in r["artifacts"])
     ):
         return compact_factor(run)
+    from .portfolio_cards import portfolio_points
     from .portfolio_explorer import load_portfolio_diagnostics
 
     explorer = load_portfolio_diagnostics(project, r["id"])
     net = explorer["strategyViability"]["validation"]["net"]
-    points = [
-        {"timestamp": p["timestamp"], "split": p["split"], "value": p["netGrowth"]}
-        for p in explorer["path"]["points"]
-        if p["split"] in ("train", "validation")
-    ]
     return {
         "validationNet": {
             k: net[k] for k in ("totalReturn", "sharpe", "maximumDrawdown", "sortino")
         },
-        "curveKind": "portfolio-net-growth",
-        "points": sample_points(points),
+        **portfolio_points(explorer),
     }
 
 
-def session_trials(project, session_id):
+def _live_trial(runner, project_id, session_id):
+    """A confirmed evaluation targets a Session before Core publishes a Run."""
+    if runner is None or (job_id := runner.active_job(project_id)) is None:
+        return None
+    from .studio_actions import EVALUATE_ID
+
+    job = runner.get(job_id)
+    if job is None or job.action_id != EVALUATE_ID:
+        return None
+    status = job.status
+    if status not in ("queued", "running"):
+        return None
+    # These are the validated action's argument tokens, not a display string,
+    # audit log, or a guess based on the Project's latest Session.
+    try:
+        target = job.argv[job.argv.index("--session") + 1]
+        hypothesis = job.argv[job.argv.index("--hypothesis") + 1]
+    except (ValueError, IndexError):
+        return None
+    if target == session_id:
+        return {"jobId": job_id, "status": status, "hypothesis": hypothesis}
+    return None
+
+
+def session_trials(project, session_id, *, runner=None):
     with run_read_memo():
         s = load_session(project, session_id)
 
-        def row(run, sequence, experiment, verdict, value):
+        def row(run, experiment=None):
             r = run.result
+            value = (
+                s.manifest["baseline"]["value"]
+                if experiment is None
+                else experiment.candidate_value
+            )
             result = {
                 "trial": {"session": session_id, "run": r["id"]},
-                "sequence": sequence,
-                "experimentId": experiment,
+                "sequence": 0 if experiment is None else experiment.sequence,
+                "experimentId": None if experiment is None else experiment.id,
+                "hypothesis": BASELINE_HYPOTHESIS
+                if experiment is None
+                else experiment.hypothesis,
                 "role": "baseline" if experiment is None else "candidate",
-                "verdict": verdict,
+                "verdict": None if experiment is None else experiment.verdict,
                 "status": r["status"],
                 "sourceHash": r["subject"]["sourceHash"],
                 "objective": r["objective"],
@@ -119,28 +147,23 @@ def session_trials(project, session_id):
             try:
                 result["parameters"] = frozen_parameters(run)
                 result.update(trial_figures(project, run))
-            except (OSError, ValueError, KeyError, TypeError):
+            except Exception:
                 result["diagnostic"] = {
                     "code": "studio.trial-evidence-unavailable",
                     "path": r["id"],
                 }
             return result
 
-        rows = [row(s.baseline_run, 0, None, None, s.manifest["baseline"]["value"])]
+        rows = [row(s.baseline_run)]
         for e in sorted(list_experiments(project, s), key=lambda x: x.sequence):
-            rows.append(
-                row(
-                    load_run(project, e.run_id),
-                    e.sequence,
-                    e.id,
-                    e.verdict,
-                    e.candidate_value,
-                )
-            )
-        return {
+            rows.append(row(load_run(project, e.run_id), e))
+        payload = {
             "kind": "autoquant-session-trials",
             "projectId": project.manifest.id,
             "studyId": s.manifest["studyId"],
             "sessionId": session_id,
             "trials": rows,
         }
+        if live := _live_trial(runner, project.manifest.id, session_id):
+            payload["liveTrial"] = live
+        return payload

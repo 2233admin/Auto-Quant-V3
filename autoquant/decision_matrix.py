@@ -24,6 +24,7 @@ from .workspace import (
 
 
 SESSION_DECISION_MATRIX_KIND = "autoquant-session-decision-matrix"
+BASELINE_HYPOTHESIS = "Fixed Session baseline"
 DEFAULT_COMPARISON_TRIALS = 24
 STUDIO_COMPARISON_TRIALS = 12
 MIN_COMPARISON_TRIALS = 1
@@ -1168,7 +1169,7 @@ def _trial(
         sequence = 0
         experiment_id = None
         verdict = "BASELINE"
-        hypothesis = "Fixed Session baseline"
+        hypothesis = BASELINE_HYPOTHESIS
         prior_improvement = None
         prior_leader_run_id = None
     else:

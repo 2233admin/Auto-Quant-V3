@@ -1,12 +1,18 @@
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from autoquant.sessions import evaluate_experiment, start_session
 from autoquant.studio import create_studio_server
+from autoquant.studio_actions import ActionAudit, JobRunner
+from autoquant.studio_trials import session_trials
+from autoquant.studies import create_study
 from autoquant.templates import OHLCV_STUDY_ID
+from tests.study_helpers import make_project, study_definition
 from tests.test_factor_explorer import make_lab, rehash_run
+from tests.test_studio_actions import FakeHandle
 
 
 def _hide_test_role(run):
@@ -63,9 +69,13 @@ def test_session_trials_isolates_unreadable_factor_evidence_and_hides_test_split
             }
             assert any(point["split"] == "test" for point in visible["points"])
 
-            # A malformed report with a matching manifest is still a verified
-            # Run. Only its explorer figures should become unreadable.
-            (candidate_root / "artifacts/factor-report.json").write_bytes(b"{not json")
+            # The verified candidate has an old, unreadable coverage figure:
+            # this valid JSON integer overflows when converted to a float.
+            report_path = candidate_root / "artifacts/factor-report.json"
+            report = json.loads(report_path.read_bytes())
+            coverage = report["coverageByAsset"]
+            coverage[next(iter(coverage))] = 10**400
+            report_path.write_text(json.dumps(report), encoding="utf-8")
             rehash_run(candidate_root)
             payload = _get_trials(url)
         finally:
@@ -76,8 +86,12 @@ def test_session_trials_isolates_unreadable_factor_evidence_and_hides_test_split
     assert payload["projectId"] == project.manifest.id
     assert payload["studyId"] == OHLCV_STUDY_ID
     assert payload["sessionId"] == sid
+    assert "budget" not in payload  # V1 Sessions have no declared maxTrials.
+    assert "liveTrial" not in payload
     healthy, bad = payload["trials"]
     assert healthy == baseline
+    assert healthy["hypothesis"] == "Fixed Session baseline"
+    assert bad["hypothesis"] == "Repeat the baseline signal."
     assert bad["diagnostic"]["code"] == "studio.trial-evidence-unavailable"
     assert not {"curveKind", "points", "validationSpread"}.intersection(bad)
     assert bad["trial"] == {"session": sid, "run": pointer["runId"]}
@@ -93,3 +107,72 @@ def test_session_trials_isolates_unreadable_factor_evidence_and_hides_test_split
     assert bad["parameters"]["window"] == frozen["dataset"]["time_range"]
     assert bad["parameters"]["universe"] == frozen["dataset"]["universe"]
     assert bad["parameters"] == visible["parameters"]
+
+
+def test_only_the_attributable_live_evaluation_is_reported(tmp_path):
+    workspace, project = make_project(str(tmp_path))
+    create_study(project, study_definition())
+    session = start_session(project, "factor-quality")
+    sid, pid = session.manifest["id"], project.manifest.id
+    hypothesis = 'Retest the "first candidate" without changing the Study.'
+    stored = session_trials(project, sid)
+    assert len(stored["trials"]) == 1
+    assert "liveTrial" not in stored
+
+    # Hold audit admission and child completion independently to observe real
+    # queued and running states without relying on thread scheduling or sleeps.
+    queued, admit = threading.Event(), threading.Event()
+
+    class GatedAudit(ActionAudit):
+        def append(self, event, **kwargs):
+            if event["event"] == "started":
+                queued.set()
+                assert admit.wait(30)
+            super().append(event, **kwargs)
+
+    child = FakeHandle(block=True)
+    runner = JobRunner(GatedAudit(workspace.root_dir, "test"), spawn=lambda *_: child)
+
+    def launch(action, project_id, target):
+        return runner.create(
+            action_id=action,
+            project=project_id,
+            argv=["--session", target, "--hypothesis", hypothesis, "--json"],
+            command_hash="",
+            display="",
+            timeout=60,
+            cwd=str(workspace.root_dir),
+        )
+
+    def observe():
+        return session_trials(project, sid, runner=runner)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(launch, "experiment.evaluate", pid, sid)
+        try:
+            assert queued.wait(30)
+            job_id = runner.active_job(pid)
+            assert job_id is not None
+            live = {"jobId": job_id, "hypothesis": hypothesis}
+            assert observe() == {**stored, "liveTrial": {**live, "status": "queued"}}
+            admit.set()
+            job = pending.result(timeout=30)
+            assert observe() == {**stored, "liveTrial": {**live, "status": "running"}}
+        finally:
+            admit.set()
+            child.release.set()
+        assert job.done.wait(30)
+        assert observe() == stored
+
+    for action, job_project, target in (
+        ("experiment.evaluate", pid, sid + "-other"),
+        ("experiment.evaluate", "other-project", sid),
+        ("session.check", pid, sid),
+    ):
+        child = FakeHandle(block=True)
+        job = launch(action, job_project, target)
+        try:
+            assert observe() == stored
+        finally:
+            child.release.set()
+            assert job.done.wait(30)
