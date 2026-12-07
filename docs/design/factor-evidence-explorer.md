@@ -117,6 +117,19 @@ primary-horizon IC. Every point retains split, role, regime, and both IC
 statistics for every declared diagnostic bar so chart tabs never change the
 evidence population.
 
+### IC distribution
+
+`icDistribution` is computed from the complete reconciled daily rows, not from
+the sampled path, by `autoquant/factor_derived.py`. For each of the train,
+validation and test splits, and for rank and Pearson IC at the primary
+horizon, it gives the observation count, mean, population standard deviation,
+the share of bars with IC above 0.02 and below -0.02, a 20-bin histogram on a
+range symmetric about zero, and the autocorrelation of the IC series at lags
+1 to 5 with its pair count. Bars with no published IC leave every denominator;
+an autocorrelation pair needs both bars present inside the same split. Fewer
+than 20 observations set `shortSample`. The block is `diagnostic-only`. It is
+present on every Factor Run because it needs only the daily artifact.
+
 ### Quantiles
 
 Cross-sectional evaluation declares `quantileEvidence.status=available`. Its
@@ -277,6 +290,9 @@ Full artifacts are reconciled before these response bounds apply.
   single-asset-temporal, and two-asset-relative-value evaluation modes.
 - HAC and style evidence are Judge-authored summaries; Core reconciles the
   underlying mean paths but does not reimplement every statistical estimator.
+  The read-side blocks (`icDistribution`, and `tearSheet.splits.*.derived`
+  described in [[docs/design/full-factor-tear-sheet]]) are reductions of
+  published rows and are not annualized.
 - The explorer does not estimate capacity or portfolio performance.
 - The fixed single-Run HAC threshold is diagnostic only; Project-family
   selection-adjusted significance remains a separate Session-level surface.

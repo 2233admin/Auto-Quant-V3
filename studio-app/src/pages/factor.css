@@ -72,6 +72,15 @@
 .wb-tabpanel .tbl caption .info { margin-left: var(--space-2); }
 .h-small .info { margin-left: var(--space-2); }
 
+/* Derived factor statistics: the per-group table scrolls sideways inside its own box; the IC distribution stacks its parts. */
+.tear-derived { display: grid; gap: var(--space-2); min-width: 0; margin: var(--space-4) 0; }
+.tear-derived > p, .tear-derived > h3 { margin: 0; }
+.tear-stats { max-width: 100%; min-width: 0; }
+.tear-stats .tbl th, .tear-stats .tbl td { white-space: nowrap; }
+.ic-distribution { display: grid; gap: var(--space-4); min-width: 0; }
+.ic-distribution > p { margin: 0; }
+.ic-distribution-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+
 /* Verdict reasons list (Checks tab) */
 .verdict-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font: var(--type-small); }
 .verdict-reasons li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-2); align-items: start; color: var(--muted); }

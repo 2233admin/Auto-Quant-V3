@@ -6,6 +6,7 @@ import { MetricExplanation, MetricInfo, type MetricId } from '../components/Metr
 import { FigureCard } from '../components/workbench/FigureCard'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
+import { TearGroupStats } from './TearGroupStats'
 
 const pct = (v: number | null | undefined) => v == null ? '—' : `${(v * 100).toFixed(3)}%`
 const value = (v: number | null | undefined) => v == null ? '—' : v.toFixed(4)
@@ -31,16 +32,20 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const splitName = (s: FactorSplit) => s === 'validation' ? tr('Validation', '验证集') : s === 'train' ? tr('Train', '训练集') : tr('Test audit', '测试审计')
   const scope = `${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${sheet.primaryHorizon} · ${tr('bars', '根 K 线')}`
   const table = (labels: string[], series: { name: string; values: (number | null)[] }[]) => <table className="data-table"><thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name}>{s.name}</th>)}</tr></thead><tbody>{labels.map((label, i) => <tr key={i}><th>{label}</th>{series.map(s => <td key={s.name}>{value(s.values[i])}</td>)}</tr>)}</tbody></table>
-  const figure = (id: MetricId, heading: string, caption: string, labels: string[], series: { name: string; values: (number | null)[] }[], bars = false, percent = false) => <FigureCard key={id} title={heading} subtitle={scope} label={tr('Published diagnostics', '已发布的诊断')} caption={caption} development
+  const figure = (id: MetricId, heading: string, caption: string, labels: string[], series: { name: string; values: (number | null)[] }[], bars = false, percent = false, baseline = 0) => <FigureCard key={id} title={heading} subtitle={scope} label={tr('Published diagnostics', '已发布的诊断')} caption={caption} development
     info={<MetricExplanation id={id} />} table={table(labels, series)} minHeight={185}
     legend={series.length > 1 ? series.map((s, i) => <span key={s.name} className="small muted">{`${s.name} ${i ? '┄' : '━'} `}</span>) : undefined}>
-    {size => <TearSheetPlot {...size} labels={labels} series={series} bars={bars} percent={percent} />}
+    {size => <TearSheetPlot {...size} labels={labels} series={series} bars={bars} percent={percent} baseline={baseline} />}
   </FigureCard>
   const dates = data.path.map(p => p.timestamp.slice(0, 10))
   const gross = tr('Gross', '毛收益'), net = tr('Cost-adjusted', '扣成本')
   const noCost = tr('No cost model; cost-adjusted returns are unavailable.', '无成本模型，扣成本收益不可用。')
   const risk = sheet.outcome !== 'forward-return'
-  const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample)
+  // Core-derived statistics; an older Core publishes none, and then the table and the relative figure are simply not drawn.
+  const derived = data.derived
+  const relative = data.path.some(p => p.relativeCumulative)
+  const derivedShort = !!derived && (derived.universe.shortSample || derived.groups.some(g => g.shortSample) || derived.spread.gross.shortSample || !!derived.spread.net?.shortSample)
+  const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort
   return <section className="tear-sheet" aria-label={title}>
     <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <MetricInfo id="tearQuantiles" /></SectionBar>
     <label>{tr('Evidence split', '证据划分')} <select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={e => setChosen(e.target.value as FactorSplit)}>
@@ -53,7 +58,9 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     {risk ? <p>{tr('Risk outcome: group levels are forward realized volatility; return curves and long-short returns do not apply.', '风险结果：分组水平是前瞻已实现波动率；收益曲线与多空收益不适用。')}</p> : <p className="small muted">{sheet.costModel ? `${tr('Linear target-change cost, bps:', '线性目标变动成本，基点：')} ${sheet.costModel.baseCostBps}` : noCost}</p>}
     <p className="small muted">{tr('Multi-bar outcomes overlap. Compounded curves are descriptive indices, not investable wealth; each split starts at one. Curves are sampled only after full-history calculation.', '多期结果存在重叠。复利曲线为描述性指数，不代表可投资净值；各划分从一开始。完整历史计算后才对曲线采样。')}</p>
     {figure('tearQuantileMean', tr('Mean outcome by quantile', '各分组平均前瞻结果'), `${tr('Top / bottom mean:', '最高 / 最低分组均值：')} ${pct(data.quantileMeans.at(-1)?.value)} / ${pct(data.quantileMeans[0]?.value)}.`, names, [{ name: tr('Mean outcome', '平均结果'), values: data.quantileMeans.map(q => q.value) }], true, true)}
+    {derived && <TearGroupStats derived={derived} scope={scope} />}
     {!risk && figure('tearGroupGrowth', tr('Cumulative group returns', '各分组累计收益'), `${tr('Top / bottom ending index:', '最高 / 最低分组期末指数：')} ${value(data.path.at(-1)?.groupCumulative.at(-1))} / ${value(data.path.at(-1)?.groupCumulative[0])}.`, dates, names.map((name, q) => ({ name, values: data.path.map(p => p.groupCumulative[q]) })))}
+    {!risk && relative && figure('tearRelativeIndex', tr('Group index relative to universe', '各分组相对全体均值'), `${tr('Top / bottom ending ratio (1.0 = level with the universe):', '最高 / 最低分组期末比值（1.0 表示与全体均值持平）：')} ${value(data.path.at(-1)?.relativeCumulative?.at(-1))} / ${value(data.path.at(-1)?.relativeCumulative?.[0])}.`, dates, names.map((name, q) => ({ name, values: data.path.map(p => p.relativeCumulative?.[q] ?? null) })), false, false, 1)}
     {!risk && figure('tearLongShort', tr('Long-short gross and cost-adjusted', '多空毛收益与扣成本收益'), `${tr('Mean gross / net:', '平均毛收益 / 净收益：')} ${pct(data.longShortGross.value)} / ${pct(data.longShortNet.value)}. ${sheet.costModel ? tr('Two units gross; no drift or execution model.', '总敞口为两单位；无漂移或执行模型。') : noCost}`, dates, [{ name: gross, values: data.path.map(p => p.grossCumulative) }, ...(sheet.costModel ? [{ name: net, values: data.path.map(p => p.netCumulative) }] : [])])}
     {figure('tearTurnover', tr('Turnover by quantile', '各分组换手率'), `${tr('Top / bottom mean turnover:', '最高 / 最低分组平均换手率：')} ${pct(data.meanTurnover.at(-1)?.value)} / ${pct(data.meanTurnover[0]?.value)}.`, names, [{ name: tr('Mean turnover', '平均换手率'), values: data.meanTurnover.map(q => q.value) }], true, true)}
     {figure('tearIcDecay', tr('IC decay', 'IC 衰减'), `${tr('IC at 1 / H:', '周期 1 / H 的 IC：')} ${value(data.icDecay[0]?.value)} / ${value(data.icDecay.at(-1)?.value)}.`, data.icDecay.map(p => String(p.horizon)), [{ name: tr('Rank IC', '秩 IC'), values: data.icDecay.map(p => p.value) }])}

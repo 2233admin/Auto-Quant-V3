@@ -3248,6 +3248,10 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
             f"({diagnosis['bestRemovalDeltaMeanIc']}) · "
             "declared diagnostic evidence only\n"
         )
+    ic_distribution = diagnostics["icDistribution"]
+    selection_ic = next(
+        item for item in ic_distribution["splits"] if item["split"] == "validation"
+    )
     return CommandResult(
         "run.factor",
         diagnostics,
@@ -3260,6 +3264,12 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
             f"{validation['hacNormalPValue']}\n"
             f"IC path: {diagnostics['icPath']['totalRows']} rows → "
             f"{diagnostics['icPath']['sampledRows']} points\n"
+            f"Selection IC deviation rank / Pearson: "
+            f"{selection_ic['rank']['standardDeviation']} / "
+            f"{selection_ic['pearson']['standardDeviation']} · "
+            f"rank IC above / below ±{ic_distribution['tailThreshold']}: "
+            f"{selection_ic['rank']['shareAbove']} / "
+            f"{selection_ic['rank']['shareBelow']}\n"
             f"Mean coverage / rank turnover: {summary['meanCoverage']} / "
             f"{summary['meanRankTurnover']}\n"
             f"{quantile_line}"

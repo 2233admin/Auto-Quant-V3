@@ -11,12 +11,13 @@ import { routeHref } from '../route'
 import { FactorHero, spreadGroups } from './GroupReturn'
 import { FactorTearSheet } from './FactorTearSheet'
 import { IcOverTime, Quantiles } from './FactorCharts'
+import { IcDistribution } from './IcDistribution'
 import { CoverageTable } from './FactorCoverage'
 import { frontierAbsent, frontierUnavailableReason, NoiseSection } from './NoiseFrontier'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SPLITS } from './factorMath'
 import { FactorVerdict, FoldTable, HorizonTable, ProtocolBox, ProvenanceBox, QualificationBlock, RunErrors, StabilityTables, VerdictReasons } from './FactorEvidence'
-import { adjustmentOf, coreGroups } from './FactorWorkbench'
+import { adjustmentOf, coreGroups, wholeRunGroups } from './FactorWorkbench'
 import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatChips, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Stat, type TabDef } from '../components/workbench'
 import { downloadJson } from '../download'
 import { useActions } from '../actions/ActionsContext'
@@ -262,6 +263,7 @@ type TabId = 'evidence' | 'checks' | 'stability' | 'provenance'
 /** Old section anchors (`#sec-ledger` ...) now live inside a tab. */
 const ANCHOR_TAB: Record<string, TabId> = {
   'sec-ic': 'evidence',
+  'sec-ic-distribution': 'evidence',
   'sec-noise': 'evidence',
   'sec-quantiles': 'evidence',
   'sec-limits': 'evidence',
@@ -335,7 +337,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     { label: uiText("Run summary"), href: routeHref({ view: 'run', id: project.id, run: study.run.id }) },
     exportButton,
   ]
-  const metricGroups = [...coreGroups({ study, project, validation, testAudit: study.summary.testAudit, testVisible, defs: study.protocol.semantics }), ...(study.quantileEvidence.status === 'available' ? spreadGroups(study, testVisible) : [])]
+  const metricGroups = [...coreGroups({ study, project, validation, testAudit: study.summary.testAudit, testVisible, defs: study.protocol.semantics }), ...(study.quantileEvidence.status === 'available' ? spreadGroups(study, testVisible) : []), ...wholeRunGroups(study)]
   return (
     <WorkbenchShell
       id="factor"
@@ -394,6 +396,11 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
                   <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />} micro="IC / TIME" caption={testVisible ? tr('Per-timestamp rank IC; validation drives selection, test is a visible audit.', '逐时间点的秩 IC；验证集用于选择，测试集作为可见审计。') : tr('Per-timestamp rank IC; validation drives selection.', '逐时间点的秩 IC；验证集用于选择。')}>
                     <IcOverTime study={study} />
                   </Section>
+                  {study.icDistribution && (
+                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />} micro="IC / DISTRIBUTION" caption={tr('Per-bar IC at the primary horizon: spread, tails, histogram and persistence. Diagnostic only.', '主预测周期上的逐 K 线 IC：离散程度、尾部、直方图与持续性。仅供诊断。')}>
+                      <IcDistribution study={study} />
+                    </Section>
+                  )}
                   <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
                     <NoiseSection frontier={frontier} runIc={runIc} runId={study.run.id} />
                   </Section>

@@ -118,9 +118,45 @@ before deterministic per-split thinning (40–400 points), retaining endpoints.
 Malformed new evidence fails closed. Legacy absence returns `not-published`
 and “Not published by this Run's Judge”, without recomputation or error.
 
-The Factor Evidence tab shows six workbench FigureCards: group means, all
+### Read-side derived statistics
+
+After a split's full path validates and before it is thinned,
+`autoquant/factor_derived.py` reduces those same rows to `derived`. It reads
+no market data, runs no candidate and regroups nothing, so it needs no Judge
+change and applies to every Run that already publishes a tear sheet. Thinning
+the drawn path never changes a statistic.
+
+- `derived.groups`, `derived.universe` and `derived.spread.gross`/`net` each
+  carry observations, mean per bar, sample volatility per bar, Sharpe per bar,
+  the Newey-West t statistic of the mean, hit rate, calendar-month hit rate
+  with the month count, compounded total return and maximum drawdown. Groups
+  add the mean excess over the universe and the mean turnover.
+- The universe outcome of a bar is the group-size-weighted mean of the group
+  means. Groups are disjoint and cover every grouped name, so this equals the
+  equal-weight mean of those names exactly.
+- `derived.monotonicity` is the rank correlation between each group's mean
+  outcome and its group index over all declared groups, with average ranks for
+  ties and null when the means do not vary.
+- Every path row gains `universeReturn`, `universeCumulative` and
+  `relativeCumulative`. Cumulative values are indices from 1, like
+  `groupCumulative`; a relative value is the group index divided by the
+  universe index.
+- The HAC lag is the larger of 5 and the primary horizon minus one, and the
+  estimator is the Judge's Bartlett-weighted formula. Tests hold the two equal.
+- Nothing is annualized, for the reason given above. When the primary horizon
+  exceeds one bar the per-bar outcomes overlap, so a compounded figure
+  describes the published index and is not an investable return.
+- For an outcome that is not a forward return the compounded fields and the
+  cumulative indices are null. `net` is null when the Study has no cost model.
+
+The block states `authority: diagnostic-only`. It never enters an objective,
+a gate or a verdict.
+
+The Factor Evidence tab shows the workbench FigureCards for group means, all
 group cumulative indices, gross/net spread, group turnover, IC decay and rank
-autocorrelation. Each has a takeaway, metric-catalogue help and a data table.
+autocorrelation, plus the derived group index relative to the universe and a
+statistics table with one row per group, the universe and the gross and net
+spread. Each has a takeaway, metric-catalogue help and a data table.
 The existing test-audit gate applies before values, captions, tables or split
 controls are read; validation is the default. Charts use neutral strokes and
 line patterns. Labels and definitions are English/Chinese; evidence numbers

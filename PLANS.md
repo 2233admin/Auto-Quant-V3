@@ -20,6 +20,7 @@ invariants live in `docs/design/`.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/factor-result-derived-statistics]] | Draw the group statistics table, universe-relative index and IC distribution on existing Factor Runs from published evidence, without a Judge change. | 2026-12-07 |
 | [[plans/multi-run-compare]] | Compare two to four Runs under one evaluation authority with display-only per-row marks and the desk trial count. | 2026-11-30 |
 | [[plans/lorentzian-knn-temporal-factor]] | Add a causal Lorentzian-distance KNN direction factor with declared components that passes the unchanged Factor Judge. | 2026-11-30 |
 | [[plans/crypto-exchange-ohlcv-routes]] | Acquire BTC/ETH spot OHLCV at 15m-1d from two independent exchange routes through one crypto market reference. | 2026-11-30 |

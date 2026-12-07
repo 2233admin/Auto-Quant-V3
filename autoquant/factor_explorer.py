@@ -18,6 +18,7 @@ from .factor_claims import (
     factor_outcome_contract,
     validate_factor_claim,
 )
+from .factor_derived import ic_distribution
 from .horizons import (
     RESEARCH_HORIZON,
     RESEARCH_HORIZON_JSON_SCHEMA,
@@ -4228,6 +4229,9 @@ def _load_factor_diagnostics_unlocked(
         "coverage": _coverage(report, universe),
         "availabilityPath": availability_path,
         "icPath": ic_path,
+        "icDistribution": ic_distribution(
+            daily.rows, PRIMARY_HORIZON, SPLITS, SPLIT_ROLES
+        ),
         "quantilePath": quantile_path,
         "warning": (
             f"Validation {PRIMARY_HORIZON}-bar rank IC is the fixed selection "
@@ -4699,6 +4703,7 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
         "coverage",
         "availabilityPath",
         "icPath",
+        "icDistribution",
         "quantilePath",
         "warning",
     ],
@@ -5035,6 +5040,29 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                             "type": "array",
                             "maxItems": MAX_CUMULATIVE_POINTS,
                         },
+                    },
+                },
+            },
+        },
+        "icDistribution": {
+            "type": "object",
+            "required": [
+                "horizon",
+                "tailThreshold",
+                "bins",
+                "maximumLag",
+                "minimumSampleBars",
+                "basis",
+                "authority",
+                "splits",
+            ],
+            "properties": {
+                "authority": {"const": "diagnostic-only"},
+                "splits": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["split", "role", "rank", "pearson"],
                     },
                 },
             },
