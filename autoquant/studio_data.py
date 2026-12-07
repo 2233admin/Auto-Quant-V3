@@ -161,18 +161,23 @@ def _json_bytes(value):
     ).encode()
 
 
-def _bundle(service, body):
-    params = _params_object(
-        body.get("params"),
-        {"source", "options", "name", "question", "horizon", "predictionAssets"}
-        | ANALYSIS_PARAMS,
-    )
+def checked_inputs(service, params):
     path, options, package, assets = _inputs(service, params)
     report = quality_report(path, options)
     if report["verdict"] == "fail":
         raise ActionError(
             422, "studio.data-quality", "Resolve failing data checks before intake"
         )
+    return path, options, package, assets, report
+
+
+def _bundle(service, body):
+    params = _params_object(
+        body.get("params"),
+        {"source", "options", "name", "question", "horizon", "predictionAssets"}
+        | ANALYSIS_PARAMS,
+    )
+    path, options, package, assets, report = checked_inputs(service, params)
     pid = body.get("project")
     if not isinstance(pid, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", pid):
         raise ActionError(422, "validation.failed", "Choose a path-safe Project id")

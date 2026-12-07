@@ -52,6 +52,7 @@ from .studies import (
     StudyDefinition,
     StudyJudge,
     StudyObjective,
+    StudyResearchRequest,
     StudySubject,
     StudyTimeRange,
     create_study,
@@ -814,6 +815,8 @@ def _apply_ohlcv_factor_lab(
         template="ohlcv_factor_lab",
     )
     _seed_known_style_candidate(project, intake)
+    if intake is not None and intake.factor_seed is not None:
+        intake.factor_seed.apply(project)
     _write_template_source(project, "judges/ohlcv_factor.py", "judge.py")
     _write_template_source(
         project,
@@ -865,12 +868,22 @@ def _apply_ohlcv_factor_lab(
                 FACTOR_POPULATION,
                 RESEARCH_HORIZON,
                 *(
+                    ["request.json"]
+                    if intake is not None and intake.bind_factor_cost
+                    else []
+                ),
+                *(
                     [TABLE_PATH]
                     if intake is not None and intake.table_bytes is not None
                     else []
                 ),
             ]
         },
+        research_request=(
+            StudyResearchRequest("request.json")
+            if intake is not None and intake.bind_factor_cost
+            else None
+        ),
     )
     study = create_study(project, definition)
     study.program_path.write_text(

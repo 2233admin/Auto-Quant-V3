@@ -1579,6 +1579,7 @@ class StudioActionsTests(unittest.TestCase):
                     "project.archive",
                     "project.describe",
                     "project.restore",
+                    "factor.variant",
                 ],
             )
             start = catalog["data"]["actions"][1]

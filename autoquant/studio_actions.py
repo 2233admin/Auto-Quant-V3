@@ -44,6 +44,7 @@ from .studies import (
     path_matches_pattern,
 )
 from .workspace import (
+    PROJECT_ID,
     SCHEMA_VERSION,
     AutoQuantValidationError,
     ProjectContext,
@@ -744,7 +745,11 @@ class JobRunner:
             if isinstance(data.get("projectId"), str):
                 job.created_refs = {"projectId": data["projectId"]}
             return
-        if isinstance(data, dict) and job.action_id in {START_ID, BUILD_ID}:
+        if isinstance(data, dict) and job.action_id in {
+            START_ID,
+            BUILD_ID,
+            "factor.variant",
+        }:
             refs: dict[str, str] = {}
             session = data.get("session")
             if isinstance(session, dict):
@@ -1312,7 +1317,7 @@ class ActionService:
         # counts any extra Project file as work, and Windows cannot read or
         # swap a directory holding a locked file, so a lock inside the Project
         # made `aq project intake` refuse every Project Studio had created.
-        name = identity if identity in self._load_projects() else "workspace"
+        name = identity if PROJECT_ID.fullmatch(identity) else "workspace"
         try:
             return acquire_file_lease(
                 self.root / ".autoquant" / "project-leases" / f"{name}.lock",
@@ -1750,6 +1755,10 @@ class ActionService:
                 {pid: p for pid, p in projects.items() if project_id in (None, pid)},
             )
         )
+        if self.scope == "workspace":
+            from .studio_variant import catalog_entry
+
+            actions.append(catalog_entry())
         return {"actions": actions}
 
     # -- preview / create ----------------------------------------------------
@@ -1856,6 +1865,10 @@ class ActionService:
     def preview(self, body: Any) -> dict[str, Any]:
         from . import studio_project_metadata as project_metadata
 
+        if isinstance(body, dict) and body.get("actionId") == "factor.variant":
+            from .studio_variant import prepare
+
+            return prepare(self, body)[0]
         if isinstance(body, dict) and body.get("actionId") in project_metadata.ACTIONS:
             return project_metadata.prepare(self, body)[0]
         strategy = self._strategy()
@@ -1908,6 +1921,11 @@ class ActionService:
     def create(self, body: Any) -> dict[str, Any]:
         from . import studio_project_metadata as project_metadata
 
+        if isinstance(body, dict) and body.get("actionId") == "factor.variant":
+            from .studio_variant import launch
+
+            with self._idea_launch_lock:
+                return launch(self, body)
         if isinstance(body, dict) and body.get("actionId") in project_metadata.ACTIONS:
             return project_metadata.launch(self, body)
         strategy = self._strategy()

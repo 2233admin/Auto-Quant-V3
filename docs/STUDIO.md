@@ -1223,3 +1223,42 @@ Portfolio trial rows with published performance instead carry `validationNet`
 (`totalReturn`, `sharpe`, `maximumDrawdown`, `sortino`) and
 `curveKind:"portfolio-net-growth"` with compact `{timestamp,split,value}`
 points from the Run's net growth path. They are not Factor variant inputs.
+
+### Create and run a Factor variant
+
+`factor.variant` uses the same confirmed-action endpoints as `session.start`.
+Example preview body:
+
+```json
+{"actionId":"factor.variant","project":"timing","params":{"study":"ohlcv-factor-quality","newProject":"timing-h5","changes":{"horizon":5,"referenceHorizons":[1,20]},"trial":{"session":"session-…","run":"run-…"},"confirmTrial":true}}
+```
+
+`project` is the source, `newProject` must be unused. `trial` selects that
+Session's frozen baseline or candidate (including reverted/failed candidates);
+`session` instead selects a working candidate. Without either, the unique
+active Session of the Study supplies the candidate, otherwise the canonical
+Project does. Multiple active Sessions require an explicit selection. The
+whole Factor source closure is carried, not just `candidate.py`.
+
+`changes` is optional. Unchanged settings come from the bound Factor Lab
+request and Study. The daily V1/V4 intake contract accepts:
+
+| Field | Meaning |
+| --- | --- |
+| `window:{start?,end?}` | Override a requested bound; `window:null` clears requested bounds. |
+| `horizon`, `referenceHorizons` | Primary forward bars (1–60) and additional sorted horizons. An empty array requests the primary only. |
+| `quantiles`, `periodsPerYear` | Fixed intake group count and annualization basis; null removes the declaration. |
+| `predictionAssets`, `assets`, `source` | Explicit prediction symbols, strict request asset records and an optional replacement staged package manifest. Otherwise the source package and original asset hashes must match. The package owns the full research universe. |
+| `crossSection` | Complete replacement using the wizard's `table`, `universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`, `minListedDays`, `winsorizeTailBps` and `neutralizeGroups` keys; null clears it. Inheritance requires a matching staged table digest when table-backed. |
+| `costModel` | Null removes costs; `{model:"linear-traded-notional-v1",baseCostBps,portfolioPolicy?}` binds the rate. Supply a complete caller-owned `portfolioPolicy` if the source request has none. Only the new explicitly costed Study locks the request dependency. |
+
+The preview returns the target `newProject`, `sourceHash`, exact `request`,
+wizard window/cross-section preview, `argv`, `commandHash`, and
+`trial:{notice,confirmTrial}`. `params.confirmTrial:true` explicitly authorizes
+cross-Project repetition; it does not override a required family declaration
+or budget exhaustion. Confirm with `confirm:true`, `secondConfirm:true` and
+the unchanged hash. Follow the returned `{project,jobId,status,commandHash}`;
+`project` is now the **target**. A successful job publishes
+`createdRefs:{sessionId,runId}`. If the ordinary Session start refuses after
+intake, the target remains intact. Inspect the job's Core error and resume
+from that Project; do not create a second variant to evade a refusal.
