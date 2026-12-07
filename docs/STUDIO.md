@@ -1262,3 +1262,14 @@ the unchanged hash. Follow the returned `{project,jobId,status,commandHash}`;
 `createdRefs:{sessionId,runId}`. If the ordinary Session start refuses after
 intake, the target remains intact. Inspect the job's Core error and resume
 from that Project; do not create a second variant to evade a refusal.
+
+### IC lag diagnostics already available
+
+For a cross-sectional tear sheet, `tearSheet.splits[split].icDecay[]` changes
+the forward horizon (`horizon`), while v2 `signalDelay[]` delays the factor
+(`delay`) against the same primary outcome. Each reports `value`, `observations`
+and `shortSample`. `icDistribution.splits[].rank.autocorrelation[]` and
+`.pearson.autocorrelation[]` instead correlate the primary IC series with
+itself at `lag` 1–5 within one split. For temporal evaluation the underlying
+series consists of correlation contributions. The tear sheet's own
+`splits[split].autocorrelation[]` measures persistence of **asset ranks**, not IC.
