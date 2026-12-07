@@ -33,7 +33,11 @@ GROUP_BASIS = (
     "mean is the group-size-weighted mean of the group means, which equals "
     "the equal-weight mean of every grouped name; totalReturn and "
     "maximumDrawdown compound the per-bar outcome from a starting value of 1 "
-    "and overlap when the primary horizon exceeds one bar"
+    "and overlap when the primary horizon exceeds one bar; a group's excess is "
+    "its per-bar outcome minus the universe mean, its volatility is the "
+    "tracking error per bar, the information ratio is their quotient, and the "
+    "excess maximumDrawdown is the largest fall of the group index divided by "
+    "the universe index"
 )
 
 
@@ -236,6 +240,39 @@ def _series_block(
     }
 
 
+def _excess_block(
+    values: list[float], relative: list[float | None], hac_lag: int
+) -> dict[str, Any]:
+    """Per-bar outcome of a group minus the universe, and the relative index."""
+
+    count = len(values)
+    mean = _mean(values)
+    deviation = None
+    if count > 1:
+        deviation = math.sqrt(
+            sum((value - mean) ** 2 for value in values) / (count - 1)
+        )
+    peak, drawdown = 1.0, 0.0
+    for level in relative:
+        if level is None:
+            break
+        peak = max(peak, level)
+        drawdown = min(drawdown, level / peak - 1.0)
+    complete = bool(relative) and all(level is not None for level in relative)
+    return {
+        "observations": count,
+        "shortSample": count < MIN_SAMPLE_BARS,
+        "meanPerBar": mean,
+        "volatilityPerBar": deviation,
+        "informationRatioPerBar": (
+            mean / deviation if deviation is not None and deviation > 1e-15 else None
+        ),
+        "hacTStatistic": hac_t_statistic(values, hac_lag),
+        "hitRate": sum(value > 0.0 for value in values) / count if count else None,
+        "maximumDrawdown": drawdown if complete else None,
+    }
+
+
 def group_statistics(
     rows: list[dict[str, Any]],
     count: int,
@@ -278,12 +315,16 @@ def group_statistics(
             row["turnover"][index] for row in rows if row["turnover"][index] is not None
         ]
         block = _series_block(values, timestamps, hac_lag, compound)
+        excess = _excess_block(
+            [value - mean for value, mean in zip(values, universe)],
+            [row["relativeCumulative"][index] for row in rows],
+            hac_lag,
+        )
         block.update(
             {
                 "group": index + 1,
-                "meanExcessPerBar": _mean(
-                    [value - mean for value, mean in zip(values, universe)]
-                ),
+                "meanExcessPerBar": excess["meanPerBar"],
+                "excess": excess,
                 "meanTurnover": _mean(turnover),
             }
         )
