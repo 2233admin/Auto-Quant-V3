@@ -108,6 +108,13 @@ COMPONENT_METHOD = "candidate-declared-components-v3"
 LEGACY_COMPONENT_METHOD = "candidate-declared-components-v2"
 MAX_COMPONENTS = 12
 QUALIFICATION_MIN_POSITIVE_HAC_T = 1.96
+QUALIFIED_RETURN_STAGES = frozenset(
+    {
+        "decision-signal-positive",
+        "factor-qualification-positive",
+        "known-style-validation-positive",
+    }
+)
 QUALIFICATION_SIGNALS = (
     "candidate",
     "dominant_style",
@@ -2013,12 +2020,7 @@ def _factor_qualification_projection(
             "stage": stage,
             "iterationFocus": focus,
             "explanation": explanation,
-            "qualifiesForPortfolio": stage
-            in {
-                "decision-signal-positive",
-                "factor-qualification-positive",
-                "known-style-validation-positive",
-            },
+            "qualifiesForPortfolio": stage in QUALIFIED_RETURN_STAGES,
         },
         "validation": validation,
         "testAudit": test,
@@ -4415,8 +4417,17 @@ def load_factor_diagnostics(
             if transformed
             else "declared-population-not-carried-to-portfolio",
         }
-        if result["factorQualification"]["available"]:
-            result["factorQualification"]["diagnosis"]["qualifiesForPortfolio"] = False
+        qualification = result["factorQualification"]
+        if qualification["available"]:
+            diagnosis = qualification["diagnosis"]
+            if diagnosis["qualifiesForPortfolio"]:
+                diagnosis["qualifiesForPortfolio"] = False
+                diagnosis["iterationFocus"] = "independent-sample-and-effect-size"
+                diagnosis["explanation"] = (
+                    "Validation evidence is qualified under the declared cross-section. "
+                    "Portfolio transfer is closed because the Portfolio lane does not "
+                    f"carry that declaration ({handoff['reason']})."
+                )
     result["portfolioHandoff"] = handoff
     result["splitOverlap"] = split_overlap(
         run, workspace_root or workspace_root_for(project)

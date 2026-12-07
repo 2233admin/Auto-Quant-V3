@@ -23,6 +23,7 @@ from autoquant.research_program import (
 )
 from autoquant.run_reports import publish_run_report
 from tests.test_factor_conversion import ASSETS, build_transfer_sources
+from tests.test_research_agenda import factor_diagnostics
 from tests.test_run_reports import analysis
 
 
@@ -33,6 +34,35 @@ REASONS = {
     "mask": "declared-population-not-carried-to-portfolio",
     "clip": "declared-value-transform-not-carried-to-portfolio",
 }
+
+
+class DeclaredAgendaStageTests(unittest.TestCase):
+    def test_closed_transfer_freezes_only_qualified_validation_evidence(self):
+        for stage, qualified in (
+            ("factor-qualification-positive", True),
+            ("known-style-validation-positive", True),
+            ("decision-signal-positive", True),
+            ("style-neutral-edge-absent", False),
+        ):
+            with self.subTest(stage=stage):
+                diagnostics = factor_diagnostics(stage=stage)
+                diagnostics["portfolioHandoff"] = {
+                    "blocked": True,
+                    "reason": REASONS["mask"],
+                }
+                diagnosis = diagnostics["factorQualification"]["diagnosis"]
+                diagnosis["qualifiesForPortfolio"] = False
+                agenda = factor_research_agenda(diagnostics, ["factors/**"])
+                if qualified:
+                    self.assertEqual(agenda["status"], "no-further-in-sample-tuning")
+                    (move,) = agenda["moves"]
+                    self.assertEqual(move["target"]["editablePaths"], [])
+                    self.assertNotEqual(move["id"], PORTFOLIO_MOVE)
+                else:
+                    self.assertEqual(agenda["status"], "available")
+                    self.assertEqual(
+                        agenda["moves"][0]["target"]["editablePaths"], ["factors/**"]
+                    )
 
 
 class PortfolioHandoffClosedTests(unittest.TestCase):
@@ -60,20 +90,60 @@ class PortfolioHandoffClosedTests(unittest.TestCase):
                     self.assertEqual(
                         diagnostics["portfolioHandoff"], {"blocked": False}
                     )
+                    self.assertEqual(
+                        diagnosis["iterationFocus"],
+                        "portfolio-monetization-and-rl-context",
+                    )
+                    self.assertEqual(
+                        diagnosis["explanation"],
+                        "The decision signal has positive statistically supported "
+                        "validation IC in every fixed chronological candidate fold. "
+                        "Style overlap remains disclosed context rather than a novelty "
+                        "claim; proceed to bounded Portfolio monetization.",
+                    )
                 else:
                     self.assertEqual(diagnostics["crossSection"]["status"], "available")
                     self.assertEqual(
                         diagnostics["portfolioHandoff"],
                         {"blocked": True, "reason": reason},
                     )
+                    self.assert_closed_guidance(diagnosis, reason)
 
+    def assert_closed_guidance(self, guidance, reason):
+        self.assertIn(
+            "validation evidence is qualified", guidance["explanation"].lower()
+        )
+        self.assertIn("portfolio transfer is closed", guidance["explanation"].lower())
+        self.assertIn(reason, guidance["explanation"])
+        self.assertNotIn("monetization", guidance["explanation"].lower())
+        self.assertEqual(
+            guidance["iterationFocus"], "independent-sample-and-effect-size"
+        )
+
+    def test_positive_agenda_freezes_the_candidate_without_reopening_transfer(self):
+        for source, reason in REASONS.items():
+            with self.subTest(source=source):
+                project, run = self.sources[source]
+                diagnostics = load_factor_diagnostics(project, run.result["id"])
                 agenda = factor_research_agenda(diagnostics, ["factors/**"])
-                move_ids = [move["id"] for move in agenda["moves"]]
+                self.assertEqual(agenda["status"], "no-further-in-sample-tuning")
+                (move,) = agenda["moves"]
+                self.assertEqual(move["target"]["editablePaths"], [])
                 if reason is None:
-                    self.assertEqual(agenda["status"], "no-further-in-sample-tuning")
-                    self.assertEqual(move_ids, [PORTFOLIO_MOVE])
+                    self.assertEqual(move["id"], PORTFOLIO_MOVE)
+                    self.assertEqual(
+                        agenda["reason"],
+                        "Qualified validation evidence should advance to mechanical "
+                        "Portfolio research rather than invite another factor edit.",
+                    )
                 else:
-                    self.assertNotIn(PORTFOLIO_MOVE, move_ids)
+                    self.assertNotEqual(move["id"], PORTFOLIO_MOVE)
+                    self.assertIn("external holdout", move["title"].lower())
+                    self.assertNotIn(
+                        "Run the fixed Portfolio lane",
+                        " ".join(move["evaluation"]["requiredChecks"]),
+                    )
+                    self.assertIn(reason, agenda["reason"])
 
     def test_report_and_program_gate_use_transfer_eligibility_not_the_positive_stage(
         self,
@@ -109,6 +179,16 @@ class PortfolioHandoffClosedTests(unittest.TestCase):
                     gate["status"],
                     "passed" if reason is None else "blocked-upstream-evidence",
                 )
+                if reason is None:
+                    self.assertEqual(gate["iterationFocus"], "portfolio-monetization")
+                    self.assertEqual(
+                        gate["explanation"],
+                        "The current reported Factor leader passes its declared claim "
+                        "and Project-family selection adjustment, admitting bounded "
+                        "mechanical Portfolio research.",
+                    )
+                else:
+                    self.assert_closed_guidance(gate, reason)
 
     def test_written_handoff_preserves_the_earned_verdict_and_discloses_the_declaration(
         self,
