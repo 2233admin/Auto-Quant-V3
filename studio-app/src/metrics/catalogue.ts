@@ -54,8 +54,139 @@ const PORTFOLIO_LEDGER: Bi = {
   zh: '逐K线：t 收盘的成交后权重乘以下一根K线收盘到收盘收益，再减去模型成本；现金收益为 0。年化所用的每年K线数由时间戳推断（只有日期的日频数据取 252）。',
 }
 
+const CROSS_SECTION_ACCOUNTING: Bi = {
+  en: 'This describes how the declared protocol treated the sample. It is diagnostic accounting, not a factor quality score.',
+  zh: '这项统计说明声明的协议如何处理样本，仅用于诊断，不是因子质量评分。',
+}
+
 export const METRIC_CATALOGUE = {
   ...TEAR_SHEET_METRICS,
+  xsObservedCells: {
+    label: { en: 'Observed cells', zh: '有行情的取值数' },
+    definition: { en: 'Prediction asset–bar pairs with an observed close, before membership, exclusions or missing candidate values are considered.', zh: '预测资产在某根 K 线上有收盘价即计一次；此时尚未检查成分资格、剔除规则或因子值缺失。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the starting count in splits.<split>.observedCells.', zh: 'Core 在 splits.<split>.observedCells 发布起始取值数。' },
+  },
+  xsNotMember: {
+    label: { en: 'Outside the universe', zh: '非成分' },
+    definition: { en: 'Observed cells removed because the asset was not a member of the declared universe on the signal date.', zh: '有行情但资产在信号日不属于声明股票池，因此被剔除的取值数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'The first removal rule is reported in splits.<split>.removed.notMember.', zh: '第一条剔除规则的计数见 splits.<split>.removed.notMember。' },
+  },
+  xsSuspended: {
+    label: { en: 'Suspended', zh: '停牌' },
+    definition: { en: 'Remaining observed cells removed because the caller’s table marks the asset as suspended on the signal date. A missing price row is not counted here.', zh: '在此前规则之后仍有行情，但调用方表将资产标记为信号日停牌，因此被剔除的取值数。没有行情行的不计入此项。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes this first-matching exclusion in splits.<split>.removed.suspended.', zh: '首次因停牌被剔除的计数见 splits.<split>.removed.suspended。' },
+  },
+  xsSpecialTreatment: {
+    label: { en: 'Special treatment', zh: '风险警示' },
+    definition: { en: 'Remaining cells removed because the caller’s table places the asset under special treatment on the signal date.', zh: '此前尚未被剔除，但调用方表将资产标记为信号日处于风险警示状态，因此被剔除的取值数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes this first-matching exclusion in splits.<split>.removed.specialTreatment.', zh: '首次因风险警示被剔除的计数见 splits.<split>.removed.specialTreatment。' },
+  },
+  xsLimitLocked: {
+    label: { en: 'Limit-locked (table)', zh: '涨跌停（按表）' },
+    definition: { en: 'Remaining cells removed because the caller’s table flags the asset as limit-locked on the signal date, not because Core inferred a limit price.', zh: '此前尚未被剔除，但调用方表将资产标记为信号日封涨跌停，因此被剔除的取值数；Core 不推断涨跌停价。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes this first-matching exclusion in splits.<split>.removed.limitLocked.', zh: '首次因表内涨跌停标记被剔除的计数见 splits.<split>.removed.limitLocked。' },
+  },
+  xsNewlyListed: {
+    label: { en: 'Newly listed', zh: '次新' },
+    definition: { en: 'Remaining cells removed because fewer than the declared number of calendar days had elapsed since listing on the signal date, or the listing date was missing.', zh: '此前尚未被剔除，但截至信号日上市未满声明的自然日数，或表中缺少上市日期，因此被剔除的取值数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core applies min_listed_days and reports splits.<split>.removed.newlyListed.', zh: 'Core 按 min_listed_days 检查上市天数，在 splits.<split>.removed.newlyListed 发布计数。' },
+  },
+  xsOnePriceBar: {
+    label: { en: 'One-price bars', zh: '一字价' },
+    definition: { en: 'Remaining cells removed because the asset’s own high equalled its low on the signal bar. This need not be a limit-up or limit-down day.', zh: '此前尚未被剔除，但该资产在信号 K 线上的最高价等于最低价，因此被剔除的取值数。单一成交价不代表一定涨跌停。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes this price-based exclusion in splits.<split>.removed.onePriceBar.', zh: '按行情判定的一字价剔除数见 splits.<split>.removed.onePriceBar。' },
+  },
+  xsCandidateMissing: {
+    label: { en: 'No candidate value', zh: '无因子值' },
+    definition: { en: 'Remaining observed cells for which the candidate supplied no factor value after membership and declared exclusions were applied.', zh: '通过成分资格和声明的剔除规则后，虽有行情、候选因子却没有给出取值的数量。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the missing-value exclusion in splits.<split>.removed.candidateMissing.', zh: '因候选因子缺值被剔除的计数见 splits.<split>.removed.candidateMissing。' },
+  },
+  xsUnlabelled: {
+    label: { en: 'No group label', zh: '无分组标签' },
+    definition: { en: 'When group demeaning is declared, remaining cells removed because the named label set has no label for that asset on the signal date.', zh: '声明组内去均值时，此前尚未被剔除，但指定标签集没有提供该资产在信号日的标签，因此被剔除的取值数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the missing-label exclusion in splits.<split>.removed.unlabelled.', zh: '因缺少标签被剔除的计数见 splits.<split>.removed.unlabelled。' },
+  },
+  xsSmallGroup: {
+    label: { en: 'Single-name group', zh: '单成员分组' },
+    definition: { en: 'When group demeaning is declared, cells removed because only one surviving asset had that label on its bar.', zh: '声明组内去均值时，同一根 K 线的同一标签下只剩一个资产，因此被剔除的取值数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the affected cells, not the size of the original groups, in splits.<split>.removed.smallGroup.', zh: 'splits.<split>.removed.smallGroup 记录被剔除的取值数，而非原始分组大小。' },
+  },
+  xsBelowMinimum: {
+    label: { en: 'Bar below 4 names', zh: '不足 4 只' },
+    definition: { en: 'Surviving asset–bar cells discarded when fewer than four assets remained on their bar. This counts cells, not bars.', zh: '前序剔除后，一根 K 线上剩余资产不足四只时，该线上剩余的取值全部被剔除。此项计取值数，不计 K 线根数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes discarded cells in splits.<split>.removed.belowMinimum.', zh: '此步剔除的取值数见 splits.<split>.removed.belowMinimum。' },
+  },
+  xsBarsBelowMinimum: {
+    label: { en: 'Bars below 4 names', zh: '不足 4 只的期数' },
+    definition: { en: 'Bars on which fewer than four assets survived, including bars with none left. Each such bar counts once.', zh: '前序剔除后剩余资产不足四只的 K 线根数。即使一个资产也没剩下，该根 K 线也计一次。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core counts bars with no evaluated cells in splits.<split>.barsBelowMinimum.', zh: 'Core 在 splits.<split>.barsBelowMinimum 发布没有实际评估取值的 K 线根数。' },
+  },
+  xsEvaluatedCells: {
+    label: { en: 'Evaluated cells', zh: '实际评估取值数' },
+    definition: { en: 'Asset–bar cells that survived every removal rule, including the four-name minimum, whether or not a forward outcome was available.', zh: '通过所有剔除规则（包括每根 K 线至少四只资产）而保留的取值数，无论是否有可配对的前瞻结果。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the surviving cells in splits.<split>.evaluatedCells.', zh: '保留的取值数见 splits.<split>.evaluatedCells。' },
+  },
+  xsPairedCells: {
+    label: { en: 'Evaluated with an outcome', zh: '有收益配对的取值数' },
+    definition: { en: 'Evaluated asset–bar cells that also have a non-missing outcome at the primary forward horizon.', zh: '实际评估的取值中，在主预测周期上还有非缺失前瞻结果可配对的数量。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the primary-horizon pair count in splits.<split>.pairedCells.', zh: '主预测周期上的配对数见 splits.<split>.pairedCells。' },
+  },
+  xsLossShare: {
+    label: { en: 'Share not evaluated', zh: '未评估占比' },
+    definition: { en: 'Share of observed cells removed before evaluation: one minus evaluated cells divided by observed cells. Undefined when none were observed.', zh: '有行情的取值中在评估前被剔除的比例，即 1 减去实际评估取值数除以有行情的取值数。没有观测时无此比例。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes the ratio or null in splits.<split>.lossShare.', zh: 'Core 在 splits.<split>.lossShare 发布该比例，无观测时为 null。' },
+  },
+  xsMembershipCoverage: {
+    label: { en: 'Member-days covered', zh: '成分日覆盖率' },
+    definition: { en: 'Of all member-days in the caller’s roster on this split’s bars, the share belonging to prediction assets. Membership does not require an observed close.', zh: '在该划分各根 K 线上，调用方表内全部成分日中属于预测资产的比例。成分日并不要求该资产当天有收盘价。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes coveredMemberCells divided by tableMemberCells in splits.<split>.membership.coverage, or null if there are no member-days.', zh: 'Core 在 splits.<split>.membership.coverage 发布 coveredMemberCells 除以 tableMemberCells 的比例；没有成分日时为 null。' },
+  },
+  xsClipped: {
+    label: { en: 'Clipped values', zh: '缩尾截断数' },
+    definition: { en: 'Evaluated values strictly below the final lower bound or above the final upper bound of their bar. Each tail is reported separately; clipping used only to fit group means is not counted.', zh: '实际评估的取值中，严格低于该根 K 线最终缩尾下界或高于最终上界的数量。两端分别计数；仅为计算组均值而做的缩尾不计入。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes splits.<split>.clippedLow and splits.<split>.clippedHigh separately.', zh: 'Core 分别在 splits.<split>.clippedLow 和 splits.<split>.clippedHigh 发布下端与上端计数。' },
+  },
+  xsTied: {
+    label: { en: 'Tied values', zh: '并列取值数' },
+    definition: { en: 'Paired assets whose final factor value equals another paired asset’s value on the same bar. Every asset in a tie counts, not just the extra copies.', zh: '同一根 K 线上，与另一只有主周期配对结果的资产具有相同最终因子值的配对资产数。并列的每只资产都计入，而非只计重复次数。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core uses the undelayed primary-horizon paired set and publishes splits.<split>.tied.', zh: 'Core 使用主预测周期未经信号延迟的配对集合，在 splits.<split>.tied 发布计数。' },
+  },
+  xsTieCutBars: {
+    label: { en: 'Bars with a tie on a group edge', zh: '分组边界并列的期数' },
+    definition: { en: 'Bars on which equal final factor values fall on both sides of a quantile-group boundary among primary-horizon pairs. Each affected bar counts once, even if several boundaries cut ties.', zh: '在主预测周期的配对资产中，相同的最终因子值落在分位组边界两侧的 K 线根数。一根 K 线即使有多个边界切开并列值，也只计一次。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core reports splits.<split>.tieCutBars; a bar with fewer distinct paired values than groups has no group edge to count.', zh: '计数见 splits.<split>.tieCutBars。若配对取值的不同值数少于分组数，该根 K 线没有可计的分组边界。' },
+  },
+  xsZeroed: {
+    label: { en: 'Residuals set to zero', zh: '置零残差数' },
+    definition: { en: 'Group-demeaned residuals set to zero because their absolute size was at most one trillionth of the largest absolute input used to fit their group mean, including exact zeros.', zh: '组内去均值后，残差绝对值不超过该组计算均值所用输入的最大绝对值的万亿分之一，因而置零的数量；含原本就为零的残差。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core counts this step before the final clip in splits.<split>.zeroed.', zh: 'Core 在最终缩尾前统计置零残差，见 splits.<split>.zeroed。' },
+  },
+  xsExitBarFlagged: {
+    label: { en: 'Flagged on the exit bar', zh: '退出日被标记' },
+    definition: { en: 'Evaluated cells whose asset is flagged by a declared membership or exclusion rule on the primary-horizon exit bar. That later flag does not remove the signal.', zh: '实际评估的取值中，对应资产在主预测周期退出日触发成分资格或声明的剔除规则的数量。这个事后标记不会剔除信号。' },
+    read: CROSS_SECTION_ACCOUNTING,
+    core: { en: 'Core publishes splits.<split>.exitBarFlagged for evaluated signal cells, without requiring an outcome pair.', zh: 'Core 在 splits.<split>.exitBarFlagged 发布实际评估信号的退出日标记数，不要求有可配对的前瞻结果。' },
+  },
   overlapCorrelation: {
     label: { en: 'Overlap correlation', zh: '重叠相关性' },
     definition: { en: 'Validation-only rank association with another published Workspace factor on the same evaluation basis.', zh: '在相同评估基础上，与工作区另一个已发布因子之间仅使用验证集计算的秩相关性。' },
