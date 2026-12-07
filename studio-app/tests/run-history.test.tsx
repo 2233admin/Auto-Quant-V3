@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { CompareSelection, emptyRunMessage, focusAfterRemove, RunHistoryView, SelectedRuns } from '../src/library/RunHistory'
+import { CompareSelection, emptyRunMessage, focusAfterRemove, RunHistoryView, runObjects, SelectedRuns } from '../src/library/RunHistory'
 import { clearedFilters, emptyFilters, LANE_ORDER, laneTabId, laneTabs, matchesRun, orderedLanes, RunFilters, RunLaneTabs } from '../src/library/RunFilters'
 import { BASIS_FIELDS, basisGaps, basisHint, keepOnBasis, rowBasisNote } from '../src/library/runBasis'
 import { runColumns } from '../src/library/runColumns'
@@ -190,7 +190,7 @@ test('letters, the list, the reference and the limit follow only the picks still
   assert.equal(one.match(/class="run-pick-letter"/g)?.length, 1)
   assert.match(one, new RegExp(`aria-label="Select ${live.id} for comparison" checked=""/><span class="run-pick-letter">A</span>`))
   assert.ok(one.includes(`<li><span class="run-pick-role">${runLabel(0)}</span><span class="run-pick-project" translate="no">${live.project.name}</span><a class="mono small" href="/?view=run&amp;project=desk&amp;id=${live.id}">`))
-  assert.equal(one.match(/<li>/g)?.length, 1)
+  assert.equal(one.match(/<li><span class="run-pick-role">/g)?.length, 1)
   assert.equal(one.match(/is-picked/g)?.length, 1)
   assert.match(one, /Clear selection/)
   // Four vanished picks never fill the selection or leave a row without its letter.
@@ -333,4 +333,19 @@ test('the dataset column shows the dataset id and, when the Run records one, its
     assert.doesNotMatch(html(<>{col?.render(run('b'))}</>), /run-interval/)
   }
   setLanguage('en')
+})
+
+test('the object list replaces the Project filter and drops the Project column once an object is chosen', () => {
+  const other = { ...run('o-1'), project: { id: 'other', name: 'Other desk' }, startedAt: '2099-01-01T00:00:00Z' }
+  const all = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} />)
+  assert.match(all, /<nav class="run-objects" aria-label="Objects">/)
+  assert.doesNotMatch(all, /aria-label="Project"/)
+  // Newest object first, each with the number of Runs the table would list for it.
+  assert.deepEqual(runObjects([...rows, other], () => true).map(o => [o.id, o.count]), [['other', 1], ['desk', rows.length]])
+  assert.match(all, /<th[^>]*>(<button[^>]*>)?Project/)
+  const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
+  assert.match(one, /aria-current="true" title="Other desk"/)
+  assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
+  // A Project's own page is one object already: no list, and the column stays.
+  assert.doesNotMatch(html(<RunHistoryView history={{ rows, loading: false }} go={noop} projectId="desk" lane="Portfolio" />), /run-objects/)
 })

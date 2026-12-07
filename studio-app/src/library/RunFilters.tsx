@@ -44,13 +44,14 @@ export function RunLaneTabs({ tabs, lane, onSelect }: { tabs: LaneTab[]; lane: s
 }
 
 /** What Clear filters leaves: nothing, or only the lane when the tabs own it. */
-export const clearedFilters = (f: Filters, keepLane: boolean): Filters => (keepLane ? { ...emptyFilters, lane: f.lane } : emptyFilters)
+export const clearedFilters = (f: Filters, keepLane: boolean, keepProject = false): Filters => ({ ...emptyFilters, ...(keepLane ? { lane: f.lane } : {}), ...(keepProject ? { project: f.project } : {}) })
 
 /**
  * With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. The
- * Asset class lists the published classes plus the active filter, and is omitted when neither exists.
+ * Asset class lists the published classes plus the active filter, and is omitted when neither exists. With `objectList`
+ * the object list beside the table owns the Project the same way.
  */
-export function RunFilters({ rows, value: f, onChange, laneTabs = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean }) {
+export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectList = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean; objectList?: boolean }) {
   const language = useLanguage()
   const set = (key: keyof Filters, value: string) => onChange({ ...f, [key]: value })
   const classes = rows.flatMap(r => r.assetClass ? [r.assetClass] : [])
@@ -59,10 +60,10 @@ export function RunFilters({ rows, value: f, onChange, laneTabs = false }: { row
     { key: 'object' as const, label: 'Object kind', all: 'All objects', values: uniq(rows.map(r => r.objectKind)) },
     { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: uniq(rows.map(r => r.lane)) },
     { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(classes) },
-    { key: 'verdict' as const, label: 'Verdict', all: 'All verdicts', values: uniq(rows.map(r => r.verdict)) },
+    { key: 'verdict' as const, label: 'Session decision', all: 'All decisions', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
-  ].filter(s => !(laneTabs && s.key === 'lane') && !(s.key === 'assetClass' && !s.values.length))
-  const cleared = clearedFilters(f, laneTabs)
+  ].filter(s => !(laneTabs && s.key === 'lane') && !(objectList && s.key === 'project') && !(s.key === 'assetClass' && !s.values.length))
+  const cleared = clearedFilters(f, laneTabs, objectList)
   return <div className="lib-filters">
     <Field label={uiText('Search')}><input aria-label={uiText('Search')} type="search" value={f.q} onChange={e => set('q', e.target.value)} placeholder={uiText('Run, Study, metric')} /></Field>
     {selects.map(s => <Field key={s.key} label={uiText(s.label)}><select aria-label={uiText(s.label)} value={f[s.key]} onChange={e => set(s.key, e.target.value)}>

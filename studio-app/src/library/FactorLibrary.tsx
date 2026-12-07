@@ -104,6 +104,9 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
   const splitCounts = filterCounts(rows, SPLITS, splitOf)
   const shown = useMemo(() => sortRows(selection.shown, sort, SORTERS[sort.key] ?? SORTERS.updated), [selection, sort])
   const filtered = selection.filtered || sort !== DEFAULT_SORT
+  // How many of the second-row controls are off their default; the row opens with the page when any is.
+  const refined = [selection.assetClass !== 'All', evidence !== 'All', sort !== DEFAULT_SORT, view.grouped].filter(Boolean).length
+  const [more, setMore] = useState(refined > 0)
   const searchCopy = showFormal
     ? { placeholder: t('Search name, id, expression, notes or assets', '搜索名称、ID、表达式、备注或资产'), title: t('Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, asset class and dataset id.', '匹配名称、项目 ID、问题、表达式、描述、假设、声明资产与预测资产、资产类别以及数据集 ID。') }
     : { placeholder: t('Search name, formula, notes or tags', '搜索名称、公式、说明或标签'), title: t('Matches reference name and id, Project name, formula, meaning, usage, evidence, market, tags and strategy uses.', '匹配参考名称与 ID、项目名称、公式、含义、用法、证据、市场、标签及使用它的策略。') }
@@ -126,29 +129,25 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
     <div className="library-toolbar" data-measure="toolbar">
       <div className="factor-controls">
         <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
+        {showFormal && <LibraryFilter options={FACTOR_FILTERS} counts={selection.verdictCounts} selected={filter} onSelect={setFilter} onReset={filtered ? () => { setFilter('All'); setAssetClass('All'); setQuery(''); setEvidence('All'); setSort(DEFAULT_SORT) } : undefined} />}
         <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={searchCopy.placeholder} title={searchCopy.title} value={query} onChange={e => setQuery(e.target.value)} />
-        {showFormal && <>
-          <select className="library-split" aria-label={uiText('Split')} value={evidence} onChange={e => setEvidence(e.target.value)}>{SPLITS.map(s => <option key={s} value={s}>{s === 'All' ? uiText('All splits') : uiText(s)} ({splitCounts[s]})</option>)}</select>
-          <div className="factor-order">
-            <select aria-label={t('Sort factors by', '因子排序字段')} value={sort.key} onChange={e => setSort(nextSort(sort, e.target.value))}>{SORT_COLUMNS.map(c => <option key={c.key} value={c.key}>{uiText(c.label)}</option>)}</select>
-            <button type="button" className="abtn abtn--quiet" onClick={() => setSort(nextSort(sort, sort.key))}>{sort.dir === 1 ? t('Ascending ↑', '升序 ↑') : t('Descending ↓', '降序 ↓')}</button>
-          </div>
-        </>}
-      </div>
-      <div className="factor-facets">
-        {showFormal && <>
-          {index.classOptions.length > 0 && <LibraryFilter label={uiText('Asset class')} options={index.classOptions} counts={selection.classCounts} selected={selection.assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} />}
-          <LibraryFilter options={FACTOR_FILTERS} counts={selection.verdictCounts} selected={filter} onSelect={setFilter} onReset={filtered ? () => { setFilter('All'); setAssetClass('All'); setQuery(''); setEvidence('All'); setSort(DEFAULT_SORT) } : undefined} />
-          <LibraryViewControls density={view.density} onDensity={view.setDensity} grouped={view.grouped} onGrouped={view.setGrouped} />
-        </>}
+        {showFormal && <button type="button" className="abtn abtn--quiet factor-more" aria-expanded={more} aria-controls="factor-facets" onClick={() => setMore(!more)}>{t('Filter and sort', '筛选与排序')}{refined > 0 && <span className="factor-more-count mono">{refined}</span>}</button>}
         <div className="library-density factor-layout" role="group" aria-label={t('Factor layout', '因子显示方式')}>
           <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><span className="factor-layout-icon factor-layout-icon--list" aria-hidden="true" />{t('List', '列表')}</button>
           <button type="button" aria-pressed={layout === 'cards'} onClick={() => setLayout('cards')}><span className="factor-layout-icon" aria-hidden="true" />{t('Cards', '卡片')}</button>
         </div>
       </div>
+      {showFormal && <div className="factor-facets" id="factor-facets" hidden={!more}>
+        {index.classOptions.length > 0 && <LibraryFilter label={uiText('Asset class')} options={index.classOptions} counts={selection.classCounts} selected={selection.assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} />}
+        <select className="library-split" aria-label={uiText('Split')} value={evidence} onChange={e => setEvidence(e.target.value)}>{SPLITS.map(s => <option key={s} value={s}>{s === 'All' ? uiText('All splits') : uiText(s)} ({splitCounts[s]})</option>)}</select>
+        <div className="factor-order">
+          <select aria-label={t('Sort factors by', '因子排序字段')} value={sort.key} onChange={e => setSort(nextSort(sort, e.target.value))}>{SORT_COLUMNS.map(c => <option key={c.key} value={c.key}>{uiText(c.label)}</option>)}</select>
+          <button type="button" className="abtn abtn--quiet" onClick={() => setSort(nextSort(sort, sort.key))}>{sort.dir === 1 ? t('Ascending ↑', '升序 ↑') : t('Descending ↓', '降序 ↓')}</button>
+        </div>
+        <LibraryViewControls density={view.density} onDensity={view.setDensity} grouped={view.grouped} onGrouped={view.setGrouped} />
+      </div>}
     </div>
     {showFormal && <div className="factor-results">
-      <p className="factor-results-note">{t('Rank IC and HAC t use the published validation split. A dash means no value.', 'Rank IC 和 HAC t 使用已发布的验证集；横线表示没有数值。')}</p>
       {layout === 'list'
         ? <LibraryTable kind="factor" columns={COLUMNS} sections={groups.map(g => ({ id: g.id, heading: g.heading, rows: g.rows.map(row) }))} sort={sort} onSort={key => setSort(nextSort(sort, key))} density={view.density} fadeKey={`${filter}|${selection.assetClass}|${evidence}|${view.grouped}`} footer={footer} />
         : <div className="factor-card-results">
@@ -158,6 +157,7 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
           </section>)}
           <p className="library-end" role="status">{footer}</p>
         </div>}
+      <p className="factor-results-note">{t('Rank IC and HAC t use the published validation split. A dash means no value.', 'Rank IC 和 HAC t 使用已发布的验证集；横线表示没有数值。')}</p>
     </div>}
     {(references.length > 0 || invalidReferences) && <ResearchReferences entries={references} invalid={invalidReferences} query={query} layout={layout} />}
     <NewIdeaDialog open={create} onClose={() => setCreate(false)} />

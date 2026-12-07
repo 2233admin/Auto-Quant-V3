@@ -21,7 +21,7 @@
 .lib-tbl--runs .run-value { font: var(--type-value); font-weight: 600; }
 .lib-tbl--runs .run-state { font: var(--type-small); color: var(--muted); }
 .lib-tbl--runs .run-verdict { font-weight: 500; }
-.lib-tbl--runs .run-id { width: 200px; max-width: 200px; text-align: right; }
+.lib-tbl--runs .run-id { width: 120px; max-width: 120px; text-align: right; }
 .lib-tbl--runs td.run-id a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-micro); letter-spacing: 0.02em; color: var(--faint); text-decoration: none; }
 .lib-tbl--runs td.run-id a:hover { color: var(--muted); text-decoration: underline; }
 .lib-tbl--runs tbody tr { --edge: transparent; --tint: transparent; box-shadow: none; }

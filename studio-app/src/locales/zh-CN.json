@@ -218,6 +218,8 @@
   "Object kind": "对象类型",
   "All objects": "全部对象",
   "All verdicts": "全部判决",
+  "All decisions": "全部决策",
+  "Session decision": "会话决策",
   "Study protocol": "研究协议",
   "Dataset id": "数据集标识",
   "Split windows": "数据切分窗口",
