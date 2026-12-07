@@ -112,12 +112,13 @@ class StudioVariantTests(unittest.TestCase):
         self.assertEqual(refusal.exception.code, "trial-gate.confirmation-required")
         self.assertFalse((self.ws.projects_dir / "variant").exists())
 
-    def _intake_variant_with_related_family(self, actions):
+    def _intake_variant_with_related_family(
+        self, actions, *, declare_source_first=False
+    ):
         ws, body = self.ws, self.body
-        # A's append-only declaration cannot have distinguished B before B exists.
         source = load_project(ws.projects_dir / "source")
-        declared = declare_family(source, OHLCV_STUDY_ID, "new-hypothesis")
-        self.assertEqual(declared["deskTrialCount"], 1)
+        if declare_source_first:
+            declare_family(source, OHLCV_STUDY_ID, "new-hypothesis")
         staging = ws.root_dir / "staging"
         request = json.loads((staging / "request.json").read_bytes())
         request["question"] = "Does a different activity hypothesis rank these assets?"
@@ -134,6 +135,11 @@ class StudioVariantTests(unittest.TestCase):
             ),
         )
         other_family = family_state(other, OHLCV_STUDY_ID)["id"]
+        if not declare_source_first:
+            # Reproduce the original refusal: the source already answered about B.
+            declare_family(source, OHLCV_STUDY_ID, "new-hypothesis")
+        declared = family_state(source, OHLCV_STUDY_ID)
+        self.assertEqual(declared["deskTrialCount"], 1)
         self.assertNotEqual(other_family, declared["id"])
         (self.session.worktree_project.root_dir / CANDIDATE).write_bytes(
             b"draft, not trial"
@@ -238,15 +244,17 @@ class StudioVariantTests(unittest.TestCase):
         self,
     ):
         actions = self._actions()
-        source, other, target = self._intake_variant_with_related_family(actions)
+        source, other, target = self._intake_variant_with_related_family(
+            actions, declare_source_first=True
+        )
         a_id = family_state(source, OHLCV_STUDY_ID)["id"]
         # B's operator explicitly distinguishes A and spends a real, gated trial.
         b = declare_family(other, OHLCV_STUDY_ID, "new-hypothesis")
         (other.root_dir / CANDIDATE).write_bytes(TRIAL_SOURCE)
         exit_code = main(
             [
-                "session",
-                "start",
+                "run",
+                "execute",
                 str(self.ws.root_dir),
                 "--project",
                 other.manifest.id,
