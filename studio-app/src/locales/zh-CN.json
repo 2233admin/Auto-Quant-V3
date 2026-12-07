@@ -3656,5 +3656,10 @@
   "About the market clock": "关于市场时钟",
   "About intake requirements": "关于导入要求",
   "Existing package columns and market authority are retained.": "保留现有数据包的列与市场权威信息。",
-  "Inspect, check and bind staged data.": "检查、校验并绑定已准备的数据。"
+  "Inspect, check and bind staged data.": "检查、校验并绑定已准备的数据。",
+  "Reload discards your edits.": "重新加载会丢弃你的修改。",
+  "Creates a new Project and Study. The source stays unchanged.": "将新建项目和研究，来源保持不变。",
+  "Creates a new research desk. The source Project is not changed.": "将新建一个研究台，来源项目不会被修改。",
+  "Starts a governed Session. A new baseline counts as a trial unless reused.": "在受控会话中启动；新基线计入试验次数，复用已有基线除外。",
+  "Reusing a baseline adds no source. A failed preflight creates no Run.": "复用基线不新增来源；预检失败不会产生运行。"
 }

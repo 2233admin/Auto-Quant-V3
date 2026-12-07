@@ -267,7 +267,7 @@ export function ConfirmActionDialog({
       )}
       </div>
       <footer className="adialog-foot">
-        <button type="submit" className="abtn abtn--primary" disabled={!canConfirm} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined}>
+        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><button type="submit" className="abtn abtn--primary" disabled={!canConfirm} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">
           {launch.state === 'busy' ? uiText("Starting…") : uiText("Confirm and run")}
         </button>
         <button type="button" className="abtn" onClick={onClose}>{uiText("Cancel")}</button>

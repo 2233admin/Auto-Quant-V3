@@ -111,7 +111,7 @@ export function StartSessionDialog({
         )}
       </div>
       <footer className="adialog-foot">
-        <button type="submit" className="abtn abtn--primary" disabled={!ready || !second || busy} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined}>
+        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><button type="submit" className="abtn abtn--primary" disabled={!ready || !second || busy} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">
           {busy ? uiText("Starting…") : uiText("Confirm and start")}
         </button>
         <button type="button" className="abtn" onClick={onClose}>{uiText("Cancel")}</button>

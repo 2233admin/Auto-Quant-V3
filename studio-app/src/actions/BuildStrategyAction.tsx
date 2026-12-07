@@ -74,7 +74,7 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
         onClose={() => setConverting(false)} onDone={(href) => { setConverting(false); actions?.go(href) }} />}
     </Modal>
     <Modal open={!!preview} onClose={() => { if (!busy) setPreview(null) }} label={uiText('Build strategy')} className="adialog">
-      {preview && <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy')}</h2></header>
+      {preview && <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy')}</h2><p>{uiText('Starts a governed Session. A new baseline counts as a trial unless reused.')}</p></header>
         <div className="adialog-scroll">
           <pre className="cmd mono" translate="no">{preview.display}</pre><CopyButton text={preview.display} label={uiText('Copy command')} />
           <p className="small mono" translate="no">{route?.factorRunId ?? '—'}</p>

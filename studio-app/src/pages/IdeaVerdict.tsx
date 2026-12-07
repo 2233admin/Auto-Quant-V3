@@ -100,8 +100,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         {!answered && runFacts}
         <div className="idea-action-chips" data-measure="chips"><ActionRow secondary={[
         { label: uiText("Parameters"), onClick: () => setParameters(true) },
-        ...(sections ? [{ label: uiText("Tuning"), href: routeHref({ view: 'tuning', id: project.id }) }, { label: uiText("Versions"), href: '#versions' }] : diagnostics ? [diagnostics] : []),
-        ...(run && !pending ? [{ ...printAction(), label: uiText("Export PDF") }, { label: uiText("Export JSON"), onClick: exportJson }] : []),
+        ...(sections ? [{ label: uiText("Tuning"), href: routeHref({ view: 'tuning', id: project.id }) }, { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
+        ...(run && !pending ? [{ ...printAction(), label: uiText("Export PDF"), ariaLabel: uiText("Export PDF") }, { label: uiText("Export JSON"), onClick: exportJson }] : []),
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
       ]} /></div>
       </div>
@@ -112,7 +112,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       {pending ? <div className="idea-empty" aria-busy="true" />
       : loading ? <div className="idea-empty" aria-busy="true"><p className="small muted">{uiText('Loading this Run’s evidence…')}</p></div>
       : !hasAttempt ? <div className="idea-empty"><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p></div>
-      : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} detail={uiText(sentence)}
+      : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} children={status === 'Supported' ? uiText('Development evidence only') : undefined} detail={uiText(sentence)}
           reasons={readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map(text => ({ tone: 'info' as const, text }))} />{runFacts}</div>
         {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} />{sections && <div className="idea-sections" data-measure="sections">{sections}</div>}</>}
         {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}

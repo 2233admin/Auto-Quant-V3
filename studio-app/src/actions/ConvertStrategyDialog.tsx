@@ -128,7 +128,7 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, onClos
       <span className="convert-help" id={helpId(key)}>{typeof meta.help === 'string' ? uiText(meta.help) : t(meta.help)} {tr('Core bound:', 'Core 范围：')} <span className="mono" translate="no">{rangeText(bound, max)}</span></span>
       {problem(key)}</div>
   }
-  return <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy from this Factor')}</h2></header>
+  return <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy from this Factor')}</h2><p>{uiText('Creates a new research desk. The source Project is not changed.')}</p></header>
     <div className="adialog-scroll">
       <dl className="convert-facts">
         <dt>{uiText('Source Factor Run')}</dt><dd className="mono" translate="no">{conversion.sourceRunId}</dd>

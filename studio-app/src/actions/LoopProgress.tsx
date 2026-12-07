@@ -28,7 +28,7 @@ export const outcomeOf = (job: Job): LoopOutcome => ({
   actionId: job.actionId,
   status: job.status,
   runId: job.createdRefs?.runId,
-  experimentId: job.createdRefs.experimentId,
+  experimentId: job.createdRefs?.experimentId,
   exitCode: job.exitCode,
   tail: (job.stderrTail || job.stdoutTail || '').trim().split('\n').slice(-8).join('\n'),
   display: job.display,

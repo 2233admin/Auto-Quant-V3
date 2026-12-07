@@ -22,7 +22,7 @@ export function CompareSelection({ count, decision, error, hint, onCompare }: { 
   const href = inRange && decision && !error ? routeHref(slotsRoute(decision.runs[0].project.id, runSlots(decision.runs))) : undefined
   return <div className="lib-bar">
     <button className="abtn abtn--primary" disabled={!href || decision?.status !== 'comparable'} title={inRange ? undefined : reason} aria-describedby="compare-reason" onClick={() => href && onCompare(href)}>{inRange ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
-    <span id="compare-reason" role="status" className="small muted">{inRange && reason}{hint && !decision && <> <span className="run-basis-hint">{hint}</span></>}</span>
+    <span id="compare-reason" role="status" className={inRange ? "small muted" : "sr-only"}>{reason}{hint && !decision && <> <span className="run-basis-hint">{hint}</span></>}</span>
     {href && decision?.status === 'not-comparable' && <a className="small" href={href}>{uiText('View protocol differences')}</a>}
   </div>
 }

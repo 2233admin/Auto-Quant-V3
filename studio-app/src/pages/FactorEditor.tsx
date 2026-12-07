@@ -150,7 +150,7 @@ function VariantDialog({ project, study, b, close }: { project: ProjectSnapshot;
     return () => { current = false }
   }, [b, project.id, study.run.id])
   return <div className="adialog-body">
-    <header className="adialog-head"><h2>{uiText('New idea with these parameters')}</h2></header>
+    <header className="adialog-head"><h2>{uiText('New idea with these parameters')}</h2><p>{uiText('Creates a new Project and Study. The source stays unchanged.')}</p></header>
     {data ? <VariantForm project={project} study={study} b={b} {...data} close={close} /> : <>
       <p role={error ? 'alert' : 'status'}>{error || uiText('Loading…')}</p><button className="abtn" onClick={close}>{uiText('Cancel')}</button>
     </>}
@@ -648,7 +648,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
                       <p className="small">
                         <strong>{uiText("The candidate file changed on disk")}</strong>{uiText(" after you opened it, so Studio did not overwrite it. Your edits are still in the field.")}</p>
                       <div className="fe-row">
-                        <button type="button" className="abtn" onClick={() => setReloadNonce((n) => n + 1)}>{uiText("Reload from disk")}</button>
+                        <button type="button" className="abtn" onClick={() => setReloadNonce((n) => n + 1)} title={uiText("Reload discards your edits.")}>{uiText("Reload from disk")}</button>
                         <CopyButton text={draft} label={uiText("Copy my edits")} />
                       </div>
                     </div>

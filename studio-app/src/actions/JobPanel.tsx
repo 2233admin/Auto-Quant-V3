@@ -114,9 +114,9 @@ function Result({ job }: { job: Job }) {
     <div className="jr">
       <p className="small">
         <strong>{uiText("A new Run was written:")}</strong> <span className="mono" translate="no">{runId}</span>
-        {job.createdRefs.experimentId && (
+        {job.createdRefs?.experimentId && (
           <>
-            {' '}{uiText("from Experiment ")}<span className="mono" translate="no">{job.createdRefs.experimentId}</span>
+            {' '}{uiText("from Experiment ")}<span className="mono" translate="no">{job.createdRefs?.experimentId}</span>
           </>
         )}{uiText(". It counts as one trial and cannot be removed.")}</p>
       <p className="jr-links">
