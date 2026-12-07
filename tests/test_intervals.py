@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import unittest
 
 import pandas as pd
@@ -7,6 +8,7 @@ import pandas as pd
 from autoquant.intervals import (
     AGGREGATION_METHOD,
     IntervalContractError,
+    aggregate_continuous_ohlcv,
     aggregate_completed_ohlcv,
     aggregate_xnys_session_ohlcv,
     build_configurable_multi_interval_frame,
@@ -90,6 +92,17 @@ class MultiIntervalCoreTests(unittest.TestCase):
             pd.Timestamp("2026-01-02T00:00:00Z"),
         )
         self.assertEqual(daily.iloc[0]["volume"], sum(1_000.0 + i for i in range(24)))
+
+    def test_full_hourly_history_aggregation_budget(self) -> None:
+        base = hourly_fixture(32_000)
+        start = time.perf_counter()
+        counts = [
+            len(aggregate_continuous_ohlcv(base, "1h", interval))
+            for interval in ("3h", "4h", "6h", "12h", "1d")
+        ]
+        elapsed = time.perf_counter() - start
+        self.assertEqual(counts, [10_666, 8_000, 5_333, 2_666, 1_333])
+        self.assertLess(elapsed, 2.0)
 
     def test_forming_bars_are_invisible_and_completed_bars_carry_backward(self) -> None:
         joined = build_multi_interval_frame(hourly_fixture(30), ["3h", "1d"])
