@@ -1,5 +1,5 @@
 import type { FactorDiagnostics, FactorIcDistribution, FactorIcKind } from '../src/api'
-import type { TearDerived, TearSeriesBlock, TearSplit } from '../src/pages/tearSheetTypes'
+import type { TearCrossSection, TearDerived, TearSeriesBlock, TearSplit } from '../src/pages/tearSheetTypes'
 
 const block = (marker: number): TearSeriesBlock => ({
   observations: 1, shortSample: true, meanPerBar: marker, volatilityPerBar: null, sharpePerBar: null, hacTStatistic: null,
@@ -26,6 +26,17 @@ export const tearSplit = (marker = .0123): TearSplit => ({
   icDecay: [{ horizon: 1, value: marker, observations: 1, shortSample: true }],
   autocorrelation: [{ lag: 1, value: marker, observations: 1, shortSample: true }],
   derived: tearDerived(marker),
+  // Delays 0..maximumLag; values distinct from the other figures so a caption can be traced to this series.
+  signalDelay: [{ delay: 0, value: marker * .9, observations: 42, shortSample: false }, { delay: 1, value: marker * .4, observations: 41, shortSample: false }],
+})
+
+/**
+ * The latest cross-section as Core publishes it: `total` assets by rank, five groups of equal size, rank 1 the highest
+ * factor and in the highest group. Asset names are A01..; factor values fall by 0.1 from 2.5.
+ */
+export const crossSection = (total = 25): TearCrossSection => ({
+  timestamp: '2024-03-29T15:00:00Z', split: 'validation', quantiles: 5, total,
+  assets: Array.from({ length: total }, (_, i) => ({ asset: `A${String(i + 1).padStart(2, '0')}`, factor: Math.round((2.5 - i * .1) * 10) / 10, rank: i + 1, group: 5 - Math.floor(i * 5 / total) })),
 })
 
 export function tearStudy(): FactorDiagnostics {
@@ -33,7 +44,7 @@ export function tearStudy(): FactorDiagnostics {
     protocol: { testRole: 'sealed' }, summary: { testAudit: { meanRankIc: .987654 } },
     tearSheet: { schemaVersion: 1, status: 'available', reason: null, quantiles: 5, primaryHorizon: 1,
       maximumLag: 1, minimumSampleBars: 20, outcome: 'forward-return', costModel: null,
-      splits: { train: tearSplit(.0234), validation: tearSplit(), test: tearSplit(.987654) } },
+      splits: { train: tearSplit(.0234), validation: tearSplit(), test: tearSplit(.987654) }, latestCrossSection: crossSection() },
   } as unknown as FactorDiagnostics
 }
 

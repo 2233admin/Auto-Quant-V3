@@ -7,6 +7,7 @@ import { FigureCard } from '../components/workbench/FigureCard'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
 import { TearGroupStats } from './TearGroupStats'
+import { TearCrossSection } from './TearCrossSection'
 
 const pct = (v: number | null | undefined) => v == null ? '—' : `${(v * 100).toFixed(3)}%`
 const value = (v: number | null | undefined) => v == null ? '—' : v.toFixed(4)
@@ -31,9 +32,11 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const names = Array.from({ length: sheet.quantiles ?? 3 }, (_, i) => `Q${i + 1}`)
   const splitName = (s: FactorSplit) => s === 'validation' ? tr('Validation', '验证集') : s === 'train' ? tr('Train', '训练集') : tr('Test audit', '测试审计')
   const scope = `${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${sheet.primaryHorizon} · ${tr('bars', '根 K 线')}`
-  const table = (labels: string[], series: { name: string; values: (number | null)[] }[]) => <table className="data-table"><thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name}>{s.name}</th>)}</tr></thead><tbody>{labels.map((label, i) => <tr key={i}><th>{label}</th>{series.map(s => <td key={s.name}>{value(s.values[i])}</td>)}</tr>)}</tbody></table>
-  const figure = (id: MetricId, heading: string, caption: string, labels: string[], series: { name: string; values: (number | null)[] }[], bars = false, percent = false, baseline = 0) => <FigureCard key={id} title={heading} subtitle={scope} label={tr('Published diagnostics', '已发布的诊断')} caption={caption} development
-    info={<MetricExplanation id={id} />} table={table(labels, series)} minHeight={185}
+  type Column = { name: string; values: (number | null)[]; format?: (v: number | null | undefined) => string }
+  const table = (labels: string[], series: Column[]) => <table className="data-table"><thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name}>{s.name}</th>)}</tr></thead><tbody>{labels.map((label, i) => <tr key={i}><th>{label}</th>{series.map(s => <td key={s.name}>{(s.format ?? value)(s.values[i])}</td>)}</tr>)}</tbody></table>
+  // `tableOnly` columns go to the data table but are not drawn (observation counts beside the plotted values).
+  const figure = (id: MetricId, heading: string, caption: string, labels: string[], series: { name: string; values: (number | null)[] }[], bars = false, percent = false, baseline = 0, tableOnly: Column[] = []) => <FigureCard key={id} title={heading} subtitle={scope} label={tr('Published diagnostics', '已发布的诊断')} caption={caption} development
+    info={<MetricExplanation id={id} />} table={table(labels, [...series, ...tableOnly])} minHeight={185}
     legend={series.length > 1 ? series.map((s, i) => <span key={s.name} className="small muted">{`${s.name} ${i ? '┄' : '━'} `}</span>) : undefined}>
     {size => <TearSheetPlot {...size} labels={labels} series={series} bars={bars} percent={percent} baseline={baseline} />}
   </FigureCard>
@@ -45,7 +48,15 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const derived = data.derived
   const relative = data.path.some(p => p.relativeCumulative)
   const derivedShort = !!derived && (derived.universe.shortSample || derived.groups.some(g => g.shortSample) || derived.spread.gross.shortSample || !!derived.spread.net?.shortSample)
-  const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort
+  // Signal delay: null from a Judge that published the older artifact, absent from an older Core; either way not drawn.
+  const delays = data.signalDelay?.length ? data.signalDelay : null
+  const first = delays?.[0], last = delays?.at(-1)
+  const delayTitle = tr('IC by signal delay', '信号延迟后的 IC')
+  const delayCaption = first && last ? tr(
+    `Rank IC with the signal ${first.delay} / ${last.delay} bars late: ${value(first.value)} (${first.observations} bars) / ${value(last.value)} (${last.observations} bars).`,
+    `信号延迟 ${first.delay} / ${last.delay} 根 K 线时的秩 IC：${value(first.value)}（${first.observations} 根 K 线）/ ${value(last.value)}（${last.observations} 根 K 线）。`) : null
+  const count = (v: number | null | undefined) => v == null ? '—' : String(v)
+  const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort || !!delays?.some(p => p.shortSample)
   return <section className="tear-sheet" aria-label={title}>
     <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <MetricInfo id="tearQuantiles" /></SectionBar>
     <label>{tr('Evidence split', '证据划分')} <select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={e => setChosen(e.target.value as FactorSplit)}>
@@ -64,6 +75,10 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     {!risk && figure('tearLongShort', tr('Long-short gross and cost-adjusted', '多空毛收益与扣成本收益'), `${tr('Mean gross / net:', '平均毛收益 / 净收益：')} ${pct(data.longShortGross.value)} / ${pct(data.longShortNet.value)}. ${sheet.costModel ? tr('Two units gross; no drift or execution model.', '总敞口为两单位；无漂移或执行模型。') : noCost}`, dates, [{ name: gross, values: data.path.map(p => p.grossCumulative) }, ...(sheet.costModel ? [{ name: net, values: data.path.map(p => p.netCumulative) }] : [])])}
     {figure('tearTurnover', tr('Turnover by quantile', '各分组换手率'), `${tr('Top / bottom mean turnover:', '最高 / 最低分组平均换手率：')} ${pct(data.meanTurnover.at(-1)?.value)} / ${pct(data.meanTurnover[0]?.value)}.`, names, [{ name: tr('Mean turnover', '平均换手率'), values: data.meanTurnover.map(q => q.value) }], true, true)}
     {figure('tearIcDecay', tr('IC decay', 'IC 衰减'), `${tr('IC at 1 / H:', '周期 1 / H 的 IC：')} ${value(data.icDecay[0]?.value)} / ${value(data.icDecay.at(-1)?.value)}.`, data.icDecay.map(p => String(p.horizon)), [{ name: tr('Rank IC', '秩 IC'), values: data.icDecay.map(p => p.value) }])}
+    {delays && delayCaption
+      ? figure('tearSignalDelay', delayTitle, delayCaption, delays.map(p => String(p.delay)), [{ name: tr('Rank IC', '秩 IC'), values: delays.map(p => p.value) }], false, false, 0, [{ name: tr('Bars observed', '观测 K 线数'), values: delays.map(p => p.observations), format: count }])
+      : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <MetricInfo id="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
     {figure('tearAutocorrelation', tr('Rank autocorrelation', '因子秩自相关'), `${tr('Persistence at lag 1 / H:', '滞后 1 / H 的持续性：')} ${value(data.autocorrelation[0]?.value)} / ${value(data.autocorrelation.at(-1)?.value)}.`, data.autocorrelation.map(p => String(p.lag)), [{ name: tr('Rank autocorrelation', '秩自相关'), values: data.autocorrelation.map(p => p.value) }])}
+    <TearCrossSection cross={sheet.latestCrossSection} />
   </section>
 }
