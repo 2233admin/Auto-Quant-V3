@@ -37,18 +37,21 @@ class StudioHistoryCurveTests(unittest.TestCase):
         self.assertEqual((older.status, latest.status), ("succeeded", "succeeded"))
         self.older, self.latest = older.id, latest.id
 
-    def older_history_page(self):
+    def history_page(self, query=""):
         with create_studio_server(self.root, port=0) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
                 url = f"http://127.0.0.1:{server.server_port}/api/v1/runs"
-                with urlopen(f"{url}?offset=1&limit=1", timeout=30) as response:
+                with urlopen(url + query, timeout=30) as response:
                     self.assertEqual(response.status, 200)
-                    page = json.load(response)
+                    return json.load(response)
             finally:
                 server.shutdown()
                 thread.join()
+
+    def older_history_page(self):
+        page = self.history_page("?offset=1&limit=1")
         self.assertEqual((page["total"], page["offset"], page["limit"]), (2, 1, 1))
         return page
 
@@ -134,6 +137,27 @@ class StudioHistoryCurveTests(unittest.TestCase):
             self.assertNotIn(
                 f"factor-card:{self.older}", [d["category"] for d in diagnostics]
             )
+
+    def test_cold_history_retains_latest_run_when_its_coverage_overflows(self):
+        run = load_run(self.project, self.latest)
+        report_path = run.root_dir / "artifacts" / "factor-report.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        coverage = report["coverageByAsset"]
+        # Valid JSON integer, too large for the optional evidence reader's float.
+        coverage[next(iter(coverage))] = 10**400
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        rehash_run(run.root_dir)
+
+        latest, older = self.history_page()["rows"]
+        self.assertEqual((latest["id"], latest["status"]), (self.latest, "succeeded"))
+        self.assertEqual(
+            latest["primaryValue"], run.result["metrics"]["validation_mean_ic"]
+        )
+        self.assertFalse(latest.get("points"))
+        self.assertNotIn("curveKind", latest)
+        self.assertEqual(older["id"], self.older)
+        self.assertEqual(older["curveKind"], "long-short-growth")
+        self.assertTrue(older["points"])
 
     def test_unexpected_historical_reader_error_is_local_to_its_row(self):
         # Base rows, as for older history not already enriched in the snapshot.
