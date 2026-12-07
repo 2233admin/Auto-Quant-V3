@@ -22,7 +22,7 @@
 .fe-pad { padding: var(--space-1) 0; }
 
 .fe-cand { flex: 1 1 auto; min-height: 200px; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.fe-cand-head { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 24px; min-width: 0; }
+.fe-cand-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: 24px; min-width: 0; }
 .fe-chip { padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: var(--type-label); color: var(--muted); white-space: nowrap; }
 .fe-chip.is-dirty { color: var(--text); border-color: var(--text); }
 .fe-reset { flex: none; }

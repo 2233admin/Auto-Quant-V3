@@ -162,15 +162,10 @@
 .idea-workbench .idea-question { flex: 1; min-width: 0; font: var(--type-body); white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .idea-workbench .idea-question.is-expanded { display: block; }
 .idea-workbench .idea-question-expand { margin-left: var(--space-6); font: var(--type-small); }
-.idea-parameters { flex: none; padding: var(--space-2) 0; border-block: 1px solid var(--line); }
-.idea-parameter-summary { display: flex; gap: var(--space-2); align-items: flex-start; font: var(--type-small); color: var(--muted); }
-.idea-parameter-summary > span { flex: 1; }.idea-parameter-summary > button { flex: none; }
-.idea-parameter-rows { margin: var(--space-2) 0 0; display: grid; gap: var(--space-1); font: var(--type-small); }
-.idea-parameter-rows > div { display: grid; grid-template-columns: 106px minmax(0,1fr); gap: var(--space-2); }
-.idea-parameter-rows dt { color: var(--muted); }.idea-parameter-rows dd { margin: 0; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .idea-source { display: flex; flex-direction: column; flex: 1 1 180px; min-height: 140px; gap: var(--space-2); }
 .idea-source-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); flex: none; }
 .idea-source-toolbar .idea-check-chip { margin-left: auto; font: var(--type-small); }.idea-readonly-label { font: var(--type-small); color: var(--warn); }
+.idea-check-chip.is-failed { color: var(--signal); border-color: var(--signal); }
 .idea-source .cf { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: var(--space-1); }.idea-source .cf-box { flex: 1; min-height: 0; border-radius: 0; }.idea-source .cf-area { height: 100%; }.idea-source .cf-hint { flex: none; font-size: var(--size-label); }
 .idea-source .cf.is-readonly .cf-box { border-style: dashed; background: var(--rail); }
 .idea-workbench .idea-trial-note { display: flex; flex: none; gap: var(--space-1); align-items: center; border-top: 1px solid var(--line); padding-top: var(--space-2); margin-top: auto; }
