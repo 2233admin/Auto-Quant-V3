@@ -420,7 +420,7 @@ test('the Factor page mounts both panels as tabs and the panels stay read-only',
   // The Versions tab shows the Study of the Run the page is showing.
   assert.match(page, /versions: <FactorVersions project=\{project\} studyId=\{study\.run\.studyId\} shownRunId=\{study\.run\.id\} \/>/)
   assert.match(page, /analyses: <FactorAnalysisHistory project=\{project\} shownRunId=\{study\.run\.id\} \/>/)
-  // Both scroll boxes hold .sr-only text in their rows, so each is the containing block of it (workbench.css, .wb-pane-body).
+  // Both scroll boxes hold .sr-only text (captions, header cells, diff row marks), so each is its containing block (workbench.css, .wb-pane-body).
   const css = readFileSync(resolve(SRC, 'pages/versions.css'), 'utf8')
   for (const box of ['.fv-wrap', '.vd-scroll']) assert.match(css, new RegExp(`^\\${box} \\{[^}]*position: relative;[^}]*overflow: auto;`, 'm'), box)
   for (const file of ['FactorVersions.tsx', 'FactorAnalysisHistory.tsx', 'VersionDiff.tsx', 'factorVersionsData.ts', 'lineDiff.ts']) {

@@ -1,5 +1,5 @@
 /* Factor versions, their code diff and the factor's analysis history (FactorVersions, VersionDiff, FactorAnalysisHistory). */
-/* Both scroll boxes hold .sr-only text in their rows; position: relative keeps it inside the box (see .wb-pane-body in workbench.css). */
+/* Both scroll boxes hold .sr-only text (captions, header cells, diff row marks); position: relative keeps it inside the box (see .wb-pane-body in workbench.css). */
 .fv-wrap { position: relative; max-height: 360px; overflow: auto; }
 .fv-t { font: var(--type-small); }
 .fv-t th, .fv-t td { padding: var(--space-1) var(--space-3) var(--space-1) 0; vertical-align: baseline; }
