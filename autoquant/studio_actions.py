@@ -1742,6 +1742,14 @@ class ActionService:
                     },
                 ]
             )
+        from .studio_project_metadata import catalog
+
+        actions.extend(
+            catalog(
+                self,
+                {pid: p for pid, p in projects.items() if project_id in (None, pid)},
+            )
+        )
         return {"actions": actions}
 
     # -- preview / create ----------------------------------------------------
@@ -1846,6 +1854,10 @@ class ActionService:
         )
 
     def preview(self, body: Any) -> dict[str, Any]:
+        from . import studio_project_metadata as project_metadata
+
+        if isinstance(body, dict) and body.get("actionId") in project_metadata.ACTIONS:
+            return project_metadata.prepare(self, body)[0]
         strategy = self._strategy()
         if strategy.conversion_requested(self, body):
             return strategy.preview_conversion(self, body)
@@ -1894,6 +1906,10 @@ class ActionService:
         }
 
     def create(self, body: Any) -> dict[str, Any]:
+        from . import studio_project_metadata as project_metadata
+
+        if isinstance(body, dict) and body.get("actionId") in project_metadata.ACTIONS:
+            return project_metadata.launch(self, body)
         strategy = self._strategy()
         if strategy.conversion_requested(self, body):
             with self._idea_launch_lock:

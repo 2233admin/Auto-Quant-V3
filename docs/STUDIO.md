@@ -1182,3 +1182,15 @@ copy the validation row of `spreadSummary.splits`: `meanPerBar`, `sharpePerBar`,
 percentages. Annualization uses the report's declared periods per year divided
 by its primary horizon; missing annualization is not zero. History omits the
 block without a validation spread; the existing library field remains nullable.
+
+### Archive or restore a Factor Project
+
+From Workspace Studio, preview `project.archive` or `project.restore` with
+`project:P, params:{}`. Confirm with the unchanged hash, `confirm:true`,
+`secondConfirm:true` **and** `confirmationText:P` matching the exact id.
+The synchronous response is `{actionId,project,archived}`. An active Project
+job refuses the change (`409 studio.busy`). Archive hides the Project from
+Studio Workspace discovery; `project.restore` makes it visible again. Evidence
+remains in its original directory and Core continues counting its trials.
+Only `.autoquant/studio-projects/<projects-directory-key>/<id>.json` changes;
+`writes` in the preview names its exact Workspace-relative location.

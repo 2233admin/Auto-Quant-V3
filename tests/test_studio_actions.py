@@ -1444,7 +1444,11 @@ class StudioActionsTests(unittest.TestCase):
                 "source": "SCORE = 4.0\r\n",
                 "baseSha256": data["data"]["sha256"],
             }
-            body = {"actionId": "session.start", "project": project.manifest.id, "params": params}
+            body = {
+                "actionId": "session.start",
+                "project": project.manifest.id,
+                "params": params,
+            }
             preview = server.actions.preview(body)
             self.assertNotIn("SCORE = 4.0", json.dumps(preview))
             confirm = dict(
@@ -1454,7 +1458,9 @@ class StudioActionsTests(unittest.TestCase):
                 commandHash=preview["commandHash"],
             )
             with self.assertRaises(ActionError) as refused:
-                server.actions.create({**confirm, "params": {**params, "source": "changed"}})
+                server.actions.create(
+                    {**confirm, "params": {**params, "source": "changed"}}
+                )
             self.assertEqual(refused.exception.code, "studio.stale-preview")
             accepted = server.actions.create(confirm)
             job = self._wait(server, accepted["jobId"])
@@ -1570,6 +1576,8 @@ class StudioActionsTests(unittest.TestCase):
                     "project.create",
                     "project.intake",
                     "data.check",
+                    "project.archive",
+                    "project.restore",
                 ],
             )
             start = catalog["data"]["actions"][1]

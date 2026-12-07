@@ -1908,6 +1908,16 @@ def build_studio_snapshot(
         directory,
         project_id,
     )
+    if workspace is not None:
+        from .studio_project_metadata import metadata
+
+        archived = {
+            p.manifest.id for p in projects if metadata(root, p).get("archived")
+        }
+        if project_id is None:
+            projects = [p for p in projects if p.manifest.id not in archived]
+        if workspace.get("defaultProject") in archived:
+            workspace["defaultProject"] = None
     with run_read_memo():
         observations = [
             _project_snapshot(project, root if workspace else None)
@@ -2196,6 +2206,7 @@ def _fingerprint_paths(directory: Path, scope_id: str | None) -> list[Path]:
     paths = [
         root / WORKSPACE_MANIFEST,
         workspace.configuration_path,
+        root / ".autoquant/studio-projects",
         base / scope_id if scope_id else base,
     ]
     # The Workspace-level research library (studio_research.py) is part of
@@ -2608,6 +2619,8 @@ def _handler(
                 else:
                     saved = isinstance(body, dict) and body.get("actionId") in {
                         SAVE_ID,
+                        "project.archive",
+                        "project.restore",
                         "data.check",
                     }
                     self._json(
