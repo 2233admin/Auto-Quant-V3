@@ -23,6 +23,11 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: continuous and XNYS OHLCV reconciliation no longer constructs a
+pandas frame per feature bar. Completed bars and materialized hashes keep
+their original contract. [[plans/interval-aggregation-speed]] records the
+full-history timing and exact-output checks.
+
 Unreleased: daily Factor Lab intake can bind a caller's suspension table before
 evaluation. The declared Run records how many names the Judge removed and how
 many scores had a forward outcome on each bar. [[plans/declared-factor-cross-section]]
