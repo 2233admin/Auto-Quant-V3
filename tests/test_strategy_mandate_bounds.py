@@ -219,6 +219,44 @@ class StrategyMandateBoundsMirror(unittest.TestCase):
                 )
         self.assertFalse(core_accepts(mandate(question="Line one\nline two")))
 
+    def test_question_characters_match_core(self):
+        """Every code point: Core refuses exactly the mirrored controls anywhere
+        and the mirrored stripped characters at either end, nothing else."""
+        bound = BOUNDS["question"]
+        controls = {
+            code
+            for low, high in bound["controlCodePoints"]
+            for code in range(low, high + 1)
+        }
+        stripped = set(bound["strippedCodePoints"])
+        probe = mandate()
+
+        def accepts(question):
+            probe["question"] = question
+            try:
+                validate_strategy_mandate(probe, SOURCE_REQUEST)
+            except AutoQuantValidationError:
+                return False
+            return True
+
+        inside, start, end = set(), set(), set()
+        for code in range(0x110000):
+            char = chr(code)
+            if accepts(f"{char}Plain {char} question{char}"):
+                continue
+            if not accepts(f"Plain {char} question"):
+                inside.add(code)
+            if not accepts(f"{char}Plain question"):
+                start.add(code)
+            if not accepts(f"Plain question{char}"):
+                end.add(code)
+        self.assertEqual(inside, controls)
+        self.assertEqual(start, controls | stripped)
+        self.assertEqual(end, controls | stripped)
+        # The reported case through the whole conversion path: a trailing NEL.
+        self.assertFalse(core_accepts(mandate(question="Does it survive costs?\x85")))
+        self.assertTrue(core_accepts(mandate(question="Does it\x85survive costs?")))
+
     def test_form_reaches_every_core_mandate_field(self):
         self.assertEqual(BOUNDS["mandateKeys"], sorted(MANDATE_KEYS))
         self.assertEqual(

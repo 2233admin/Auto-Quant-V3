@@ -32,7 +32,7 @@ export const POLICY_FIELDS: Record<PolicyKey, { label: Bi; unit: Bi; help: Bi }>
   baseCostBps: { label: { en: 'Cost model: linear cost per traded notional', zh: '成本模型：按成交名义金额线性计费' }, unit: { en: 'bps', zh: '基点' },
     help: { en: 'Charged on every traded notional; 1 bp = 0.01%.', zh: '对每笔成交名义金额计费；1 个基点 = 0.01%。' } },
   noTradeOneWay: { label: { en: 'No-trade band (one-way weight)', zh: '不交易带（单边权重）' }, unit: { en: 'fraction of NAV', zh: '占净值比例' },
-    help: { en: 'Target changes smaller than this one-way weight are not traded.', zh: '目标权重的单边变化小于该值时不交易。' } },
+    help: { en: 'An ordinary rebalance trades the whole book only when its one-way turnover (half the sum of absolute weight changes from the drifted book) reaches this value; below it the drifted book is kept, though risk and constraint repairs can still trade.', zh: '只有当整个组合相对漂移后持仓的单边换手（各资产权重变化绝对值之和的一半）达到该值时，才执行常规调仓；低于该值时保留漂移后的持仓，但风险与约束修复仍可能交易。' } },
   grossLimit: { label: { en: 'Risk policy: gross exposure limit', zh: '风险政策：总敞口上限' }, unit: { en: '× NAV', zh: '倍净值' },
     help: { en: 'Sum of absolute weights the Portfolio may hold; 1 means fully invested without leverage.', zh: '组合可持有的权重绝对值之和；1 表示满仓且不加杠杆。' } },
   maxAbsWeight: { label: { en: 'Risk policy: maximum weight per asset', zh: '风险政策：单资产最大权重' }, unit: { en: 'fraction of NAV', zh: '占净值比例' },
@@ -99,6 +99,8 @@ export function formDefaults(d: StrategyMandate, assets: string[]): { policy: Po
   }
 }
 
+const QUESTION_CONTROL = BOUNDS.question.controlCodePoints
+const QUESTION_STRIPPED = new Set(BOUNDS.question.strippedCodePoints)
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 12 })
 const inBound = (value: number, b: Bound, max = b.max ?? Infinity) => (b.minInclusive ? value >= b.min : value > b.min) && value <= max
 /** "0 < x ≤ 2": the bound as Core enforces it, with an optional tighter upper limit. */
@@ -113,6 +115,11 @@ export function maxAbsWeightLimit(policy: Policy, roles: Record<string, Role>): 
   return Math.min(BOUNDS.policy.maxAbsWeight.max, gross * (directionFor(roles) === 'long-short' ? BOUNDS.policy.maxAbsWeight.bothSidesFactor : 1))
 }
 
+/** The preview may be requested only after the explicit confirmation and with no refusal left. */
+export function canPreview(confirmed: boolean, errors: MandateErrors): boolean {
+  return confirmed && Object.keys(errors).length === 0
+}
+
 /** Client-side refusals, worded as Core's refusals, so an out-of-bound fact never reaches the preview. */
 export function validateMandate(form: MandateForm): MandateErrors {
   const errors: MandateErrors = {}
@@ -121,10 +128,13 @@ export function validateMandate(form: MandateForm): MandateErrors {
   if (!new RegExp(BOUNDS.newProjectPattern).test(form.newId)) {
     errors.newProject = { en: 'newProject must contain lowercase letters, digits and dashes (start with a letter or digit, at most 64 characters).', zh: '新研究台标识只能包含小写字母、数字和连字符（以字母或数字开头，最多 64 个字符）。' }
   }
+  // The payload sends the trimmed question; Core refuses a control character anywhere in it and a character
+  // Python's strip() removes at either end (after trim() that leaves, for example, a trailing U+0085).
   const question = form.question.trim()
-  const length = [...question].length
-  // Core refuses any C0 control character or DEL, including a line break.
-  const control = /[\u0000-\u001f\u007f]/.test(question)
+  const codes = [...question].map(ch => ch.codePointAt(0) ?? 0)
+  const length = codes.length
+  const control = codes.some(code => QUESTION_CONTROL.some(([low, high]) => code >= low && code <= high))
+    || (length > 0 && (QUESTION_STRIPPED.has(codes[0]) || QUESTION_STRIPPED.has(codes[length - 1])))
   if (control || length < BOUNDS.question.minLength || length > BOUNDS.question.maxLength) {
     const { minLength: min, maxLength: max } = BOUNDS.question
     errors.question = control
