@@ -1,3 +1,5 @@
+import json
+
 from autoquant.intake import prepare_project_intake
 from autoquant.mandates import DEFAULT_PORTFOLIO_POLICY
 from autoquant.studio import create_studio_server
@@ -19,6 +21,11 @@ def test_variant_runs_selected_trial_not_current_draft(tmp_path):
         portfolio_policy=dict(DEFAULT_PORTFOLIO_POLICY),
         horizon_policy={"primaryForwardBars": 1, "diagnosticForwardBars": [5]},
     )
+    # The deterministic fixture uses all weekdays, including XNYS holidays.
+    # Its package must tell the same truth to the wizard's quality check.
+    package = json.loads(pkg.read_bytes())
+    package["market"]["calendar"] = "weekdays"
+    pkg.write_text(json.dumps(package), encoding="utf-8")
     p = create_project(
         ws.root_dir,
         "source",
