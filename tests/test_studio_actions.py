@@ -2707,15 +2707,23 @@ class LibraryRecoveryTests(unittest.TestCase):
                 service._start_block(mock.Mock(), "factor")
 
     def test_library_sampling_gates_before_selection_and_keeps_endpoints(self):
-        from autoquant.studio_library import _points
+        from autoquant.factor_cards import factor_points
 
-        points = [{"split": "validation", "spread": i} for i in range(100)]
-        hidden = points + [{"split": "test", "spread": 9999}] * 100
-        actual = _points(hidden, "spread", False)
-        self.assertEqual(actual, _points(points, "spread", False))
-        self.assertEqual(len(actual), 64)
-        self.assertEqual((actual[0]["value"], actual[-1]["value"]), (0, 99))
-        self.assertEqual(_points(hidden, "spread", True)[-1]["value"], 9999)
+        def compact(rows, visible):
+            explorer = {"quantilePath": {"cumulative": {"points": rows}}}
+            return factor_points(explorer, visible=visible, compact=True)["points"]
+
+        points = [
+            {"timestamp": str(i), "split": "validation", "spread": i}
+            for i in range(100)
+        ]
+        mixed = points + [{"timestamp": "100", "split": "test", "spread": 9999}]
+        actual = compact(mixed, False)
+        self.assertEqual(actual, compact(points, False))
+        self.assertEqual(
+            [p["value"] for p in actual], [i * 99 // 59 for i in range(60)]
+        )
+        self.assertEqual(compact(mixed, True)[-1]["value"], 9999)
 
 
 if __name__ == "__main__":
