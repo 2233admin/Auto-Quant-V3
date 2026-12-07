@@ -1,6 +1,5 @@
 import { actionCall, ActionHttpError } from './client'
-import type { ActionsBootstrap, Job, Preview } from './types'
-import { isTerminal } from './types'
+import type { ActionsBootstrap, Preview } from './types'
 
 /**
  * Typed client for the candidate editor routes (docs/design/studio-local-actions.md, "Candidate editor and session actions").
@@ -63,21 +62,4 @@ export function launchPreviewed(bootstrap: ActionsBootstrap, preview: Preview, s
     commandHash: preview.commandHash,
     secondConfirm: second,
   })
-}
-
-export type CheckOutcome = { ok: boolean; text: string }
-
-/** session.check is a fixed bounded preflight: no trial, no second confirmation. Runs it and waits for the answer. */
-export async function runCheck(bootstrap: ActionsBootstrap, project: string, session: string, signal?: AbortSignal): Promise<CheckOutcome> {
-  const preview = await previewAction(bootstrap, CHECK_ID, project, { session }, signal)
-  const { jobId } = await launchPreviewed(bootstrap, preview, false)
-  for (;;) {
-    if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
-    const job = await actionCall<Job>(bootstrap, 'GET', `/api/v1/jobs/${encodeURIComponent(jobId)}`, undefined, signal)
-    if (isTerminal(job.status)) {
-      const tail = (job.stderrTail || job.stdoutTail || '').trim().split('\n').slice(-6).join('\n')
-      return { ok: job.status === 'succeeded', text: job.status === 'succeeded' ? 'Preflight passed.' : tail || `Preflight ${job.status}.` }
-    }
-    await new Promise((resolve) => window.setTimeout(resolve, 600))
-  }
 }

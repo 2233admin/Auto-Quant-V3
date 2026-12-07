@@ -116,6 +116,54 @@ class FactorEvidenceExplorerTests(unittest.TestCase):
                 FACTOR_DIAGNOSTICS_JSON_SCHEMA,
             )
 
+    def test_dataset_base_interval_comes_only_from_the_hashed_snapshot(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request_path, package_path = write_intake_inputs(root, observations=320)
+            prepared = prepare_project_intake(
+                request_path,
+                package_path,
+                "ohlcv-factor-lab",
+            )
+            project = create_project(
+                initialize_workspace(root / "workspace").root_dir,
+                "interval-factor",
+                template=prepared.template,
+                template_intake=prepared,
+            )
+            run = execute_study(project, OHLCV_STUDY_ID)
+            self.assertIn("ohlcv/snapshot.json", run.result["dataset"]["sourceHashes"])
+            diagnostics = load_factor_diagnostics(
+                project, run.result["id"], point_limit=64
+            )
+            self.assertEqual(diagnostics["dataset"]["baseInterval"], "1d")
+            jsonschema.validate(diagnostics, FACTOR_DIAGNOSTICS_JSON_SCHEMA)
+
+            # A snapshot that no longer matches the Run's recorded hash vouches
+            # for nothing; the Run stays readable and publishes null.
+            snapshot_path = project.root_dir / "data" / "ohlcv" / "snapshot.json"
+            snapshot_path.write_bytes(snapshot_path.read_bytes() + b"\n")
+            changed = load_factor_diagnostics(project, run.result["id"], point_limit=64)
+            self.assertIsNone(changed["dataset"]["baseInterval"])
+            jsonschema.validate(changed, FACTOR_DIAGNOSTICS_JSON_SCHEMA)
+
+        # A dataset without an AutoQuant snapshot records no bar interval.
+        with tempfile.TemporaryDirectory() as directory:
+            _, project, run = make_lab(Path(directory))
+            self.assertFalse(
+                any(
+                    path.endswith("snapshot.json")
+                    for path in run.result["dataset"].get("sourceHashes", {})
+                )
+            )
+            diagnostics = load_factor_diagnostics(
+                project, run.result["id"], point_limit=64
+            )
+            self.assertIsNone(diagnostics["dataset"]["baseInterval"])
+            jsonschema.validate(diagnostics, FACTOR_DIAGNOSTICS_JSON_SCHEMA)
+
     def test_projection_reconciles_paths_horizons_and_stability(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             workspace, project, run = make_lab(Path(directory))
