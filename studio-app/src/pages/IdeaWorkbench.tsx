@@ -16,7 +16,7 @@ import { IdeaVerdict } from './IdeaVerdict'
 import { FactorEvidenceSections } from './Factor'
 import { NewIdeaDialog } from './NewIdeaDialog'
 import { Info } from '../components/Info'
-import { nextCandidateLabel, sessionTrialLabel } from '../components/TrialCounter'
+import { nextCandidateLabel, sessionTrialLabel, TrialNote } from '../components/TrialCounter'
 import { Icon } from '../design/icons'
 import { routeHref } from '../route'
 import { candidateExpression, expressionSource, intakeParams, type CreationProtocol } from './ideaEditor'
@@ -29,7 +29,7 @@ import { FactorTitle } from './FactorTitle'
 import { FactorParamEditor } from './FactorParamEditor'
 import { FactorVariantDialog, type ChangeLine } from './FactorVariantDialog'
 import {
-  followVariant, frozenParams, groupsUnused, horizonChoices, isDraftRestart, isModified, launchRestart, paramProblem, previewRestart,
+  frozenParams, groupsUnused, horizonChoices, isDraftRestart, isModified, launchRestart, openLaunchedVariant, paramProblem, previewRestart,
   quantileChoices, restartParams, variantChanges, type DescribeParams, type DraftRestart, type ParamValues, type VariantChanges, type VariantLaunch,
 } from './factorVariant'
 import './factorEdit.css'
@@ -71,7 +71,8 @@ export function changeLines(rows: ParamRow[], frozen: ParamValues, changes: Vari
   return lines.filter((line): line is ChangeLine => !!line)
 }
 
-export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
+/** `projectIds` are the Workspace's Project ids when known; a generated variant id avoids them. */
+export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapshot; projectIds?: string[] }) {
   const STUDY = project.library?.factor?.studyId ?? 'ohlcv-factor-quality'
   const { state, version, jobFinished, hideDock, go } = useActions()
   const b = state.mode === 'on' ? state.bootstrap : null
@@ -191,15 +192,17 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const modified = isModified(changes)
   const variantReason = !b ? uiText('Read-only session: actions are off.') : busyReason || (values && paramProblem(values)) || (dirty ? uiText('Save the candidate before creating a new study.') : null)
   const openVariant = () => { if (!variantReason) { setError(''); setVariantOpen(true) } }
+  // A launched variant is followed while this page is open; leaving it aborts the follow, which then never navigates.
+  const following = useRef<AbortController | null>(null)
+  useEffect(() => () => following.current?.abort(), [])
   const followLaunched = async (launched: VariantLaunch) => {
     setVariantOpen(false)
     if (!b) return
+    following.current?.abort()
+    const controller = (following.current = new AbortController())
     setBusy('Creating the new study…'); setError('')
-    try {
-      const followed = await followVariant(b, launched)
-      if (isTerminal(followed.status) && followed.status !== 'succeeded') setError(jobError(followed))
-      else { jobFinished(); go(`${routeHref({ view: 'factor', id: launched.project })}&idea=1`) }
-    } catch (e) { setError(analysisError(e)) } finally { setBusy('') }
+    await openLaunchedVariant(b, launched, controller.signal, href => { jobFinished(); go(href) }, setError)
+    if (!controller.signal.aborted) setBusy('')
   }
 
   const closePreview = () => { setPreview(null); setRestartInputs(null) }
@@ -335,12 +338,11 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     <Modal open={!!preview} onClose={closePreview} label={uiText("Confirm analysis")} className="adialog">
       {preview && <div className="adialog-body"><header className="adialog-head"><h2>{preview.actionId === 'project.intake' ? uiText("Confirm dataset") : preview.requiresSecondConfirm ? uiText("Confirm trial") : uiText("Confirm dataset")}</h2><p className="small">{idea?.hypothesis}</p></header>
         <div className="adialog-scroll">
-          {preview.trial && <div className="trial atrial idea-trial">
-            <p className="trial-head">{preview.actionId === 'experiment.evaluate'
-              ? nextCandidateLabel(preview.trial.n, preview.trial.m)
-              : uiTemplate('Effective family trial count if the baseline source is new: {0}', [preview.trial.m])}</p>
+          {preview.trial && <TrialNote head={preview.actionId === 'experiment.evaluate'
+            ? nextCandidateLabel(preview.trial.n, preview.trial.m)
+            : uiTemplate('Effective family trial count if the baseline source is new: {0}', [preview.trial.m])}>
             <p className="small">{preview.actionId === 'experiment.evaluate' ? preview.trial.notice : uiText('Reusing a baseline adds no source. A failed preflight creates no Run.')}</p>
-          </div>}
+          </TrialNote>}
           {draftLine && <p className="small">{draftLine}</p>}
           {preview.actionId === 'project.intake' && <PreviewWindow result={preview} />}
           <pre className="cmd mono">{preview.display}</pre><p className="small muted">{uiText(preview.writes)}</p>
@@ -352,7 +354,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
       </div>}
     </Modal>
     <Modal open={variantOpen} onClose={() => setVariantOpen(false)} label={uiText('Save as new study and run')} className="adialog">
-      {variantOpen && b && variantStudy && frozenValues && <FactorVariantDialog b={b} projectId={project.id} study={variantStudy} session={activeSession} changes={changes}
+      {variantOpen && b && variantStudy && frozenValues && <FactorVariantDialog b={b} projectId={project.id} study={variantStudy} session={activeSession} changes={changes} taken={projectIds}
         lines={changeLines(rows, frozenValues, changes)} onClose={() => setVariantOpen(false)} onLaunched={launched => void followLaunched(launched)} />}
     </Modal>
     <NewIdeaDialog open={newIdea} onClose={() => setNewIdea(false)} />

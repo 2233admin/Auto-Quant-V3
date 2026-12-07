@@ -214,6 +214,7 @@ const CB = 26
  * `marked` lines (the attempt-matrix picks) take the accent. Growth levels get a dashed reference at 1, rank IC at 0.
  */
 export function TrialCurveChart({ mode, lines, width, height, focus, onFocus, marked }: { mode: CurveMode; lines: TrialLine[]; width: number; height: number; focus: string | null; onFocus: (run: string | null) => void; marked: string[] }) {
+  if (!lines.length) return null
   const reference = mode === 'rank-ic' ? 0 : 1
   const ys = lines.flatMap((l) => l.points.map((p) => p.y))
   let lo = Math.min(reference, ...ys)
@@ -266,7 +267,9 @@ const CURVE_HELP: Record<CurveMode, string> = {
 export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: SessionTrialRow[]; error?: string; labelOf: (row: SessionTrialRow) => string; marked: string[] }) {
   const [fit, width] = useFitWidth<HTMLDivElement>(320)
   const [focus, setFocus] = useState<string | null>(null)
-  const { mode, lines } = rows ? trialLines(rows, labelOf) : { mode: null, lines: [] }
+  const published = rows ? trialLines(rows, labelOf) : { mode: null, lines: [] }
+  // A curve kind whose every line lacks enough drawable points draws nothing, the same as no curve.
+  const { mode, lines } = published.lines.length ? published : { mode: null, lines: [] }
   const body = error
     ? <p className="small muted" role="alert">{uiText('Core could not list the trials of this Session:')} <span className="mono">{error}</span></p>
     : !rows ? <p className="small muted" role="status">{uiText('Loading…')}</p>

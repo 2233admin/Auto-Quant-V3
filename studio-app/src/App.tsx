@@ -187,7 +187,7 @@ export default function App() {
         <RlPage project={project.project} />
       ) : route.view === 'factor' ? (
         new URLSearchParams(window.location.search).get('idea') === '1' || project.project.runs.length === 0
-          ? <IdeaWorkbench key={project.project.id} project={project.project} />
+          ? <IdeaWorkbench key={project.project.id} project={project.project} projectIds={data.workspace?.projects.map((p) => p.id)} />
           : <FactorPage project={project.project} study={route.study} run={route.run} go={go} />
       ) : (
         <ProjectPage project={project.project} />

@@ -384,16 +384,52 @@ test('the sparkline branches on curveKind: a growth line, rank IC bars around ze
   assert.match(row(rows[1].name), /<td class="library-curve"><span class="library-none">—<\/span><\/td>/)
 })
 
-test('the toolbar is one row: create, asset-class segments with counts, search, then Filter and sort with the rest inside', () => {
+test('the toolbar is one row: create and Import data, asset-class segments with counts, search, then Filter and sort with the rest inside', () => {
   const html = library(syntheticWorkspace(declaredFactors()), 'cards')
   const controls = /<div class="factor-controls">([\s\S]*?)<\/div><div class="factor-facets"/.exec(html)?.[1] ?? ''
-  const order = ['+ New factor', 'aria-label="Asset class filter"', 'aria-label="Search factors"', 'Filter and sort'].map(s => controls.indexOf(s))
+  const order = ['+ New factor', '>Import data</button>', 'aria-label="Asset class filter"', 'aria-label="Search factors"', 'Filter and sort'].map(s => controls.indexOf(s))
   assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), JSON.stringify(order))
-  assert.doesNotMatch(controls, /Verdict filter|Import data|Factor layout/)
-  const facets = /<div class="factor-facets" id="factor-facets" hidden="">([\s\S]*?)<\/section><\/div>/.exec(html)?.[1] ?? ''
-  for (const part of ['aria-label="Verdict filter"', 'aria-label="Split"', 'aria-label="Sort factors by"', 'aria-label="Row density"', 'aria-label="Factor layout"', '>Import data</button>', '<section class="factor-archived" aria-label="Archived"><h3>Archived </h3>']) assert.ok(facets.includes(part), part)
-  // Actions off: the panel says so instead of listing archived Projects.
-  assert.match(facets, /<h3>Archived <\/h3><p class="small muted">Read-only session: actions are off\.<\/p>/)
+  assert.doesNotMatch(controls, /Verdict filter|Factor layout|Archived/)
+  const facets = /<div class="factor-facets" id="factor-facets" hidden="">([\s\S]*?)<div class="factor-results">/.exec(html)?.[1] ?? ''
+  for (const part of ['aria-label="Verdict filter"', 'aria-label="Split"', 'aria-label="Sort factors by"', 'aria-label="Row density"', 'aria-label="Factor layout"']) assert.ok(facets.includes(part), part)
+  assert.doesNotMatch(facets, /Import data|factor-archived/)
+  // Actions off: nothing is known to be archived, so there is no Archived toggle.
+  assert.doesNotMatch(html, /factor-archived/)
+})
+
+/** The library with the action catalog already read; Import data and Archived do not depend on the factor grid. */
+const withCatalog = (workspace: WorkspaceSummary, archived: string[], showArchived = false) => withLayout('cards', () => withWindow(() => renderToStaticMarkup(
+  <ActionsProvider workspace={workspace} routeKey="factors" go={() => {}} refresh={() => {}}>
+    <FactorLibrary workspace={workspace} go={() => undefined} initial={{ catalog: { state: 'ready', archivable: new Map(), archived }, showArchived }} />
+  </ActionsProvider>,
+)))
+
+test('Import data and the Archived (N) toggle stay in the toolbar after the last active factor is archived', () => {
+  setLanguage('en')
+  const toggle = /<button type="button" class="abtn abtn--quiet factor-archived-toggle" aria-expanded="(true|false)" aria-controls="factor-archived">Archived \((\d+)\)<\/button>/
+  // The toolbar row: everything before the folded facets panel, or before the toolbar ends when there is none.
+  const controls = (html: string) => html.slice(html.indexOf('<div class="factor-controls">'), Math.max(html.indexOf('<div class="factor-facets"'), 0) || undefined)
+  // No factor left at all: an empty grid with the facets folded, but Import data and two archived Projects with Restore.
+  const empty = syntheticWorkspace([])
+  const closed = withCatalog(empty, ['momentum', 'reversal'])
+  assert.match(controls(closed), />Import data<\/button>/)
+  assert.deepEqual(toggle.exec(controls(closed))?.slice(1), ['false', '2'])
+  assert.doesNotMatch(closed, /<section class="factor-archived"/, 'the list opens on demand')
+  const open = withCatalog(empty, ['momentum', 'reversal'], true)
+  assert.deepEqual(toggle.exec(open)?.slice(1), ['true', '2'])
+  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
+  // Only research references left (the formal grid and its facets panel are hidden): still reachable.
+  const reference: FactorReference = { id: 'gap-ref', name: 'Gap reference', formula: 'rank(open / delay(close, 1))', direction: 'higher', source: 'https://example.test/ref', evidence: 'No verified history.' }
+  const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [reference], invalid: false } } }
+  const references = withCatalog(syntheticWorkspace([desk]), ['momentum'], true)
+  assert.doesNotMatch(references, /factor-facets|Filter and sort/)
+  assert.match(references, />Import data<\/button>/)
+  assert.deepEqual(toggle.exec(references)?.slice(1), ['true', '1'])
+  assert.match(references, /aria-label="Restore momentum">Restore</)
+  // Nothing archived: no toggle.
+  assert.doesNotMatch(withCatalog(syntheticWorkspace(declaredFactors()), []), /factor-archived/)
+  setLanguage('zh')
+  try { assert.match(withCatalog(empty, ['momentum']), />已归档（1）<\/button>/) } finally { setLanguage('en') }
 })
 
 test('the card archive icon is a named button that previews project.archive and confirms with the typed Project id', async () => {

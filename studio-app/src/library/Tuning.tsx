@@ -1,19 +1,16 @@
 import { coreWord, getLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
-import { jobError } from '../actions/ideaApi'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
-import { isTerminal } from '../actions/types'
 import { Progress } from '../components/motion/Progress'
 import { useReservedRows } from '../components/reserve'
 import { Loading } from '../components/States'
 import { Glyph } from '../design/icons'
 import { signedNumber, signRole } from '../design/signConvention'
 import { num, pct, plural, ret, when } from '../format'
-import { analysisError } from '../pages/AnalysisParameters'
 import { FactorVariantDialog } from '../pages/FactorVariantDialog'
-import { followVariant, type VariantLaunch } from '../pages/factorVariant'
+import { openLaunchedVariant, type VariantLaunch } from '../pages/factorVariant'
 import type { NeighborConfig } from '../pages/portfolio/portfolioTypes'
 import { routeHref } from '../route'
 import { Modal } from '../shell/Modal'
@@ -95,6 +92,14 @@ export function TuningPage({ workspace, id, go }: { workspace: WorkspaceSummary 
 /** Per Project, the chosen Session id; per `project/session`, the attempt-matrix picks. */
 export type Held = { session: Record<string, string>; picks: Record<string, string[]> }
 
+/**
+ * The Project to keep selected: the first card shown when nothing is chosen yet, or when the chosen one (a route's
+ * Project) turned out not to exist once every Project loaded; otherwise the choice stands.
+ */
+export function pinnedProject(chosen: string | null, selected: string, unknown: boolean): string | null {
+  return selected && (chosen === null || unknown) ? selected : chosen
+}
+
 /** Master-detail: Projects with a Session on the left, the selected Project's tuning tasks on the right. */
 export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: string) => void; initial?: TuningInitial }) {
   const [kind, setKind] = useState<RunKind>(initial?.kind ?? '')
@@ -106,11 +111,14 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
   const everything = useMemo(() => tuningObjects(all), [all])
   const objects = kind ? everything.filter((o) => o.kind === kind) : everything
   const selected = objects.find((o) => o.id === chosen)?.id ?? objects[0]?.id ?? ''
+  const unknown = chosen !== null && loading === 0 && !everything.some((o) => o.id === chosen)
   // Projects arrive one at a time: the first card shown stays selected when a newer one arrives above it.
   useEffect(() => {
-    if (chosen === null && selected) setChosen(selected)
-  }, [chosen, selected])
+    const next = pinnedProject(chosen, selected, unknown)
+    if (next !== chosen) setChosen(next)
+  }, [chosen, selected, unknown])
   const project = all.find((l) => l.summary.id === selected)?.project ?? null
+  const projectIds = useMemo(() => all.map((l) => l.summary.id), [all])
   const reserved = useReservedRows('tuning-index', loading > 0 ? null : everything.length, 4)
   const missing = !!initial?.project && loading === 0 && !everything.some((o) => o.id === initial.project)
   const lede = project ? <><span translate="no">{project.name}</span> · {uiTemplate('{0} tuning tasks', [project.sessions.length])}</> : undefined
@@ -128,7 +136,7 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
           <TuningObjectList objects={objects} selected={selected} onSelect={setChosen} kind={kind} onKind={setKind} query={query} onQuery={setQuery} />
           <div className="run-panel tn-panel">
             {project
-              ? <ProjectTuning key={project.id} project={project} go={go} initial={!initial?.project || initial.project === project.id ? initial : undefined} held={held} onHeld={setHeld} />
+              ? <ProjectTuning key={project.id} project={project} go={go} initial={!initial?.project || initial.project === project.id ? initial : undefined} held={held} onHeld={setHeld} projectIds={projectIds} />
               : <Empty kind="message">{uiText('No tuning task of this kind.')}</Empty>}
           </div>
         </div>
@@ -150,7 +158,7 @@ export const taskLabel = (s: SessionSnapshot) => `${when(updatedOf(s) || null)} 
  * `session.start` for the Session's Study; Apply previews and confirms `factor.variant` from one trial, then opens the new
  * Project. Both are disabled with the reason as their title when actions are off.
  */
-export function ProjectTuning({ project, go, initial, held, onHeld }: { project: ProjectSnapshot; go: (href: string) => void; initial?: TuningInitial; held?: Held; onHeld?: (update: (held: Held) => Held) => void }) {
+export function ProjectTuning({ project, go, initial, held, onHeld, projectIds }: { project: ProjectSnapshot; go: (href: string) => void; initial?: TuningInitial; held?: Held; onHeld?: (update: (held: Held) => Held) => void; projectIds?: string[] }) {
   const actions = useOptionalActions()
   const b = actions?.state.mode === 'on' ? actions.state.bootstrap : null
   const sessions = useMemo(() => sessionChoices(project.sessions), [project.sessions])
@@ -170,16 +178,18 @@ export function ProjectTuning({ project, go, initial, held, onHeld }: { project:
   const offReason = !actions || actions.state.mode === 'off' ? uiText('Read-only session: actions are off.') : actions.state.mode === 'loading' ? uiText('Loading…') : null
   const actionReason = offReason ?? (busy ? uiText('Wait for the current action to finish.') : null)
   const restartReason = actionReason ?? (studyId ? null : uiText('This Session names no Study.'))
+  // A launched variant is followed while this pane is shown; leaving it aborts the follow, which then never navigates.
+  const following = useRef<AbortController | null>(null)
+  useEffect(() => () => following.current?.abort(), [])
   const followApplied = async (launched: VariantLaunch) => {
     setApply(null)
     if (!b) return
     actions?.setActiveJobId(launched.jobId)
+    following.current?.abort()
+    const controller = (following.current = new AbortController())
     setBusy(true); setFailure('')
-    try {
-      const job = await followVariant(b, launched)
-      if (isTerminal(job.status) && job.status !== 'succeeded') setFailure(jobError(job))
-      else { actions?.jobFinished(); go(`${routeHref({ view: 'factor', id: launched.project })}&idea=1`) }
-    } catch (e) { setFailure(analysisError(e)) } finally { setBusy(false) }
+    await openLaunchedVariant(b, launched, controller.signal, (href) => { actions?.jobFinished(); go(href) }, setFailure)
+    if (!controller.signal.aborted) setBusy(false)
   }
   if (!session) return <Empty>{uiText('This Project has no Session.')}</Empty>
   return (
@@ -201,7 +211,7 @@ export function ProjectTuning({ project, go, initial, held, onHeld }: { project:
         {restart && b && studyId && <StartSessionDialog project={project} bootstrap={b} studyId={studyId} onClose={() => setRestart(false)} onLaunched={(jobId) => { setRestart(false); actions?.setActiveJobId(jobId) }} />}
       </Modal>
       <Modal open={!!apply && !!b} onClose={() => setApply(null)} label={uiText('Save as new study and run')} className="adialog">
-        {apply && b && <FactorVariantDialog b={b} projectId={project.id} study={studyId} session={null} trial={apply} lines={[]} onClose={() => setApply(null)} onLaunched={(launched) => void followApplied(launched)} />}
+        {apply && b && <FactorVariantDialog b={b} projectId={project.id} study={studyId} session={null} trial={apply} taken={projectIds} lines={[]} onClose={() => setApply(null)} onLaunched={(launched) => void followApplied(launched)} />}
       </Modal>
     </>
   )

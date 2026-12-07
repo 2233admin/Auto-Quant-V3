@@ -3759,5 +3759,15 @@
   "{0} of {1} trials drawn": "已绘制 {0}/{1} 组",
   "Hover a line to highlight it; trials picked in the attempt matrix use the accent colour.": "悬停可突出显示一条线；在尝试矩阵中选中的试验使用强调色。",
   "Points drawn": "绘制点数",
-  "Last drawn value": "最后绘制值"
+  "Last drawn value": "最后绘制值",
+  "Counted trial in the target family: {0}": "目标试验族中的计数试验序号：{0}",
+  "Trial family": "试验族",
+  "Trials from other Projects": "其他项目的试验数",
+  "I have read this and still want to spend the trial.": "已阅读上述内容，仍要花费这次试验。",
+  "Acknowledge the repeated trial before previewing again.": "请先确认这次重复试验，再重新预览。",
+  "Archived ({0})": "已归档（{0}）",
+  "starting a Session opens a trial family; the baseline Run counts as one source trial unless an identical successful one is reused": "启动会话会开启一个试验族；基线运行计为一次源码试验，除非复用相同且成功的基线运行",
+  "Creates a Session, its worktree and a baseline Run (immutable evidence) and opens a trial family; Core applies the same rules as from a terminal.": "创建会话、其工作树和一次基线运行（不可变证据），并开启一个试验族；Core 执行与终端相同的规则。",
+  "Creates a new Factor Project and starts its baseline Session.": "新建因子项目并启动其基线会话。",
+  "Family {0} already has {1} trials from Projects {2}; this command would spend counted trial {3} of {4} per {5} days against the same question from another Project. Repeating a question across Projects is the selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try.": "试验族 {0} 已有来自项目 {2} 的 {1} 次试验；此操作将针对另一个项目已问过的同一问题，花费每 {5} 天 {4} 次中的第 {3} 次计数试验。跨项目重复同一问题会带来选择偏差风险；只有在确认值得再试一次后，才带 --confirm-trial 重新运行。"
 }

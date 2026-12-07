@@ -112,35 +112,38 @@ function FactorCard({ project, assetClass, blocked, onArchive }: { project: Proj
   </li>
 }
 
-type Overrides = Map<string, { archived: boolean; name: string | null }>
+export type Overrides = Map<string, { archived: boolean; name: string | null }>
 
 /**
- * Archived Factor Projects with Restore. Core publishes them only as restore targets of the action catalog, by id; a
- * Project archived from this page keeps its name until the page reloads.
+ * Archived Factor Project ids: Core publishes them only as restore targets of the action catalog, plus the archives and
+ * minus the restores confirmed on this page.
  */
-function ArchivedFactors({ catalog, overrides, onRestore }: { catalog: ArchiveCatalog; overrides: Overrides; onRestore: (request: ProjectActionRequest) => void }) {
+export function archivedIds(catalog: ArchiveCatalog, overrides: Overrides): string[] {
   const listed = catalog.state === 'ready' ? catalog.archived : []
-  const ids = [...new Set([...listed, ...[...overrides].flatMap(([id, o]) => o.archived ? [id] : [])])].filter(id => overrides.get(id)?.archived !== false)
+  return [...new Set([...listed, ...[...overrides].flatMap(([id, o]) => o.archived ? [id] : [])])].filter(id => overrides.get(id)?.archived !== false)
+}
+
+/** Archived Factor Projects with Restore; a Project archived from this page keeps its name until the page reloads. */
+function ArchivedFactors({ ids, overrides, onRestore }: { ids: string[]; overrides: Overrides; onRestore: (request: ProjectActionRequest) => void }) {
   const names = new Map([...overrides].flatMap(([id, o]) => o.name ? [[id, o.name] as const] : []))
-  return <section className="factor-archived" aria-label={uiText('Archived')}>
-    <h3>{uiText('Archived')} {catalog.state === 'ready' && <span className="mono">{ids.length}</span>}</h3>
-    {catalog.state === 'off' ? <p className="small muted">{uiText('Read-only session: actions are off.')}</p>
-      : catalog.state === 'loading' ? <p className="small muted">{uiText('Loading…')}</p>
-        : catalog.state === 'error' ? <p className="small muted" title={catalog.copy.detail}>{catalog.copy.title}</p>
-          : ids.length === 0 ? <p className="small muted">{uiText('No archived factors.')}</p>
-            : <ul>{ids.map(id => { const name = names.get(id) ?? id; return <li key={id}>
-              <span className="factor-archived-name" translate="no" title={id}>{name}</span>
-              <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [name])} onClick={() => onRestore({ actionId: RESTORE_ID, project: id, name: names.get(id) ?? null })}>{uiText('Restore')}</button>
-            </li> })}</ul>}
+  return <section className="factor-archived" id="factor-archived" aria-label={uiText('Archived')}>
+    <ul>{ids.map(id => { const name = names.get(id) ?? id; return <li key={id}>
+      <span className="factor-archived-name" translate="no" title={id}>{name}</span>
+      <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [name])} onClick={() => onRestore({ actionId: RESTORE_ID, project: id, name: names.get(id) ?? null })}>{uiText('Restore')}</button>
+    </li> })}</ul>
   </section>
 }
 
-export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary | null; go: (href: string) => void }) {
+/** Where the page starts; tests render it in a given state. `catalog` stands in for the action catalog read. */
+export type FactorLibraryInitial = { catalog?: ArchiveCatalog; showArchived?: boolean }
+
+export function FactorLibrary({ workspace, go, initial }: { workspace: WorkspaceSummary | null; go: (href: string) => void; initial?: FactorLibraryInitial }) {
   const language = useLanguage()
   const t = (en: string, zh: string) => translate(language, en, zh)
   const view = useLibraryView()
   const actions = useOptionalActions()
-  const catalog = useArchiveCatalog()
+  const read = useArchiveCatalog()
+  const catalog = initial?.catalog ?? read
   const [layout, setLayout] = useFactorLibraryLayout()
   const [query, setQuery] = useState(''), [filter, setFilter] = useState('All'), [create, setCreate] = useState(false), [evidence, setEvidence] = useState('All'), [sort, setSort] = useState<Sort>(DEFAULT_SORT), [assetClass, setAssetClass] = useState('All')
   // Archives and restores confirmed on this page, by Project id, so the grid and the Archived list follow at once.
@@ -163,6 +166,9 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
   // How many of the panel's controls are off their default; the panel opens with the page when any is.
   const refined = [filter !== 'All', evidence !== 'All', sorted, view.grouped].filter(Boolean).length
   const [more, setMore] = useState(refined > 0)
+  // Restore stays reachable after the last active Factor is archived: the toggle and list do not depend on the grid.
+  const archived = archivedIds(catalog, overrides)
+  const [showArchived, setShowArchived] = useState(!!initial?.showArchived)
   const classTabs = showFormal && index.classOptions.length > 0
   const searchCopy = showFormal
     ? { placeholder: t('Search name, id, expression, notes or assets', '搜索名称、ID、表达式、备注或资产'), title: t('Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, asset class and dataset id.', '匹配名称、项目 ID、问题、表达式、描述、假设、声明资产与预测资产、资产类别以及数据集 ID。') }
@@ -193,10 +199,11 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
     <LibraryTitle count={rows.length + references.length} />
     <div className="library-toolbar" data-measure="toolbar">
       <div className="factor-controls">
-        <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} />
+        <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
         {classTabs && <LibraryFilter label={uiText('Asset class')} options={index.classOptions} counts={selection.classCounts} selected={selection.assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} onReset={filtered ? reset : undefined} />}
         <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={searchCopy.placeholder} title={searchCopy.title} value={query} onChange={e => setQuery(e.target.value)} />
         {showFormal && <button type="button" className="abtn abtn--quiet factor-more" aria-expanded={more} aria-controls="factor-facets" onClick={() => setMore(!more)}>{t('Filter and sort', '筛选与排序')}{refined > 0 && <span className="factor-more-count mono">{refined}</span>}</button>}
+        {archived.length > 0 && <button type="button" className="abtn abtn--quiet factor-archived-toggle" aria-expanded={showArchived} aria-controls="factor-archived" onClick={() => setShowArchived(!showArchived)}>{uiTemplate('Archived ({0})', [archived.length])}</button>}
       </div>
       {showFormal && <div className="factor-facets" id="factor-facets" hidden={!more}>
         <LibraryFilter options={FACTOR_FILTERS} counts={selection.verdictCounts} selected={filter} onSelect={setFilter} onReset={filtered && !classTabs ? reset : undefined} />
@@ -210,9 +217,8 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
           <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><span className="factor-layout-icon factor-layout-icon--list" aria-hidden="true" />{t('List', '列表')}</button>
           <button type="button" aria-pressed={layout === 'cards'} onClick={() => setLayout('cards')}><span className="factor-layout-icon" aria-hidden="true" />{t('Cards', '卡片')}</button>
         </div>
-        <button type="button" className="abtn abtn--quiet" onClick={() => go(routeHref({ view: 'data-intake' }))}>{uiText('Import data')}</button>
-        <ArchivedFactors catalog={catalog} overrides={overrides} onRestore={setPending} />
       </div>}
+      {showArchived && archived.length > 0 && <ArchivedFactors ids={archived} overrides={overrides} onRestore={setPending} />}
     </div>
     {showFormal && <div className="factor-results">
       {layout === 'list'

@@ -50,7 +50,7 @@ export function runFigures(r: HistoryRun): RunFigures {
 
 /** The validation split window the figures come from, from the row or, for older Cores, its protocol. */
 export function validationWindow(r: HistoryRun): { start: string | null; end: string | null } | null {
-  const windows = r.splitWindows ?? (r.protocol.splitWindows as HistoryRun['splitWindows'])
+  const windows = r.splitWindows ?? (r.protocol?.splitWindows as HistoryRun['splitWindows'])
   const w = windows?.validation
   return w && (w.start || w.end) ? { start: w.start ?? null, end: w.end ?? null } : null
 }

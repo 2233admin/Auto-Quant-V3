@@ -13,12 +13,13 @@ import { SessionRecovery } from '../src/pages/FactorEditorState'
 import { FactorParamEditor } from '../src/pages/FactorParamEditor'
 import { FactorTitle } from '../src/pages/FactorTitle'
 import { factorValuesUrl, FactorValuesView, type FactorValuesPage } from '../src/pages/FactorValues'
-import { FactorVariantDialog } from '../src/pages/FactorVariantDialog'
+import { FactorVariantDialog, TrialGateNotice, VariantTrialFacts, variantPrimary } from '../src/pages/FactorVariantDialog'
 import {
-  confirmDescribe, describeProblem, followVariant, frozenParams, horizonChoices, isModified, launchRestart, launchStudyVariant, paramProblem,
-  previewDescribe, previewRestart, previewStudyVariant, quantileChoices, restartParams, suggestVariantId, validVariantId, variantChanges, variantParams,
+  confirmDescribe, describeProblem, followVariant, frozenParams, horizonChoices, isModified, latestOnly, launchRestart, launchStudyVariant, openLaunchedVariant, paramProblem,
+  previewDescribe, previewMatches, previewRestart, previewStudyVariant, quantileChoices, restartParams, reviewVariant, suggestVariantId, validVariantId, variantChanges, variantParams,
   type DraftRestart, type ParamValues, type VariantPreview,
 } from '../src/pages/factorVariant'
+import { TrialNote } from '../src/components/TrialCounter'
 import { IdeaVerdict } from '../src/pages/IdeaVerdict'
 import { changeLines, paneButtons, shortBlocked } from '../src/pages/IdeaWorkbench'
 import { StudyParams, studyParamRows } from '../src/pages/StudyParams'
@@ -129,11 +130,13 @@ test('the variant preview sends only the changed fields with the generated id, a
   assert.equal(validVariantId('momentum', 'momentum'), false)
   assert.equal(validVariantId('Bad_Id', 'momentum'), false)
   const got = await previewStudyVariant(b, 'momentum', variantParams('ohlcv-factor-quality', id, changes, 'session-1'))
+  // The first preview never acknowledges the cross-Project gate on the researcher's behalf.
   assert.deepEqual(calls[0], { method: 'POST', url: '/api/v1/actions/preview', body: {
     actionId: 'factor.variant', project: 'momentum',
-    params: { study: 'ohlcv-factor-quality', newProject: 'momentum-h5-q10', changes: { horizon: 5, quantiles: 10 }, session: 'session-1', confirmTrial: true },
+    params: { study: 'ohlcv-factor-quality', newProject: 'momentum-h5-q10', changes: { horizon: 5, quantiles: 10 }, session: 'session-1' },
   } })
-  assert.deepEqual(variantParams('s', 'n', {}, null), { study: 's', newProject: 'n', changes: {}, confirmTrial: true }, 'no session key without an active Session')
+  assert.deepEqual(variantParams('s', 'n', {}, null), { study: 's', newProject: 'n', changes: {} }, 'no session key without an active Session')
+  assert.deepEqual(variantParams('s', 'n', undefined, null, null, true), { study: 's', newProject: 'n', confirmTrial: true }, 'only an acknowledged gate sends confirmTrial')
   const launched = await launchStudyVariant(b, got as VariantPreview)
   assert.deepEqual(calls[1].body, { actionId: 'factor.variant', project: 'momentum', params: { echoed: true }, confirm: true, commandHash: 'hash-1', secondConfirm: true })
   assert.deepEqual(launched, { project: 'momentum-h5-q10', jobId: 'job-9', status: 'queued' })
@@ -142,12 +145,46 @@ test('the variant preview sends only the changed fields with the generated id, a
 test('a launched variant is followed until its target Project exists, then the page can open it', async t => {
   const calls = serve(t, () => ({ jobId: 'job-9', actionId: 'factor.variant', status: 'running' }))
   const seen: string[] = []
-  const job = await followVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, j => seen.push(j.status), async id => id === 'momentum-h5')
+  const job = await followVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, { onJob: j => seen.push(j.status), exists: async id => id === 'momentum-h5' })
   assert.equal(job.status, 'running')
   assert.deepEqual(calls.map(c => `${c.method} ${c.url}`), ['GET /api/v1/jobs/job-9', 'GET /api/v1/jobs/job-9'])
   assert.deepEqual(seen, ['running', 'running'])
-  const page = readFileSync(resolve(SRC, 'pages/IdeaWorkbench.tsx'), 'utf8')
-  assert.match(page, /go\(`\$\{routeHref\(\{ view: 'factor', id: launched\.project \}\)\}&idea=1`\)/)
+  const opened: string[] = []
+  await openLaunchedVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, new AbortController().signal, href => opened.push(href), () => assert.fail('no failure'), async () => true)
+  assert.deepEqual(opened, ['/?view=factor&id=momentum-h5&idea=1'])
+  // Both pages open the new Project only through the abortable follow.
+  for (const file of ['pages/IdeaWorkbench.tsx', 'library/Tuning.tsx']) {
+    const page = readFileSync(resolve(SRC, file), 'utf8')
+    assert.match(page, /useEffect\(\(\) => \(\) => following\.current\?\.abort\(\), \[\]\)/, file)
+    assert.match(page, /await openLaunchedVariant\(b, launched, controller\.signal, /, file)
+    assert.doesNotMatch(page, /followVariant\(/, file)
+  }
+})
+
+test('leaving the page aborts the follow: polling stops and the new Project is never opened', async t => {
+  let status = 'running'
+  const calls = serve(t, () => ({ jobId: 'job-9', actionId: 'factor.variant', status, result: { error: { message: 'intake refused' } }, stderrTail: '', stdoutTail: '' }))
+  const leave = new AbortController()
+  const seen: string[] = []
+  const followed = followVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, { signal: leave.signal, onJob: j => { seen.push(j.status); leave.abort() }, exists: async () => false })
+  await assert.rejects(followed, (e: Error) => e.name === 'AbortError')
+  assert.deepEqual(seen, ['running'])
+  assert.equal(calls.length, 1, 'no poll after the abort')
+  // Aborted mid-follow, or before the job answered: neither open nor fail runs.
+  const outcomes: string[] = []
+  const away = new AbortController()
+  const pending = openLaunchedVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, away.signal, () => outcomes.push('open'), m => outcomes.push(`fail ${m}`), async () => { away.abort(); return true })
+  await pending
+  const gone = new AbortController()
+  gone.abort()
+  await openLaunchedVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, gone.signal, () => outcomes.push('open'), m => outcomes.push(`fail ${m}`))
+  assert.deepEqual(outcomes, [])
+  // A failed job reports its reason instead of opening anything.
+  status = 'failed'
+  const before = calls.length
+  await openLaunchedVariant(b, { project: 'momentum-h5', jobId: 'job-9' }, new AbortController().signal, () => outcomes.push('open'), m => outcomes.push(`fail ${m}`))
+  assert.deepEqual(outcomes, ['fail intake refused'])
+  assert.equal(calls.length - before, 1)
 })
 
 test('the confirm dialog shows an editable generated id, the changed lines and one short frozen-Study line', () => {
@@ -167,6 +204,177 @@ test('the confirm dialog shows an editable generated id, the changed lines and o
   // The note lives in the dialog only: no other page source carries it.
   const pages = readdirSync(resolve(SRC, 'pages')).filter(f => /\.tsx?$/.test(f) && f !== 'FactorVariantDialog.tsx')
   for (const file of pages) assert.ok(!readFileSync(resolve(SRC, 'pages', file), 'utf8').includes('The frozen Study is not changed'), file)
+})
+
+// ------------------------------------------------------------------- factor.variant trial gate and stale previews
+
+/** Answer each request from `reply` with its own HTTP status; record the bodies sent. */
+function respond(t: TestContext, reply: (body: Record<string, unknown>, n: number) => { status: number; data?: unknown; error?: Record<string, unknown> }) {
+  const sent: Record<string, unknown>[] = []
+  const previousFetch = globalThis.fetch
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout, clearTimeout } })
+  globalThis.fetch = (async (_: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+    sent.push(body)
+    const { status, data, error } = reply(body, sent.length)
+    return new Response(JSON.stringify(error ? { ok: false, error } : { ok: true, data }), { status, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  t.after(() => {
+    globalThis.fetch = previousFetch
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow); else Reflect.deleteProperty(globalThis, 'window')
+  })
+  return sent
+}
+// Core's message as autoquant/trial_gate.py words it.
+const GATE = 'Family tf-0123456789abcdef already has 3 trials from Projects momentum, reversal; this command would spend counted trial 4 of 20 per 30 days against the same question from another Project. Repeating a question across Projects is the selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try.'
+const trialFacts = { familyId: 'tf-0123456789abcdef', otherProjects: ['momentum', 'reversal'], otherProjectTrials: 3, nextTrial: 4, notice: 'starting a Session opens a trial family; the baseline Run counts as one source trial unless an identical successful one is reused', confirmTrial: true }
+const variantPreview = (newProject: string, trial: Record<string, unknown> | undefined = trialFacts) => ({
+  actionId: 'factor.variant', project: 'momentum', newProject, params: { study: 's', newProject }, commandHash: `hash-${newProject}`, display: `project.intake ${newProject}; session.start ${newProject}`,
+  writes: 'Creates a new Factor Project and starts its baseline Session.', requiresSecondConfirm: true, trial,
+}) as unknown as VariantPreview
+
+test('the first variant preview omits confirmTrial; Core’s cross-Project refusal comes back as a gate, then confirmTrial is sent', async t => {
+  const sent = respond(t, body => (body.params as { confirmTrial?: boolean }).confirmTrial
+    ? { status: 200, data: variantPreview('momentum-h5') }
+    : { status: 409, error: { code: 'trial-gate.confirmation-required', message: GATE } })
+  const first = await reviewVariant(b, 'momentum', variantParams('s', 'momentum-h5', { horizon: 5 }, null))
+  assert.deepEqual(first, { kind: 'gate', message: GATE }, 'the backend message is kept verbatim')
+  assert.equal('confirmTrial' in (sent[0].params as object), false)
+  const second = await reviewVariant(b, 'momentum', variantParams('s', 'momentum-h5', { horizon: 5 }, null, null, true))
+  assert.equal(second.kind, 'preview')
+  assert.equal((sent[1].params as { confirmTrial?: boolean }).confirmTrial, true)
+  // The dialog previews the generated id without the acknowledgement and acknowledges only through the gate's checkbox.
+  const dialog = readFileSync(resolve(SRC, 'pages/FactorVariantDialog.tsx'), 'utf8')
+  assert.match(dialog, /useEffect\(\(\) => \{ void review\(id, false\); return \(\) => requests\.cancel\(\) \}, \[\]\)/)
+  assert.match(dialog, /if \(acknowledged\) void review\(id, true\)/)
+  // The gate notice and the preview's trial facts come before the pinned second confirmation.
+  assert.match(dialog, /\{gate && <TrialGateNotice [\s\S]*\{shown\.trial && <VariantTrialFacts trial=\{shown\.trial\} \/>\}[\s\S]*<div className="adialog-pinned">/)
+})
+
+test('other trial-gate refusals keep their backend reason and never become an acknowledgement', async t => {
+  respond(t, body => ({ status: 409, error: body.project === 'budget'
+    ? { code: 'trial-gate.budget-exhausted', message: 'Trial family tf-1 already spent 20 of 20 counted trials in the last 30 days (planned 1); the desk policy (default) refuses more' }
+    : { code: 'trial-gate.family-declaration-required', message: 'Study s may repeat trial family tf-2. State the caller-owned answer first' } }))
+  await assert.rejects(reviewVariant(b, 'budget', variantParams('s', 'n', undefined, null)), /already spent 20 of 20 counted trials/)
+  await assert.rejects(reviewVariant(b, 'declare', variantParams('s', 'n', undefined, null, null, true)), /State the caller-owned answer first/)
+})
+
+test('the gate notice shows Core’s message as written with its own acknowledgement; trial facts come before the second confirmation', () => {
+  setLanguage('en')
+  const notice = renderToStaticMarkup(<TrialGateNotice gate={{ message: GATE, acknowledged: false }} onAcknowledge={() => {}} />)
+  assert.match(notice, /^<div class="trial atrial idea-trial" role="alert" data-gate="confirmation-required"><p class="trial-head">/)
+  assert.ok(notice.includes(`<p class="trial-head">${GATE}</p>`), notice)
+  assert.match(notice, /<label class="asecond"><input type="checkbox"\/>I have read this and still want to spend the trial\.<\/label>/)
+  // Until acknowledged, nothing can be previewed or confirmed.
+  const base = { busy: false, idReason: null, preview: null, id: 'momentum-h5', second: false, onReview: () => {}, onConfirm: () => {} }
+  const blocked = variantPrimary({ ...base, gate: { message: GATE, acknowledged: false } })
+  assert.deepEqual([blocked.label, blocked.disabled, blocked.disabledReason], ['Preview again', true, 'Acknowledge the repeated trial before previewing again.'])
+  assert.equal(variantPrimary({ ...base, gate: { message: GATE, acknowledged: true } }).disabled, undefined)
+  // Facts read as published; an absent field is a dash, never zero.
+  const facts = renderToStaticMarkup(<VariantTrialFacts trial={trialFacts} />)
+  assert.equal(facts, renderToStaticMarkup(<TrialNote head="Counted trial in the target family: 4"><dl className="akv">
+    <dt>Trial family</dt><dd><span className="mono" translate="no">tf-0123456789abcdef</span></dd>
+    <dt>Trials from other Projects</dt><dd><span className="mono">3</span><> · <span className="mono" translate="no">momentum, reversal</span></></dd>
+  </dl><p className="small">{trialFacts.notice}</p></TrialNote>))
+  const sparse = renderToStaticMarkup(<VariantTrialFacts trial={{ familyId: null }} />)
+  assert.match(sparse, /Counted trial in the target family: —<\/p><dl class="akv"><dt>Trial family<\/dt><dd><span class="mono" translate="no">—<\/span><\/dd><dt>Trials from other Projects<\/dt><dd><span class="mono">—<\/span><\/dd><\/dl><\/div>$/)
+  // The session.start dialog renders its trial block through the same component.
+  const workbench = readFileSync(resolve(SRC, 'pages/IdeaWorkbench.tsx'), 'utf8')
+  assert.match(workbench, /\{preview\.trial && <TrialNote head=/)
+  assert.doesNotMatch(workbench, /className="trial atrial/)
+  // In Chinese both server sentences of the dialog and the gate message are translated.
+  setLanguage('zh')
+  try {
+    const zh = renderToStaticMarkup(<><VariantTrialFacts trial={trialFacts} /><TrialGateNotice gate={{ message: GATE, acknowledged: true }} onAcknowledge={() => {}} /></>)
+    assert.match(zh, /目标试验族中的计数试验序号：4/)
+    assert.match(zh, /<p class="small">启动会话会开启一个试验族；基线运行计为一次源码试验，除非复用相同且成功的基线运行<\/p>/)
+    assert.match(zh, /试验族 tf-0123456789abcdef 已有来自项目 momentum, reversal 的 3 次试验；此操作将针对另一个项目已问过的同一问题，花费每 30 天 20 次中的第 4 次计数试验。/)
+    assert.doesNotMatch(zh.replace(/<[^>]+>/g, ''), /[A-Za-z]{4,} [a-z]{3,}/, 'no English sentence remains')
+  } finally { setLanguage('en') }
+})
+
+test('every Core sentence the variant dialog shows has a Chinese entry', () => {
+  const catalog = JSON.parse(readFileSync(resolve(SRC, 'locales/zh-CN.json'), 'utf8')) as Record<string, string>
+  const core = (file: string) => readFileSync(resolve(process.cwd(), 'autoquant', file), 'utf8')
+  // A parenthesised run of adjacent Python string literals, joined the way Python joins them.
+  const constant = (source: string, name: string) => [...(new RegExp(`^${name} = \\(([\\s\\S]*?)^\\)`, 'm').exec(source)?.[1] ?? '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]).join('')
+  const actions = core('studio_actions.py')
+  const variant = core('studio_variant.py')
+  const sentences = [constant(actions, 'START_NOTICE'), constant(actions, 'START_WRITES'), /else "(Creates a new Factor Project[^"]*)"/.exec(variant)?.[1] ?? '']
+  for (const sentence of sentences) {
+    assert.ok(sentence.length > 20, 'the Core sentence was found')
+    assert.ok(catalog[sentence], sentence)
+  }
+  assert.match(variant, /"writes": START_WRITES\s+if resume\s+else "Creates a new Factor Project/)
+  assert.match(variant, /"notice": START_NOTICE,/)
+  // The gate message is Core's f-string; the catalogue holds it as a template with the same fixed words.
+  const gate = /f"Family \{family\} already has \{state\['otherProjectTrials'\]\} trials from Projects \{projects\}; "\s+f"this command would spend counted trial \{state\['nextTrial'\]\} of "\s+f"\{state\['budget'\]\['maxCountedTrialsPerFamily'\]\} per \{state\['budget'\]\['windowDays'\]\} days "\s+"against the same question from another Project\. Repeating a question across Projects is the "\s+"selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try\."/
+  assert.match(core('trial_gate.py'), gate)
+  assert.ok(catalog['Family {0} already has {1} trials from Projects {2}; this command would spend counted trial {3} of {4} per {5} days against the same question from another Project. Repeating a question across Projects is the selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try.'])
+})
+
+test('only the newest preview counts, an edit clears it, and Confirm needs a preview of the id in the field', async t => {
+  // Two previews in flight: the first is aborted when the second starts, so its late answer is dropped.
+  const pending: { body: Record<string, unknown>; resolve: () => void }[] = []
+  const previousFetch = globalThis.fetch
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout, clearTimeout } })
+  globalThis.fetch = ((_: string, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+    const newProject = (body.params as { newProject: string }).newProject
+    init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+    pending.push({ body, resolve: () => resolve(Response.json({ ok: true, data: variantPreview(newProject) })) })
+  })) as typeof fetch
+  t.after(() => {
+    globalThis.fetch = previousFetch
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow); else Reflect.deleteProperty(globalThis, 'window')
+  })
+  const requests = latestOnly()
+  const kept: string[] = []
+  const review = async (id: string) => {
+    const request = requests.begin()
+    try { const answer = await reviewVariant(b, 'momentum', variantParams('s', id, undefined, null), request.signal); if (request.current() && answer.kind === 'preview') kept.push(answer.preview.newProject) }
+    catch { if (request.current()) kept.push('error') }
+  }
+  const first = review('momentum-old')
+  const second = review('momentum-new')
+  pending[1].resolve(); pending[0].resolve()
+  await Promise.all([first, second])
+  assert.deepEqual(kept, ['momentum-new'])
+  // Cancelling (an edit of the id or the parameters) drops the answer still on its way.
+  const third = review('momentum-third')
+  requests.cancel()
+  pending[2].resolve()
+  await third
+  assert.deepEqual(kept, ['momentum-new'])
+  // A preview built for another id never enables Confirm.
+  const preview = variantPreview('momentum-old')
+  assert.equal(previewMatches(preview, 'momentum-old'), true)
+  assert.equal(previewMatches(preview, 'momentum-new'), false)
+  assert.equal(previewMatches(null, 'momentum-old'), false)
+  const base = { busy: false, idReason: null, gate: null, preview, second: true, onReview: () => {}, onConfirm: () => {} }
+  assert.equal(variantPrimary({ ...base, id: 'momentum-new' }).label, 'Preview again')
+  assert.deepEqual([variantPrimary({ ...base, id: 'momentum-old' }).label, variantPrimary({ ...base, id: 'momentum-old' }).disabled], ['Confirm and run', undefined])
+  assert.equal(variantPrimary({ ...base, id: 'momentum-old', second: false }).disabled, true)
+  // The dialog clears the preview on every id or parameter change and confirms only a matching preview.
+  const dialog = readFileSync(resolve(SRC, 'pages/FactorVariantDialog.tsx'), 'utf8')
+  assert.match(dialog, /onChange=\{e => \{ setId\(e\.target\.value\); reset\(\) \}\}/)
+  assert.match(dialog, /if \(shownInputs\.current !== inputs\) \{ shownInputs\.current = inputs; reset\(\) \}/)
+  assert.match(dialog, /if \(!preview \|\| !previewMatches\(preview, id\) \|\| !second \|\| busy\) return/)
+})
+
+test('a generated variant id avoids every Workspace Project id', () => {
+  assert.equal(suggestVariantId('momentum', { horizon: 5 }, ['momentum', 'other']), 'momentum-h5')
+  assert.equal(suggestVariantId('momentum', { horizon: 5 }, ['momentum-h5']), 'momentum-h5-2')
+  assert.equal(suggestVariantId('momentum', { horizon: 5 }, ['momentum-h5', 'momentum-h5-2']), 'momentum-h5-3')
+  const long = 'a'.repeat(60)
+  const taken = [suggestVariantId(long, { quantiles: 10 })]
+  const next = suggestVariantId(long, { quantiles: 10 }, taken)
+  assert.equal(taken[0], `${long}-q10`)
+  assert.equal(next, `${'a'.repeat(58)}-q10-2`, 'the source id is shortened, not the tags')
+  assert.ok(next.length <= 64 && validVariantId(next, long), next)
+  for (const file of ['pages/IdeaWorkbench.tsx', 'library/Tuning.tsx']) assert.match(readFileSync(resolve(SRC, file), 'utf8'), /<FactorVariantDialog [^\n]*taken=\{projectIds\}/, file)
 })
 
 test('the parameter editor labels every control, marks changed rows, keeps direction read-only and gives the groups reason', () => {

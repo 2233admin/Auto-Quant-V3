@@ -1,8 +1,11 @@
 import { getJson, type FactorDiagnostics, type ProjectResponse, type TrialRef } from '../api'
-import { actionCall } from '../actions/client'
+import { actionCall, ActionHttpError } from '../actions/client'
 import { launchPreviewed, previewAction, START_ID } from '../actions/candidateApi'
+import { jobError } from '../actions/ideaApi'
 import { isTerminal, type ActionsBootstrap, type Job, type Preview } from '../actions/types'
 import { uiText } from '../i18n'
+import { routeHref } from '../route'
+import { analysisError } from './AnalysisParameters'
 import { QUANTILE_CHOICES, type CreationProtocol } from './ideaEditor'
 
 /**
@@ -22,8 +25,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 export type ParamValues = { start: string; end: string; horizon: number | null; quantiles: number | null; assets: string[] }
 /** `factor.variant` `changes`: only fields that differ from the frozen Study. */
 export type VariantChanges = { window?: { start?: string; end?: string }; horizon?: number; quantiles?: number; predictionAssets?: string[] }
+/** The target family's gate facts as `factor.variant` previews them (autoquant/studio_variant.py); any may be absent. */
+export type VariantTrial = {
+  familyId?: string | null; otherProjects?: string[]; otherProjectTrials?: number; nextTrial?: number; notice?: string; confirmTrial?: boolean
+}
 export type VariantPreview = Omit<Preview, 'params' | 'trial'> & CreationProtocol & {
-  newProject: string; params: Record<string, unknown>; trial?: { notice?: string; confirmTrial?: boolean }
+  newProject: string; params: Record<string, unknown>; trial?: VariantTrial
 }
 export type VariantLaunch = { project: string; jobId: string; status?: string; commandHash?: string }
 
@@ -81,48 +88,119 @@ export function paramProblem(values: ParamValues): string | null {
 
 export const validVariantId = (id: string, source: string) => id.length <= 64 && PROJECT_ID.test(id) && id !== source
 
-/** A readable unused-looking id from what changed; the confirm dialog lets the researcher edit it. */
-export function suggestVariantId(project: string, changes: VariantChanges): string {
+/**
+ * A readable id from what changed; the confirm dialog lets the researcher edit it. An id already in `taken` (the
+ * Workspace Project ids, when known) gets -2, -3… instead.
+ */
+export function suggestVariantId(project: string, changes: VariantChanges, taken: readonly string[] = []): string {
   const tags = [
     changes.horizon != null && `h${changes.horizon}`,
     changes.quantiles != null && `q${changes.quantiles}`,
     changes.predictionAssets && `n${changes.predictionAssets.length}`,
     changes.window && `w${(changes.window.end ?? changes.window.start ?? '').replaceAll('-', '').slice(2)}`,
   ].filter(Boolean).join('-') || 'variant'
-  const base = project.slice(0, Math.max(1, 63 - tags.length)).replace(/-+$/, '')
-  return `${base}-${tags}`
+  // The source id is shortened, never the tags or the suffix, to stay within 64 characters.
+  const make = (suffix: string) => `${project.slice(0, Math.max(1, 63 - tags.length - suffix.length)).replace(/-+$/, '')}-${tags}${suffix}`
+  const free = (candidate: string) => candidate !== project && !taken.includes(candidate)
+  for (let n = 1; ; n++) {
+    const candidate = make(n === 1 ? '' : `-${n}`)
+    if (free(candidate)) return candidate
+  }
 }
 
 /**
  * The preview body. `session` names the candidate the editor shows; `trial` instead names one Session trial (baseline
  * or Experiment) whose frozen source the new Project takes, and then no `session` is sent. Without `changes` the field is
- * left out. `confirmTrial` is the explicit cross-Project acknowledgement; the dialog's second confirmation sends it.
+ * left out. `confirmTrial` is sent only after the researcher acknowledged Core's `trial-gate.confirmation-required`
+ * refusal of a first preview without it.
  */
-export function variantParams(study: string, newProject: string, changes: VariantChanges | undefined, session: string | null, trial?: TrialRef | null) {
-  return { study, newProject, ...(changes ? { changes } : {}), ...(trial ? { trial } : session ? { session } : {}), confirmTrial: true }
+export function variantParams(study: string, newProject: string, changes: VariantChanges | undefined, session: string | null, trial?: TrialRef | null, confirmTrial = false) {
+  return { study, newProject, ...(changes ? { changes } : {}), ...(trial ? { trial } : session ? { session } : {}), ...(confirmTrial ? { confirmTrial: true } : {}) }
 }
 
-export const previewStudyVariant = (b: ActionsBootstrap, project: string, params: ReturnType<typeof variantParams>) =>
-  previewAction<VariantPreview>(b, VARIANT_ID, project, params)
+export const previewStudyVariant = (b: ActionsBootstrap, project: string, params: ReturnType<typeof variantParams>, signal?: AbortSignal) =>
+  previewAction<VariantPreview>(b, VARIANT_ID, project, params, signal)
+
+/** Core's refusal when the target family already has trials from another Project and `confirmTrial` was not sent. */
+export const TRIAL_CONFIRMATION = 'trial-gate.confirmation-required'
+export const isTrialConfirmation = (error: unknown): error is ActionHttpError => error instanceof ActionHttpError && error.code === TRIAL_CONFIRMATION
+export type VariantReview = { kind: 'preview'; preview: VariantPreview } | { kind: 'gate'; message: string }
+
+/**
+ * One preview. The confirmation refusal comes back as `gate` with Core's message, for the researcher to acknowledge
+ * before previewing again with `confirmTrial`; every other refusal (budget, family declaration, …) is thrown.
+ */
+export async function reviewVariant(b: ActionsBootstrap, project: string, params: ReturnType<typeof variantParams>, signal?: AbortSignal): Promise<VariantReview> {
+  try { return { kind: 'preview', preview: await previewStudyVariant(b, project, params, signal) } }
+  catch (error) { if (isTrialConfirmation(error)) return { kind: 'gate', message: error.message }; throw error }
+}
+
+/** The confirmed hash belongs to the id the preview was built for; any other id in the field cannot be confirmed. */
+export const previewMatches = (preview: Pick<VariantPreview, 'params'> | null, id: string) => !!preview && preview.params.newProject === id
+
+/** Only the newest request's answer counts: starting one, or `cancel`, aborts the one before. */
+export function latestOnly() {
+  let count = 0
+  let controller: AbortController | null = null
+  return {
+    begin() {
+      controller?.abort()
+      const own = (controller = new AbortController())
+      const mine = ++count
+      return { signal: own.signal, current: () => mine === count && !own.signal.aborted }
+    },
+    cancel() { controller?.abort(); controller = null; count++ },
+  }
+}
 
 export const launchStudyVariant = (b: ActionsBootstrap, preview: VariantPreview) =>
   launchPreviewed(b, preview, true) as unknown as Promise<VariantLaunch>
 
-async function projectExists(id: string): Promise<boolean> {
-  try { return (await getJson<ProjectResponse>(`/api/v1/project?id=${encodeURIComponent(id)}`)).projects.length > 0 } catch { return false }
+async function projectExists(id: string, signal?: AbortSignal): Promise<boolean> {
+  try { return (await getJson<ProjectResponse>(`/api/v1/project?id=${encodeURIComponent(id)}`, signal)).projects.length > 0 } catch { return false }
 }
+
+const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) return reject(signal.reason)
+  const done = () => { signal?.removeEventListener('abort', stop); resolve() }
+  const timer = window.setTimeout(done, ms)
+  function stop() { window.clearTimeout(timer); reject(signal?.reason) }
+  signal?.addEventListener('abort', stop, { once: true })
+})
+
+export type FollowOptions = { signal?: AbortSignal; onJob?: (job: Job) => void; exists?: (project: string, signal?: AbortSignal) => Promise<boolean> }
 
 /**
  * Follow a launched variant until its target Project exists (it is created atomically before the baseline starts) or
- * the job ends. The caller then opens the new Project, whose page follows the same job.
+ * the job ends. The caller then opens the new Project, whose page follows the same job. Rejects once `signal` aborts.
  */
-export async function followVariant(b: ActionsBootstrap, launched: VariantLaunch, onJob?: (job: Job) => void, exists = projectExists): Promise<Job> {
+export async function followVariant(b: ActionsBootstrap, launched: VariantLaunch, { signal, onJob, exists = projectExists }: FollowOptions = {}): Promise<Job> {
   for (let tick = 0; ; tick++) {
-    const job = await actionCall<Job>(b, 'GET', `/api/v1/jobs/${encodeURIComponent(launched.jobId)}`)
+    signal?.throwIfAborted()
+    const job = await actionCall<Job>(b, 'GET', `/api/v1/jobs/${encodeURIComponent(launched.jobId)}`, undefined, signal)
+    signal?.throwIfAborted()
     onJob?.(job)
-    if (isTerminal(job.status) || (tick % 2 === 1 && await exists(launched.project))) return job
-    await new Promise(resolve => window.setTimeout(resolve, 450))
+    if (isTerminal(job.status)) return job
+    if (tick % 2 === 1) {
+      const created = await exists(launched.project, signal)
+      signal?.throwIfAborted()
+      if (created) return job
+    }
+    await pause(450, signal)
   }
+}
+
+/**
+ * Follow the launch, then `open` the new Project's factor page, or `fail` with the job's or the request's reason.
+ * Neither is called once `signal` has aborted: a page the researcher left never navigates.
+ */
+export async function openLaunchedVariant(b: ActionsBootstrap, launched: VariantLaunch, signal: AbortSignal, open: (href: string) => void, fail: (message: string) => void, exists?: FollowOptions['exists']): Promise<void> {
+  let job: Job
+  try { job = await followVariant(b, launched, { signal, exists }) }
+  catch (error) { if (!signal.aborted) fail(analysisError(error)); return }
+  if (signal.aborted) return
+  if (isTerminal(job.status) && job.status !== 'succeeded') fail(jobError(job))
+  else open(`${routeHref({ view: 'factor', id: launched.project })}&idea=1`)
 }
 
 export type DraftRestart = { study: string; restartFrom: string; baseSha256: string; source: string }

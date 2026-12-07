@@ -152,6 +152,11 @@ test('history columns follow the reference order with published figures, a dash 
   assert.match(cell('status', run('k')), /<span class="run-status" data-state="ok" title="succeeded">KEEP<\/span>/)
   assert.match(cell('status', run('x', { status: 'failed', verdict: 'failed' })), /data-state="failed"[^>]*>failed</)
   assert.deepEqual(validationWindow(run('v')), { start: '2024-07-01', end: '2024-12-31' })
+  // A row without a protocol block reads the top-level windows, or has none; it never throws.
+  const bare = (extra: Partial<HistoryRun>) => ({ ...run('bare', extra), protocol: undefined }) as unknown as HistoryRun
+  assert.equal(validationWindow(bare({})), null)
+  assert.deepEqual(validationWindow(bare({ splitWindows: { validation: { start: '2024-07-01' } } })), { start: '2024-07-01', end: null })
+  assert.match(cell('window', bare({})), /<span class="mono" translate="no">bare<\/span>/)
   // The page hides the optional columns behind the chooser; each is one checkbox away.
   const page = html(<RunHistoryView history={{ rows: [spread, temporal, net], loading: false }} go={noop} />)
   const header = /<thead>([\s\S]*?)<\/thead>/.exec(page)?.[1] ?? ''

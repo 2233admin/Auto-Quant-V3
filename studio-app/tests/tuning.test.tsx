@@ -8,7 +8,7 @@ import type { ExperimentRow, FactorCumulativePoint, ProjectSnapshot, SessionSnap
 import { ActionsProvider } from '../src/actions/ActionsContext'
 import { setLanguage, translate } from '../src/i18n'
 import type { Loaded } from '../src/library/data'
-import { ProjectTuning, SessionView, sessionChoices, StatusCard, taskLabel, trialColumns, tuningObjects, TuningView, type TuningInitial } from '../src/library/Tuning'
+import { pinnedProject, ProjectTuning, SessionView, sessionChoices, StatusCard, taskLabel, trialColumns, tuningObjects, TuningView, type TuningInitial } from '../src/library/Tuning'
 import { AttemptChart, AttemptRunChart, CurveFigure, OverlaidCurves, TrialCurveChart, TrialCurvesCard, curveAttempts, trialLines } from '../src/library/TuningCurves'
 import { AttemptMatrix, MatrixLegend, TrialSpend } from '../src/library/TuningMatrix'
 import {
@@ -245,11 +245,12 @@ test('Apply on a Factor row opens the variant dialog with that trial reference a
   assert.match(html, /value="proj-variant"/)
   assert.equal(count(html, /<button type="button" class="abtn tn-apply" title="Creates a new Project from this trial: preview, then confirm\.">Apply these parameters<\/button>/g), 6)
   // The preview carries the exact trial reference, no changes and no working Session.
-  assert.deepEqual(variantParams('ohlcv-factor-quality', 'proj-variant', undefined, 'session-a', rows[3].trial), { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' }, confirmTrial: true })
+  assert.deepEqual(variantParams('ohlcv-factor-quality', 'proj-variant', undefined, 'session-a', rows[3].trial), { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' } })
   const sent: unknown[] = []
   t.mock.method(globalThis, 'fetch', async (_: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return Response.json({ ok: true, data: { actionId: 'factor.variant' } }) })
   await previewStudyVariant(b, 'proj', variantParams('ohlcv-factor-quality', 'proj-variant', undefined, null, rows[3].trial))
-  assert.deepEqual(sent, [{ actionId: 'factor.variant', project: 'proj', params: { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' }, confirmTrial: true } }])
+  // The first preview leaves the cross-Project acknowledgement to the researcher.
+  assert.deepEqual(sent, [{ actionId: 'factor.variant', project: 'proj', params: { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' } } }])
 })
 
 test('Portfolio rows have no Apply and show net figures with Sortino', () => {
@@ -329,6 +330,44 @@ test('curves overlay every published trial curve: baseline dashed, picks marked,
   // Portfolio net growth draws the same way from `value` points.
   assert.equal(trialLines(portfolioRows(), label).mode, 'portfolio')
   assert.match(inChinese(() => renderToStaticMarkup(<TrialCurvesCard rows={rows} labelOf={label} marked={[]} />)), /各组合曲线对比<\/h2><span class="small muted">已绘制 5\/6 组<\/span>/)
+})
+
+test('a growth curve kind with no drawable line, or points without a readable time, says no curve instead of failing', () => {
+  const label = (r: SessionTrialRow) => (r.sequence ? `#${r.sequence}` : 'Baseline')
+  const undrawable = factorRows().map((r, i) => ({ ...r, points: [
+    // One readable point per trial is not a line; the rest have a missing, empty or unreadable time.
+    ...(i % 2 ? [{ timestamp: '2024-01-01T00:00:00', split: 'train', value: 1 }] : []),
+    { split: 'validation', value: 1.1 }, { timestamp: '', split: 'validation', value: 1.2 }, { timestamp: 'not a time', split: 'validation', value: 1.3 },
+  ] as SessionTrialRow['points'] }))
+  const { mode, lines } = trialLines(undrawable, label)
+  assert.equal(mode, 'growth')
+  assert.deepEqual(lines, [])
+  const card = renderToStaticMarkup(<TrialCurvesCard rows={undrawable} labelOf={label} marked={[]} />)
+  assert.match(card, /<div class="tn-curves-body"><p class="small muted">No trial of this Session publishes a curve\.<\/p><\/div><\/section>$/)
+  assert.doesNotMatch(card, /trials drawn|<svg|Data table/)
+  assert.equal(renderToStaticMarkup(<TrialCurveChart mode="growth" lines={[]} width={600} height={280} focus={null} onFocus={() => {}} marked={[]} />), '')
+  // The page around it renders too.
+  const html = view(session(), { trials: { data: trials(undrawable) } })
+  assert.match(html, /No trial of this Session publishes a curve\./)
+  // A row whose unreadable points are dropped keeps its readable ones.
+  const mixed = factorRows().slice(0, 1).map((r) => ({ ...r, points: [...growth(1.2), { timestamp: 'nope', split: 'validation', value: 9 }] as SessionTrialRow['points'] }))
+  assert.deepEqual(trialLines(mixed, label).lines[0].points.map((p) => p.y), [1, 1.05, 1.2])
+})
+
+test('a route to a Project that turns out not to exist pins the first card once every Project has loaded', () => {
+  // Nothing chosen: the first card shown is pinned.
+  assert.equal(pinnedProject(null, 'desk', false), 'desk')
+  // Still loading, or a known Project: the choice stands.
+  assert.equal(pinnedProject('gone', 'desk', false), 'gone')
+  assert.equal(pinnedProject('momentum', 'momentum', false), 'momentum')
+  // Loaded and unknown: fall back to the first card, which then stays.
+  assert.equal(pinnedProject('gone', 'desk', true), 'desk')
+  assert.equal(pinnedProject('desk', 'desk', false), 'desk')
+  // No card to pin keeps the choice.
+  assert.equal(pinnedProject('gone', '', true), 'gone')
+  const source = readFileSync(join(pkg, 'src/library/Tuning.tsx'), 'utf8')
+  assert.match(source, /const unknown = chosen !== null && loading === 0 && !everything\.some\(\(o\) => o\.id === chosen\)/)
+  assert.match(source, /const next = pinnedProject\(chosen, selected, unknown\)/)
 })
 
 // ------------------------------------------------------------------- attempts, matrix and figures (unchanged behaviour)
