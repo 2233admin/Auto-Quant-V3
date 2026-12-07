@@ -1,7 +1,9 @@
 import json
+import tempfile
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
-
-import pytest
 
 from autoquant import studio_variant_worker as worker
 from autoquant.factor_tearsheet_reader import load_tearsheet
@@ -23,8 +25,7 @@ TRIAL_SOURCE = (
 )
 
 
-@pytest.fixture
-def variant_case(tmp_path):
+def make_variant_case(tmp_path):
     ws = initialize_workspace(tmp_path / "desk")
     staging = ws.root_dir / "staging"
     staging.mkdir()
@@ -69,11 +70,17 @@ def variant_case(tmp_path):
     return ws, session, body
 
 
-@pytest.fixture
-def actions(variant_case):
-    ws, _, _ = variant_case
-    with create_studio_server(ws.root_dir, port=0, allow_actions=True) as server:
-        yield server.actions
+@contextmanager
+def variant_case(*, spawn=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        ws, session, body = make_variant_case(Path(tmp))
+        with create_studio_server(
+            ws.root_dir,
+            port=0,
+            allow_actions=True,
+            action_options={"spawn": spawn} if spawn is not None else None,
+        ) as server:
+            yield ws, session, body, server.actions
 
 
 def confirmed(actions, body):
@@ -86,150 +93,144 @@ def confirmed(actions, body):
     }
 
 
-def run_job(actions, command):
-    accepted = actions.create(command)
-    assert accepted["project"] == command["params"]["newProject"]
-    job = actions.runner.get(accepted["jobId"])
-    assert job.done.wait(150), job.to_dict()
-    return job
+class StudioVariantTests(unittest.TestCase):
+    def run_job(self, actions, command):
+        accepted = actions.create(command)
+        self.assertEqual(accepted["project"], command["params"]["newProject"])
+        job = actions.runner.get(accepted["jobId"])
+        self.assertTrue(job.done.wait(150), job.to_dict())
+        return job
 
-
-def test_variant_preview_requires_trial_confirmation(variant_case, actions):
-    ws, _, body = variant_case
-    del body["params"]["confirmTrial"]
-    with pytest.raises(ActionError) as refusal:
-        actions.preview(body)
-    assert (refusal.value.status, refusal.value.code) == (
-        409,
-        "trial-gate.confirmation-required",
-    )
-    assert not (ws.projects_dir / "variant").exists()
-
-
-def test_variant_refuses_trial_and_session_together(variant_case, actions):
-    ws, session, body = variant_case
-    body["params"]["session"] = session.manifest["id"]
-    with pytest.raises(ActionError) as refusal:
-        actions.preview(body)
-    assert (refusal.value.status, refusal.value.code) == (409, "studio.blocked")
-    assert not (ws.projects_dir / "variant").exists()
-
-
-def test_variant_confirm_refuses_changed_candidate_source(variant_case, actions):
-    ws, session, body = variant_case
-    del body["params"]["trial"]
-    body["params"]["session"] = session.manifest["id"]
-    command = confirmed(actions, body)
-    (session.worktree_project.root_dir / CANDIDATE).write_bytes(
-        TRIAL_SOURCE + b"# edit after preview\n"
-    )
-    with pytest.raises(ActionError) as refusal:
-        actions.create(command)
-    assert (refusal.value.status, refusal.value.code) == (409, "studio.stale-preview")
-    assert not (ws.projects_dir / "variant").exists()
-
-
-@pytest.mark.parametrize("busy_project", ["source", "variant"])
-def test_variant_confirm_refuses_active_job(variant_case, busy_project):
-    ws, _, body = variant_case
-    spawn = FakeSpawn(block=True)
-    with create_studio_server(
-        ws.root_dir, port=0, allow_actions=True, action_options={"spawn": spawn}
-    ) as server:
-        actions = server.actions
-        command = confirmed(actions, body)
-        busy = actions.runner.create(
-            action_id="session.start" if busy_project == "source" else "factor.variant",
-            project=busy_project,
-            argv=["occupied"],
-            display="Occupied job slot",
-            command_hash="occupied",
-            timeout=150,
-            cwd=str(ws.root_dir),
-        )
-        try:
-            with pytest.raises(ActionError) as preview_refusal:
+    def test_variant_preview_requires_trial_confirmation(self):
+        with variant_case() as (ws, _, body, actions):
+            del body["params"]["confirmTrial"]
+            with self.assertRaises(ActionError) as refusal:
                 actions.preview(body)
-            assert preview_refusal.value.code == "studio.busy"
-            with pytest.raises(ActionError) as refusal:
+            self.assertEqual(
+                (refusal.exception.status, refusal.exception.code),
+                (409, "trial-gate.confirmation-required"),
+            )
+            self.assertFalse((ws.projects_dir / "variant").exists())
+
+    def test_variant_refuses_trial_and_session_together(self):
+        with variant_case() as (ws, session, body, actions):
+            body["params"]["session"] = session.manifest["id"]
+            with self.assertRaises(ActionError) as refusal:
+                actions.preview(body)
+            self.assertEqual(
+                (refusal.exception.status, refusal.exception.code), (409, "studio.blocked")
+            )
+            self.assertFalse((ws.projects_dir / "variant").exists())
+
+    def test_variant_confirm_refuses_changed_candidate_source(self):
+        with variant_case() as (ws, session, body, actions):
+            del body["params"]["trial"]
+            body["params"]["session"] = session.manifest["id"]
+            command = confirmed(actions, body)
+            (session.worktree_project.root_dir / CANDIDATE).write_bytes(
+                TRIAL_SOURCE + b"# edit after preview\n"
+            )
+            with self.assertRaises(ActionError) as refusal:
                 actions.create(command)
-            assert (refusal.value.status, refusal.value.code) == (409, "studio.busy")
-            assert not (ws.projects_dir / "variant").exists()
-        finally:
-            actions.runner.cancel(busy.id)
+            self.assertEqual(
+                (refusal.exception.status, refusal.exception.code),
+                (409, "studio.stale-preview"),
+            )
+            self.assertFalse((ws.projects_dir / "variant").exists())
 
+    def test_variant_confirm_refuses_active_job(self):
+        for busy_project in ("source", "variant"):
+            with (
+                self.subTest(busy_project=busy_project),
+                variant_case(spawn=FakeSpawn(block=True)) as (ws, _, body, actions),
+            ):
+                command = confirmed(actions, body)
+                busy = actions.runner.create(
+                    action_id="session.start" if busy_project == "source" else "factor.variant",
+                    project=busy_project,
+                    argv=["occupied"],
+                    display="Occupied job slot",
+                    command_hash="occupied",
+                    timeout=150,
+                    cwd=str(ws.root_dir),
+                )
+                try:
+                    with self.assertRaises(ActionError) as preview_refusal:
+                        actions.preview(body)
+                    self.assertEqual(preview_refusal.exception.code, "studio.busy")
+                    with self.assertRaises(ActionError) as refusal:
+                        actions.create(command)
+                    self.assertEqual(
+                        (refusal.exception.status, refusal.exception.code), (409, "studio.busy")
+                    )
+                    self.assertFalse((ws.projects_dir / "variant").exists())
+                finally:
+                    actions.runner.cancel(busy.id)
 
-def test_variant_runs_selected_trial_not_current_draft(variant_case, actions):
-    ws, session, body = variant_case
-    (session.worktree_project.root_dir / CANDIDATE).write_bytes(b"not the trial")
-    body["params"]["title"] = "Momentum over additional horizons"
-    command = confirmed(actions, body)
-    assert not (ws.projects_dir / "variant").exists()
-    job = run_job(actions, command)
-    assert job.status == "succeeded", job.to_dict()
-    variant = load_project(ws.projects_dir / "variant")
-    assert variant.manifest.name == "Momentum over additional horizons"
-    assert not list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json"))
-    new = load_session(variant, job.created_refs["sessionId"])
-    run = new.baseline_run
-    assert (run.root_dir / "sources" / CANDIDATE).read_bytes() == TRIAL_SOURCE
-    assert run.result["metrics"]["research_horizon"]["diagnosticForwardBars"] == [
-        1,
-        3,
-        7,
-    ]
-    assert load_tearsheet(run)["costModel"]["baseCostBps"] == 4
-    assert (ws.projects_dir / "source" / CANDIDATE).read_bytes() == TRIAL_SOURCE
+    def test_variant_runs_selected_trial_not_current_draft(self):
+        with variant_case() as (ws, session, body, actions):
+            (session.worktree_project.root_dir / CANDIDATE).write_bytes(b"not the trial")
+            body["params"]["title"] = "Momentum over additional horizons"
+            command = confirmed(actions, body)
+            self.assertFalse((ws.projects_dir / "variant").exists())
+            job = self.run_job(actions, command)
+            self.assertEqual(job.status, "succeeded", job.to_dict())
+            variant = load_project(ws.projects_dir / "variant")
+            self.assertEqual(variant.manifest.name, "Momentum over additional horizons")
+            self.assertEqual(list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), [])
+            new = load_session(variant, job.created_refs["sessionId"])
+            run = new.baseline_run
+            self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+            self.assertEqual(
+                run.result["metrics"]["research_horizon"]["diagnosticForwardBars"],
+                [1, 3, 7],
+            )
+            self.assertEqual(load_tearsheet(run)["costModel"]["baseCostBps"], 4)
+            self.assertEqual((ws.projects_dir / "source" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
 
+    def test_variant_retry_does_not_adopt_unrelated_empty_project(self):
+        with variant_case() as (ws, _, body, actions):
+            unrelated = create_project(ws.root_dir, "variant", template="ohlcv-factor-lab")
+            with self.assertRaises(ActionError) as refusal:
+                actions.preview(body)
+            self.assertEqual(refusal.exception.status, 409)
+            self.assertEqual(load_project(unrelated.root_dir).manifest, unrelated.manifest)
+            self.assertEqual(list_sessions(unrelated), [])
 
-def test_variant_retry_does_not_adopt_unrelated_empty_project(variant_case, actions):
-    ws, _, body = variant_case
-    unrelated = create_project(ws.root_dir, "variant", template="ohlcv-factor-lab")
-    with pytest.raises(ActionError) as refusal:
-        actions.preview(body)
-    assert refusal.value.status == 409
-    assert load_project(unrelated.root_dir).manifest == unrelated.manifest
-    assert list_sessions(unrelated) == []
+    def test_variant_retries_owned_intake_after_failed_start(self):
+        # Exercise the confirmed worker plan in-process so only Core's session start
+        # can be made to fail, not the intake or the Studio job's completion path.
+        def spawn(argv, env, cwd):
+            return FakeHandle(exit_code=worker.execute(*argv[3:]))
 
+        with variant_case(spawn=spawn) as (ws, _, body, actions):
+            target = ws.projects_dir / "variant"
 
-def test_variant_retries_owned_intake_after_failed_start(variant_case):
-    ws, _, body = variant_case
-    target = ws.projects_dir / "variant"
+            def refuse_start(argv):
+                self.assertEqual(argv[:2], ["session", "start"])
+                self.assertEqual(list_sessions(load_project(target)), [])
+                return 1
 
-    # Exercise the confirmed worker plan in-process so only Core's session start
-    # can be made to fail, not the intake or the Studio job's completion path.
-    def spawn(argv, env, cwd):
-        return FakeHandle(exit_code=worker.execute(*argv[3:]))
+            with patch.object(worker, "main", side_effect=refuse_start) as start:
+                failed = self.run_job(actions, confirmed(actions, body))
+            start.assert_called_once()
+            self.assertEqual((failed.status, failed.exit_code), ("failed", 1), failed.to_dict())
+            self.assertEqual(list_sessions(load_project(target)), [])
+            self.assertEqual(list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), [])
 
-    def refuse_start(argv):
-        assert argv[:2] == ["session", "start"]
-        assert list_sessions(load_project(target)) == []
-        return 1
+            params = body["params"]
+            different = {**params["changes"], "referenceHorizons": [2, 6]}
+            with self.assertRaises(ActionError) as refusal:
+                actions.preview({**body, "params": {**params, "changes": different}})
+            self.assertEqual(refusal.exception.status, 409)
 
-    with create_studio_server(
-        ws.root_dir, port=0, allow_actions=True, action_options={"spawn": spawn}
-    ) as server:
-        actions = server.actions
-        with patch.object(worker, "main", side_effect=refuse_start) as start:
-            failed = run_job(actions, confirmed(actions, body))
-        start.assert_called_once()
-        assert (failed.status, failed.exit_code) == ("failed", 1), failed.to_dict()
-        assert list_sessions(load_project(target)) == []
-        assert not list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json"))
-
-        params = body["params"]
-        different = {**params["changes"], "referenceHorizons": [2, 6]}
-        with pytest.raises(ActionError) as refusal:
-            actions.preview({**body, "params": {**params, "changes": different}})
-        assert refusal.value.status == 409
-
-        with patch.object(
-            worker, "create_project", side_effect=AssertionError("second intake")
-        ):
-            retried = run_job(actions, confirmed(actions, body))
-        assert retried.status == "succeeded", retried.to_dict()
-        variant = load_project(target)
-        (session,) = list_sessions(variant)
-        run = load_session(variant, session.id).baseline_run
-        assert run.result["status"] == "succeeded"
-        assert (run.root_dir / "sources" / CANDIDATE).read_bytes() == TRIAL_SOURCE
+            with patch.object(
+                worker, "create_project", side_effect=AssertionError("second intake")
+            ):
+                retried = self.run_job(actions, confirmed(actions, body))
+            self.assertEqual(retried.status, "succeeded", retried.to_dict())
+            variant = load_project(target)
+            (session,) = list_sessions(variant)
+            run = load_session(variant, session.id).baseline_run
+            self.assertEqual(run.result["status"], "succeeded")
+            self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
