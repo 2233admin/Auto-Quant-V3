@@ -366,15 +366,11 @@ def causal_regime_labels(closes: pd.DataFrame) -> pd.Series:
         & trailing_volatility.notna()
         & lagged_threshold.notna()
     )
-    for timestamp in closes.index[valid]:
-        direction = "up" if trailing_direction.loc[timestamp] >= 0 else "down"
-        volatility = (
-            "stressed"
-            if trailing_volatility.loc[timestamp]
-            > lagged_threshold.loc[timestamp]
-            else "calm"
-        )
-        labels.loc[timestamp] = f"{direction}-{volatility}"
+    direction = trailing_direction >= 0
+    stressed = trailing_volatility > lagged_threshold
+    for rising, prefix in ((True, "up"), (False, "down")):
+        labels.loc[valid & direction.eq(rising) & stressed] = prefix + "-stressed"
+        labels.loc[valid & direction.eq(rising) & ~stressed] = prefix + "-calm"
     return labels
 
 

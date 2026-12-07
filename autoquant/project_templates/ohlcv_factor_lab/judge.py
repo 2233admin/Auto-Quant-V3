@@ -19,6 +19,7 @@ from autoquant.factor_runtime import (
     factor_contract,
     values_to_wide,
 )
+from autoquant.factor_evidence_tables import coverage_by_asset, quantile_artifact
 from autoquant.factor_redundancy import validation_pairs
 from autoquant.factor_tearsheet import publish_tearsheet
 from autoquant.factor_cross_section import CROSS_SECTION_ARTIFACT, declare_cross_section, mask_components, publish_cross_section
@@ -1766,12 +1767,7 @@ def _evaluate() -> tuple[
         )
     except FactorRuntimeError as error:
         raise JudgeFailure(error.code, str(error)) from error
-    coverage = {
-        asset: float(
-            factor_evaluation.values.loc[panel["asset"] == asset].notna().mean()
-        )
-        for asset in universe
-    }
+    coverage = coverage_by_asset(factor_evaluation.values, panel["asset"])
     source_factor_panel = factor_panel
     source_close_panel = pd.DataFrame(close_by_asset).reindex(
         source_factor_panel.index
@@ -1939,20 +1935,8 @@ def _evaluate() -> tuple[
     )
     component_panels = mask_components(component_panels, cross_section)
     component_coverage = (
-        {
-            name: {
-                asset: float(
-                    components.values.loc[
-                        panel["asset"] == asset,
-                        name,
-                    ].notna().mean()
-                )
-                for asset in universe
-            }
-            for name in components.values.columns
-        }
-        if components is not None
-        else {}
+        coverage_by_asset(components.values, panel["asset"])
+        if components is not None else {}
     )
     component_evidence = (
         _component_evidence(
@@ -2425,38 +2409,7 @@ def _evaluate() -> tuple[
     )
     availability_evidence.index.name = "timestamp"
 
-    quantile_rows: list[dict[str, Any]] = []
-    for horizon in HORIZONS:
-        for split in ("train", "validation", "test"):
-            selected = quantile_daily[horizon].reindex(
-                split_masks[horizon][split].index[
-                    split_masks[horizon][split]
-                ]
-            ).dropna()
-            for timestamp, row in selected.iterrows():
-                quantile_rows.append(
-                    {
-                        "timestamp": timestamp,
-                        "split": split,
-                        "horizon": horizon,
-                        "low": float(row["low"]),
-                        "middle": float(row["middle"]),
-                        "high": float(row["high"]),
-                        "high_minus_low": float(row["high_minus_low"]),
-                    }
-                )
-    quantile_evidence = pd.DataFrame(
-        quantile_rows,
-        columns=[
-            "timestamp",
-            "split",
-            "horizon",
-            "low",
-            "middle",
-            "high",
-            "high_minus_low",
-        ],
-    )
+    quantile_evidence = quantile_artifact(quantile_daily, split_masks)
     return (
         metrics,
         report,
