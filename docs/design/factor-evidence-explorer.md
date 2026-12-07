@@ -63,7 +63,9 @@ pairs across comparable Workspace Runs and never alters an immutable verdict.
 The projection preserves Run, Study, objective, dataset, Harness, artifact
 hashes, the fixed Horizon Mandate, derived `factorOutcome`, target semantics,
 style dictionary, and
-split roles:
+split roles. The `dataset` block adds `baseInterval`: the bar interval the
+dataset snapshot the Run hashed records, null when that snapshot is missing,
+changed since the Run or records none. The split roles are:
 
 - train — construction/training evidence;
 - validation — the only selection split;

@@ -294,10 +294,10 @@ above and this section disagree, this section wins until the next re-audit.
 | 5 Overfitting (PBO) | Missing | Shinka only | `shinka_research/skeptic.py` CSCV PBO; no Core PBO; Studio shows it on research pages only |
 | 5 Noise baseline | Missing | partial | Core `selection.expected_maximum_sharpe`; Factor "selection and noise" chart (frontier derived client-side in `factorMath.ts`); Shinka ledger row |
 | 6 Parameter sweeps | Partial | partial: Session trials and Shinka programs counted; no user-declared grid | `studio_library._counted_tuning` |
-| 6 Tuning task UI | Missing | partial | `?view=tuning`, `library/Tuning.tsx` status counters and trial table; no overlaid curves or noise band |
+| 6 Tuning task UI | Missing | partial | `?view=tuning`, `library/Tuning.tsx` status counters and trial table. Since 2026-12-07 (issue 90): an attempt matrix in evaluation order, a run chart of the objective, the attempts spent and, for Factor Sessions only, the published curves of two to four picked attempts overlaid (`library/TuningMatrix.tsx`, `library/TuningCurves.tsx`); no declared grid or noise band |
 | 6 / 10 AI assistance, Conversation | Partial (PR #3 draft) | done, acceptance gates open | Studio Assistant; template cards (#30); six intake fields (#32); `plans/studio-assistant` gates still open |
 | 7 Run comparison | Partial | done in Studio, no CLI | `run_compare.py`, `run_history.py`, `pages/compare/*`; refuses when not comparable |
-| 7 Versions and diffs | Partial, no Studio diff | partial | Compare highlights the differing source hash; no candidate code or metric diff of one factor |
+| 7 Versions and diffs | Partial, no Studio diff | partial | Compare highlights the differing source hash. Since 2026-12-07 (issue 90) the Factor page Versions tab numbers a Study's Experiments V1, V2 … and draws each one's code diff against its leader from `GET /api/v1/experiment-sources`; no restore to a chosen version |
 | 8 Signal delivery | Partial | partial+, backend only | `aq handoff` writes `handoff.json`; no Studio view |
 | 9 Onboarding and help | Partial, no popovers | done | `MetricInfo.tsx` popovers from `metrics/catalogue.ts` |
 | 9 Empty states | Partial | done | data-intake wizard; Assistant template cards |
