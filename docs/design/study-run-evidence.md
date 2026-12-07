@@ -69,6 +69,15 @@ Core never infers it. Absent, the Study keeps byte-identical serialization and
 an objective, gate or verdict (decision of 2026-12-07, see
 [[docs/design/factor-evidence-explorer]]).
 
+For a daily Factor Study, the complete optional `judge.cross_section` enters
+`studyHash`, including the declared table digest when present. The table file
+is a separate fixed dependency: changing its bytes changes `dependencyHash`.
+The Study parser checks declaration shape, subject, date precision, universe
+size and the exact dependency path without opening the table. Parsing alone
+therefore proves neither that its bytes match the declared digest nor that a
+Judge applied the declaration. Omitting the key preserves historical Study
+bytes and identity. See [[docs/design/declared-factor-cross-section]].
+
 A Study contains:
 
 - stable id, name, description, and human program;

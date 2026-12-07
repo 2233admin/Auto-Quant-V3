@@ -8,6 +8,7 @@ import math
 import os
 import re
 import shutil
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path, PurePosixPath
@@ -72,6 +73,7 @@ class StudyJudge:
     quantiles: int | None = None
     # None leaves the Study bytes unchanged.
     periods_per_year: int | float | None = None
+    cross_section: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +142,8 @@ class StudyDefinition:
             value["judge"].pop("quantiles")
         if self.judge.periods_per_year is None:
             value["judge"].pop("periods_per_year")
+        if self.judge.cross_section is None:
+            value["judge"].pop("cross_section")
         if self.dataset.paths is None:
             value["dataset"].pop("paths")
         if self.dependencies is None:
@@ -295,7 +299,15 @@ def _path_pattern(value: Any, path: str, issues: list[ValidationIssue]) -> str:
     return result
 
 
+def _cross_section_schema() -> dict[str, Any]:
+    from .cross_section_contract import DECLARATION_JSON_SCHEMA
+
+    return DECLARATION_JSON_SCHEMA
+
+
 def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
+    from .cross_section_contract import TABLE_PATH, declaration_issues
+
     required = {
         "schema_version",
         "id",
@@ -614,7 +626,8 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
                 "timeout_seconds",
             }
             | ({"quantiles"} if "quantiles" in judge_raw else set())
-            | ({"periods_per_year"} if "periods_per_year" in judge_raw else set()),
+            | ({"periods_per_year"} if "periods_per_year" in judge_raw else set())
+            | ({"cross_section"} if "cross_section" in judge_raw else set()),
             path=f"{path}/judge",
         )
     )
@@ -637,6 +650,31 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
                 f"{path}/judge/periods_per_year",
                 "schema.range",
                 PERIODS_PER_YEAR_MESSAGE,
+            )
+        )
+    cross_section = judge_raw.get("cross_section")
+    if "cross_section" in judge_raw:
+        issues.extend(
+            _issue(f"{path}/{item.path}", item.code, item.message)
+            for item in declaration_issues(cross_section)
+        )
+        if subject_kind != "factor":
+            issues.append(
+                _issue(
+                    f"{path}/subject/kind",
+                    "study.cross-section-subject",
+                    "Only a Factor Study may declare a cross-section",
+                )
+            )
+    declares_table = isinstance(cross_section, dict) and "table" in cross_section
+    if declares_table != (
+        dependencies is not None and TABLE_PATH in dependencies["paths"]
+    ):
+        issues.append(
+            _issue(
+                f"{path}/dependencies/paths",
+                "study.cross-section-dependency",
+                f"List {TABLE_PATH} as an exact dependency if and only if the Judge declares a table",
             )
         )
     if judge_kind and judge_kind != "python":
@@ -854,6 +892,25 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
         f"{path}/dataset/time_range/end",
         issues,
     )
+    if "cross_section" in judge_raw:
+        if not all(
+            re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) for day in (start, end)
+        ):
+            issues.append(
+                _issue(
+                    f"{path}/dataset/time_range",
+                    "study.cross-section-daily",
+                    "A declared cross-section requires YYYY-MM-DD dates for both bounds",
+                )
+            )
+        if len(universe) > 256:
+            issues.append(
+                _issue(
+                    f"{path}/dataset/universe",
+                    "study.cross-section-universe",
+                    "A declared cross-section supports at most 256 dataset assets",
+                )
+            )
     if start and end:
         try:
             if len(start) == 10 and len(end) == 10:
@@ -900,8 +957,9 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
             judge_paths,
             judge_arguments,
             timeout,
-            quantiles,
-            periods_per_year,
+            quantiles=quantiles,
+            periods_per_year=periods_per_year,
+            cross_section=deepcopy(cross_section),
         ),
         objective=StudyObjective(
             metric,
@@ -1873,6 +1931,7 @@ STUDY_JSON_SCHEMA: dict[str, Any] = {
                     "minimum": PERIODS_PER_YEAR_MINIMUM,
                     "maximum": PERIODS_PER_YEAR_MAXIMUM,
                 },
+                "cross_section": _cross_section_schema(),
                 "timeout_seconds": {
                     "type": "integer",
                     "minimum": 1,
