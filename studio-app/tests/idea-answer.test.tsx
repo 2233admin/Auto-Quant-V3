@@ -470,4 +470,7 @@ test('loading a finished Run’s evidence is not an analysis in progress, and a 
   const done = { ...({} as Job), id: 'job-1', status: 'succeeded', stageMode: 'measured', stages: [], createdRefs: { runId: run.id } } as unknown as Job
   const checking = answer({ job: done, busy: 'Checking the candidate…' })
   assert.match(checking, /Checking the candidate…/)
+  assert.doesNotMatch(checking, /stages-list/, 'the finished job’s stages are not shown under a new action')
+  const idle = answer({ job: done })
+  assert.match(idle, /stages-list/, 'the finished job keeps its stages while nothing else runs')
 })

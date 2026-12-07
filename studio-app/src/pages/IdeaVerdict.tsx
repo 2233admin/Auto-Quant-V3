@@ -65,12 +65,15 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     ? jobError(job)
     : `The analysis command failed${!run ? ' before producing a Run' : ''}. This retained job receipt has no error details; inspect the candidate before retrying.`
   const word = pending ? 'In progress' : !hasAttempt ? 'Not tested' : status
+  // A finished job must not speak for a newer action: only a running measured job drives the row.
+  const liveMeasured = Boolean(job && !isTerminal(job.status) && job.stageMode === 'measured')
+  const measuredDone = job?.stageMode === 'measured' && !liveMeasured
   const stageText = job?.stageMode === 'measured' ? measuredStageText(job)
     : job?.stageMode === 'whole-action' ? uiText('Command-level progress')
     : job ? uiText('No stage timings were retained for this job.')
     : uiText('This Studio session did not start this Run. No stage timings are available.')
   const statusText = loading ? uiText('Loading this Run’s evidence…')
-    : pending ? (job && !isTerminal(job.status) && job.stageMode === 'measured' ? stageText : uiText(busy) || uiText('Analysis in progress'))
+    : pending ? (liveMeasured ? stageText : uiText(busy) || uiText('Analysis in progress'))
     : !hasAttempt ? uiText('Not tested · author a candidate to begin')
     : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`
   const duration = run?.durationMs != null ? `${(run.durationMs / 1000).toFixed(1)}s` : job?.startedAt && job.endedAt ? `${((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 1000).toFixed(1)}s` : uiText('Duration not recorded')
@@ -103,8 +106,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       ]} /></div>
       </div>
       <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : loading || !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={statusText}
-        percent={job?.stageMode === 'measured' ? undefined : pending ? null : loading ? undefined : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
-        details={job?.stageMode === 'measured' && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
+        percent={liveMeasured || (measuredDone && !pending) ? undefined : pending ? null : loading ? undefined : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
+        details={job?.stageMode === 'measured' && (liveMeasured || !pending) && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
       {!answered && build}
       {pending ? <div className="idea-empty"><h2>{uiText("Analysis in progress")}</h2><p>{uiText(busy) || uiText("The fixed Judge is running.")}</p><p className="small muted">{uiText("Preflight → baseline or candidate Run → validation evidence. Trial records are retained even if execution fails.")}</p><p className="small">{uiText("The original question and verdict wording are fixed for this attempt.")}</p></div>
       : loading ? <div className="idea-empty" aria-busy="true"><p className="small muted">{uiText('Loading this Run’s evidence…')}</p></div>
