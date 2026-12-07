@@ -83,3 +83,11 @@ This critique is not Visual Acceptance and not Component Conformance. Acceptance
 - F8: the stale-Session message appears once with its cause, in the page language, beside the restart action; buttons carry one short sentence.
 - F10, F14: the library opens on cards (three per row) and create comes first in the toolbar; the list stays one click away.
 - Open: F6, F9, F11 to F13, F15 to F18, the compare page, phone width, light theme.
+
+### Result, second round, 2026-12-07
+
+- F11: the library toolbar is one 32 px row (create, import, verdict filter with counts, search, layout); asset class, split, sort, density and grouping sit in a second row behind "Filter and sort", which opens with the page when any of them is off its default. First card top moved from y 307 to y 213.
+- F15: Run history lists objects on the left (newest first, with Run counts under the active filters) and the selected object's Runs on the right; the Project and object-kind selects are gone and the Project column drops once an object is chosen. Table and filters fit the panel at 1440 with no sideways scroll.
+- F17: the column and filter are named Session decision; the library keeps Verdict for the Factor's own verdict.
+- F18: Run id column 200 px to 88 px, dataset id 28ch to 13ch beside the list.
+- Open: F6, F9, F12, F13, F16 (needs published curve points on history rows), the compare page, phone width, light theme.
