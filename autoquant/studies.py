@@ -14,7 +14,6 @@ from datetime import date, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .recorded_datasets import observing_records, recorded_dataset
 from .workspace import (
     SCHEMA_VERSION,
     AutoQuantValidationError,
@@ -1477,6 +1476,8 @@ def _load_study_root(
     source_hash = hash_json(editable_hashes)
     dataset_hashes = {}
     if definition.dataset.paths is not None:
+        from .recorded_datasets import observing_records, recorded_dataset
+
         root_dir = data_root or confined_path(
             project.root_dir,
             project.manifest.directories["data"],
