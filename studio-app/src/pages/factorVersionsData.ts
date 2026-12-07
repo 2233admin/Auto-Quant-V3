@@ -26,15 +26,15 @@ export const validationValue = (metric: string | null | undefined, value: number
 
 const manifestOf = (s: SessionSnapshot): Manifest => ({ id: s.id, studyId: s.studyId, status: s.status, ...(s.session as Manifest | undefined) })
 
-/** Sessions on a factor Study of this Project. */
-export function factorSessions(project: ProjectSnapshot): SessionSnapshot[] {
-  const factorStudies = new Set(project.studies.filter((s) => s.subjectKind === 'factor').map((s) => s.id))
-  return project.sessions.filter((s) => factorStudies.has(manifestOf(s).studyId ?? ''))
+/** The Sessions of one factor Study. Versions are numbered within a Study, never across the Project's Studies. */
+function factorSessions(project: ProjectSnapshot, studyId: string): SessionSnapshot[] {
+  if (!project.studies.some((s) => s.id === studyId && s.subjectKind === 'factor')) return []
+  return project.sessions.filter((s) => manifestOf(s).studyId === studyId)
 }
 
-/** Every Experiment of the factor's Sessions in evaluation order, numbered from V1, and each Session's starting Run. */
-export function factorVersions(project: ProjectSnapshot): FactorVersionSet {
-  const sessions = factorSessions(project)
+/** Every Experiment of one factor Study's Sessions in evaluation order, numbered from V1, and each Session's starting Run. */
+export function factorVersions(project: ProjectSnapshot, studyId: string): FactorVersionSet {
+  const sessions = factorSessions(project, studyId)
   const rows = sessions.flatMap((s) => {
     const m = manifestOf(s)
     return (s.experiments ?? []).map((experiment) => ({ experiment, m }))
@@ -68,6 +68,24 @@ export function versionOfRun(set: FactorVersionSet, runId: string): { kind: 'ver
 /** The factor's Runs as the Run selector lists them: Factor subject, not another lane's evidence, newest first. */
 export function factorRuns(project: ProjectSnapshot): RunRow[] {
   return project.runs.filter((r) => r.subject.kind === 'factor' && !otherLaneOf(project, r.id)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+}
+
+/** The Project's other factor Studies, each with its newest Factor Run (null when it has none), to switch to through the factor route. */
+export function otherFactorStudies(project: ProjectSnapshot, studyId: string): { id: string; run: RunRow | null }[] {
+  const runs = factorRuns(project)
+  return project.studies
+    .filter((s) => s.subjectKind === 'factor' && s.id !== studyId)
+    .map((s) => ({ id: s.id, run: runs.find((r) => r.studyId === s.id) ?? null }))
+}
+
+/**
+ * A value column is headed by one metric only when every row is measured in it: the Study's declared objective, or
+ * else the one metric all rows share. Otherwise the head stays generic and each row names its own metric.
+ */
+export function valueColumn(declared: string | null | undefined, rows: (string | null)[]): { metric: string | null; perRow: boolean } {
+  const metric = declared || (new Set(rows).size === 1 ? rows[0] : null)
+  const perRow = metric === null ? rows.length > 0 : rows.some((m) => m !== metric)
+  return perRow ? { metric: null, perRow: true } : { metric, perRow: false }
 }
 
 /** Core's own Run-history projection of the headline value (validation only); older servers omit it, so the same rule applies here. */

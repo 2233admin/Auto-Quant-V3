@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
 import { MetricInfo } from '../components/MetricInfo'
 import { Section } from '../design/layout'
@@ -11,22 +11,24 @@ import { useRead } from '../library/runHistoryApi'
 import { bi, metricEntry } from '../metrics/catalogue'
 import { routeHref } from '../route'
 import { primaryMetricId } from './compare/comparisonMetrics'
-import { comparedWith, experimentSourcesUrl, factorVersions, validationValue, type ExperimentSources, type FactorVersion, type FactorVersionSet } from './factorVersionsData'
+import { comparedWith, experimentSourcesUrl, factorVersions, otherFactorStudies, validationValue, valueColumn, type ExperimentSources, type FactorVersion, type FactorVersionSet } from './factorVersionsData'
 import { FileDiff } from './VersionDiff'
 import './versions.css'
 
-/** Column head for the headline validation value: the catalogue label of the metric and its "?". */
+/** Column head for the headline validation value: the catalogue label of the metric and its "?" (the generic objective when rows differ). */
 export function HeadlineHead({ metric }: { metric: string | null }) {
   const id = primaryMetricId(metric ?? '')
   return <th scope="col" className="r">{bi(metricEntry(id).label)} <MetricInfo id={id} align="end" /></th>
 }
 
-/** A published value, signed and coloured only for metrics with a sign convention; never recomputed. */
-export function HeadlineValue({ metric, value }: { metric: string | null; value: number | null }) {
+/** A published value, signed and coloured only for metrics with a sign convention; never recomputed. `named` prints the row's metric under it. */
+export function HeadlineValue({ metric, value, named = false }: { metric: string | null; value: number | null; named?: boolean }) {
   const signed = !!metric && isSignedMetric(metric)
+  const id = primaryMetricId(metric ?? '')
   return (
     <td className="r mono">
-      <span data-sign={signed && value !== null ? signRole(value) : undefined} title={metric ?? undefined}>{signed ? signedNumber(value, 4) : num(value, 4)}</span>
+      <span data-sign={signed && value !== null ? signRole(value) : undefined}>{signed ? signedNumber(value, 4) : num(value, 4)}</span>
+      {named && metric && (id === 'primaryObjective' ? <span className="fv-metric" translate="no">{metric}</span> : <span className="fv-metric">{bi(metricEntry(id).label)}</span>)}
     </td>
   )
 }
@@ -71,38 +73,65 @@ function Detail({ project, set, version, shownRunId }: { project: ProjectSnapsho
   )
 }
 
-/** The factor's evaluated candidates as numbered versions, newest first, with the code diff of the chosen one. Read-only. */
-export function FactorVersions({ project, shownRunId }: { project: ProjectSnapshot; shownRunId: string }) {
+/** Other factor Studies number their own versions; the page's Run selection switches to one of their Runs. */
+function OtherStudies({ project, studyId }: { project: ProjectSnapshot; studyId: string }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
-  const set = factorVersions(project)
+  const others = otherFactorStudies(project, studyId)
+  if (others.length === 0) return null
+  return (
+    <p className="small muted fv-others">
+      {others.length === 1
+        ? tr('This Project has one other factor Study; it numbers its own versions. Open one of its Runs to see them:', '本项目还有 1 个其他因子研究，其版本单独编号。打开它的一次运行即可查看：')
+        : tr(`This Project has ${others.length} other factor Studies; each numbers its own versions. Open one of their Runs to see them:`, `本项目还有 ${others.length} 个其他因子研究，各自单独编号版本。打开其中一次运行即可查看：`)}{' '}
+      {others.map((other, index) => (
+        <Fragment key={other.id}>
+          {index > 0 && ', '}
+          {other.run ? (
+            <a href={routeHref({ view: 'factor', id: project.id, run: other.run.id })} translate="no">{other.id}</a>
+          ) : (
+            <span translate="no">{other.id}</span>
+          )}
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+/** One factor Study's evaluated candidates as numbered versions, newest first, with the code diff of the chosen one. Read-only. */
+export function FactorVersions({ project, studyId, shownRunId }: { project: ProjectSnapshot; studyId: string; shownRunId: string }) {
+  const language = useLanguage()
+  const tr = (en: string, zh: string) => translate(language, en, zh)
+  const set = factorVersions(project, studyId)
   const newest = [...set.versions].reverse()
   const [picked, setPicked] = useState<string | null>(null)
   const selected = set.versions.find((v) => v.key === picked) ?? set.versions.find((v) => v.experiment.runId === shownRunId) ?? newest[0]
-  const metric = set.versions[0]?.metric ?? set.bases[0]?.metric ?? null
+  // Within one Study the objective is fixed; rows that still differ (a Session started under another Study hash) name their own metric.
+  const column = valueColumn(project.studies.find((s) => s.id === studyId)?.primaryMetric, [...set.versions.map((v) => v.metric), ...set.bases.map((b) => b.metric)])
   const many = set.sessions > 1
   return (
     <Section
-      title={tr('Versions', '版本')}
+      title={tr(`Versions of Study ${studyId}`, `研究 ${studyId} 的版本`)}
       id="sec-versions"
       icon={<Icon name="versions" />}
       micro="VERSIONS"
-      caption={tr('Every candidate a Session evaluated, newest first. V1, V2 … are display labels in evaluation order; Core records each as an Experiment with its KEEP, REVERT or CRASH decision. Values are on the validation split.', '会话评估过的每个候选，最新的在前。V1、V2 … 是按评估顺序给出的显示标签；Core 将每个候选记为一次实验，并记录保留、还原或崩溃的决定。数值来自验证集。')}
+      caption={tr('Every candidate a Session of this Study evaluated, newest first. V1, V2 … are display labels in evaluation order within this Study; Core records each as an Experiment with its KEEP, REVERT or CRASH decision. Values are on the validation split. A version\'s time is when it was evaluated; a Base row\'s is when its Session was created.', '本研究的会话评估过的每个候选，最新的在前。V1、V2 … 是本研究内按评估顺序给出的显示标签；Core 将每个候选记为一次实验，并记录保留、还原或崩溃的决定。数值来自验证集。版本的时间为其评估时间；基线行的时间为其会话的创建时间。')}
     >
+      <OtherStudies project={project} studyId={studyId} />
       {set.sessions === 0 ? (
-        <p className="small muted">{tr('No Session has evaluated a candidate of this factor yet. Each evaluated candidate becomes a numbered version here.', '尚无会话评估过此因子的候选。每个被评估的候选都会在这里成为一个编号版本。')}</p>
+        <p className="small muted">{tr(`No Session of Study ${studyId} has evaluated a candidate yet. Each evaluated candidate becomes a numbered version here.`, `研究 ${studyId} 尚无会话评估过候选。每个被评估的候选都会在这里成为一个编号版本。`)}</p>
       ) : (
         <>
           <div className="tablewrap fv-wrap">
             <table className="tbl fv-t">
-              <caption className="sr-only">{tr('Versions of this factor', '此因子的版本')}</caption>
+              <caption className="sr-only">{tr(`Versions of Study ${studyId}`, `研究 ${studyId} 的版本`)}</caption>
               <thead>
                 <tr>
                   <th scope="col">{tr('Version', '版本')}</th>
                   <th scope="col">{tr('Decision', '决定')}</th>
                   <th scope="col">{tr('Hypothesis', '假设')}</th>
-                  <HeadlineHead metric={metric} />
-                  <th scope="col">{tr('Evaluated (UTC)', '评估时间（UTC）')}</th>
+                  <HeadlineHead metric={column.metric} />
+                  <th scope="col">{tr('Time (UTC)', '时间（UTC）')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -118,7 +147,7 @@ export function FactorVersions({ project, shownRunId }: { project: ProjectSnapsh
                       </th>
                       <td>{uiValue(v.experiment.verdict)}</td>
                       <td className="fv-hyp" title={v.experiment.hypothesis}>{v.experiment.hypothesis}</td>
-                      <HeadlineValue metric={v.metric} value={validationValue(v.metric, v.experiment.candidateValue)} />
+                      <HeadlineValue metric={v.metric} value={validationValue(v.metric, v.experiment.candidateValue)} named={column.perRow} />
                       <td className="mono small">{when(v.experiment.completedAt)}</td>
                     </tr>
                   )
@@ -133,8 +162,8 @@ export function FactorVersions({ project, shownRunId }: { project: ProjectSnapsh
                     </th>
                     <td>{tr('Baseline', '基线')}</td>
                     <td className="fv-hyp muted">{tr('The Run the Session started from', '会话开始时所用的运行')}</td>
-                    <HeadlineValue metric={b.metric} value={validationValue(b.metric, b.value)} />
-                    <td className="mono small">{when(b.createdAt)}</td>
+                    <HeadlineValue metric={b.metric} value={validationValue(b.metric, b.value)} named={column.perRow} />
+                    <td className="small">{tr('Session created', '会话创建于')} <span className="mono">{when(b.createdAt)}</span></td>
                   </tr>
                 ))}
               </tbody>

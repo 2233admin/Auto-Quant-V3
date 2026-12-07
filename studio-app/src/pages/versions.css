@@ -1,5 +1,6 @@
 /* Factor versions, their code diff and the factor's analysis history (FactorVersions, VersionDiff, FactorAnalysisHistory). */
-.fv-wrap { max-height: 360px; overflow: auto; }
+/* Both scroll boxes hold .sr-only text (captions, header cells, diff row marks); position: relative keeps it inside the box (see .wb-pane-body in workbench.css). */
+.fv-wrap { position: relative; max-height: 360px; overflow: auto; }
 .fv-t { font: var(--type-small); }
 .fv-t th, .fv-t td { padding: var(--space-1) var(--space-3) var(--space-1) 0; vertical-align: baseline; }
 .fv-t th[scope='row'] { white-space: nowrap; font-weight: 400; }
@@ -16,6 +17,8 @@
 .fv-detail-h { color: var(--text); }
 .fv-hyp-full { margin: 0 0 var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .fv-readonly { margin-top: var(--space-3); }
+.fv-others { margin: 0 0 var(--space-2); }
+.fv-metric { display: block; font: var(--type-label); color: var(--muted); }
 
 .vd-file { margin-top: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .vd-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); background: var(--raised); }
@@ -23,8 +26,8 @@
 .vd-kind { color: var(--muted); }
 .vd-count { margin-left: auto; color: var(--muted); }
 .vd-note { margin: var(--space-1) var(--space-2); }
-.vd-scroll { max-height: 60vh; overflow: auto; }
-.vd-t { width: 100%; border-collapse: collapse; font: 400 12px/18px var(--font-mono); }
+.vd-scroll { position: relative; max-height: 60vh; overflow: auto; }
+.vd-t { width: 100%; border-collapse: collapse; font: var(--type-small-mono); }
 .vd-t td { padding: 0 var(--space-2) 0 0; border: 0; vertical-align: top; }
 .vd-no { width: 1%; min-width: 4ch; padding-left: var(--space-2) !important; text-align: right; color: var(--faint); user-select: none; font-variant-numeric: tabular-nums; }
 .vd-mark { width: 1%; padding: 0 var(--space-1) !important; text-align: center; color: var(--muted); user-select: none; }
@@ -32,5 +35,8 @@
 .vd-add { background: var(--raised); }
 .vd-add .vd-code, .vd-add .vd-mark { color: var(--text); font-weight: 600; }
 .vd-del .vd-code { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.vd-eol .vd-mark { color: var(--text); }
+.vd-ending { margin-left: var(--space-2); padding: 0 var(--space-1); border: 1px dashed var(--line-strong); border-radius: var(--radius-control); font: var(--type-label-mono); color: var(--muted); user-select: none; }
+.vd-t tr:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .vd-skip td { padding: var(--space-1) var(--space-2); background: var(--hover); color: var(--muted); }
 .vd-all { margin: var(--space-2); }

@@ -280,6 +280,8 @@ const ANCHOR_TAB: Record<string, TabId> = {
   'sec-protocol': 'provenance',
   'sec-provenance': 'provenance',
   'sec-errors': 'provenance',
+  'sec-versions': 'versions',
+  'sec-analyses': 'analyses',
 }
 const TAB_IDS = ['evidence', 'checks', 'stability', 'provenance', 'versions', 'analyses'] as const
 
@@ -462,7 +464,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
                   <NotPublished />
                 </>
               ),
-              versions: <FactorVersions project={project} shownRunId={study.run.id} />,
+              versions: <FactorVersions project={project} studyId={study.run.studyId} shownRunId={study.run.id} />,
               analyses: <FactorAnalysisHistory project={project} shownRunId={study.run.id} />,
             }}
           />

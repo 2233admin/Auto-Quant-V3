@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import stat
 import tempfile
 import threading
 import unittest
@@ -12,7 +15,7 @@ from urllib.request import urlopen
 
 import autoquant.studio_versions as versions
 from autoquant.sessions import evaluate_experiment, load_session, start_session
-from autoquant.studies import create_study
+from autoquant.studies import create_study, hash_file, hash_json
 from autoquant.studio import create_studio_server
 from autoquant.studio_versions import experiment_sources_payload
 from autoquant.workspace import AutoQuantValidationError
@@ -21,6 +24,13 @@ from tests.study_helpers import make_project, study_definition
 
 def _query(project, session, experiment) -> dict[str, list[str]]:
     return {"project": [project], "session": [session], "experiment": [experiment]}
+
+
+def _make_writable(root: Path) -> None:
+    """Published Runs and Experiments are read-only on disk; a tamper test lifts that."""
+
+    for path in [root, *root.rglob("*")]:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
 
 
 class ExperimentSourcesTests(unittest.TestCase):
@@ -128,6 +138,84 @@ class ExperimentSourcesTests(unittest.TestCase):
         self.assertIsNone(files["factors/helper.py"]["before"])
         self.assertEqual(files["factors/helper.py"]["after"], "WINDOW = 20\n")
 
+        # The response budget spans files: what one file used is not sent again for the next.
+        with mock.patch.object(versions, "MAX_TOTAL_BYTES", 30):
+            files = self._payload(keep.result["id"])["files"]
+        served = sum(
+            len((item[side] or "").encode("utf-8"))
+            for item in files
+            for side in ("before", "after")
+        )
+        self.assertEqual([item["withheld"] for item in files], [None, "over-budget"])
+        self.assertLessEqual(served, 30)
+
+    def test_only_the_runs_recorded_sources_are_read(self) -> None:
+        keep = self._evaluate("SCORE = 2.0\n", "Increase the score.")
+        root = keep.root_dir
+        leader = self.project.root_dir / "runs" / keep.result["leader"]["runId"]
+        candidate = self.project.root_dir / "runs" / keep.result["candidate"]["runId"]
+        # A change record resealed to name a Run file outside sources/, with that file's true hashes.
+        changes = [
+            {
+                "path": "../result.json",
+                "kind": "modified",
+                "beforeHash": hash_file(leader / "result.json"),
+                "afterHash": hash_file(candidate / "result.json"),
+            }
+        ]
+        result = json.loads((root / "result.json").read_text(encoding="utf-8"))
+        result["changesHash"] = hash_json(changes)
+        _make_writable(root)
+        (root / "changes.json").write_text(json.dumps(changes), encoding="utf-8")
+        (root / "result.json").write_text(json.dumps(result), encoding="utf-8")
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        manifest["files"] = {
+            path.relative_to(root).as_posix(): hash_file(path)
+            for path in sorted(root.rglob("*"))
+            if path.is_file() and path.name != "manifest.json"
+        }
+        manifest["resultHash"] = manifest["files"]["result.json"]
+        (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        # hash_bytes runs only on bytes the route has read, so it must never be reached.
+        with mock.patch.object(
+            versions, "hash_bytes", side_effect=AssertionError("a file was read")
+        ):
+            with self.assertRaises(AutoQuantValidationError) as caught:
+                self._payload(keep.result["id"])
+        self.assertEqual(caught.exception.issues[0].code, "experiment.source")
+
+    def test_a_source_that_resolves_outside_its_run_is_refused(self) -> None:
+        keep = self._evaluate("SCORE = 2.0\n", "Increase the score.")
+        run = self.project.root_dir / "runs" / keep.result["candidate"]["runId"]
+        factors = run / "sources" / "factors"
+        outside = Path(self._directory.name) / "outside" / "factors"
+        outside.mkdir(parents=True)
+        # Same bytes outside the Workspace, so every recorded hash still matches.
+        (outside / "candidate.py").write_bytes((factors / "candidate.py").read_bytes())
+        _make_writable(factors)
+        shutil.rmtree(factors)
+        if os.name == "nt":
+            # A directory junction is not a symlink to Path.is_symlink() but resolves elsewhere.
+            import _winapi
+
+            _winapi.CreateJunction(str(outside), str(factors))
+        else:
+            factors.symlink_to(outside, target_is_directory=True)
+        self.assertNotEqual(
+            (factors / "candidate.py").resolve().parent, factors.absolute()
+        )
+        with self.assertRaises(AutoQuantValidationError) as caught:
+            self._payload(keep.result["id"])
+        self.assertIn(caught.exception.issues[0].code, {"path.escape", "path.symlink"})
+
+    def test_a_source_whose_bytes_differ_from_its_record_is_not_served(self) -> None:
+        keep = self._evaluate("SCORE = 2.0\n", "Increase the score.")
+        with mock.patch.object(versions, "hash_bytes", return_value="0" * 64):
+            with self.assertRaises(AutoQuantValidationError) as caught:
+                self._payload(keep.result["id"])
+        self.assertEqual(caught.exception.issues[0].code, "experiment.source")
+        self.assertNotIn("SCORE", str(caught.exception))
+
     def test_unknown_or_unconfined_identifiers_and_tampered_sources_are_refused(
         self,
     ) -> None:
@@ -136,7 +224,13 @@ class ExperimentSourcesTests(unittest.TestCase):
         for query in (
             _query("factor-project", self.sid, "exp-0009-000000000000"),
             _query("factor-project", self.sid, "../../runs"),
+            _query("factor-project", self.sid, "..\\..\\runs"),
+            _query("factor-project", self.sid, f"{eid}/../{eid}"),
             _query("factor-project", "..", eid),
+            _query("factor-project", f"{self.sid}\\..\\{self.sid}", eid),
+            _query("factor-project", f"../sessions/{self.sid}", eid),
+            _query("../factor-project", self.sid, eid),
+            _query("projects/factor-project", self.sid, eid),
             _query("other-project", self.sid, eid),
             {"project": ["factor-project"], "session": [self.sid]},
         ):

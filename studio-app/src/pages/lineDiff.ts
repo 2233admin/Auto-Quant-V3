@@ -1,25 +1,45 @@
 /** A line diff of two published source texts, for display only: no dependency, no statistic. */
 
-export type DiffLine = { kind: 'same' | 'add' | 'del'; text: string; oldNo: number | null; newNo: number | null }
+/** What ends a line: CRLF, LF, a lone CR at the end of the text, or nothing on a last line without a final newline. */
+export type LineEnding = '\r\n' | '\n' | '\r' | ''
+/** `eol` is a line whose text is unchanged but whose ending changed (CRLF and LF, or a final newline added or removed). */
+export type DiffLine = { kind: 'same' | 'add' | 'del' | 'eol'; text: string; oldNo: number | null; newNo: number | null; ending?: { before: LineEnding; after: LineEnding } }
 /** `skip` stands for a run of unchanged lines folded away; it keeps them so the reader can unfold it in place. */
 export type DiffRow = DiffLine | { kind: 'skip'; lines: DiffLine[] }
-export type LineDiff = { lines: DiffLine[]; added: number; removed: number; exact: boolean }
+export type LineDiff = { lines: DiffLine[]; added: number; removed: number; endings: number; exact: boolean }
 
 /** Above this many cells the changed middle is shown as one removed block and one added block instead of a line-by-line match. */
 export const MAX_LCS_CELLS = 2_000_000
 
-/** Lines without their terminators; a final newline does not open an empty last line. */
-export function splitLines(text: string): string[] {
-  if (text === '') return []
-  const lines = text.split('\n')
-  if (lines[lines.length - 1] === '') lines.pop()
-  return lines.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line))
+/** Lines without their terminators, and each line's terminator; a final newline does not open an empty last line. */
+function split(text: string): { lines: string[]; ends: LineEnding[] } {
+  const lines: string[] = []
+  const ends: LineEnding[] = []
+  if (text === '') return { lines, ends }
+  const parts = text.split('\n')
+  const last = parts.pop() ?? ''
+  for (const part of parts) {
+    const crlf = part.endsWith('\r')
+    lines.push(crlf ? part.slice(0, -1) : part)
+    ends.push(crlf ? '\r\n' : '\n')
+  }
+  if (last !== '') {
+    const cr = last.endsWith('\r')
+    lines.push(cr ? last.slice(0, -1) : last)
+    ends.push(cr ? '\r' : '')
+  }
+  return { lines, ends }
 }
 
-/** Longest-common-subsequence line diff, after trimming the common head and tail. */
+/** Lines without their terminators; a final newline does not open an empty last line. */
+export function splitLines(text: string): string[] {
+  return split(text).lines
+}
+
+/** Longest-common-subsequence line diff, after trimming the common head and tail. Lines are matched on their text; a changed ending marks the line `eol`. */
 export function lineDiff(before: string, after: string): LineDiff {
-  const a = splitLines(before)
-  const b = splitLines(after)
+  const { lines: a, ends: endsA } = split(before)
+  const { lines: b, ends: endsB } = split(after)
   let head = 0
   while (head < a.length && head < b.length && a[head] === b[head]) head++
   let tail = 0
@@ -53,13 +73,24 @@ export function lineDiff(before: string, after: string): LineDiff {
   const lines: DiffLine[] = []
   let oldNo = 0
   let newNo = 0
+  let added = 0
+  let removed = 0
+  let endings = 0
   for (const kind of ops) {
-    if (kind === 'same') { lines.push({ kind, text: b[newNo], oldNo: oldNo + 1, newNo: newNo + 1 }); oldNo++; newNo++ }
-    else if (kind === 'del') { lines.push({ kind, text: a[oldNo], oldNo: oldNo + 1, newNo: null }); oldNo++ }
-    else { lines.push({ kind, text: b[newNo], oldNo: null, newNo: newNo + 1 }); newNo++ }
+    if (kind === 'same') {
+      const ending = { before: endsA[oldNo], after: endsB[newNo] }
+      if (ending.before === ending.after) lines.push({ kind, text: b[newNo], oldNo: oldNo + 1, newNo: newNo + 1 })
+      else { lines.push({ kind: 'eol', text: b[newNo], oldNo: oldNo + 1, newNo: newNo + 1, ending }); endings++ }
+      oldNo++; newNo++
+    }
+    else if (kind === 'del') { lines.push({ kind, text: a[oldNo], oldNo: oldNo + 1, newNo: null }); oldNo++; removed++ }
+    else { lines.push({ kind, text: b[newNo], oldNo: null, newNo: newNo + 1 }); newNo++; added++ }
   }
-  return { lines, added: ops.filter((k) => k === 'add').length, removed: ops.filter((k) => k === 'del').length, exact }
+  return { lines, added, removed, endings, exact }
 }
+
+/** A stable identity for a drawn row, so revealing rows can hand focus to the first one revealed. */
+export const rowKey = (row: DiffRow, index: number): string => (row.kind === 'skip' ? `s${index}` : `${row.oldNo ?? ''}:${row.newNo ?? ''}`)
 
 /** Fold every run of unchanged lines longer than `context` lines on each side of a change (the whole file when nothing changed). */
 export function foldUnchanged(lines: DiffLine[], context = 3): DiffRow[] {
@@ -83,14 +114,17 @@ export function foldUnchanged(lines: DiffLine[], context = 3): DiffRow[] {
   return rows
 }
 
-/** What a reader cannot see in the lines themselves: a changed final newline or changed line endings. */
-export function endingNotes(before: string, after: string): ('final-newline-added' | 'final-newline-removed' | 'line-endings-changed')[] {
-  const notes: ('final-newline-added' | 'final-newline-removed' | 'line-endings-changed')[] = []
+export type EndingNote = 'final-newline-added' | 'final-newline-removed' | 'line-endings-changed'
+
+/** What a reader cannot see in the line text itself: a changed final newline, or line endings changed between CRLF and LF on any line. */
+export function endingNotes(before: string, after: string, diff: LineDiff = lineDiff(before, after)): EndingNote[] {
+  const notes: EndingNote[] = []
   if (before !== '' && after !== '') {
     const was = before.endsWith('\n')
     const is = after.endsWith('\n')
     if (was !== is) notes.push(is ? 'final-newline-added' : 'final-newline-removed')
-    if (before.includes('\r\n') !== after.includes('\r\n')) notes.push('line-endings-changed')
+    const switched = diff.lines.some((l) => l.kind === 'eol' && l.ending !== undefined && l.ending.before !== '' && l.ending.after !== '')
+    if (switched || before.includes('\r\n') !== after.includes('\r\n')) notes.push('line-endings-changed')
   }
   return notes
 }
