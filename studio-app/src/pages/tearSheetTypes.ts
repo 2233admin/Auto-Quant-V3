@@ -3,12 +3,39 @@ export type TearPoint = {
   timestamp: string; groupReturns: number[]; groupSizes: number[]; turnover: (number | null)[]
   gross: number; net: number | null; tradedNotional: number
   groupCumulative: (number | null)[]; grossCumulative: number | null; netCumulative: number | null
+  /** Added with `derived`; an older Core sends none of the three. Indices start at 1, like `groupCumulative`. */
+  universeReturn?: number; universeCumulative?: number | null
+  /** One per group: group index / universe index; 1.0 is level with the universe. */
+  relativeCumulative?: (number | null)[]
+}
+/** Per-bar statistics of one published series (a group, the universe or the long-short spread). Nothing is annualized. */
+export type TearSeriesBlock = {
+  observations: number; shortSample: boolean
+  meanPerBar: number | null; volatilityPerBar: number | null; sharpePerBar: number | null
+  /** Newey-West t of the mean. */
+  hacTStatistic: number | null
+  hitRate: number | null; months: number; monthlyHitRate: number | null
+  /** Compounded; null when the outcome is not a return. At most 0 for the drawdown. */
+  totalReturn: number | null; maximumDrawdown: number | null
+}
+/** `group` is 1-based, 1 = lowest factor. */
+export type TearGroupBlock = TearSeriesBlock & { group: number; meanExcessPerBar: number | null; meanTurnover: number | null }
+/** Core-derived statistics of one split's full group path; Studio draws them and computes none. */
+export type TearDerived = {
+  basis: string; authority: 'diagnostic-only'; hacLag: number
+  /** Signed rank correlation of group mean against group number over all groups. */
+  monotonicity: number | null
+  universe: TearSeriesBlock; groups: TearGroupBlock[]
+  /** `net` is null when the Study has no cost model. */
+  spread: { gross: TearSeriesBlock; net: TearSeriesBlock | null }
 }
 export type TearSplit = {
   observations: number; shortSample: boolean; refusedBars: number; totalRows: number
   quantileMeans: TearStatistic[]; meanTurnover: TearStatistic[]
   longShortGross: TearStatistic; longShortNet: TearStatistic; path: TearPoint[]
   icDecay: (TearStatistic & { horizon: number })[]; autocorrelation: (TearStatistic & { lag: number })[]
+  /** Absent from an older Core. */
+  derived?: TearDerived
 }
 export type FactorTearSheet = {
   schemaVersion: number; status: 'not-published' | 'protocol-unavailable' | 'available'; reason: string | null

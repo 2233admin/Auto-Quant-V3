@@ -1,7 +1,9 @@
 """Confined, versioned projection of Judge-published Factor tear sheets.
 
 The caller must first load/verify the immutable Run. No market data, candidate
-execution, regrouping, or new numerical research is performed here.
+execution, regrouping, or new numerical research is performed here. After the
+full path validates, `derived` reduces those same rows to per-group and spread
+statistics (see `factor_derived`); it adds no evidence the Run did not publish.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import math
 
 import pandas as pd
 
+from .factor_derived import group_statistics
 from .factor_tearsheet import (
     ARTIFACT_KIND,
     SPLITS,
@@ -254,6 +257,12 @@ def load_tearsheet(run, *, point_limit=200):
         # Read every row before thinning; split reset, endpoints retained.
         for data in evidence["splits"].values():
             path_rows = data["path"]
+            data["derived"] = group_statistics(
+                path_rows,
+                evidence["quantiles"],
+                evidence["primaryHorizon"],
+                compound=evidence["outcome"] == "forward-return",
+            )
             n = len(path_rows)
             limit = max(2, point_limit)
             indices = (

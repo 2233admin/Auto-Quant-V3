@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { FactorTearSheet } from '../src/pages/FactorTearSheet'
-import { tearStudy } from './tearSheetFixture'
+import { icStudy, tearStudy } from './tearSheetFixture'
+import { IcDistribution } from '../src/pages/IcDistribution'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../src/api'
@@ -9,7 +10,7 @@ import { setLanguage } from '../src/i18n'
 import { METRIC_CATALOGUE, METRIC_IDS, READING_TEXTS, readingOrder, type Bi } from '../src/metrics/catalogue'
 import { MetricGrid, StatChips } from '../src/components/workbench'
 import { HeadlineMetrics } from '../src/components/HeadlineMetrics'
-import { coreGroups } from '../src/pages/FactorWorkbench'
+import { coreGroups, wholeRunGroups } from '../src/pages/FactorWorkbench'
 import { spreadGroups } from '../src/pages/GroupReturn'
 import { factorStats } from '../src/pages/Factor'
 import { FoldTable, HorizonTable, QualificationBlock, StabilityTables, VerdictReasons } from '../src/pages/FactorEvidence'
@@ -119,6 +120,7 @@ const pages = () => {
   const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'q', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
   return {
     'Full factor tear sheet': renderToStaticMarkup(<FactorTearSheet study={tearStudy()} />),
+    'IC distribution': renderToStaticMarkup(<><IcDistribution study={icStudy()} /><MetricGrid groups={wholeRunGroups(icStudy())} /></>),
     'Custom Run comparison': renderToStaticMarkup(<ComparisonResults comparison={{ status: 'comparable', differences: [], runDifferences: [{ run: 1, differences: [] }], trialFamilies: null,
       runs: [{ primaryMetric: 'validation_custom', primaryValue: 0.1 } as HistoryRun, { primaryMetric: 'validation_custom', primaryValue: 0.2 } as HistoryRun],
       metrics: [{ metric: 'validation_custom', source: 'objective', scope: 'validation', direction: 'higher', values: [0.1, 0.2], best: [1], worst: [0], focal: true }] } as Comparison} />),

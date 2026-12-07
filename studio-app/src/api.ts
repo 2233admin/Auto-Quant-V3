@@ -413,6 +413,34 @@ export type FactorSpreadSplit = FactorSpreadStats & { split: FactorSplit; role?:
 /** One asset of the Run's input panel: how many bars it has, over what span, and how much of the panel and of its factor values are present. */
 export type FactorAssetAvailability = { asset: string; observations: number; start: string; end: string; inputCoverage: number; factorCoverage: number }
 
+/** Distribution of one kind of per-bar IC (rank or Pearson) inside one split, at the primary horizon. */
+export type FactorIcKind = {
+  observations: number
+  shortSample: boolean
+  mean: number | null
+  /** Population formula. */
+  standardDeviation: number | null
+  /** Share of bars with IC above +tailThreshold. */
+  shareAbove: number | null
+  /** Share of bars with IC below -tailThreshold. */
+  shareBelow: number | null
+  /** `binEdges` has one more value than `counts` and is symmetric about 0. */
+  histogram: { binEdges: number[]; counts: number[] }
+  autocorrelation: { lag: number; value: number | null; observations: number; shortSample: boolean }[]
+}
+
+/** Tail shares, histogram and autocorrelation of the published per-bar IC; splits arrive in the order train, validation, test. */
+export type FactorIcDistribution = {
+  horizon: number
+  tailThreshold: number
+  bins: number
+  maximumLag: number
+  minimumSampleBars: number
+  basis: string
+  authority: 'diagnostic-only'
+  splits: { split: FactorSplit; role: string; rank: FactorIcKind; pearson: FactorIcKind }[]
+}
+
 export type FactorDiagnostics = {
   tearSheet?: FactorTearSheet
   redundancy?: FactorRedundancy
@@ -450,6 +478,8 @@ export type FactorDiagnostics = {
     testAudit?: RankSummary
     weakestValidationFold?: { id: string; meanRankIc: number | null }
     maximumValidationStyleOverlap?: { style: string; meanRankCorrelation: number | null }
+    /** Mean absolute bar-to-bar change of the factor percentile rank over the whole Run, 0..1. */
+    meanRankTurnover?: number | null
   }
   /** Observed-only input availability of the Run's panel; `byAsset` is present when `available`. */
   inputAvailability: {
@@ -477,6 +507,8 @@ export type FactorDiagnostics = {
   quantileEvidence: { status: string; evaluationMode: string; reasonCode: string | null; reason: string | null; artifactRows: number }
   quantileSummary: FactorQuantileRow[]
   icPath: { totalRows: number; sampledRows: number; sampling: string; points: FactorIcPoint[] }
+  /** Added with the derived factor statistics; an older Core does not send it. */
+  icDistribution?: FactorIcDistribution
   /** Added with the group-return chart; older snapshots do not send it. */
   quantilePath?: {
     totalRows?: number

@@ -534,6 +534,12 @@ The first viewport prioritizes:
   table (per asset: bars, first and last bar, input coverage and factor
   coverage, as the Run published them, or a plain statement that it
   published none), and turnover tear sheet;
+- for the same Run, the per-split IC distribution (rank and Pearson: standard
+  deviation, share of bars beyond 0.02 either side, histogram and lag 1 to 5
+  autocorrelation), mean rank turnover, and, when the Run publishes a tear
+  sheet, the statistics table by group with universe and spread rows and each
+  group's index relative to the universe. Studio draws these numbers as Core
+  publishes them and computes none;
 - portfolio Run summaries for held-out IC, net Sharpe, signal-state change,
   hysteresis transition reduction, maximum asset return/risk contribution,
   attribution reconciliation, turnover, cost stress, and contextual liquidity

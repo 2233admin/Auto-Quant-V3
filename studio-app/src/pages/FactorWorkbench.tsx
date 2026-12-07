@@ -76,3 +76,16 @@ export function coreGroups({ study, project, validation, testAudit, testVisible,
   }
   return groups
 }
+
+/**
+ * Numbers the Run publishes once for all of its bars, belonging to no split: today the mean rank turnover of the factor
+ * values. Empty when an older Core did not publish it. The value is drawn as published.
+ */
+export function wholeRunGroups(study: Pick<FactorDiagnostics, 'summary'>): MetricGroup[] {
+  const turnover = study.summary.meanRankTurnover
+  if (typeof turnover !== 'number' || !Number.isFinite(turnover)) return []
+  return [{
+    heading: uiText("Factor values · whole Run"),
+    tiles: [{ label: uiText("Mean rank turnover"), value: num(turnover, 3), info: <p>{uiText("One number for every bar of the Run, not per split; it reads factor values only.")}</p>, metric: 'meanRankTurnover' }],
+  }]
+}

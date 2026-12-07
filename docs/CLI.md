@@ -833,7 +833,12 @@ successful fixed Factor Lab Run. Core verifies the immutable report, daily
 request-bound forward-bar rank/Pearson IC, fixed-tertile,
 style-qualification, and optional
 candidate-declared component artifacts; reconciles every split/horizon
-aggregate; then deterministically samples 40–400 timestamp anchors. The
+aggregate; then deterministically samples 40–400 timestamp anchors. From the
+complete rows it also returns `icDistribution` (per split: IC standard
+deviation, tail shares beyond 0.02, histogram and autocorrelation) and, inside
+a published `tearSheet`, a `derived` block per split with per-bar statistics
+for every group, the universe and the gross and net spread. None of these is
+annualized or enters a verdict. The
 response keeps horizon decay, quantiles, folds, causal regimes, assets, styles,
 coverage, rank turnover, and component quality/redundancy/fixed-blend
 leave-one-out machine-readable. Component declarations are explicit candidate

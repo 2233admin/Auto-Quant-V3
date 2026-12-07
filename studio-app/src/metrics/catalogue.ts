@@ -32,12 +32,12 @@ const TEMPORAL_NOTE: Bi = {
 }
 
 const SPREAD_CORE: Bi = {
-  en: 'Each bar, assets are sorted by factor and split into three equal-weight groups (low, middle, high); the spread is high minus low at the primary horizon, gross of costs.',
-  zh: '每根K线按因子值排序，把资产分成低、中、高三个等权组；价差为主预测周期上高组减低组，未扣成本。',
+  en: 'Each bar, assets are sorted by factor and split into three equal-weight groups (low, middle, high); the spread is high minus low at the primary horizon, gross of costs. These headline figures always read this fixed three-group evidence.',
+  zh: '每根K线按因子值排序，把资产分成低、中、高三个等权组；价差为主预测周期上高组减低组，未扣成本。这些核心数字始终读取这份固定三分组证据。',
 }
 const SPREAD_CAVEAT: Bi = {
-  en: 'Alphalens and jqfactor_analyzer default to five quantile groups; AutoQuant uses three. With a horizon above 1 bar, overlapping multi-bar returns are compounded bar by bar, which overstates totals and drawdowns. Not available in single-asset temporal mode.',
-  zh: 'Alphalens 与 jqfactor_analyzer 默认五分组；AutoQuant 用三组。预测周期大于 1 根K线时，重叠的多周期收益被逐K线复利，会夸大总收益和回撤。单资产时间序列模式下不提供。',
+  en: 'Alphalens and jqfactor_analyzer default to five quantile groups. An AutoQuant Study can declare 3, 5 or 10 groups (default 3) for the full tear sheet, whose long-short rows use the top and bottom of those groups; the figures here stay on the fixed low, middle and high groups, so the two can differ when the Study declares 5 or 10. With a horizon above 1 bar, overlapping multi-bar returns are compounded bar by bar, which overstates totals and drawdowns. Not available in single-asset temporal mode.',
+  zh: 'Alphalens 与 jqfactor_analyzer 默认五分组。AutoQuant 的 Study 可以为完整因子报告声明 3、5 或 10 个分组（默认 3），报告中的多空行使用这些分组的最高组与最低组；此处的数字仍使用固定的低、中、高三组，因此 Study 声明 5 或 10 组时两者可能不同。预测周期大于 1 根K线时，重叠的多周期收益被逐K线复利，会夸大总收益和回撤。单资产时间序列模式下不提供。',
 }
 
 const PORTFOLIO_LEDGER: Bi = {
@@ -129,6 +129,99 @@ export const METRIC_CATALOGUE = {
       zh: '逐K线数值的总体标准差（ddof 为 0），按K线计，不年化。',
     },
     caveat: TEMPORAL_NOTE,
+  },
+  pearsonIcStd: {
+    label: { en: 'Pearson IC std', zh: 'Pearson IC 标准差' },
+    definition: {
+      en: 'How much the per-bar Pearson IC varies within the split.',
+      zh: '数据划分内逐K线 Pearson IC 的波动程度。',
+    },
+    read: {
+      en: 'For the same mean, lower is steadier; it is the denominator of the Pearson IC IR. A value far above the rank IC std points to outlier bars. Per bar, not annualised. Diagnostic only; it does not change the verdict.',
+      zh: '平均值相同时，越低越稳定；它是 Pearson IC IR 的分母。明显高于秩 IC 标准差说明存在离群K线。按K线计，不年化。仅供诊断，不改变判决。',
+    },
+    core: {
+      en: 'Population standard deviation (ddof 0) of the published per-bar Pearson IC at the primary horizon inside the purged split; bars without a published IC are left out.',
+      zh: '剔除边界后的数据划分内，主预测周期上已发布逐K线 Pearson IC 的总体标准差（ddof 为 0）；没有已发布 IC 的K线不计入。',
+    },
+    caveat: TEMPORAL_NOTE,
+  },
+  icTailShare: {
+    label: { en: 'IC tail shares', zh: 'IC 尾部占比' },
+    definition: {
+      en: 'The share of bars whose IC is above +0.02, and the share of bars whose IC is below −0.02.',
+      zh: 'IC 高于 +0.02 的K线占比，以及 IC 低于 −0.02 的K线占比。',
+    },
+    read: {
+      en: 'A useful factor has clearly more bars above +0.02 than below −0.02. The two shares need not add up to 1: bars between the thresholds count in neither. Per bar, not annualised. Diagnostic only; it does not change the verdict.',
+      zh: '有用的因子高于 +0.02 的K线明显多于低于 −0.02 的K线。两个占比之和不一定为 1：落在两个阈值之间的K线两边都不计。按K线计，不年化。仅供诊断，不改变判决。',
+    },
+    core: {
+      en: 'Counts of per-bar IC strictly above +0.02 and strictly below −0.02 at the primary horizon, each divided by the bars with a published IC inside the purged split. Reported for rank IC and Pearson IC separately.',
+      zh: '主预测周期上逐K线 IC 严格高于 +0.02 和严格低于 −0.02 的次数，各自除以剔除边界后数据划分内有已发布 IC 的K线数。秩 IC 与 Pearson IC 分别统计。',
+    },
+    caveat: {
+      en: 'The 0.02 threshold is a fixed reading convention, not a significance test; with few assets per bar most ICs fall outside it by chance.',
+      zh: '0.02 是固定的阅读惯例，不是显著性检验；每根K线资产很少时，多数 IC 会因偶然落在阈值之外。',
+    },
+  },
+  icHistogram: {
+    label: { en: 'IC histogram', zh: 'IC 分布直方图' },
+    definition: {
+      en: 'How many bars fall in each IC range, for the split and the IC kind shown.',
+      zh: '所选数据划分和 IC 类型下，落在各 IC 区间内的K线数量。',
+    },
+    read: {
+      en: 'Mass to the right of 0 supports a positive mean IC; a wide or two-humped shape means the sign changes often. Heights are bar counts, not annualised. Diagnostic only; it does not change the verdict.',
+      zh: '重心在 0 右侧支持平均 IC 为正；形状很宽或呈双峰说明方向经常变化。柱高是K线数量，不年化。仅供诊断，不改变判决。',
+    },
+    core: {
+      en: '20 equal-width bins on a range symmetric about 0, whose limit is the largest |IC| rounded up to 0.01. A bin includes its lower edge; the last bin also includes its upper edge.',
+      zh: '在关于 0 对称的区间上取 20 个等宽分箱，区间上限为最大 |IC| 向上取整到 0.01。每个分箱包含下边界；最后一个分箱同时包含上边界。',
+    },
+    caveat: {
+      en: 'The bin width changes with the range, so compare shapes rather than bar heights across splits or Runs.',
+      zh: '分箱宽度随区间变化，跨数据划分或运行比较时应看形状，而不是柱高。',
+    },
+    sources: [ALPHALENS, JQFACTOR],
+  },
+  icAutocorrelation: {
+    label: { en: 'IC autocorrelation', zh: 'IC 自相关' },
+    definition: {
+      en: 'Correlation of the per-bar IC series with itself 1 to 5 rows earlier in the same split.',
+      zh: '同一数据划分内，逐K线 IC 序列与其自身前 1 至 5 行的相关系数。',
+    },
+    read: {
+      en: 'Near 0: the IC of one bar says little about the next. Clearly positive: good and bad stretches persist, so the effective sample is smaller than the bar count; with a horizon above 1 bar some positive value is expected from overlapping forward returns. Per bar, not annualised. Diagnostic only; it does not change the verdict.',
+      zh: '接近 0：一根K线的 IC 对下一根几乎没有提示。明显为正：好坏阶段会持续，有效样本少于K线数；预测周期大于 1 根K线时，前瞻收益重叠本身就会带来一定的正值。按K线计，不年化。仅供诊断，不改变判决。',
+    },
+    core: {
+      en: 'Pearson correlation of each IC with the IC the stated number of rows earlier, over pairs where both are published, for lags 1 to 5 inside one split. The pair count is shown; fewer than 20 pairs is marked as a short sample.',
+      zh: '在同一数据划分内，对滞后 1 至 5，将每个 IC 与此前相应行数的 IC 配对（两者都已发布才计入）并求 Pearson 相关。同时展示配对数；少于 20 对标记为短样本。',
+    },
+    caveat: {
+      en: 'Lags count rows of the published IC series, not calendar days. This is the persistence of the IC, not of the factor ranks (see factor rank autocorrelation in the tear sheet).',
+      zh: '滞后按已发布 IC 序列的行数计，不是自然日。这是 IC 的持续性，不是因子排名的持续性（见完整因子报告中的因子秩自相关）。',
+    },
+  },
+  meanRankTurnover: {
+    label: { en: 'Mean rank turnover', zh: '平均秩换手' },
+    definition: {
+      en: 'The average absolute change of an asset’s factor percentile rank from one bar to the next.',
+      zh: '资产的因子百分位排名从一根K线到下一根K线的平均绝对变化。',
+    },
+    read: {
+      en: '0 means the ordering never moves; larger values mean it reshuffles faster, which raises the trading cost of anything built on it. Range 0 to 1, per bar, not annualised. Diagnostic only; it does not change the verdict.',
+      zh: '0 表示排序从不变化；数值越大说明排序变动越快，基于它构建的任何策略交易成本越高。范围 0 到 1，按K线计，不年化。仅供诊断，不改变判决。',
+    },
+    core: {
+      en: 'Percentile ranks across assets at each bar (through time for a single-asset Run); the absolute bar-to-bar difference is averaged across assets, then across every bar of the Run.',
+      zh: '每根K线在资产间计算百分位排名（单资产运行则沿时间计算）；相邻K线之差的绝对值先在资产间平均，再对本次运行的全部K线平均。',
+    },
+    caveat: {
+      en: 'One number for the whole Run, not per split: it covers the test window too, but reads factor values only, never forward outcomes. It is not traded notional and not the per-group name turnover of the tear sheet.',
+      zh: '整个运行只有一个数值，不分数据划分：它也覆盖测试窗口，但只读取因子值，从不读取前瞻结果。它不是交易名义金额，也不同于完整因子报告中各分组的标的换手率。',
+    },
   },
   rankIcir: {
     label: { en: 'Rank IC IR', zh: '秩 IC 信息比率' },
