@@ -1,4 +1,4 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
+import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { FactorCumulativePoint, FactorDiagnostics, FactorSpreadSplit } from '../api'
 import { FigureCard, SegmentedToggle, StatChips, type MetricGroup } from '../components/workbench'
@@ -9,6 +9,7 @@ import { num, pct } from '../format'
 import { IcByHorizonCard } from './FactorCharts'
 import { niceTicks, SPLIT_LABEL } from './factorMath'
 import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
+import { TearGroupHero, tearHeroSplits } from './TearGroupHero'
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const int = (v: number) => v.toLocaleString('en-US')
@@ -226,11 +227,14 @@ type View = 'group' | 'ic'
  * live under it with the other metrics (`spreadGroups`).
  */
 export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostics; minHeight?: number }) {
+  const language = useLanguage()
   const testShown = studyTestVisible(study)
   const [choice, setChoice] = useState<View | null>(null)
   const quantiles = study.quantileEvidence.status === 'available' && study.predictionUniverse.evaluationMode !== 'single-asset-temporal'
   const points = groupCurvePoints(study)
-  const groups = quantiles && points.length >= 2
+  // A Study that declared 5 or 10 groups draws them from its tear sheet; every other Run keeps the tertile curve below.
+  const tearSplits = quantiles ? tearHeroSplits(study) : []
+  const groups = tearSplits.length > 0 || (quantiles && points.length >= 2)
   const view: View = choice ?? (groups ? 'group' : 'ic')
   const assets = study.predictionUniverse.predictionAssets?.length ?? 0
   const toggle = groups ? (
@@ -244,11 +248,16 @@ export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostic
       ]}
     />
   ) : undefined
+  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }])} />
+  if (view === 'group' && tearSplits.length > 0) {
+    // The chips stay the Core long-short headline, which is the high-minus-low tertile spread; the scope says so beside an N-group chart.
+    return <>{headline(translate(language, 'Three-group long-short · validation · development', '三分组多空 · 验证集 · 开发'))}<TearGroupHero study={study} splits={tearSplits} toggle={toggle} minHeight={minHeight} /></>
+  }
   if (view === 'group' && groups) {
     const cum = study.quantilePath?.cumulative
     const desc = `Compounded growth multiple of the low, middle and high factor groups and of the long-short spread (high minus low), starting near 1.0. ${cum?.basis ?? ''} ${testShown ? `${points.length} of ${int(cum?.totalRows ?? points.length)}` : points.length} bars are drawn. ${testShown ? '' : TEST_HIDDEN_NOTE + '.'}`.trim()
     return (
-      <><StatChips label={uiText("Long-short headline")} scope="Long-short · validation · development" stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }])} /><FigureCard label={uiText("FIG A")} subtitle={uiText("Published group growth, before costs.")} caption={groupReturnCaption(study)} development
+      <>{headline("Long-short · validation · development")}<FigureCard label={uiText("FIG A")} subtitle={uiText("Published group growth, before costs.")} caption={groupReturnCaption(study)} development
         title={uiText("Group cumulative return")}
         info={
           <>
