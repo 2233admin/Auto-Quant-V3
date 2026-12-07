@@ -49,7 +49,7 @@ export const clearedFilters = (f: Filters, keepLane: boolean, keepProject = fals
 /**
  * With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. The
  * Asset class lists the published classes plus the active filter, and is omitted when neither exists. With `objectList`
- * the object list beside the table owns the Project the same way.
+ * the object list beside the table owns the Project the same way, and names each object's kind, so neither select is repeated.
  */
 export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectList = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean; objectList?: boolean }) {
   const language = useLanguage()
@@ -62,7 +62,7 @@ export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectL
     { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(classes) },
     { key: 'verdict' as const, label: 'Session decision', all: 'All decisions', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
-  ].filter(s => !(laneTabs && s.key === 'lane') && !(objectList && s.key === 'project') && !(s.key === 'assetClass' && !s.values.length))
+  ].filter(s => !(laneTabs && s.key === 'lane') && !(objectList && (s.key === 'project' || s.key === 'object')) && !(s.key === 'assetClass' && !s.values.length))
   const cleared = clearedFilters(f, laneTabs, objectList)
   return <div className="lib-filters">
     <Field label={uiText('Search')}><input aria-label={uiText('Search')} type="search" value={f.q} onChange={e => set('q', e.target.value)} placeholder={uiText('Run, Study, metric')} /></Field>
