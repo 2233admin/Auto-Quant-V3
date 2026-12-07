@@ -333,6 +333,9 @@ def _staged_previews(service, window, frames, threshold, selected, selected_prev
                         "issues": [issue.to_dict() for issue in exc.issues],
                     }
                 )
+    for table in tables:
+        for universe in table["universes"].values():
+            universe["matchedAssetCount"] = len(universe["matchedAssets"])
     counts = (
         selected_preview
         if selected_preview is not None

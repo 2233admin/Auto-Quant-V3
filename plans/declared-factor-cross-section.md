@@ -101,6 +101,7 @@ The following decisions are adopted for issue 92.
 ## Progress log
 
 - 2026-12-07 — W0 recorded the approved design and decisions and indexed the active plan. The parity statuses remain unchanged.
+- 2026-12-07 — Issue 98 creation follow-up: expose the previewed declaration and selected-universe counts at bind time, then show the bound Study's parameters before its first Run. Verify the shared creation form, frozen payload, translated status and accessible asset names without changing evaluation or the built bundle.
 
 ## Completion
 

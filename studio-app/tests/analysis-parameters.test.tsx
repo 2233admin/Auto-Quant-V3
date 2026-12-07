@@ -11,7 +11,8 @@ import { previewIntake } from '../src/pages/intake/intakeApi'
 const span = { start: '2023-01-03', end: '2024-12-31' }
 const section = { coverage: span, matchedAssets: ['AA', 'DD'], changesInWindow: 3, observedCellsRemoved: 17 }
 const table: StagedTable = { path: 'staging/cross-section-tables/dates.json', name: 'Caller history', sha256: 'd'.repeat(64), coverage: span,
-  universes: { index: section }, status: { suspended: { ...section, observedCellsRemoved: 0 }, 'limit-locked': section }, groups: { industry: section },
+  source: { name: 'Caller archive', retrievedAt: '2025-02-03' },
+  universes: { index: { ...section, matchedAssetCount: 2 }, other: { ...section, matchedAssetCount: 0, matchedAssets: [], changesInWindow: 0, observedCellsRemoved: 31 } }, status: { suspended: { ...section, observedCellsRemoved: 0 }, 'limit-locked': section }, groups: { industry: section },
   exclusions: { suspended: 0, 'limit-locked': 17, 'one-price-bar': 6 }, hasListingDates: true }
 const draft: AnalysisDraft = { ...defaultAnalysis, end: '2024-11-30', table: table.path, universe: 'index', coverage: 'partial', allowStatic: true,
   groups: 'industry', quantiles: 5, barsPerYear: '246.5', tail: 250, exclude: ['one-price-bar', 'limit-locked', 'newly-listed'], listedDays: 90 }
@@ -105,4 +106,29 @@ test('the confirmation distinguishes requested and effective dates; refusals kee
       assert.ok(message.includes(lang === 'zh' ? '幸存者偏差' : 'survivorship risk')); assert.match(message, /intake\.cross-section-static · universe\/membership: caller diagnostic/)
     }
   } finally { setLanguage('en') }
+})
+
+test('confirmation lists the accepted rules and table provenance, not the CLI or staged inventory', () => {
+  const show = (result: CreationProtocol) => renderToStaticMarkup(<PreviewWindow result={result} />)
+  const result: CreationProtocol = { effectiveWindow: span, table, crossSection: { method: 'declared-cross-section-v1',
+    universe: { name: 'index', coverage: 'partial', membership: 'changes-in-window' }, exclude: ['newly-listed', 'one-price-bar'],
+    min_listed_days: 90, winsorize_tail_bps: 250, neutralize: { groups: 'industry' } } }
+  const html = show(result)
+  for (const text of ['index', 'Dataset holds a subset', 'Newly listed: minimum 90 calendar days', 'One-price bars (high equals low)', '2.5% per side', 'Label set: industry', 'Caller history', 'Caller archive', '2025-02-03', span.start, span.end, 'd'.repeat(12)]) assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, /d{13}/)
+  assert.match(show({ crossSectionPreview: { tables: [table] } }), /whole dataset is used with no exclusions/)
+  assert.doesNotMatch(show({ requestedWindow: { start: span.start }, effectiveWindow: span }), /whole dataset is used/)
+  assert.match(show({ crossSection: { method: 'declared-cross-section-v1', winsorize_tail_bps: 100 } }), /1% per side/)
+})
+
+test('universe selection exposes its own published counts beside the picker, including zeros', () => {
+  const afterPicker = (universe: string) => render({ ...draft, universe }, { tables: [table] }).split('</details>').at(-2)!.split('Membership coverage')[0]
+  for (const [name, expected] of [['index', 'Matched assets: 2. Interval changes: 3. Observed cells removed: 17.'], ['other', 'Matched assets: 0. Interval changes: 0. Observed cells removed: 31.']]) assert.ok(afterPicker(name).includes(expected), name)
+  assert.doesNotMatch(afterPicker(''), /Matched assets:/)
+})
+
+test('collapsed preview names the source, retrieval date, coverage and only the sections present', () => {
+  const header = (t: StagedTable) => /<summary>Core table preview([\s\S]*?)<\/summary>/.exec(render(draft, { tables: [t] }))![1]
+  for (const text of ['Caller history', 'Caller archive', '2025-02-03', span.start, span.end, 'Universes', 'Trading status', 'Listing dates', 'Label sets']) assert.ok(header(table).includes(text), text)
+  assert.doesNotMatch(header({ ...table, universes: {}, groups: {}, hasListingDates: false }), /Universes|Listing dates|Label sets/)
 })

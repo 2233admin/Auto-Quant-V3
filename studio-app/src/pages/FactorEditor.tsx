@@ -6,6 +6,7 @@ import { errorCopy } from '../actions/client'
 import { getCandidate, isConflict, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
 import { getIdea, jobError, waitJob, type Idea } from '../actions/ideaApi'
 import { AnalysisParameters, analysisError, PreviewWindow, useAnalysisForm } from './AnalysisParameters'
+import { PredictionAssetCheckbox } from './PredictionAssetCheckbox'
 import { defaultAnalysis, intakeParams, withoutTable, type AnalysisDraft, type StagedTable } from './ideaEditor'
 import { confirmIntake, listSources, type IntakePreview } from './intake/intakeApi'
 import { declarationFacts } from './DeclaredCrossSectionPanel'
@@ -221,7 +222,7 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
     <label className="afield">{uiText('Staged dataset')}<select className="fe-input" value={source} onChange={e => { setSource(e.target.value); setRestored(false); setMissingTable(false); analysis.reset(); clearPreview() }}>
       <option value="">{uiText('Select a complete package')}</option>{sources.map(path => <option key={path}>{path}</option>)}</select></label>
     <p className="small muted">{uiTemplate('Choose dataset {0}, version {1}, with the same assets. Matching metadata does not prove identical source bytes.', [study.dataset.id, study.dataset.version])}</p>
-    <fieldset className="idea-assets"><legend>{uiText('Prediction assets')}</legend>{study.dataset.universe.map(a => <label key={a}><input type="checkbox" value={a} checked={assets.includes(a)} onChange={e => { setAssets(e.target.checked ? [...assets, a] : assets.filter(x => x !== a)); clearPreview() }} /><span translate="no">{a}</span></label>)}</fieldset>
+    <fieldset className="idea-assets"><legend>{uiText('Prediction assets')}</legend>{study.dataset.universe.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); clearPreview() }} />)}</fieldset>
     {!restored && <><p>{uiText('Review the staged package to load the frozen analysis parameters and find the original table by its digest.')}</p>
       <FactChips label={uiText('Parameters fixed by the Study')} compact={false} locked facts={[...lockedFacts(study),
         { label: uiText('Groups'), value: study.tearSheet?.quantiles ?? uiText('Not published by this Run') },

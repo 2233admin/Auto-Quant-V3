@@ -18,7 +18,8 @@ const assets = ['F', 'D', 'C', 'A', 'E'], universe = ['A', 'B', 'C', 'D', 'E', '
 const digest = '53'.repeat(32)
 const section = { coverage: span, matchedAssets: assets, changesInWindow: 0, observedCellsRemoved: 3 }
 const table: StagedTable = { name: 'Caller archive', path: 'staging/cross-section-tables/moved.json', sha256: digest, hasListingDates: true,
-  universes: { index: section }, groups: { industry: section }, status: { suspended: section }, exclusions: { suspended: 3, 'one-price-bar': 4 }, coverage: span }
+  source: { name: 'Caller', retrievedAt: '2025-02-03' },
+  universes: { index: { ...section, matchedAssetCount: 5 } }, groups: { industry: section }, status: { suspended: section }, exclusions: { suspended: 3, 'one-price-bar': 4 }, coverage: span }
 const decoy = { ...table, sha256: 'd'.repeat(64), path: 'staging/cross-section-tables/factor-cross-section.json' }
 const frozen = {
   run: { id: 'selected', studyId: 'factor-quality' }, dataset: { id: 'bars', version: 'rev4', universe, baseInterval: '1d', timeRange: span },
@@ -63,6 +64,18 @@ test('36: the result action has no SSR provider dependency; the form shows the s
     assert.equal(fact(lang === 'en' ? 'Outcome length' : '收益区间'), lang === 'en' ? '5 bars, overlapping' : '5 根 K 线，相互重叠')
   }
   assert.equal(calls.mock.callCount(), 0)
+})
+
+test('forecast asset checkboxes are named by their asset codes in either language', t => {
+  setupWindow(t)
+  for (const lang of ['en', 'zh'] as const) {
+    setLanguage(lang)
+    const html = renderToStaticMarkup(<ActionsProvider workspace={workspace} routeKey="factor" refresh={() => {}} go={() => {}}>
+      <VariantForm project={project} study={frozen} b={b} question={{ text: question, bound: true }} sources={[inputs.source]} close={() => {}} />
+    </ActionsProvider>)
+    const names = [...html.matchAll(/<input\b[^>]*type="checkbox"[^>]*>/g)].map(([input]) => /aria-label="([^"]+)"/.exec(input)?.[1])
+    assert.deepEqual(names, universe)
+  }
 })
 
 test('36: digest-only discovery restores the declaration; only the final Core preview can be confirmed, and intake can be retried', async t => {

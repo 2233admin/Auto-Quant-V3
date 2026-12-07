@@ -20,6 +20,7 @@ import { Icon } from '../design/icons'
 import { routeHref } from '../route'
 import { candidateExpression, expressionSource, intakeParams, type CreationProtocol } from './ideaEditor'
 import { AnalysisParameters, analysisError, PreviewWindow, useAnalysisForm } from './AnalysisParameters'
+import { PredictionAssetCheckbox } from './PredictionAssetCheckbox'
 import { SessionRecovery } from './FactorEditorState'
 import { STATE_COPY } from '../components/stateCopy'
 import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from '../actions/FamilyDeclaration'
@@ -204,7 +205,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
         <p className="small muted">{uiText("This question is frozen")}</p>
         {!idea?.bound ? <fieldset disabled={!!busyReason}>
           <label className="afield">{uiText("Staged dataset")}<select aria-label={uiText("Staged dataset")} className="fe-input" value={dataset} onChange={e => { setDataset(e.target.value); setAssets([]); setAccepted(false); analysis.reset(); setError('') }}><option value="">{uiText("Select a complete package")}</option>{packages?.datasets.map(d => <option key={d.path} value={d.path}>{d.id} · {d.provider}</option>)}</select></label>
-          {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <label key={a}><input type="checkbox" checked={assets.includes(a)} onChange={e => { setAssets(e.target.checked ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />{a}</label>)}</fieldset><p className="small muted">{uiText("Unselected assets supply context only.")}</p></>}
+          {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />)}</fieldset><p className="small muted">{uiText("Unselected assets supply context only.")}</p></>}
           <AnalysisParameters {...analysis} inspectReason={inspectReason && uiText(inspectReason)} onInspect={() => void prepare(true)} onChange={v => { analysis.change(v); setAccepted(false); setError('') }} />
           <label className="asecond"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><button className="abtn" onClick={() => void reload()}>{uiText("Refresh staged data")}</button></div>}
@@ -235,8 +236,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
               ? <>{preview.trial.notice}{uiText(". Prior visible test evidence cannot serve as a sealed holdout; independent confirmation is required.")}</>
               : uiText('Reusing a baseline does not add a source; failed preflight creates no Run.')}</p>
           </div>}
-          <pre className="cmd mono">{preview.display}</pre><p className="small muted">{preview.writes}</p>
           {preview.actionId === 'project.intake' && <PreviewWindow result={preview} />}
+          <pre className="cmd mono">{preview.display}</pre><p className="small muted">{uiText(preview.writes)}</p>
           {!preview.requiresSecondConfirm && <p className="small">{uiText("Prediction population: ")}{assets.join(', ')} · {horizon}{uiText(" daily bars · decision-signal / forward-return.")}</p>}
           <p className="small">{uiText("No sealed holdout is opened. Every completed or failed Run remains in history.")}</p>
           <details><summary>{uiText("Command hash")}</summary><p className="mono small">{preview.commandHash}</p></details>

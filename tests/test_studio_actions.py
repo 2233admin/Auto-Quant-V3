@@ -326,6 +326,10 @@ class StudioActionsTests(unittest.TestCase):
                     [(t["path"], t["exclusions"]["suspended"]) for t in inventory],
                     [(path, 1)],
                 )
+                self.assertEqual(
+                    inventory[0]["universes"]["index"]["matchedAssetCount"],
+                    len(INTAKE_ASSETS),
+                )
                 for bad, code, field in (
                     ({"unexpected": 1}, "schema.unknown-field", "params/unexpected"),
                     (
@@ -351,6 +355,11 @@ class StudioActionsTests(unittest.TestCase):
                 self.assertEqual(
                     prepared["crossSection"]["universe"]["membership"],
                     "changes-in-window",
+                )
+                selected = prepared["crossSectionPreview"]["tables"][0]
+                self.assertEqual(
+                    selected["universes"]["index"]["matchedAssetCount"],
+                    len(INTAKE_ASSETS),
                 )
                 self.assertEqual(prepared["argv"].count("--exclude"), 2)
                 launch = {

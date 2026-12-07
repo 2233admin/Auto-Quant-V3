@@ -22,9 +22,11 @@ CATALOG = ROOT / "studio-app" / "src" / "locales" / "zh-CN.json"
 # Python modules whose keyword arguments of these names reach the Studio UI.
 SOURCES = {
     "autoquant/research_agenda.py": {"title", "hypothesis", "rationale"},
+    "autoquant/studio_ideas.py": {"writes"},
 }
 # Single server sentences that Studio renders through uiValue.
 SENTENCES = [
+    "Canonical candidate is read-only after retained Runs; start a Session to edit.",
     "Selected validation mean IC survives the 95% family-wise HAC threshold.",
     "Selected validation mean IC does not survive the 95% family-wise HAC threshold.",
     "{0} later candidate source iteration(s) followed a completed candidate "
