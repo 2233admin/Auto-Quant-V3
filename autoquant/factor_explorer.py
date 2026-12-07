@@ -4383,6 +4383,16 @@ def _load_factor_diagnostics_unlocked(
     }
 
 
+def factor_run_evidence(run, point_limit=DEFAULT_FACTOR_POINTS):
+    """Run-owned part of the explorer; readers must not mutate the cached result."""
+
+    def parse():
+        with _HORIZON_CONFIGURATION_LOCK:
+            return _load_factor_diagnostics_unlocked(run, point_limit=point_limit)
+
+    return run_projection(_FACTOR_CORES, run, point_limit, parse)
+
+
 def load_factor_diagnostics(
     project: ProjectContext,
     run_id: str,
@@ -4413,11 +4423,7 @@ def load_factor_diagnostics(
     # extended below.
     run = load_run(project, run_id)
 
-    def parse():
-        with _HORIZON_CONFIGURATION_LOCK:
-            return _load_factor_diagnostics_unlocked(run, point_limit=point_limit)
-
-    result = copy.deepcopy(run_projection(_FACTOR_CORES, run, point_limit, parse))
+    result = copy.deepcopy(factor_run_evidence(run, point_limit))
     # Unlike the parsed artifacts, this value depends on live Project data.
     result["dataset"]["baseInterval"] = _dataset_base_interval(project, run)
     result["redundancy"] = load_factor_redundancy(

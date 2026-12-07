@@ -28,6 +28,18 @@ existing Factor targets, content-bound preview and mandatory second confirmation
 Its confirmed staging bundle writes are also explicit exceptions to the old
 audit-only non-goal. Strict CLI intake remains the Project mutation authority.
 
+The Factor workbench actions in [[docs/STUDIO]] compose these boundaries in
+two different orders. A parameter variant seeds a **new** Project during
+strict intake, then runs the CLI's counted baseline. A stale Session restart
+establishes or reuses the canonical baseline **before** saving the editor draft
+in the new worktree. Neither operation modifies the source Run or stale
+worktree. Archive, restore and display metadata are Workspace presentation
+writes, deliberately outside the Project manifest and family fingerprint.
+The variant preflights the proposed target's family before any construction.
+A baseline can publish a Run before a Session exists, so a refusal never
+deletes the target. A matching creation receipt and unchanged strict intake
+allow a fresh confirmation to resume the baseline without seeding a second time.
+
 Status: slice S1 implemented (server side: flag, security layer, JobRunner,
 audit log, the `experiment.evaluate` action); the S3 subset `session.start` and
 `session.check` plus the controlled write `candidate.save` and the read route

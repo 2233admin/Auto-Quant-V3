@@ -50,7 +50,8 @@ def comparison_payload(snapshot, query, directory, project_id):
             _gated_factor(
                 build_run_diagnostics(
                     directory, r["project"]["id"], r["id"], project_id=project_id
-                )["factorExplorer"]
+                )["factorExplorer"],
+                run_audit=r.get("testAuditVisible", False),
             )
             for r in (a, b)
         ]
@@ -89,17 +90,68 @@ def set_comparison_payload(snapshot, query, directory, project_id):
     )
 
 
+def _history_curves(rows, directory, project_id):
+    from .factor_cards import compact_factor
+    from .runs import load_run, run_read_memo
+    from .studio_charts import resolve_studio_project
+
+    projects = {}
+    with run_read_memo():
+        for row in rows:
+            if (
+                row["status"] != "succeeded"
+                or row["primaryMetric"] != "validation_mean_ic"
+            ):
+                continue
+            pid = row["project"]["id"]
+            if pid not in projects:
+                projects[pid] = resolve_studio_project(directory, pid, project_id)
+            run = load_run(projects[pid], row["id"])
+            try:
+                row.update(compact_factor(run))
+            except AutoQuantValidationError:
+                # A historical Run can be verified without modern explorer evidence.
+                pass
+
+
 def serve_history(handler, path, directory, project_id, snapshot, head_only):
-    if path not in {"/api/v1/runs", "/api/v1/run-compare"}:
+    if path not in {
+        "/api/v1/runs",
+        "/api/v1/run-compare",
+        "/api/v1/factor-values",
+        "/api/v1/session-trials",
+    }:
         return False
     try:
         query = parse_qs(urlsplit(handler.path).query)
-        if path == "/api/v1/runs":
+        if path == "/api/v1/factor-values":
+            from .factor_values import latest_values
+            from .studio_charts import resolve_studio_project, _int
+
+            project = resolve_studio_project(
+                directory, _one(query, "project"), project_id
+            )
+            payload = latest_values(
+                project,
+                _one(query, "run"),
+                _int(query, "offset", 0),
+                _int(query, "limit", 20),
+            )
+        elif path == "/api/v1/session-trials":
+            from .studio_charts import resolve_studio_project
+            from .studio_trials import session_trials
+
+            project = resolve_studio_project(
+                directory, _one(query, "project"), project_id
+            )
+            payload = session_trials(project, _one(query, "session"))
+        elif path == "/api/v1/runs":
             payload = history_page(
                 snapshot(),
                 int(query.get("offset", ["0"])[0]),
                 int(query.get("limit", ["200"])[0]),
             )
+            _history_curves(payload["rows"], directory, project_id)
         elif "run" in query:
             payload = set_comparison_payload(snapshot(), query, directory, project_id)
         else:

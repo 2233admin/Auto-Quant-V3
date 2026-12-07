@@ -135,7 +135,7 @@ class RunHistoryTests(unittest.TestCase):
                 },
                 "secret": 987654.321,
             }
-            output = _gated_factor(explorer)
+            output = _gated_factor(explorer, run_audit=True)
             self.assertNotIn("987654.321", json.dumps(output))
             self.assertEqual(len(output["points"]), 1)
 
@@ -147,8 +147,12 @@ class RunHistoryTests(unittest.TestCase):
                 "cumulative": {"points": [{"split": "test", "spread": 1.2}]}
             },
         }
+        self.assertIsNone(_gated_factor(explorer)["summary"]["testAudit"])
         self.assertEqual(
-            _gated_factor(explorer)["summary"]["testAudit"]["meanRankIc"], 0.3
+            _gated_factor(explorer, run_audit=True)["summary"]["testAudit"][
+                "meanRankIc"
+            ],
+            0.3,
         )
 
     def test_every_lane_and_failed_run_remain_in_bounded_history(self):

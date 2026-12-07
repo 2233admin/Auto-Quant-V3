@@ -619,6 +619,7 @@ class PreparedIntake:
     cross_section: dict[str, Any] | None = None
     table_bytes: bytes | None = None
     cross_section_preview: dict[str, Any] | None = None
+    bind_factor_cost: bool = False
 
     @property
     def universe(self) -> list[str]:

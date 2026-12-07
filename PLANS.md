@@ -74,6 +74,8 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/studio-factor-review]] | Keep invalid presentation state and historical evidence local to their rows, and preflight/recover confirmed Factor variants. | 2026-12-08 |
+| [[plans/studio-factor-functions]] | Publish verified Factor curves, values and Session trials, and compose confirmed workbench actions without rewriting research evidence. | 2026-12-08 |
 | [[plans/interval-aggregation-speed]] | Reconcile full OHLCV histories within the preflight budget without changing materialized interval bytes. | 2026-12-08 |
 | [[plans/studio-factor-page-latency]] | Share verified Run reads across the Factor page without changing its evidence or action gates. | 2026-12-07 |
 | [[plans/studio-followup-95]] | Make Studio filters, source checks and evidence labels match their published inputs. | 2026-12-07 |
