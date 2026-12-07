@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -14,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 import pandas as pd
 
+from . import cross_section_contract as cs
 from .allocation_policies import (
     ALLOCATION_POLICY,
     build_allocation_contract,
@@ -94,6 +98,7 @@ from .prediction_modes import (
 )
 from .studies import (
     PERIODS_PER_YEAR_MESSAGE,
+    snapshot_dataset,
     QUANTILE_CHOICES,
     StudyContext,
     hash_file,
@@ -131,6 +136,9 @@ RAGGED_PANEL_POLICY = {
 }
 FACTOR_MIN_ASSETS_PER_TIMESTAMP = 4
 FACTOR_MIN_ASSET_OBSERVATIONS = 120
+FACTOR_JUDGE_SOURCE = (
+    Path(__file__).parent / "project_templates/ohlcv_factor_lab/judge.py"
+)
 OBSERVED_INTRADAY_MARKET = {
     "clock": "observed",
     "calendar": "provider-observed",
@@ -607,6 +615,10 @@ class PreparedIntake:
     # Caller-declared bars per year for ohlcv-factor-lab; None leaves the Study
     # judge without the field, which means per-bar statistics only.
     periods_per_year: int | float | None = None
+    requested_window: dict[str, str] | None = None
+    cross_section: dict[str, Any] | None = None
+    table_bytes: bytes | None = None
+    cross_section_preview: dict[str, Any] | None = None
 
     @property
     def universe(self) -> list[str]:
@@ -1827,6 +1839,373 @@ def periods_per_year_intake_issues(
     return []
 
 
+def _window(start: str | None = None, end: str | None = None) -> dict[str, str]:
+    result = {k: v for k, v in (("start", start), ("end", end)) if v is not None}
+    for key, value in result.items():
+        try:
+            if date.fromisoformat(value).isoformat() != value:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise AutoQuantValidationError(
+                [_issue(key, "intake.window-date", "Expected YYYY-MM-DD")]
+            ) from None
+    if start and end and start > end:
+        raise AutoQuantValidationError(
+            [_issue("start", "intake.window-order", "Start is after end")]
+        )
+    return result
+
+
+def _daily_frame_window(frame: pd.DataFrame, bounds: dict[str, str]) -> pd.DataFrame:
+    if "start" in bounds:
+        frame = frame.loc[frame["timestamp"] >= bounds["start"]]
+    if "end" in bounds:
+        frame = frame.loc[frame["timestamp"] <= bounds["end"]]
+    return frame
+
+
+def _read_table(path: str | Path) -> tuple[dict[str, Any], bytes]:
+    path = Path(path)
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Expected a regular, non-symlink caller table.")
+        with path.open("rb") as stream:
+            raw = stream.read(cs.MAX_TABLE_BYTES + 1)
+        if problems := cs.table_issues(raw):
+            raise AutoQuantValidationError([_issue(*i) for i in problems])
+        canonical = cs.canonical_table_bytes(raw)
+    except AutoQuantValidationError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise AutoQuantValidationError(
+            [_issue(path, "intake.cross-section-table", str(exc))]
+        ) from exc
+    return json.loads(canonical), canonical
+
+
+def _table_summary(table: dict, raw: bytes) -> dict:
+    return {
+        "name": table["name"],
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "coverage": table["coverage"],
+        "source": table["source"],
+    }
+
+
+def _observation_dates(frames: dict[str, pd.DataFrame]) -> dict[str, list[str]]:
+    return {asset: frame["timestamp"].tolist() for asset, frame in frames.items()}
+
+
+def _one_price_dates(frames: dict[str, pd.DataFrame]) -> dict[str, set[str]]:
+    return {
+        asset: set(frame.loc[frame["high"].eq(frame["low"]), "timestamp"])
+        for asset, frame in frames.items()
+    }
+
+
+def check_cross_section_table(path, dataset=None, start=None, end=None) -> dict:
+    """Preview a caller table without admitting a Project or dropping short members."""
+    table, raw = _read_table(path)
+    bounds = _window(start, end)
+    frames = {}
+    if dataset is not None:
+        package_path = Path(dataset).absolute()
+        if package_path.is_symlink():
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        package_path,
+                        "path.symlink",
+                        "Dataset manifest cannot be a symlink",
+                    )
+                ]
+            )
+        package = _validate_package_manifest(
+            _read_json(package_path, "dataset package"), package_path
+        )
+        if package["schemaVersion"] not in (1, 4):
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        package_path,
+                        "intake.window-unsupported",
+                        "Table preview needs a daily V1 or V4 package",
+                    )
+                ]
+            )
+        for asset in package["assets"]:
+            source = confined_path(
+                package_path.parent, asset["path"], "dataset/assets/path"
+            )
+            frames[asset["symbol"]] = _canonical_frame(
+                source, market_clock=package["market"]["clock"]
+            )
+    dates = _observation_dates(frames)
+    nonempty = [days for days in dates.values() if days]
+    span = (
+        {
+            "start": min(days[0] for days in nonempty),
+            "end": max(days[-1] for days in nonempty),
+        }
+        if nonempty
+        else table["coverage"]
+    )
+    window = _window(**{**span, **bounds})
+    preview = cs.preview_counts(
+        table,
+        window,
+        dates,
+        one_price_dates=_one_price_dates(frames) if frames else None,
+    )
+    if dataset is None:
+        # No observation or inventory facts can be inferred from a table alone.
+        for kind in ("universes", "status", "groups"):
+            for section in preview[kind].values():
+                for key in (
+                    "matchedAssets",
+                    "observedCellsRemoved",
+                    "missingMembers",
+                    "shortMembers",
+                ):
+                    if key in section:
+                        section[key] = None
+        preview["exclusions"] = {}
+    return {"table": _table_summary(table, raw), "window": window, "preview": preview}
+
+
+def bind_intake_cross_section(
+    options, frames, window, population, horizons, quantiles, judge
+):
+    """Resolve creation-only choices, then bind the canonical bytes with the shared contract."""
+    declaration = {"method": cs.METHOD}
+    table = raw = None
+    if "cross_section_table" in options:
+        table, raw = _read_table(options["cross_section_table"])
+        declaration["table"] = {
+            "path": cs.TABLE_PATH,
+            "sha256": hashlib.sha256(raw).hexdigest(),
+        }
+    name = options.get("universe")
+    if (
+        name is not None
+        or "universe_coverage" in options
+        or "allow_static_universe" in options
+    ):
+        if name is None or "universe_coverage" not in options:
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "universe",
+                        "schema.missing",
+                        "--universe and --universe-coverage are required together",
+                    )
+                ]
+            )
+        if name not in (table or {}).get("universes", {}):
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "universe",
+                        "intake.cross-section-table",
+                        f"Missing universes/{name}",
+                    )
+                ]
+            )
+        declaration["universe"] = {
+            "name": name,
+            "coverage": options["universe_coverage"],
+            "membership": cs.derived_membership(table, name, window),
+        }
+    for key in ("min_listed_days", "winsorize_tail_bps"):
+        if key in options:
+            declaration[key] = options[key]
+    if "exclude" in options:
+        declaration["exclude"] = sorted(options["exclude"])
+    if "neutralize_groups" in options:
+        declaration["neutralize"] = {"groups": options["neutralize_groups"]}
+    if len(frames) > 256:
+        raise AutoQuantValidationError(
+            [
+                _issue(
+                    "dataset/universe",
+                    "study.cross-section-universe",
+                    "At most 256 dataset assets are supported",
+                )
+            ]
+        )
+    predictions = population["predictionAssets"]
+    problems = cs.binding_issues(
+        declaration,
+        raw,
+        window,
+        {a: len(f) for a, f in frames.items()},
+        predictions,
+        population["claim"],
+        population["evaluationMode"],
+        allow_static_universe=options.get("allow_static_universe", False),
+    )
+    if problems:
+        raise AutoQuantValidationError([_issue(*i) for i in problems])
+    if not cs.judge_supports(judge):
+        raise AutoQuantValidationError(
+            [
+                _issue(
+                    judge,
+                    "intake.cross-section-judge",
+                    "Judge does not import autoquant.factor_cross_section; create a new Project from the current template.",
+                )
+            ]
+        )
+    dates = _observation_dates(frames)
+    if problem := cs.breadth_issue(
+        declaration, table, window, dates, predictions, quantiles or 3, horizons
+    ):
+        raise AutoQuantValidationError([_issue(*problem)])
+    preview = cs.preview_counts(
+        table,
+        window,
+        dates,
+        min_listed_days=options.get("min_listed_days"),
+        one_price_dates=_one_price_dates(frames),
+    )
+    return declaration, raw, preview
+
+
+def creation_protocol(window, requested, declaration, raw, preview):
+    if not requested and declaration is None:
+        return {}
+    result = {"effectiveWindow": window, "requestedWindow": requested}
+    if declaration is not None:
+        result.update(
+            crossSection=declaration,
+            crossSectionPreview=preview,
+            table=_table_summary(json.loads(raw), raw) if raw is not None else None,
+        )
+    return result
+
+
+def bind_manual_cross_section(
+    project, study_id, dataset, options, quantiles, judge, dependencies
+):
+    """Use only the daily rows and fixed authorities that this Study can freeze."""
+    from .prediction_modes import resolve_prediction_population
+
+    window = _window(dataset.time_range.start, dataset.time_range.end)
+    data_root = confined_path(
+        project.root_dir, project.manifest.directories["data"], "dataset"
+    )
+    files = snapshot_dataset(data_root, dataset.paths or [])
+    snapshot = _bound_dataset_snapshot(
+        project, study_id, dataset, files, dependencies, "dataset/paths"
+    )
+    if snapshot is not None and snapshot["schemaVersion"] not in (1, 4):
+        raise AutoQuantValidationError(
+            [
+                _issue(
+                    "dataset/paths",
+                    "study.cross-section-daily",
+                    "Expected a daily V1 or V4 snapshot.",
+                )
+            ]
+        )
+    frames = {}
+    for asset in dataset.universe:
+        candidates = [
+            p
+            for p in files
+            if Path(p).name == f"{asset}.csv" and Path(p).parent.name == "ohlcv"
+        ]
+        if len(candidates) != 1:
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "dataset/paths",
+                        "study.cross-section-daily",
+                        f"Bind exactly one daily OHLCV file for {asset}.",
+                    )
+                ]
+            )
+        path = data_root / candidates[0]
+        frame = pd.read_csv(path, usecols=["timestamp", "high", "low"])
+        days = frame["timestamp"]
+        if not (
+            days.map(
+                lambda day: (
+                    isinstance(day, str)
+                    and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) is not None
+                )
+            ).all()
+            and days.is_unique
+            and days.is_monotonic_increasing
+        ):
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        path,
+                        "study.cross-section-daily",
+                        "Expected unique ordered daily timestamps.",
+                    )
+                ]
+            )
+        pd.to_datetime(days, format="%Y-%m-%d", errors="raise")
+        frames[asset] = _daily_frame_window(frame, window)
+
+    def fixed(path):
+        return confined_path(project.root_dir, path, "study/dependencies")
+
+    pop = load_factor_population(fixed(FACTOR_POPULATION))
+    resolve_prediction_population(
+        dataset.universe, load_factor_claim(fixed(FACTOR_CLAIM)), pop
+    )
+    horizon = load_research_horizon(fixed(RESEARCH_HORIZON))
+    result = bind_intake_cross_section(
+        options, frames, window, pop, horizon["diagnosticForwardBars"], quantiles, judge
+    )
+    for asset, frame in frames.items():
+        if len(frame) < FACTOR_MIN_ASSET_OBSERVATIONS:
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "dataset/paths",
+                        "dataset.asset-observations",
+                        f"{asset} has fewer than 120 observations in the Study range",
+                    )
+                ]
+            )
+    return result
+
+
+@contextmanager
+def study_table_dependency(project, raw):
+    """Never replace another Study's dependency; roll back only our new file."""
+    if raw is None:
+        yield
+        return
+    path = confined_path(project.root_dir, cs.TABLE_PATH, "judge/cross_section/table")
+    try:
+        file = path.open("xb")
+    except FileExistsError:
+        if not path.is_file() or hash_file(path) != hashlib.sha256(raw).hexdigest():
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        path,
+                        "intake.cross-section-hash",
+                        "Another table is already bound; create a new Project.",
+                    )
+                ]
+            )
+        yield
+    else:
+        try:
+            with file:
+                file.write(raw)
+            yield
+        except BaseException:
+            path.unlink()
+            raise
+
+
 def prepare_project_intake(
     request_path: str | Path,
     package_path: str | Path,
@@ -1836,6 +2215,10 @@ def prepare_project_intake(
     external_holdout: bool = False,
     quantiles: int | None = None,
     periods_per_year: int | float | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    cross_section_options: dict[str, Any] | None = None,
+    judge_source: Path | None = None,
 ) -> PreparedIntake:
     """Validate external request/data before a Project staging directory exists."""
 
@@ -1906,6 +2289,40 @@ def prepare_project_intake(
         _read_json(manifest_path, "dataset package"),
         manifest_path,
     )
+    bounds = _window(start, end)
+    if bounds and (
+        template != "ohlcv-factor-lab" or package["schemaVersion"] not in (1, 4)
+    ):
+        raise AutoQuantValidationError(
+            [
+                _issue(
+                    "window",
+                    "intake.window-unsupported",
+                    "Only daily V1/V4 Factor Lab intake supports a requested window.",
+                )
+            ]
+        )
+    if cross_section_options:
+        if template != "ohlcv-factor-lab":
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "judge/cross_section",
+                        "study.cross-section-subject",
+                        "A declaration needs an ohlcv-factor-lab Study.",
+                    )
+                ]
+            )
+        if package["schemaVersion"] not in (1, 4):
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "judge/cross_section",
+                        "study.cross-section-daily",
+                        "A declaration needs daily V1/V4 data.",
+                    )
+                ]
+            )
     prepared: list[PreparedAsset] = []
     issues: list[ValidationIssue] = []
     expected_dates: list[Any] | None = None
@@ -2075,6 +2492,7 @@ def prepare_project_intake(
                 market_clock=package["market"]["clock"],
                 allow_zero_volume=(template == "ohlcv-event-study-lab"),
             )
+            frame = _daily_frame_window(frame, bounds)
         dates = frame["timestamp"].tolist()
         if expected_dates is None:
             expected_dates = dates
@@ -2531,6 +2949,27 @@ def prepare_project_intake(
                         f"{key} is not accepted by ohlcv-book-path-stress-lab",
                     )
                 )
+    declaration = table_bytes = preview = None
+    if cross_section_options and panel_dates:
+        try:
+            population = build_factor_population(request, list(prepared_by_symbol))
+            declaration, table_bytes, preview = bind_intake_cross_section(
+                cross_section_options,
+                {a.symbol: a.frame for a in prepared},
+                {"start": panel_dates[0], "end": panel_dates[-1]},
+                population,
+                normalize_horizon_policy(request.get("horizonPolicy"))[
+                    "diagnosticForwardBars"
+                ],
+                quantiles,
+                judge_source or FACTOR_JUDGE_SOURCE,
+            )
+        except PredictionModeError as exc:
+            issues.append(
+                _issue("request/factorPolicy", "intake.cross-section-mode", str(exc))
+            )
+        except AutoQuantValidationError as exc:
+            issues.extend(exc.issues)
     if issues:
         raise AutoQuantValidationError(issues)
     assert panel_dates
@@ -2580,7 +3019,27 @@ def prepare_project_intake(
         end=str(end),
         quantiles=quantiles,
         periods_per_year=periods_per_year,
+        requested_window=bounds or None,
+        cross_section=declaration,
+        table_bytes=table_bytes,
+        cross_section_preview=preview,
     )
+
+
+# The Study-owned transaction calls prepare_study_dataset_intake itself. Scope
+# the Factor preparation to that call; never re-read an untrimmed package.
+_study_factor_options: ContextVar[dict | None] = ContextVar(
+    "study_factor_options", default=None
+)
+
+
+@contextmanager
+def study_factor_intake(options):
+    token = _study_factor_options.set(options)
+    try:
+        yield
+    finally:
+        _study_factor_options.reset(token)
 
 
 def prepare_study_dataset_intake(
@@ -2594,6 +3053,10 @@ def prepare_study_dataset_intake(
     fields.
     """
 
+    if options := _study_factor_options.get():
+        return prepare_project_intake(
+            request_path, package_path, "ohlcv-factor-lab", **options
+        )
     return prepare_project_intake(
         request_path,
         package_path,
@@ -2860,6 +3323,8 @@ def finalize_project_intake(
             else "ready-for-session"
         ),
     }
+    if intake.requested_window:
+        manifest["requestedWindow"] = intake.requested_window
     _write_json(project.root_dir / PROJECT_INTAKE, manifest)
     return manifest
 
@@ -3779,6 +4244,8 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
         "datasetHash",
         "status",
     }
+    if "requestedWindow" in manifest:
+        required.add("requestedWindow")
     issues = _strict_keys(manifest, required, manifest_path)
     expected_status = (
         "ready-for-run"
@@ -3824,6 +4291,35 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     )
     snapshot = _read_json(snapshot_path, "dataset snapshot")
     issues.extend(_validate_snapshot(snapshot, snapshot_path))
+    if "requestedWindow" in manifest:
+        bounds = manifest["requestedWindow"]
+        if (
+            not isinstance(bounds, dict)
+            or not bounds
+            or bounds.keys() - {"start", "end"}
+            or any(not isinstance(v, str) for v in bounds.values())
+        ):
+            issues.append(
+                _issue(manifest_path, "intake.window-date", "Invalid requestedWindow")
+            )
+        else:
+            _window(**bounds)
+            span = snapshot.get("timeRange")
+            if (
+                manifest.get("template") != "ohlcv-factor-lab"
+                or snapshot.get("schemaVersion") not in (1, 4)
+                or not isinstance(span, dict)
+                or not all(isinstance(span.get(k), str) for k in ("start", "end"))
+                or bounds.get("start", "") > span["start"]
+                or bounds.get("end", "9999-12-31") < span["end"]
+            ):
+                issues.append(
+                    _issue(
+                        manifest_path,
+                        "intake.window-range",
+                        "Snapshot must be inside the requested daily Factor window",
+                    )
+                )
     surface = snapshot.get("intervalSurface")
     portfolio_policy = request.get("portfolioPolicy")
     decision_schedule = (
@@ -4562,10 +5058,23 @@ def load_study_dataset_snapshot(
     study: StudyContext,
 ) -> dict[str, Any] | None:
     """Verify and load the AutoQuant snapshot bound by one Study dataset."""
+    return _bound_dataset_snapshot(
+        project,
+        study.definition.id,
+        study.definition.dataset,
+        study.dataset_hashes,
+        study.dependency_hashes,
+        study.manifest_path,
+    )
+
+
+def _bound_dataset_snapshot(
+    project, study_id, definition, dataset_files, dependencies, manifest_path
+):
 
     candidates = sorted(
         relative
-        for relative in study.dataset_hashes
+        for relative in dataset_files
         if relative == "ohlcv/snapshot.json"
         or relative.endswith("/ohlcv/snapshot.json")
     )
@@ -4575,7 +5084,7 @@ def load_study_dataset_snapshot(
         raise AutoQuantValidationError(
             [
                 _issue(
-                    study.manifest_path,
+                    manifest_path,
                     "study.dataset-snapshot-count",
                     "Study dataset must bind at most one AutoQuant OHLCV snapshot",
                 )
@@ -4590,11 +5099,10 @@ def load_study_dataset_snapshot(
     snapshot_path = confined_path(
         data_root,
         relative,
-        f"{study.manifest_path}/dataset/paths",
+        f"{manifest_path}/dataset/paths",
     )
     snapshot = _read_json(snapshot_path, "Study dataset snapshot")
     issues = _validate_snapshot(snapshot, snapshot_path)
-    definition = study.definition.dataset
     expected = {
         "id": definition.id,
         "version": definition.version,
@@ -4614,8 +5122,8 @@ def load_study_dataset_snapshot(
                     f"Dataset snapshot {key} differs from Study definition",
                 )
             )
-    study_owned = relative.startswith(f"studies/{study.definition.id}/")
-    if study_owned and snapshot.get("studyId") != study.definition.id:
+    study_owned = relative.startswith(f"studies/{study_id}/")
+    if study_owned and snapshot.get("studyId") != study_id:
         issues.append(
             _issue(
                 snapshot_path,
@@ -4625,14 +5133,12 @@ def load_study_dataset_snapshot(
         )
     if study_owned:
         request_candidates = sorted(
-            path
-            for path in study.dependency_hashes
-            if path.endswith(f"/{study.definition.id}/request.json")
+            path for path in dependencies if path.endswith(f"/{study_id}/request.json")
         )
         if len(request_candidates) != 1:
             issues.append(
                 _issue(
-                    study.manifest_path,
+                    manifest_path,
                     "study.dataset-request-count",
                     "Study-owned dataset requires one fixed Study request",
                 )
@@ -4641,7 +5147,7 @@ def load_study_dataset_snapshot(
             request_path = confined_path(
                 project.root_dir,
                 request_candidates[0],
-                f"{study.manifest_path}/dependencies/paths",
+                f"{manifest_path}/dependencies/paths",
             )
             request = load_research_request(request_path)
             if hash_json(request) != snapshot.get("requestHash"):
@@ -4668,7 +5174,7 @@ def load_study_dataset_snapshot(
         else confined_path(
             data_root,
             namespace_relative.as_posix(),
-            f"{study.manifest_path}/dataset/namespace",
+            f"{manifest_path}/dataset/namespace",
         )
     )
     for asset in snapshot.get("assets", []):
@@ -4690,10 +5196,7 @@ def load_study_dataset_snapshot(
                 f"{snapshot_path}/assets/normalizedPath",
             )
             full_relative = normalized_path.relative_to(data_root).as_posix()
-            if (
-                not normalized_path.is_file()
-                or full_relative not in study.dataset_hashes
-            ):
+            if not normalized_path.is_file() or full_relative not in dataset_files:
                 issues.append(
                     _issue(
                         normalized_path,
