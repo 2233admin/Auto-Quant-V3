@@ -1,9 +1,12 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
+import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { type FactorDiagnostics, type ProjectSnapshot } from '../api'
 import { useActions } from '../actions/ActionsContext'
 import { errorCopy } from '../actions/client'
-import { getCandidate, isConflict, runCheck, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { getCandidate, isConflict, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { runCandidateCheck } from './candidateCheck'
+import { CheckBadge, CheckIssue, checkState, type CheckMark } from './CheckBadge'
+import { StudyParams } from './StudyParams'
 import { ConfirmActionDialog, validateHypothesis } from '../actions/ConfirmActionDialog'
 import { CopyButton } from '../actions/CopyButton'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
@@ -11,7 +14,7 @@ import { useCatalog } from '../actions/useCatalog'
 import { CodeField } from '../components/CodeField'
 import { pickIntegrity } from '../components/TrialCounter'
 import { num, when } from '../format'
-import { ActionRow, FactChips, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
+import { ActionRow, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
 import { Modal } from '../shell/Modal'
 import { SPLIT_LABEL, SPLITS } from './factorMath'
 import { gatedSplits } from './testGate'
@@ -36,7 +39,7 @@ const STALE_DISK_BLOCK = /does not differ from the leader/i
 const HYP_MIN = 8
 const HYP_MAX = 500
 
-type Tested = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'>
+type Tested = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'> & Partial<Pick<FactorDiagnostics, 'tearSheet'>>
 
 /** The Study-locked inputs as read-only facts (shown under one lock and one "?"). */
 export function lockedFacts(study: Tested): Fact[] {
@@ -51,30 +54,6 @@ export function lockedFacts(study: Tested): Fact[] {
     { label: uiText("Dataset"), value: study.dataset.id, mono: true },
     ...gatedSplits(study, SPLITS).map((sp) => ({ label: SPLIT_LABEL[sp], value: range(windows[sp].start, windows[sp].end) })),
   ]
-}
-
-/** The study card's chip row (what a reader needs at a glance) and the rest behind "Details". The full list is `lockedFacts`. */
-function studyFacts(study: Tested): { chips: Fact[]; more: Fact[] } {
-  const { protocol } = study
-  const windows = protocol.splits.splits
-  const context = protocol.horizons.filter((h) => h !== protocol.primaryHorizon).sort((a, b) => a - b)
-  const assets = study.predictionUniverse.predictionAssets ?? []
-  const shown = gatedSplits(study, SPLITS)
-  const range = (a: string | null | undefined, b: string | null | undefined) => `${day(a)} → ${day(b)}`
-  const chips: Fact[] = [
-    { label: uiText("Study"), value: study.run.studyId, mono: true },
-    { label: uiText("Horizon"), value: uiTemplate("{0}-bar{1}", [protocol.primaryHorizon, context.length > 0 ? ` (+${context.join(', ')})` : '']) },
-    { label: uiText("Universe"), value: uiTemplate("{0} assets", [assets.length || '—']) },
-    shown.includes('test')
-      ? { label: uiText("Val / test from"), value: `${day(windows.validation.start)} / ${day(windows.test.start)}`, mono: true }
-      : { label: uiText("Validation from"), value: day(windows.validation.start), mono: true },
-  ]
-  const more: Fact[] = [
-    { label: uiText("Assets"), value: `${assets.join(', ') || '—'}${study.predictionUniverse.evaluationMode ? ` · ${study.predictionUniverse.evaluationMode}` : ''}`, mono: true },
-    { label: uiText("Dataset"), value: study.dataset.id, mono: true },
-    ...shown.map((sp) => ({ label: SPLIT_LABEL[sp], value: range(windows[sp].start, windows[sp].end) })),
-  ]
-  return { chips, more }
 }
 
 /** "Blocked: Session session-2026... candidate does not differ from the leader" -> "Blocked: candidate does not differ from the leader". The id stays in the tooltip and behind Details. */
@@ -172,6 +151,8 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
   const [conflict, setConflict] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [startOpen, setStartOpen] = useState(false)
+  const [mark, setMark] = useState<CheckMark | null>(null)
+  const language = useLanguage()
   const hypRef = useRef<HTMLTextAreaElement>(null)
   const ids = { hyp: useId(), hypNote: useId() }
 
@@ -228,14 +209,17 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
     }
   }, [bootstrap, doc, sessionId, project.id, draft])
 
+  // The check runs on the saved file; callers save first, so the file then holds `draft`.
   const check = useCallback(async (): Promise<boolean> => {
     if (!bootstrap || !sessionId) return false
     setPhase('checking')
     setNote({ kind: 'info', text: uiText("Checking the candidate…") })
     try {
-      const outcome = await runCheck(bootstrap, project.id, sessionId)
-      setNote({ kind: outcome.ok ? 'ok' : 'error', text: outcome.text })
-      return outcome.ok
+      const verdict = await runCandidateCheck(bootstrap, project.id, sessionId)
+      setMark({ source: draft, verdict })
+      const unreadable = translate(language, 'The check ended without a result Studio could read. Run aq session check to see it.', '检查结束，但 Studio 无法读取其结果。请运行 aq session check 查看。')
+      setNote({ kind: verdict.ok ? 'ok' : 'error', text: verdict.readable ? verdict.text : [unreadable, verdict.text].filter(Boolean).join(' ') })
+      return verdict.ok
     } catch (reason) {
       const copy = errorCopy(reason, 'check the candidate')
       setNote({ kind: 'error', text: `${copy.title} ${copy.detail}` })
@@ -243,7 +227,7 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
     } finally {
       setPhase('idle')
     }
-  }, [bootstrap, sessionId, project.id])
+  }, [bootstrap, sessionId, project.id, draft, language])
 
   const checkAfterSave = async () => {
     if (dirty && !(await save())) return
@@ -297,8 +281,8 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
   const trialM = (fam?.uniqueSourceTrials ?? 0) + 1
   const trialTitle = 'Each run counts as a trial and cannot be removed. The confirm step shows the exact trial N of M and the selection adjustment.'
   const mainReason = noSession ? startBlock : reason
-  const { chips, more } = studyFacts(study)
   const on = state.mode === 'on'
+  const checked = checkState(mark, draft, phase === 'checking')
   const canRun = on && !noSession && reason === null && !busy
   /** Ctrl+Enter (or Cmd+Enter) in the hypothesis or the editor starts the same flow as Run analysis, when that button is enabled. */
   const runShortcut = (event: KeyboardEvent<HTMLElement>) => {
@@ -403,13 +387,8 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
                 )}
 
                 {!expanded && (
-                <FactChips
-                  label={uiText("Fixed by the Study")}
-                  locked
-                  variant="row"
-                  info={<p>{uiText("Fixed by the Study so results stay comparable. The analysis window, horizon, splits and universe cannot be changed here; only the candidate source and the hypothesis can.")}</p>}
-                  facts={chips}
-                  more={more}
+                <StudyParams
+                  study={study}
                   aside={
                     on && !noSession ? (
                       <span className="fe-trial-chip" title={trialTitle} aria-label={uiTemplate("Trial {0} of {1}. {2}", [trialN, trialM, trialTitle])}>
@@ -417,7 +396,7 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
                       </span>
                     ) : undefined
                   }
-                  moreExtra={
+                  footer={
                     (sessionId ?? loadSession) ? (
                       <p className="fe-sid small">
                         <span className="muted">{uiText("Session")}</span> <span className="mono" translate="no">{sessionId ?? loadSession}</span>{' '}
@@ -432,6 +411,7 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
                   <div className="fe-cand-head">
                     <h2 className="fe-h" id="fe-cand">{uiText("Candidate factor")}</h2>
                     {doc && editable && <span className={`fe-chip${dirty ? ' is-dirty' : ''}`} role="status">{dirty ? uiText("Unsaved changes") : uiText("Saved")}</span>}
+                    {doc && editable && <CheckBadge state={checked} />}
                     {doc && editable && dirty && (
                       <button type="button" className="abtn abtn--quiet fe-reset" onClick={() => { setDraft(doc.source); setConflict(false) }}>{uiText("Reset to saved")}</button>
                     )}
@@ -445,6 +425,8 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
                         <span className="mono" translate="no">{doc.path}</span> · {doc.bytes.toLocaleString('en-US')}{uiText(" bytes")}</span>
                     )}
                   </div>
+
+                  {doc && editable && checked === 'failed' && <CheckIssue issue={mark?.verdict.issue ?? null} />}
 
                   {conflict && (
                     <div className="fe-conflict" role="alert">
