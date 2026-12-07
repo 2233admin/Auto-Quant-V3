@@ -26,7 +26,7 @@
 .lib-tbl--runs .run-dataset { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
 /* Objects on the left, the selected object's Runs on the right. The list scrolls on its own and stays in view. */
-.run-split { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.run-split { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .run-objects { position: sticky; top: var(--space-4); max-height: calc(100vh - 220px); overflow-y: auto; border: 1px solid var(--line); scrollbar-width: thin; }
 .run-objects ul { margin: 0; padding: 0; list-style: none; }
 .run-objects button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-2); align-items: baseline; width: 100%; min-height: 36px; padding: var(--space-2) var(--space-3); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--muted); font: var(--type-small); text-align: left; cursor: pointer; }
@@ -41,7 +41,9 @@
   .run-objects { position: static; max-height: 176px; }
 }
 /* Beside the object list the table is narrower: the Project name and the filter fields give the width back. */
-.run-split .lib-tbl--runs .run-project { max-width: 15ch; }
-.run-split .lib-field input[type='search'] { width: 8.5rem; }
-.run-split .lib-field select { max-width: 8rem; }
-.run-split .lib-field input[type='date'] { width: 8.25rem; }
+.run-split .lib-tbl--runs .run-project { max-width: 13ch; }
+.run-split .lib-tbl--runs .run-dataset { max-width: 13ch; }
+.run-split .lib-tbl--runs .run-id { width: 88px; max-width: 88px; }
+.run-split .lib-field input[type='search'] { width: 7rem; }
+.run-split .lib-field select { max-width: 7rem; }
+.run-split .lib-field input[type='date'] { width: 7.5rem; }
