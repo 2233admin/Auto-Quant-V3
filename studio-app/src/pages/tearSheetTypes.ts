@@ -36,6 +36,23 @@ export type TearSplit = {
   icDecay: (TearStatistic & { horizon: number })[]; autocorrelation: (TearStatistic & { lag: number })[]
   /** Absent from an older Core. */
   derived?: TearDerived
+  /**
+   * Mean rank IC between the factor observed `delay` bars earlier (0..maximumLag) and the primary-horizon outcome of the
+   * current bar. Null when the Run's Judge published an older artifact; absent from an older Core.
+   */
+  signalDelay?: (TearStatistic & { delay: number })[] | null
+}
+/** One asset of the latest cross-section: factor value only, no outcome. `rank` 1 = highest factor; `group` 1 = lowest-factor group. */
+export type TearCrossSectionAsset = { asset: string; factor: number; rank: number; group: number | null }
+/** Factor values on the last bar that has them, sorted by rank ascending. Diagnostic only. */
+export type TearCrossSection = {
+  timestamp: string
+  split: 'train' | 'validation' | 'test' | null
+  /** The Study's group count. */
+  quantiles: number
+  /** Number of assets listed, at most 256. */
+  total: number
+  assets: TearCrossSectionAsset[]
 }
 export type FactorTearSheet = {
   schemaVersion: number; status: 'not-published' | 'protocol-unavailable' | 'available'; reason: string | null
@@ -43,4 +60,6 @@ export type FactorTearSheet = {
   minimumGroupMembers?: number; outcome?: string
   costModel?: { model: string; baseCostBps: number; source: string } | null
   splits?: Partial<Record<'train' | 'validation' | 'test', TearSplit>>
+  /** Null when the Run's Judge published an older artifact; absent from an older Core. */
+  latestCrossSection?: TearCrossSection | null
 }

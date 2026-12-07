@@ -8,13 +8,13 @@ import { tearDerived, tearStudy } from './tearSheetFixture'
 
 const rowsOf = (html: string) => [...html.matchAll(/<tr data-row="([a-z0-9]+)">([\s\S]*?)<\/tr>/g)].map(m => ({ key: m[1], cells: [...m[2].matchAll(/<td class="r"[^>]*>([^<]*)<\/td>/g)].map(c => c[1]) }))
 
-test('tear sheet renders seven figures, all five groups, captions, tables and definitions', () => {
+test('tear sheet renders eight figures, all five groups, captions, tables and definitions', () => {
   const html = renderToStaticMarkup(<FactorTearSheet study={tearStudy()} />)
-  assert.equal((html.match(/class="wb-chart"/g) ?? []).length, 7)
+  assert.equal((html.match(/class="wb-chart"/g) ?? []).length, 8)
   for (const label of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'IC decay', 'Rank autocorrelation', 'No cost model', 'Group index relative to universe']) assert.ok(html.includes(label), label)
-  assert.equal((html.match(/class="figure-caption"/g) ?? []).length, 7)
-  // One data table per figure plus the per-group statistics table.
-  assert.equal((html.match(/<table/g) ?? []).length, 8)
+  assert.equal((html.match(/class="figure-caption"/g) ?? []).length, 8)
+  // One data table per figure plus the per-group statistics table and the latest cross-section.
+  assert.equal((html.match(/<table/g) ?? []).length, 10)
   assert.ok(html.includes('tearTurnover'))
 })
 
@@ -54,8 +54,10 @@ test('the net spread row appears only when Core publishes one', () => {
 
 test('an older Core without derived statistics still renders the original six figures', () => {
   const study = tearStudy()
+  delete study.tearSheet!.latestCrossSection
   for (const split of Object.values(study.tearSheet!.splits!)) {
     delete split.derived
+    delete split.signalDelay
     for (const point of split.path) { delete point.relativeCumulative; delete point.universeReturn; delete point.universeCumulative }
   }
   const html = renderToStaticMarkup(<FactorTearSheet study={study} />)
@@ -119,7 +121,7 @@ test('Chinese copy and risk boundary retain published units without return curve
   // A risk outcome has no return curves: the relative-to-universe figure goes with the cumulative ones, while the statistics table stays.
   assert.doesNotMatch(risk, /Cumulative group returns|Long-short gross and cost-adjusted|Group index relative to universe/)
   assert.match(risk, /Per-group statistics/)
-  assert.equal((risk.match(/class="wb-chart"/g) ?? []).length, 4)
+  assert.equal((risk.match(/class="wb-chart"/g) ?? []).length, 5)
 })
 
 test('derived test-split numbers stay behind the same gate', () => {
