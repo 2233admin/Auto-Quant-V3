@@ -553,32 +553,24 @@ def validate_continuous_hourly_ohlcv(
     return validate_continuous_ohlcv(frame, BASE_INTERVAL, label=label)
 
 
-def _xnys_schedule(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    start_date = (start.tz_convert("UTC") - pd.Timedelta(days=7)).date()
-    end_date = (end.tz_convert("UTC") + pd.Timedelta(days=7)).date()
-    calendar = exchange_calendars.get_calendar(
-        "XNYS",
-        start=str(start_date),
-        end=str(end_date),
-    )
-    return calendar.schedule[["open", "close"]].copy()
-
-
-def _session_bucket_closes(
-    market_open: pd.Timestamp,
-    market_close: pd.Timestamp,
+def _xnys_bucket_closes(
+    calendar: exchange_calendars.ExchangeCalendar,
+    timestamps: pd.DatetimeIndex,
     interval: str,
-) -> list[pd.Timestamp]:
+) -> pd.DatetimeIndex:
+    # Verified XNYS sessions never cross a UTC date. Daily trading_index
+    # labels are session *dates*, so use the actual scheduled closes for 1d.
+    start, end = timestamps[0].date(), timestamps[-1].date()
     if interval == "1d":
-        return [market_close]
-    duration = pd.Timedelta(minutes=INTERVAL_MINUTES[interval])
-    closes: list[pd.Timestamp] = []
-    value = market_open + duration
-    while value < market_close:
-        closes.append(value)
-        value += duration
-    closes.append(market_close)
-    return closes
+        return pd.DatetimeIndex(calendar.closes.loc[start:end])
+    return calendar.trading_index(
+        start,
+        end,
+        pd.Timedelta(minutes=INTERVAL_MINUTES[interval]),
+        intervals=False,
+        closed="right",
+        force_close=True,
+    )
 
 
 def _datetime_indexes_equal(
@@ -598,56 +590,40 @@ def _datetime_indexes_equal(
     return left.as_unit("ns").equals(right.as_unit("ns"))
 
 
-def _covered_session_schedule(
+def _covered_xnys_calendar(
     timestamps: pd.DatetimeIndex,
-    *,
-    base_interval: str,
-) -> tuple[pd.DataFrame, pd.DatetimeIndex]:
+) -> exchange_calendars.ExchangeCalendar:
     if timestamps.empty:
         raise IntervalContractError(
             "interval.empty-data",
             "Session OHLCV must contain at least one complete session",
         )
-    schedule = _xnys_schedule(timestamps[0], timestamps[-1])
-    containing: list[int] = []
-    for timestamp in timestamps:
-        matches = np.flatnonzero(
-            (
-                (schedule["open"] < timestamp) & (timestamp <= schedule["close"])
-            ).to_numpy()
-        )
-        if len(matches) != 1:
-            raise IntervalContractError(
-                "interval.off-session",
-                f"XNYS base close {timestamp.isoformat()} is outside the "
-                "regular session",
-            )
-        containing.append(int(matches[0]))
-    first = min(containing)
-    last = max(containing)
-    covered = schedule.iloc[first : last + 1]
-    expected = pd.DatetimeIndex(
-        [
-            close
-            for row in covered.itertuples()
-            for close in _session_bucket_closes(
-                row.open,
-                row.close,
-                base_interval,
-            )
-        ]
+    padding = pd.Timedelta(days=7)
+    calendar = exchange_calendars.get_calendar(
+        "XNYS",
+        start=str((timestamps[0] - padding).date()),
+        end=str((timestamps[-1] + padding).date()),
     )
-    return covered, expected
+    # Inside (open, close], one more session has opened than has closed
+    # strictly before this instant. XNYS sessions never overlap.
+    opened = calendar.opens.searchsorted(timestamps, side="left")
+    closed = calendar.closes.searchsorted(timestamps, side="left")
+    off_session = np.flatnonzero(opened == closed)
+    if off_session.size:
+        timestamp = timestamps[off_session[0]]
+        raise IntervalContractError(
+            "interval.off-session",
+            f"XNYS base close {timestamp.isoformat()} is outside the regular session",
+        )
+    return calendar
 
 
-def validate_xnys_session_ohlcv(
+def _validated_xnys_base(
     frame: pd.DataFrame,
     base_interval: str,
     *,
-    label: str = "base OHLCV",
-) -> pd.DataFrame:
-    """Validate exact complete XNYS regular sessions."""
-
+    label: str,
+) -> tuple[pd.DataFrame, exchange_calendars.ExchangeCalendar]:
     if base_interval not in SESSION_BASE_INTERVALS:
         raise IntervalContractError(
             "interval.session-base",
@@ -656,10 +632,8 @@ def validate_xnys_session_ohlcv(
         )
     result = _normalize_ohlcv_values(frame, label=label)
     timestamps = pd.DatetimeIndex(result["timestamp"])
-    _, expected = _covered_session_schedule(
-        timestamps,
-        base_interval=base_interval,
-    )
+    calendar = _covered_xnys_calendar(timestamps)
+    expected = _xnys_bucket_closes(calendar, timestamps, base_interval)
     if not _datetime_indexes_equal(timestamps, expected):
         missing = expected.difference(timestamps)
         extra = timestamps.difference(expected)
@@ -673,7 +647,19 @@ def validate_xnys_session_ohlcv(
             f"{label} must contain exact complete XNYS regular sessions"
             + (f": {', '.join(detail)}" if detail else ""),
         )
-    return result
+    return result, calendar
+
+
+def validate_xnys_session_ohlcv(
+    frame: pd.DataFrame,
+    base_interval: str,
+    *,
+    label: str = "base OHLCV",
+) -> pd.DataFrame:
+    """Validate exact complete XNYS regular sessions."""
+
+    base, _ = _validated_xnys_base(frame, base_interval, label=label)
+    return base
 
 
 def validate_base_ohlcv(
@@ -695,18 +681,45 @@ def validate_base_ohlcv(
     )
 
 
-def _aggregate_rows(
-    group: pd.DataFrame,
-    close: pd.Timestamp,
-) -> dict[str, Any]:
-    return {
-        "timestamp": close,
-        "open": float(group["open"].iloc[0]),
-        "high": float(group["high"].max()),
-        "low": float(group["low"].min()),
-        "close": float(group["close"].iloc[-1]),
-        "volume": float(group["volume"].sum()),
-    }
+def _aggregate_buckets(
+    base: pd.DataFrame,
+    starts: np.ndarray,
+    stops: np.ndarray,
+    closes: pd.DatetimeIndex,
+) -> pd.DataFrame:
+    """Reduce contiguous nonempty [start, stop) buckets in source order."""
+    if not len(starts):
+        return pd.DataFrame(columns=OHLCV_COLUMNS)
+
+    volume = base["volume"]
+    if volume.dtype == np.dtype("float64"):
+        # For finite float64, pandas nansum calls ndarray.sum in the source
+        # dtype on the 1-D group, without replacing any values. Keep that exact
+        # operation: a grouped or axis-wise sum need not use the same order.
+        values = np.ascontiguousarray(volume.to_numpy())
+        sums = (values[a:b].sum() for a, b in zip(starts, stops))
+    else:
+        # Retain the original accumulator, including integer overflow and
+        # extension dtype semantics. Convert to float only *after* summation.
+        sums = (volume.iloc[a:b].sum() for a, b in zip(starts, stops))
+
+    # reduceat's final group runs to the end of its input, not to stops[-1].
+    end = stops[-1]
+    return pd.DataFrame(
+        {
+            # The row-dict constructor inferred its timestamp dtype from scalars.
+            "timestamp": closes.as_unit(pd.DatetimeIndex([closes[0]]).unit),
+            "open": base["open"].to_numpy()[starts].astype(float),
+            "high": np.maximum.reduceat(base["high"].to_numpy()[:end], starts).astype(
+                float
+            ),
+            "low": np.minimum.reduceat(base["low"].to_numpy()[:end], starts).astype(
+                float
+            ),
+            "close": base["close"].to_numpy()[stops - 1].astype(float),
+            "volume": np.fromiter(sums, dtype=float, count=len(starts)),
+        }
+    )
 
 
 def aggregate_continuous_ohlcv(
@@ -722,34 +735,18 @@ def aggregate_continuous_ohlcv(
         market_clock="continuous",
     )
     base = validate_continuous_ohlcv(base_frame, base_interval)
+    if base.empty:
+        return pd.DataFrame(columns=OHLCV_COLUMNS)
+    timestamps = pd.DatetimeIndex(base["timestamp"])
     base_minutes = INTERVAL_MINUTES[base_interval]
-    feature_minutes = INTERVAL_MINUTES[interval]
-    expected_rows = feature_minutes // base_minutes
-    indexed = base.set_index("timestamp", drop=False)
-    frequency = pd.Timedelta(minutes=feature_minutes)
-    base_frequency = f"{base_minutes}min"
-    rows: list[dict[str, Any]] = []
-    for bucket_close, group in indexed.groupby(
-        pd.Grouper(
-            freq=frequency,
-            origin="start_day",
-            closed="right",
-            label="right",
-        ),
-        sort=True,
-    ):
-        if len(group) != expected_rows:
-            continue
-        expected = pd.date_range(
-            end=bucket_close,
-            periods=expected_rows,
-            freq=base_frequency,
-            tz="UTC",
-        )
-        if not _datetime_indexes_equal(pd.DatetimeIndex(group.index), expected):
-            continue
-        rows.append(_aggregate_rows(group, bucket_close))
-    return pd.DataFrame(rows, columns=OHLCV_COLUMNS)
+    width = INTERVAL_MINUTES[interval] // base_minutes
+    # A complete right-closed bucket begins one base bar *after* a feature
+    # boundary. Validation proves that every subsequent base close is present.
+    first = timestamps[0]
+    slot = (first.hour * 60 + first.minute) // base_minutes
+    offset = (1 - slot) % width
+    stops = np.arange(offset + width, len(base) + 1, width)
+    return _aggregate_buckets(base, stops - width, stops, timestamps[stops - 1])
 
 
 def aggregate_completed_ohlcv(
@@ -778,36 +775,14 @@ def aggregate_xnys_session_ohlcv(
         [interval],
         market_clock="session",
     )
-    base = validate_xnys_session_ohlcv(base_frame, base_interval)
+    base, calendar = _validated_xnys_base(base_frame, base_interval, label="base OHLCV")
     timestamps = pd.DatetimeIndex(base["timestamp"])
-    schedule, _ = _covered_session_schedule(
-        timestamps,
-        base_interval=base_interval,
-    )
-    rows: list[dict[str, Any]] = []
-    for session in schedule.itertuples():
-        session_frame = base[
-            (base["timestamp"] > session.open) & (base["timestamp"] <= session.close)
-        ]
-        previous = session.open
-        for bucket_close in _session_bucket_closes(
-            session.open,
-            session.close,
-            interval,
-        ):
-            group = session_frame[
-                (session_frame["timestamp"] > previous)
-                & (session_frame["timestamp"] <= bucket_close)
-            ]
-            if group.empty:
-                raise IntervalContractError(
-                    "interval.session-aggregation",
-                    f"{interval} bucket ending {bucket_close.isoformat()} "
-                    "has no verified base bars",
-                )
-            rows.append(_aggregate_rows(group, bucket_close))
-            previous = bucket_close
-    return pd.DataFrame(rows, columns=OHLCV_COLUMNS)
+    closes = _xnys_bucket_closes(calendar, timestamps, interval)
+    # Each scheduled edge is a verified base close, including short terminal
+    # bars. The first row after the previous edge starts the next bucket.
+    stops = timestamps.searchsorted(closes, side="right")
+    starts = np.r_[0, stops[:-1]]
+    return _aggregate_buckets(base, starts, stops, closes)
 
 
 def aggregate_interval_ohlcv(

@@ -180,12 +180,18 @@ class IntervalAggregationTests(unittest.TestCase):
     def test_continuous_rejects_gaps_duplicates_and_shifted_grid(self) -> None:
         times = pd.date_range("2024-11-29T01:00Z", periods=8, freq="h", unit="ns")
         bars = market_bars(times, seed=711)
-        for code, bad in (
-            ("interval.gap", bars.drop(index=2)),
-            ("interval.order", bars.iloc[[0, 1, 1, 2]]),
-            ("interval.boundary", bars.assign(timestamp=times + pd.Timedelta("1ns"))),
+        for label, code, bad in (
+            ("bucket start", "interval.gap", bars.drop(index=3)),
+            ("bucket middle", "interval.gap", bars.drop(index=4)),
+            ("bucket end", "interval.gap", bars.drop(index=5)),
+            ("duplicate", "interval.order", bars.iloc[[0, 1, 1, 2]]),
+            (
+                "off grid",
+                "interval.boundary",
+                bars.assign(timestamp=times + pd.Timedelta("1ns")),
+            ),
         ):
-            with self.subTest(code=code):
+            with self.subTest(case=label):
                 with self.assertRaises(IntervalContractError) as caught:
                     aggregate_continuous_ohlcv(bad, "1h", "3h")
                 self.assertEqual(caught.exception.code, code)
