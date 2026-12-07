@@ -3725,5 +3725,6 @@
   "All asset classes": "全部资产类别",
   "Base interval {0}": "基础周期 {0}",
   "Loading this Run’s evidence…": "正在加载这次运行的证据…",
-  "Evaluated cross-section and split overlap": "实际评估截面与划分重叠"
+  "Evaluated cross-section and split overlap": "实际评估截面与划分重叠",
+  "The Session is out of date. Restart it below to edit.": "会话已过期，在下方重新开始会话后才能编辑。"
 }

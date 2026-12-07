@@ -29,6 +29,9 @@ import './ideas.css'
 
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e)
 
+/** Buttons name the fix; the recovery note below carries the engine's own reason once. */
+const shortBlocked = (reason: string | null | undefined) => reason && /is stale/.test(reason) ? 'The Session is out of date. Restart it below to edit.' : reason
+
 export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const STUDY = project.library?.factor?.studyId ?? 'ohlcv-factor-quality'
   const { state, version, jobFinished, hideDock } = useActions()
@@ -122,7 +125,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const busyReason = busy || (job && !isTerminal(job.status) ? 'An analysis is running. Wait for it to finish.' : '')
   const { bars } = analysis
   const inspectReason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!dataset ? 'Select a staged dataset package.' : !assets.length ? 'Select the assets this factor will predict.' : !Number.isInteger(horizon) || horizon < 1 || horizon > 60 ? 'Choose a forward horizon from 1 to 60 bars.' : !bars.ok ? bars.reason : null)
-  const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? inspectReason || (!accepted ? 'Confirm the prediction claim and evidence limits below.' : null) : !doc ? (latest && !sessionId ? 'The first Run failed without a Session. Inspect its failure before repairing the canonical candidate through the CLI.' : 'Loading…') : !doc.editable ? doc.blockedReason ?? 'This candidate is read-only.' : !source.trim() ? 'Enter a factor expression or author Python before running.' : latest && (note.trim().length < 8 || note.trim().length > 500) ? 'Describe this next trial in at least 8 characters.' : sessionId && source === doc.source && !savedForTrial ? 'Edit the candidate before spending another trial.' : null)
+  const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? inspectReason || (!accepted ? 'Confirm the prediction claim and evidence limits below.' : null) : !doc ? (latest && !sessionId ? 'The first Run failed without a Session. Inspect its failure before repairing the canonical candidate through the CLI.' : 'Loading…') : !doc.editable ? shortBlocked(doc.blockedReason) ?? 'This candidate is read-only.' : !source.trim() ? 'Enter a factor expression or author Python before running.' : latest && (note.trim().length < 8 || note.trim().length > 500) ? 'Describe this next trial in at least 8 characters.' : sessionId && source === doc.source && !savedForTrial ? 'Edit the candidate before spending another trial.' : null)
 
   const prepare = async (discovery = false) => {
     if (!b || !idea || (discovery ? inspectReason : reason)) return
@@ -168,7 +171,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
     } catch (e) { setError(analysisError(e)); setPreview(null); setSecond(false) }
     finally { setBusy('') }
   }
-  const saveReason = !b ? 'Read-only session: actions are off.' : busyReason || (!doc?.editable ? doc?.blockedReason ?? 'The candidate is not editable.' : !source.trim() ? 'Author a candidate first.' : source === doc.source ? 'No unsaved changes.' : null)
+  const saveReason = !b ? 'Read-only session: actions are off.' : busyReason || (!doc?.editable ? shortBlocked(doc?.blockedReason) ?? 'The candidate is not editable.' : !source.trim() ? 'Author a candidate first.' : source === doc.source ? 'No unsaved changes.' : null)
   const save = async () => {
     if (!b || !doc || saveReason) return
     setBusy('Saving candidate…'); setError('')
