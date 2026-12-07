@@ -4,6 +4,7 @@ import json
 import shutil
 import threading
 from unittest.mock import patch
+from unittest.mock import Mock
 from urllib.request import urlopen
 
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from autoquant import factor_explorer
 from autoquant.runs import list_runs, load_run
 from autoquant.studio import build_studio_snapshot, create_studio_server
+from autoquant.studio_compare import serve_history
 from autoquant.workspace import AutoQuantValidationError, load_project
 from tests.test_factor_conversion import SOURCE, build_source
 from tests.test_factor_explorer import rehash_run
@@ -123,3 +125,25 @@ def test_rejected_older_evidence_leaves_no_curve_or_factor_card_diagnostic(desk)
     assert row.get("validationSpread") is None
     for diagnostics in (snapshot["diagnostics"], page["diagnostics"]):
         assert f"factor-card:{older}" not in [d["category"] for d in diagnostics]
+
+
+def test_unexpected_historical_reader_error_is_local_to_its_row(desk, monkeypatch):
+    root, _, older, latest = desk
+    snapshot = build_studio_snapshot(root)
+    original = factor_explorer.factor_run_evidence
+
+    def odd_reader(run, *args, **kwargs):
+        if run.result["id"] == latest:
+            raise RuntimeError("legacy evidence is unreadable")
+        return original(run, *args, **kwargs)
+
+    monkeypatch.setattr(factor_explorer, "factor_run_evidence", odd_reader)
+    handler = Mock(path="/api/v1/runs")
+    serve_history(handler, "/api/v1/runs", root, None, lambda: snapshot, False)
+    status, page = handler._json.call_args.args
+    assert status == 200
+    odd, healthy = page["rows"]
+    assert (odd["id"], odd["status"]) == (latest, "succeeded")
+    assert not odd.get("points") and "curveKind" not in odd
+    assert healthy["id"] == older
+    assert healthy["curveKind"] == "long-short-growth" and healthy["points"]

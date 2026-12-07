@@ -95,6 +95,25 @@ class RunHistoryTests(unittest.TestCase):
         run.result["metrics"]["validation_score"] = float("nan")
         self.assertIsNone(history_row(run)["primaryValue"])
 
+    def test_completion_and_separate_portfolio_sharpe_are_recorded_values(self):
+        run = example_run()
+        run.result["completedAt"] = "2026-11-01T00:00:00.100452+00:00"
+        run.result["objective"]["metric"] = "validation_net_sharpe"
+        metrics = run.result["metrics"]
+        metrics["portfolio"] = {
+            "validation": {"net": {"sharpe": 0.0, "total_return": 0.12}},
+            "test": {"net": {"sharpe": 987654.321}},
+        }
+        row = history_row(run)
+        self.assertEqual(row["endedAt"], run.result["completedAt"])
+        self.assertEqual(row["sharpe"], 0.0)
+        self.assertEqual(row["validationHeadlines"]["netTotalReturn"], 0.12)
+        del run.result["completedAt"], metrics["portfolio"]["validation"]
+        row = history_row(run)
+        self.assertIsNone(row["endedAt"])
+        self.assertIsNone(row["sharpe"])
+        self.assertNotIn("987654.321", json.dumps(row))
+
     def test_strategy_headlines_use_validation_and_never_test(self):
         run = example_run()
         run.result["metrics"]["portfolio"] = {
