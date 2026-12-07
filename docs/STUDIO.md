@@ -1129,3 +1129,22 @@ and Session creation can still fail after the Run is recorded. When Core reuses
 an exact baseline it does not evaluate it again, so the job shows command-level
 progress. A missing mark is not a completed stage. Runs started outside Studio
 have no Studio stage timings. See [[docs/design/studio-local-actions]].
+
+## Factor chart points on compact read surfaces
+
+`GET /api/v1/runs` rows, `/api/v1/workspace` `projects[].library.factor`
+and `/api/v1/run-compare` `factors[]` carry the exact Run's `curveKind` and
+`points`, when available. Branch on `curveKind` **before** choosing axes:
+
+- `long-short-growth`: compare points retain `timestamp`, `split`, `role`,
+  `spread`, `low`, `middle`, `high` from `quantilePath.cumulative`. Compact
+  points are `{timestamp,split,value}` where `value` is the same spread level
+  (growth multiple before costs, not a split-rebased return).
+- `rank-ic-by-horizon`: single-asset points are `{horizon,split,meanRankIc}`
+  from `horizonProfile`, the bars of the Run hero. There is **no** timestamp,
+  spread, growth multiple or P&L. Compare IC against zero, not one.
+
+Test points require a visible audit. From the permitted published path of N
+points compact readers keep all through 60, otherwise indices
+`floor(i*(N-1)/59)` for `i=0..59`, including both endpoints. Compare keeps
+the longer Run path. Missing evidence yields no curve kind and absent/empty points.

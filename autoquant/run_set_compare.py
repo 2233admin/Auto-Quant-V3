@@ -8,6 +8,7 @@ aggregate score, and selection stays validation-only through the fixed Judge.
 from __future__ import annotations
 
 from .protocol_diff import protocol_differences
+from .factor_cards import factor_points
 from .run_compare import compare_protocol_set
 from .run_history import audit_visible, finite
 
@@ -35,21 +36,13 @@ FACTOR_METRICS = (
 def gated_factor(explorer):
     """Allow-listed Factor summary and curve; test values pass the audit gate."""
     visible = audit_visible(explorer["protocol"], explorer["summary"])
-    points = ((explorer.get("quantilePath") or {}).get("cumulative") or {}).get(
-        "points", []
-    )
     return {
         "protocol": {"testRole": explorer["protocol"].get("testRole")},
         "summary": {
             "validation": explorer["summary"]["validation"],
             "testAudit": explorer["summary"].get("testAudit") if visible else None,
         },
-        "points": [
-            p
-            for p in points
-            if p.get("split") in ("train", "validation")
-            or (visible and p.get("split") == "test")
-        ],
+        **factor_points(explorer, visible=visible),
     }
 
 

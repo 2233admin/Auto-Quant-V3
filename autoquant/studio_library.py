@@ -8,6 +8,7 @@ import math
 import re
 from pathlib import Path
 
+from .factor_cards import factor_points
 from .runs import load_run
 from .run_history import audit_visible
 from .research_verdict import factor_development_verdict
@@ -257,15 +258,11 @@ def library_projection(project, snapshot, workspace_root):
             "updatedAt": latest["startedAt"] if latest else None,
             "protocol": {"testRole": protocol.get("testRole")},
             "testAudit": visible,
-            "points": _points(
-                ((explorer.get("quantilePath") or {}).get("cumulative") or {}).get(
-                    "points", []
-                ),
-                "spread",
-                visible,
-            )
-            if exact and verdict in ("Supported", "Inconclusive")
-            else [],
+            **(
+                factor_points(explorer, visible=visible, compact=True)
+                if exact
+                else {"points": []}
+            ),
             # Read from the Run, Project intake and factor explorer this projection already holds; nothing new is parsed.
             "dataset": _run_dataset(run, snapshot.get("intake"))
             if run is not None

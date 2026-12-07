@@ -1306,12 +1306,17 @@ def _project_snapshot(
             diagnostics.extend(_diagnostics(f"study-dataset:{item.id}", error))
         studies.append(summary)
     runs: list[dict[str, Any]] = []
+    from .factor_cards import compact_factor
     from .run_history import history_row
 
     for item in runs_raw:
         summary = item.to_dict()
         verified_run = load_run(project, item.id)
         summary["history"] = history_row(verified_run)
+        try:
+            summary["history"].update(compact_factor(verified_run))
+        except AutoQuantValidationError as error:
+            diagnostics.extend(_diagnostics(f"factor-card:{item.id}", error))
         run_result = verified_run.result
         summary["summary"] = run_result["summary"]
         summary["errors"] = run_result["errors"]
