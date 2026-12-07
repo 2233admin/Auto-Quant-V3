@@ -47,14 +47,19 @@ const m = { l: 56, r: 16, t: 22, b: 40 }
 const READOUT_COLUMN = 124
 
 /**
- * The hover readout for a pointer at `px` on a plot `W` wide: right of the pointer, flipped to its left when it would cross
- * the right margin, and always inside the plot. More than five groups take two columns, but only when both fit.
+ * Left edge of a `width`-wide hover readout for a pointer at `px` on a plot `W` wide: right of the pointer, flipped to its
+ * left when it would cross the right margin, and always inside the plot.
  */
+export function readoutX(px: number, W: number, width: number) {
+  const want = px + 12 + width > W - m.r ? px - 12 - width : px + 12
+  return Math.max(0, Math.min(W - width, want))
+}
+
+/** The N-group hover readout, placed by `readoutX`. More than five groups take two columns, but only when both fit. */
 export function readoutBox(px: number, W: number, quantiles: number, entries: number) {
   const columns = quantiles > 5 && 2 * READOUT_COLUMN + 8 <= W ? 2 : 1
   const width = columns * READOUT_COLUMN + 8
-  const want = px + 12 + width > W - m.r ? px - 12 - width : px + 12
-  return { x: Math.max(0, Math.min(W - width, want)), width, perColumn: Math.ceil(entries / columns) }
+  return { x: readoutX(px, W, width), width, perColumn: Math.ceil(entries / columns) }
 }
 
 /** Runs of consecutive finite points, so a null value breaks the line instead of joining across it. */

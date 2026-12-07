@@ -9,7 +9,7 @@ import { num, pct, utcDay, utcMs } from '../format'
 import { IcByHorizonCard } from './FactorCharts'
 import { niceTicks, SPLIT_LABEL } from './factorMath'
 import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
-import { TearGroupHero, tearHeroSplits } from './TearGroupHero'
+import { readoutX, TearGroupHero, tearHeroSplits } from './TearGroupHero'
 
 const int = (v: number) => v.toLocaleString('en-US')
 const growth = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(3)}×` : '—')
@@ -65,7 +65,8 @@ export function GroupPlot({ points, width: W, height: H, label }: { points: Fact
   const hp = hover !== null ? points[hover] : null
   const boxW = 176
   const boxH = 18 * 5 + 10
-  const bx = hover !== null ? (x(t[hover]) + 12 + boxW > W - m.r ? x(t[hover]) - 12 - boxW : x(t[hover]) + 12) : 0
+  // Flips left of the pointer near the right margin and never leaves the plot on either side.
+  const bx = hover !== null ? readoutX(x(t[hover]), W, boxW) : 0
 
   return (
   <svg

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics } from '../src/api'
 import { setLanguage } from '../src/i18n'
 import { FactorHero } from '../src/pages/GroupReturn'
-import { readoutBox, TearGroupPlot, tearHeroSplits } from '../src/pages/TearGroupHero'
+import { readoutBox, readoutX, TearGroupPlot, tearHeroSplits } from '../src/pages/TearGroupHero'
 import type { TearPoint, TearSplit } from '../src/pages/tearSheetTypes'
 
 /**
@@ -164,6 +166,21 @@ test('the hover readout stays inside the plot, with two columns for ten groups o
   // With room on the right the box sits right of the pointer as before; five groups keep one column.
   assert.equal(readoutBox(100, 600, 10, 11).x, 112)
   assert.deepEqual(readoutBox(100, 600, 5, 6), { x: 112, width: 132, perColumn: 6 })
+})
+
+test('the three-group hero readout (176 px) stays inside a narrow plot', () => {
+  // W = 240, pointer at x = 120: flipping left of the pointer alone would place the box at x = -68.
+  for (const [W, px] of [[200, 100], [240, 120], [300, 150], [320, 200], [480, 250], [480, 70], [480, 460]]) {
+    const x = readoutX(px, W, 176)
+    assert.ok(x >= 0 && x + 176 <= W, `W ${W}, pointer ${px}: x ${x}`)
+  }
+  assert.equal(readoutX(120, 240, 176), 0)
+  // With room on the right the box sits right of the pointer; near the right margin it flips to its left, as before.
+  assert.equal(readoutX(100, 600, 176), 112)
+  assert.equal(readoutX(500, 600, 176), 312)
+  const source = readFileSync(resolve(process.cwd(), 'studio-app/src/pages/GroupReturn.tsx'), 'utf8')
+  assert.match(source, /const boxW = 176\r?\n/)
+  assert.match(source, /const bx = hover !== null \? readoutX\(x\(t\[hover\]\), W, boxW\) : 0/)
 })
 
 test('Chinese copy names the declared count, the drawn split and the per-split restart', () => {
