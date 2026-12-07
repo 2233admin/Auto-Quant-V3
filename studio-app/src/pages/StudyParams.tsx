@@ -10,16 +10,20 @@ import './studyParams.css'
 
 type Tr = (en: string, zh: string) => string
 /** The Study-frozen fields this panel reads. Every one is already in the Factor diagnostics payload. */
-export type ParamStudy = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'> & Partial<Pick<FactorDiagnostics, 'tearSheet'>>
+export type ParamStudy = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'> & Partial<Pick<FactorDiagnostics, 'tearSheet' | 'factorOutcome'>>
 /** What a bound idea's research request states before its first Run publishes evidence. */
 export type ParamRequest = { horizon?: number | null; assets?: string[] | null }
-export type ParamRow = { id: string; label: string; value: string; mono?: boolean; title?: string; help: string; frozen: string }
+/** `detail` is longer published text (an asset list) shown in the row's "?" popover, never only in a tooltip. */
+export type ParamRow = { id: string; label: string; value: string; mono?: boolean; detail?: string; help: string; frozen: string }
 
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '—')
 const range = (a: string | null | undefined, b: string | null | undefined) => `${day(a)} → ${day(b)}`
 /** Core's evaluation modes and test roles in words; an unknown id is shown as published. */
 const modeWords = (mode: string, tr: Tr) =>
   ({ 'cross-sectional': tr('cross-sectional', '截面'), 'single-asset-temporal': tr('single-asset temporal', '单资产时序'), 'two-asset-relative-value': tr('two-asset relative value', '双资产相对价值') })[mode] ?? mode
+/** Core's score directions in words (autoquant/factor_claims.py FACTOR_OUTCOME_CONTRACTS); an unknown id is shown as published. */
+const directionWords = (direction: string, tr: Tr) =>
+  ({ 'higher-factor-predicts-higher-outcome': tr('Higher value, higher outcome', '因子值越高，结果越高') })[direction] ?? direction
 const testWords = (role: string, tr: Tr) =>
   ({ 'visible-diagnostic': tr('test is a visible diagnostic', '测试集为可见诊断'), sealed: tr('test is sealed', '测试集封存') })[role] ?? tr(`test: ${role}`, `测试集：${role}`)
 
@@ -42,6 +46,10 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
   const firstStart = windows ? windows[shown[0] ?? 'train']?.start : undefined
   const lastEnd = windows ? windows[shown[shown.length - 1] ?? 'validation']?.end : undefined
   const mode = study?.predictionUniverse.evaluationMode
+  const interval = study?.dataset.baseInterval
+  const direction = study?.factorOutcome?.scoreDirection
+  // The cost row follows the published key: Core publishes costModel (a model or null) with every tear sheet it wrote.
+  const costPublished = !!sheet && sheet.status !== 'not-published' && sheet.costModel !== undefined
 
   const rows: ParamRow[] = [
     {
@@ -63,8 +71,9 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
     {
       id: 'interval',
       label: tr('Bar interval', 'K 线周期'),
-      value: study ? unpublished : pending,
-      help: tr('Horizons and windows count bars of the bound dataset. This Run’s evidence does not state the bar length, so none is shown.', '预测周期和窗口都按所绑定数据集的 K 线计数。本次运行的证据没有给出 K 线长度，因此不显示。'),
+      value: !study ? pending : typeof interval === 'string' ? interval : interval === null ? tr('Not recorded for this Run’s dataset', '本次运行的数据集未记录') : unpublished,
+      mono: typeof interval === 'string',
+      help: tr('The length of one bar, as recorded by the dataset snapshot this Run hashed. Horizons and windows count these bars. A dataset without an AutoQuant snapshot, or whose snapshot changed after the Run, records none.', '一根 K 线的长度，取自本次运行所哈希的数据集快照中的记录。预测周期和窗口都按这种 K 线计数。数据集没有 AutoQuant 快照，或快照在运行后被改动时，不记录此项。'),
       frozen,
     },
     {
@@ -72,12 +81,12 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
       label: tr('Universe', '资产范围'),
       value: assets
         ? [
-            tr(`${assets.length} prediction assets`, `${assets.length} 项预测资产`),
+            tr(`${assets.length} prediction ${assets.length === 1 ? 'asset' : 'assets'}`, `${assets.length} 项预测资产`),
             ...(mode ? [modeWords(mode, tr)] : []),
             ...(datasetAssets.length > assets.length ? [tr(`${datasetAssets.length} in the dataset`, `数据集共 ${datasetAssets.length} 项`)] : []),
           ].join(' · ')
         : pending,
-      title: assets && assets.length > 0 ? assets.join(', ') : undefined,
+      detail: assets && assets.length > 0 ? assets.join(', ') : undefined,
       help: tr('Assets whose outcomes the Judge evaluates. Other assets in the dataset supply causal context only.', 'Judge 评估其结果的资产。数据集中的其他资产只提供因果上下文。'),
       frozen,
     },
@@ -111,7 +120,7 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
     {
       id: 'direction',
       label: tr('Direction', '因子方向'),
-      value: tr('Higher value, higher outcome', '因子值越高，结果越高'),
+      value: !study ? pending : direction === undefined ? unpublished : directionWords(direction, tr),
       help: tr('The claim is one-sided: the Judge tests whether higher factor values go with higher outcomes. There is no direction switch. Flipping the sign after seeing a result is another trial: author the negated factor as a new candidate, and it is counted.', '假设是单向的：Judge 检验因子值越高是否对应越高的结果。这里没有方向开关。看到结果后再翻转符号就是另一次试验：把取负后的因子写成新的候选，它会被计入试验次数。'),
       frozen: tr('Fixed by the Study’s factor claim.', '由研究的因子假设固定。'),
     },
@@ -120,12 +129,12 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
       label: tr('Cost model', '成本模型'),
       value: !study
         ? pending
-        : sheet?.status === 'available'
+        : costPublished
           ? sheet.costModel
-            ? `${sheet.costModel.baseCostBps} bps · ${sheet.costModel.model}`
+            ? `${sheet.costModel.baseCostBps} bps · ${sheet.costModel.model}` + (sheet.status === 'protocol-unavailable' ? tr(' · unused: no tear sheet under temporal evaluation', ' · 未使用：时间序列评估不绘制因子报告') : '')
             : tr('None: no net line is drawn', '无：不绘制扣成本曲线')
           : unpublished,
-      mono: sheet?.status === 'available' && !!sheet.costModel,
+      mono: costPublished && !!sheet.costModel && sheet.status === 'available',
       help: tr('Linear cost on target changes, used only for the tear sheet’s cost-adjusted long-short line. Gross figures ignore it.', '按目标变动线性计费的成本，只用于因子报告中扣成本后的多空曲线。毛收益数字不含此成本。'),
       frozen,
     },
@@ -194,11 +203,14 @@ export function StudyParams({ study, request = null, aside, footer }: { study: P
                 <span className="sp-label">{row.label}</span>
                 <Info label={tr(`${row.label}: what it means`, `${row.label}：含义`)}>
                   <p>{row.help}</p>
+                  {row.detail && <p className="mono" translate="no">{row.detail}</p>}
                   <p>{row.frozen}</p>
                 </Info>
               </dt>
-              <dd className={row.mono ? 'mono' : undefined} translate={row.mono ? 'no' : undefined} title={row.title ?? row.value}>{row.value}</dd>
-              <span className="sp-lock" role="img" aria-label={row.frozen} title={row.frozen}><Icon name="lock" /></span>
+              <dd>
+                <span className={row.mono ? 'sp-value mono' : 'sp-value'} translate={row.mono ? 'no' : undefined}>{row.value}</span>
+                <span className="sp-lock" role="img" aria-label={row.frozen} title={row.frozen}><Icon name="lock" /></span>
+              </dd>
             </div>
           ))}
         </dl>

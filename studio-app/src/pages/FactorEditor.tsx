@@ -5,7 +5,7 @@ import { useActions } from '../actions/ActionsContext'
 import { errorCopy } from '../actions/client'
 import { getCandidate, isConflict, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
 import { runCandidateCheck } from './candidateCheck'
-import { CheckBadge, CheckIssue, checkState, type CheckMark } from './CheckBadge'
+import { CheckBadge, CheckIssue, checkState, verdictLine, type CheckMark } from './CheckBadge'
 import { StudyParams } from './StudyParams'
 import { ConfirmActionDialog, validateHypothesis } from '../actions/ConfirmActionDialog'
 import { CopyButton } from '../actions/CopyButton'
@@ -39,7 +39,7 @@ const STALE_DISK_BLOCK = /does not differ from the leader/i
 const HYP_MIN = 8
 const HYP_MAX = 500
 
-type Tested = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'> & Partial<Pick<FactorDiagnostics, 'tearSheet'>>
+type Tested = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'> & Partial<Pick<FactorDiagnostics, 'tearSheet' | 'factorOutcome'>>
 
 /** The Study-locked inputs as read-only facts (shown under one lock and one "?"). */
 export function lockedFacts(study: Tested): Fact[] {
@@ -186,15 +186,17 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
   const activeJob = catalog.state === 'ready' ? catalog.target.activeJob : null
   const busy = phase !== 'idle' || !!activeJob || !!activeJobId
 
-  const save = useCallback(async (): Promise<boolean> => {
-    if (!bootstrap || !doc || !sessionId) return false
+  /** Saves `draft`; resolves to the sha256 of the file it wrote, or null when nothing was saved. */
+  const save = useCallback(async (): Promise<string | null> => {
+    if (!bootstrap || !doc || !sessionId) return null
     setPhase('saving')
     setNote(null)
     try {
       const result = await saveCandidate(bootstrap, project.id, { session: sessionId, source: draft, baseSha256: doc.sha256 })
-      setLoad({ state: 'ready', doc: { ...doc, source: draft, sha256: result.sha256 ?? doc.sha256, bytes: result.bytes ?? new Blob([draft]).size } })
+      const sha256 = result.sha256 ?? doc.sha256
+      setLoad({ state: 'ready', doc: { ...doc, source: draft, sha256, bytes: result.bytes ?? new Blob([draft]).size } })
       setNote({ kind: 'ok', text: uiText("Saved to the Session candidate file.") })
-      return true
+      return sha256
     } catch (reason) {
       if (isConflict(reason)) {
         setConflict(true)
@@ -203,23 +205,33 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
         const copy = errorCopy(reason, 'save the candidate')
         setNote({ kind: 'error', text: `${copy.title} ${copy.detail}` })
       }
-      return false
+      return null
     } finally {
       setPhase('idle')
     }
   }, [bootstrap, doc, sessionId, project.id, draft])
 
-  // The check runs on the saved file; callers save first, so the file then holds `draft`.
-  const check = useCallback(async (): Promise<boolean> => {
+  /**
+   * Checks the Session's candidate file, which the editor believes holds `draft` with sha256 `expected` (just saved, or
+   * loaded and unedited). The check reads whatever is on disk, so the verdict is recorded against `draft` only when the
+   * file still has that sha256 afterwards; otherwise the conflict state is raised and no verdict is shown.
+   */
+  const check = useCallback(async (expected: string): Promise<boolean> => {
     if (!bootstrap || !sessionId) return false
     setPhase('checking')
     setNote({ kind: 'info', text: uiText("Checking the candidate…") })
+    const tr = (en: string, zh: string) => translate(language, en, zh)
     try {
-      const verdict = await runCandidateCheck(bootstrap, project.id, sessionId)
+      const { verdict, sameFile } = await runCandidateCheck(bootstrap, project.id, sessionId, expected)
+      if (!sameFile) {
+        setMark(null)
+        setConflict(true)
+        setNote({ kind: 'error', text: tr('The candidate file on disk is not the text in the field, so this check is not shown as its verdict.', '磁盘上的候选文件与编辑框中的文本不一致，因此这次检查不作为它的结论显示。') })
+        return false
+      }
       setMark({ source: draft, verdict })
-      const unreadable = translate(language, 'The check ended without a result Studio could read. Run aq session check to see it.', '检查结束，但 Studio 无法读取其结果。请运行 aq session check 查看。')
-      setNote({ kind: verdict.ok ? 'ok' : 'error', text: verdict.readable ? verdict.text : [unreadable, verdict.text].filter(Boolean).join(' ') })
-      return verdict.ok
+      setNote({ kind: verdict.kind === 'passed' ? 'ok' : 'error', text: verdictLine(verdict, tr) })
+      return verdict.kind === 'passed'
     } catch (reason) {
       const copy = errorCopy(reason, 'check the candidate')
       setNote({ kind: 'error', text: `${copy.title} ${copy.detail}` })
@@ -229,9 +241,13 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
     }
   }, [bootstrap, sessionId, project.id, draft, language])
 
+  /** The sha256 of the file the check should find: the one just saved, or the loaded one when nothing was edited. */
+  const saveForCheck = async (): Promise<string | null> => (dirty ? save() : doc?.sha256 ?? null)
+
   const checkAfterSave = async () => {
-    if (dirty && !(await save())) return
-    await check()
+    const expected = await saveForCheck()
+    if (!expected) return
+    await check(expected)
     catalog.reload()
   }
 
@@ -241,9 +257,10 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
       hypRef.current?.focus()
       return
     }
-    if (dirty && !(await save())) return
+    const expected = await saveForCheck()
+    if (!expected) return
     // The catalog's candidate-vs-leader block describes the file on disk; the server re-evaluates it in the check preview below.
-    if (!(await check())) {
+    if (!(await check(expected))) {
       catalog.reload()
       return
     }
@@ -426,7 +443,7 @@ export function FactorEditor({ project, study }: { project: ProjectSnapshot; stu
                     )}
                   </div>
 
-                  {doc && editable && checked === 'failed' && <CheckIssue issue={mark?.verdict.issue ?? null} />}
+                  {doc && editable && mark && (checked === 'failed' || checked === 'not-run') && <CheckIssue verdict={mark.verdict} />}
 
                   {conflict && (
                     <div className="fe-conflict" role="alert">

@@ -2,7 +2,7 @@ import { translate, useLanguage } from '../i18n'
 import { Info } from '../components/Info'
 import { EXPRESSION_EXAMPLES, PANEL_COLUMNS, expressionSource } from './ideaEditor'
 
-/** The "?" beside the formula mode: which names an expression may use and how Studio wraps it. Read from ideaEditor, nothing more. */
+/** The "?" beside the formula mode: which names an expression may use and how Studio wraps it. The wrapper, columns and examples are read from ideaEditor. */
 export function ExpressionHelp() {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)

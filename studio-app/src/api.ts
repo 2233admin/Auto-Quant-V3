@@ -450,7 +450,13 @@ export type FactorDiagnostics = {
   tearSheet?: FactorTearSheet
   redundancy?: FactorRedundancy
   run: { id: string; studyId: string; startedAt: string; completedAt: string; inputHash?: string; studyHash?: string; sourceHash?: string }
-  dataset: { id: string; version: string; hash?: string; universe: string[]; timeRange: { start?: string; end?: string } | null }
+  dataset: {
+    id: string; version: string; hash?: string; universe: string[]; timeRange: { start?: string; end?: string } | null
+    /** The bar interval the Run's hashed dataset snapshot records ("1d", "1h", ...); null when it records none. Older servers do not send it. */
+    baseInterval?: string | null
+  }
+  /** The outcome the factor claims to predict and its fixed score direction. Typed optional: a payload without it shows the direction as not published. */
+  factorOutcome?: { kind: string; label: string; targetSemantics: string; scoreDirection: string }
   harness?: { id?: string; version?: string; commit?: string; dirty?: boolean; buildProvenance?: string; python?: string; sourceHash?: string }
   researchHorizon?: {
     primaryForwardBars: number

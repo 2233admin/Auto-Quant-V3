@@ -8,11 +8,10 @@ export function expressionSource(expression: string, fallback: string): string {
 }
 
 /**
- * What an expression can name: the adapter above binds `pd` and `panel`, nothing else. `panel` is Core's long-form
+ * The columns of `panel`, one of the two names the adapter above binds (the other is `pd`). `panel` is Core's long-form
  * factor panel: `asset` and `timestamp` (autoquant/factor_runtime.py PANEL_ID_COLUMNS) plus the Judge's OHLCV columns
  * (ohlcv_factor_lab/judge.py REQUIRED_COLUMNS). There is no operator language beyond pandas.
  */
-export const EXPRESSION_NAMES = ['panel', 'pd'] as const
 export const PANEL_COLUMNS = ['asset', 'timestamp', 'open', 'high', 'low', 'close', 'volume'] as const
 export const EXPRESSION_EXAMPLES = [
   'panel.groupby("asset")["close"].pct_change(20, fill_method=None)',
