@@ -21,6 +21,12 @@ def test_temporal_compare_keeps_the_horizon_axis_and_drops_hidden_audit():
         {"split": "train", "horizon": 5, "meanRankIc": 0.04},
         {"split": "validation", "horizon": 5, "meanRankIc": -0.17},
     ]
+    explorer["protocol"]["testRole"] = "visible-diagnostic"
+    withheld = gated_factor(explorer, run_audit=False)
+    assert (
+        withheld["points"] == projected["points"]
+        and withheld["summary"]["testAudit"] is None
+    )
 
 
 def test_compact_curve_samples_permitted_endpoints_not_hidden_tail():

@@ -3,6 +3,12 @@
 from .run_history import audit_visible, finite
 
 
+def sample_points(points):
+    if len(points) <= 60:
+        return points
+    return [points[i * (len(points) - 1) // 59] for i in range(60)]
+
+
 def factor_points(explorer, *, visible, compact=False):
     splits = ("train", "validation", "test") if visible else ("train", "validation")
     temporal = (explorer.get("predictionUniverse") or {}).get(
@@ -32,8 +38,7 @@ def factor_points(explorer, *, visible, compact=False):
             if p.get("split") in splits and finite(p.get("spread")) is not None
         ]
         if compact:
-            if len(points) > 60:
-                points = [points[i * (len(points) - 1) // 59] for i in range(60)]
+            points = sample_points(points)
             points = [
                 {
                     **{k: p[k] for k in ("timestamp", "split") if k in p},
@@ -72,6 +77,9 @@ def compact_factor(run):
     if (
         run.result["status"] != "succeeded"
         or run.result["objective"]["metric"] != "validation_mean_ic"
+        or not any(
+            a.get("kind") == "factor-report" for a in run.result.get("artifacts", ())
+        )
     ):
         return {}
     explorer = factor_run_evidence(run)

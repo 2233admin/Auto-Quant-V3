@@ -1201,3 +1201,25 @@ not its manifest question or immutable Run labels. Preview with
 the inputs, `confirm:true` and `commandHash`. The synchronous response contains
 `{actionId,project,name,description}` and the current `archived` flag if set.
 Both strings are single-line plain text (name 1–120, description 0–500).
+
+### Session trial evidence
+
+`GET /api/v1/session-trials?project=P&session=S` returns
+`{kind:"autoquant-session-trials",projectId,studyId,sessionId,trials}`. A Session
+tests candidate source revisions against a single fixed Study; it does not
+publish a grid of candidate hyperparameters. `sequence:0` is the baseline,
+followed by every Experiment, including REVERT and CRASH, not just the leader.
+Each row has `trial:{session,run}`, `sequence`, `experimentId` (null for the
+baseline), `role` (`baseline` or `candidate`), `verdict` (null or the Experiment
+verdict), Run `status`, `sourceHash`, `objective:{metric,direction,minimumImprovement}`,
+and `objectiveValue` (null for an unscored Run). `parameters` comes from that
+Run's frozen inputs: `window`, `universe`, and, when declared, `quantiles`,
+`periodsPerYear`, `crossSection`, `primaryForwardBars`, `diagnosticForwardBars`
+(including primary), `predictionAssets`, `evaluationMode`, and `costModel`.
+Optional `curveKind`, `points` and `validationSpread` follow the compact Factor
+contract above. There is no published Factor spread Sortino or temporal equity
+to normalize. Applying a row passes its exact `trial` reference to `factor.variant`.
+Portfolio trial rows with published performance instead carry `validationNet`
+(`totalReturn`, `sharpe`, `maximumDrawdown`, `sortino`) and
+`curveKind:"portfolio-net-growth"` with compact `{timestamp,split,value}`
+points from the Run's net growth path. They are not Factor variant inputs.

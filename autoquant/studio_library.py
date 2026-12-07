@@ -214,7 +214,9 @@ def library_projection(project, snapshot, workspace_root):
             pass
         protocol = explorer.get("protocol") or {}
         summary = explorer.get("summary") or {}
-        visible = audit_visible(protocol, summary)
+        visible = audit_visible(protocol, summary) and bool(
+            (latest or {}).get("history", {}).get("testAuditVisible")
+        )
         result["factor"] = {
             "studyId": latest["studyId"] if latest else sorted(factor_ids)[0],
             "verdict": verdict,

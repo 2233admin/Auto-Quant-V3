@@ -50,7 +50,8 @@ def comparison_payload(snapshot, query, directory, project_id):
             _gated_factor(
                 build_run_diagnostics(
                     directory, r["project"]["id"], r["id"], project_id=project_id
-                )["factorExplorer"]
+                )["factorExplorer"],
+                r.get("testAuditVisible", False),
             )
             for r in (a, b)
         ]
@@ -90,7 +91,12 @@ def set_comparison_payload(snapshot, query, directory, project_id):
 
 
 def serve_history(handler, path, directory, project_id, snapshot, head_only):
-    if path not in {"/api/v1/runs", "/api/v1/run-compare", "/api/v1/factor-values"}:
+    if path not in {
+        "/api/v1/runs",
+        "/api/v1/run-compare",
+        "/api/v1/factor-values",
+        "/api/v1/session-trials",
+    }:
         return False
     try:
         query = parse_qs(urlsplit(handler.path).query)
@@ -107,6 +113,14 @@ def serve_history(handler, path, directory, project_id, snapshot, head_only):
                 _int(query, "offset", 0),
                 _int(query, "limit", 20),
             )
+        elif path == "/api/v1/session-trials":
+            from .studio_charts import resolve_studio_project
+            from .studio_trials import session_trials
+
+            project = resolve_studio_project(
+                directory, _one(query, "project"), project_id
+            )
+            payload = session_trials(project, _one(query, "session"))
         elif path == "/api/v1/runs":
             payload = history_page(
                 snapshot(),
