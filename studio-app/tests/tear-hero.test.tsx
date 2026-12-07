@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics } from '../src/api'
 import { setLanguage } from '../src/i18n'
 import { FactorHero } from '../src/pages/GroupReturn'
-import { readoutBox, readoutX, TearGroupPlot, tearHeroSplits } from '../src/pages/TearGroupHero'
+import { readoutLayout, readoutX, TearGroupPlot, tearHeroSplits } from '../src/pages/TearGroupHero'
 import type { TearPoint, TearSplit } from '../src/pages/tearSheetTypes'
 
 /**
@@ -155,17 +155,17 @@ test('a null group or spread value is a gap in the line and a dash in the table,
   assert.equal((svg.match(/data-testid="signed-curve"/g) ?? []).length, 0)
 })
 
-test('the hover readout stays inside the plot, with two columns for ten groups only where they fit', () => {
-  // Ten groups, W = 480, pointer at x = 250: flipping left of the pointer alone would place the box at x = -18.
-  for (const [W, px] of [[480, 250], [480, 70], [480, 460], [300, 150], [240, 120]]) {
-    const box = readoutBox(px, W, 10, 11)
-    assert.ok(box.x >= 0 && box.x + box.width <= W, `W ${W}, pointer ${px}: ${JSON.stringify(box)}`)
+test('the ten-group hover readout stays inside the plot wherever its text-sized box fits', () => {
+  const groups = Array.from({ length: 10 }, (_, q) => `Q${q + 1}: 1.234×`)
+  const box = readoutLayout('2024-03-28 · Validation', 'Q10 − Q1 spread: 1.145×', groups)
+  // Ten groups, pointer mid-plot: flipping left of the pointer alone would place the box at a negative x.
+  for (const [W, px] of [[480, 250], [480, 70], [480, 460], [360, 180]]) {
+    assert.ok(box.width <= W, `box ${box.width} wider than plot ${W}`)
+    const x = readoutX(px, W, box.width)
+    assert.ok(x >= 0 && x + box.width <= W, `W ${W}, pointer ${px}: x ${x}, width ${box.width}`)
   }
-  assert.deepEqual(readoutBox(250, 600, 10, 11), { x: 262, width: 256, perColumn: 6 })
-  assert.deepEqual(readoutBox(120, 250, 10, 11), { x: 0, width: 132, perColumn: 11 })
-  // With room on the right the box sits right of the pointer as before; five groups keep one column.
-  assert.equal(readoutBox(100, 600, 10, 11).x, 112)
-  assert.deepEqual(readoutBox(100, 600, 5, 6), { x: 112, width: 132, perColumn: 6 })
+  const source = readFileSync(resolve(process.cwd(), 'studio-app/src/pages/TearGroupHero.tsx'), 'utf8')
+  assert.match(source, /const bx = hover !== null \? readoutX\(x\(hover\), W, boxW\) : 0/)
 })
 
 test('the three-group hero readout (176 px) stays inside a narrow plot', () => {

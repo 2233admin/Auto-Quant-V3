@@ -463,7 +463,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               ),
             }}
           />
-          <p className="muted small">
+          <p className="muted small fr-note">
             <DiagnosticText value={study.warning} />{' '}
             <Info label={uiText("Why test is shown but not used for selection")} align="start">
               <p>{uiText("Validation drives selection; test is shown as a visible audit. The test split never enters selection (")}{study.protocol.testRole}{uiText("). Numbers from an external holdout are not drawn on this page.")}</p>

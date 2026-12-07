@@ -189,7 +189,9 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 
 /* ---- Result bar: Run selector + stat chips in one row ---- */
 .wb-resultbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); width: 100%; min-width: 0; padding: var(--space-1) 0; }
-.wb-resultbar > .runsel { flex: 1 1 240px; max-width: 440px; min-width: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* The selector gives way first: it shares the line with the result actions down to 144px (the date and time of the
+   Run still show; the status line under it names the Run in full) before the actions wrap below it. */
+.wb-resultbar > .runsel { flex: 1 1 144px; max-width: 440px; min-width: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .wb-resultbar > .runsel select { min-width: 0; width: 100%; }
 .wb-resultbar > .wb-stats { flex: 0 1 auto; }
 .wb-resultbar > .wb-split { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-small); color: var(--muted); }
@@ -261,6 +263,9 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .wb-resultbar > .wb-actions-row, .wb-resultbar .wb-actions-row { margin-left: auto; flex: none; }
 /* Result actions read as buttons: an outline, text colour; the primary keeps its inverted fill. */
 .wb-resultbar .abtn--quiet, .idea-action-chips .abtn--quiet { border-color: var(--line-strong); color: var(--text); padding-inline: var(--space-3); }
+/* Compact like the "Analyze this Run" tools, and specific enough to beat direction-h's 16px action padding: with the
+   selector, six result actions fit one line of a 1440px window in English and Chinese. */
+.wb-resultbar .wb-actions-row .abtn--quiet { padding-inline: var(--space-2); }
 .wb-resultbar .abtn--quiet[aria-disabled='true'], .idea-action-chips .abtn--quiet[aria-disabled='true'] { color: var(--faint); border-color: var(--line); }
 
 /* ---- Splitter between the two panes (drag, arrows, Home / End, double-click reset). The columns come from the inline

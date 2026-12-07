@@ -71,11 +71,20 @@ export function AnimatedValue({ value, className }: { value: string; className?:
     return () => cancelAnimationFrame(raf)
   }, [value])
 
-  // One wrapper whether or not it is counting: switching between a plain span and the tabular-number grid changed
-  // the box width when the count started and again when it ended.
+  return <CountupFace value={value} frame={frame} reserve={reserve} className={className} />
+}
+
+/**
+ * The markup of a counting value. One wrapper whether or not it is counting: switching between a plain span and the
+ * tabular-number grid changed the box width when the count started and again when it ended. The final span always
+ * holds `value`, the number being counted to, so print (which shows only that span) never shows a frame or the previous
+ * value; while counting it is hidden and the invisible reserve span holds the box at the wider end value.
+ */
+export function CountupFace({ value, frame, reserve, className }: { value: string; frame: string | null; reserve: string; className?: string }) {
   return (
     <span className={`countup${className ? ` ${className}` : ''}`}>
-      <span className="countup-final" aria-hidden={frame !== null || undefined}>{frame === null ? value : reserve}</span>
+      <span className="countup-final" aria-hidden={frame !== null || undefined}>{value}</span>
+      {frame !== null && <span className="countup-reserve" aria-hidden="true">{reserve}</span>}
       {frame !== null && <span className="countup-frame" aria-hidden="true">{frame}</span>}
       {frame !== null && <span className="mo-sr">{value}</span>}
     </span>

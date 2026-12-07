@@ -6,9 +6,18 @@ export function printPage(): void {
   window.print()
 }
 
-/** A result-bar button beside Export JSON. Read-only, so it works when Studio runs without --allow-actions. */
+/**
+ * A result-bar button beside Export JSON. Read-only, so it works when Studio runs without --allow-actions. The visible
+ * label is the short "Print" so the Run selector and every result action share one line; the full name is the
+ * accessible name and opens the tooltip.
+ */
 export function printAction(): ActionButton {
-  return { label: uiText('Print / save as PDF'), onClick: printPage, title: uiText("Opens the browser's print dialog; choose Save as PDF there to export this page.") }
+  return {
+    label: uiText('Print'),
+    ariaLabel: uiText('Print / save as PDF'),
+    onClick: printPage,
+    title: uiText("Print / save as PDF: opens the browser's print dialog; choose Save as PDF there to export this page."),
+  }
 }
 
 export type PrintIdentity = { project: string; runId: string; studyId: string; inputHash?: string; studyHash?: string; sourceHash?: string }
