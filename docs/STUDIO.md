@@ -1273,3 +1273,11 @@ and `shortSample`. `icDistribution.splits[].rank.autocorrelation[]` and
 itself at `lag` 1–5 within one split. For temporal evaluation the underlying
 series consists of correlation contributions. The tear sheet's own
 `splits[split].autocorrelation[]` measures persistence of **asset ranks**, not IC.
+
+### Single-asset Factor returns
+
+The temporal Factor Judge does not publish a signed-position cumulative
+return. `daily-factor-evidence.csv` contains correlation contributions;
+`factor-validation-pairs.json` contains factor scores and evaluation targets.
+Neither specifies an executed position. The temporal hero's `meanRankIc` is
+not P&L, and a separate Portfolio Run's `netGrowth` cannot fill that gap.
