@@ -7,10 +7,17 @@ Issue #9. Related: [[docs/design/factor-diagnostics]],
 ## Frozen authority and compatibility
 
 New Factor template Judges publish `factor-tear-sheet.json` (kind
-`factor-tear-sheet`). The envelope and evidence each carry `schemaVersion: 1`;
-the envelope binds `inputHash`. Run metrics contain `factor_tear_sheet`, the
-same evidence without full paths. Publication does not change any objective,
+`factor-tear-sheet`). The envelope and evidence each carry the same
+`schemaVersion`, now 2; the envelope binds `inputHash`. Run metrics contain
+`factor_tear_sheet`, the same evidence without full paths and without the
+latest cross-section rows. Publication does not change any objective,
 qualification, KEEP/REVERT logic, or legacy tertile artifact.
+
+Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`
+(see below) and must carry both; version 1 must carry neither. The Judge
+imports the computation from the installed package, so a new Run of any
+Project publishes version 2 without a template change. Runs already on disk
+keep their version 1 artifact and are never rewritten.
 
 Optional Study `judge.quantiles` accepts exactly integer 3, 5 or 10. CLI:
 `aq study create ... --quantiles 5`, or `aq project intake ... --template
@@ -97,10 +104,39 @@ union clock, Pearson-correlates rank vectors on at least four common names,
 and averages finite bars. Both endpoints stay inside the same split; missing
 names are never filled. Persistent ranks do not establish predictive quality.
 
+Signal delay holds the outcome fixed and moves the signal instead. Entry `k`
+(0..H inclusive) is the mean per-bar Spearman correlation between each name's
+factor observed `k` rows earlier and the primary-horizon outcome of the
+current bar, with the same rank rule, the same four-name minimum and the same
+primary-horizon purged mask as IC decay. A bar counts only when the bar `k`
+rows earlier is also inside that split's mask, so a delayed value never comes
+from another split; split rows minus primary horizon minus `k` bounds the
+observations. Delay 0 is the IC-decay entry at the primary horizon, value and
+count. Horizon decay asks how far ahead a fresh signal predicts; signal delay
+asks how much of that survives acting `k` bars late on the same outcome window.
+
+## Latest cross-section
+
+`latestCrossSection` lists the factor values of the last bar that has at
+least one finite factor value: `timestamp`, `split` (the split whose
+primary-horizon mask contains that bar, else null; the final bars are purged,
+so this is usually null), `quantiles`, `total` and `assets`. Each row has
+`asset`, `factor`, `rank` and `group`. Rank 1 is the highest factor. Groups
+use the path rule on the factor values alone, because that bar's outcome is
+not known yet: stable ascending order with ties kept in asset-column order,
+ordinal `array_split`, group 1 the lowest. Rank is the reverse of the same
+stable order, so a tie straddling a group boundary never makes the group rise
+as rank increases. A bar with fewer than Q names or fewer than Q distinct
+values gets null groups for every row, still ranked. At most 256 rows are
+listed, the highest ranks first; the Factor panel itself is capped at 256
+names. The block carries no outcome or return. It is null when the status is
+`protocol-unavailable`.
+
 Formulas follow [jqfactor_analyzer performance.py](https://github.com/JoinQuant/jqfactor_analyzer/blob/master/jqfactor_analyzer/performance.py)
 and [Alphalens-reloaded performance.py](https://github.com/stefan-jansen/alphalens-reloaded/blob/main/src/alphalens/performance.py).
 Independent parity tests cover 5/10 equal-size groups, group returns, turnover,
-rank autocorrelation and IC decay within 1e-9. Intentional differences:
+rank autocorrelation and IC decay within 1e-9, and signal delay for 3/5/10
+groups. Intentional differences:
 Core retains ordinal `array_split` bins rather than value-boundary `qcut`, raw
 outcomes rather than default demeaning, independent split purges rather than
 cross-split history, and unannualized statistics. Core's existing HAC inference
@@ -117,6 +153,19 @@ spread, net cost, cumulative curves and summary means. Full paths validate
 before deterministic per-split thinning (40–400 points), retaining endpoints.
 Malformed new evidence fails closed. Legacy absence returns `not-published`
 and “Not published by this Run's Judge”, without recomputation or error.
+
+The reader accepts versions 1 and 2, with envelope and evidence equal. A
+version 1 artifact reads as before and returns `signalDelay: null` on every
+split and `latestCrossSection: null`. Version 2 is checked strictly: the delay
+axis is exactly 0..H, each entry is a bounded correlation statistic within the
+split population, and delay 0 equals the primary-horizon IC-decay entry. The
+cross-section must list unique names from the Run's prediction universe with
+finite factors, `total` equal to the row count and at most 256, ranks exactly
+1..total with non-increasing factor, groups all null or all in 1..Q and
+non-increasing, `quantiles` equal to the Study's, a timestamp inside the panel
+and a `split` that matches the primary-horizon signal windows. The Run metric
+keeps `signalDelay` like `icDecay` and the cross-section header without its
+rows, so the artifact and metric reconcile for both versions.
 
 ### Read-side derived statistics
 
