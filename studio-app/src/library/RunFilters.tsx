@@ -1,4 +1,5 @@
-import { uiText } from '../i18n'
+import { translate, uiText, useLanguage } from '../i18n'
+import { TabList } from '../components/workbench/Tabs'
 import type { HistoryRun } from './runHistoryApi'
 import { Field, uniq } from './parts'
 
@@ -15,14 +16,45 @@ export function matchesRun(r: HistoryRun, f: Filters): boolean {
   return text.includes(f.q.toLowerCase())
 }
 
-export function RunFilters({ rows, value: f, onChange }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void }) {
+/** Core's lane order (`autoquant/run_compare.py` LANES); a custom analysis lane, named by its objective, follows by name. */
+const LANE_ORDER = ['Factor', 'Portfolio', 'RL policy', 'Book Risk', 'Event Study', 'Path Stress', 'Allocation']
+const laneRank = (lane: string) => (LANE_ORDER.includes(lane) ? LANE_ORDER.indexOf(lane) : LANE_ORDER.length)
+export const orderedLanes = (lanes: string[]) => [...new Set(lanes)].sort((a, b) => laneRank(a) - laneRank(b) || a.localeCompare(b))
+
+export type LaneTab = { lane: string; count: number }
+/**
+ * One tab for every Run, then one per lane present (plus the selected lane, so it never vanishes under the user). Each
+ * count is the Runs that tab would list under every other active filter.
+ */
+export function laneTabs(rows: HistoryRun[], f: Filters, keep: (r: HistoryRun) => boolean = () => true): LaneTab[] {
+  const count = (lane: string) => rows.filter(r => keep(r) && matchesRun(r, { ...f, lane })).length
+  return [{ lane: '', count: count('') }, ...orderedLanes([...rows.map(r => r.lane), ...(f.lane ? [f.lane] : [])]).map(lane => ({ lane, count: count(lane) }))]
+}
+export const laneTabId = (tabs: LaneTab[], lane: string) => (lane ? `runs-lane-${tabs.findIndex(t => t.lane === lane)}` : 'runs-all')
+
+/** Run kind tabs (arrows, Home and End move between them); the selected tab is the lane filter. */
+export function RunLaneTabs({ tabs, lane, onSelect }: { tabs: LaneTab[]; lane: string; onSelect: (lane: string) => void }) {
+  const language = useLanguage()
+  const byId = new Map(tabs.map(t => [laneTabId(tabs, t.lane), t.lane]))
+  return <div className="run-tabs">
+    <TabList label={translate(language, 'Run kind', '运行类型')} active={laneTabId(tabs, lane)} onSelect={id => onSelect(byId.get(id) ?? '')}
+      tabs={tabs.map(t => ({ id: laneTabId(tabs, t.lane), label: t.lane ? uiText(t.lane) : uiText('All Runs'), badge: String(t.count) }))} />
+  </div>
+}
+
+/** What Clear filters leaves: nothing, or only the lane when the tabs own it. */
+export const clearedFilters = (f: Filters, keepLane: boolean): Filters => (keepLane ? { ...emptyFilters, lane: f.lane } : emptyFilters)
+
+/** With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. */
+export function RunFilters({ rows, value: f, onChange, laneTabs = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean }) {
   const set = (key: keyof Filters, value: string) => onChange({ ...f, [key]: value })
   const selects = [
     { key: 'object' as const, label: 'Object kind', all: 'All objects', values: uniq(rows.map(r => r.objectKind)) },
     { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: uniq(rows.map(r => r.lane)) },
     { key: 'verdict' as const, label: 'Verdict', all: 'All verdicts', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
-  ]
+  ].filter(s => !(laneTabs && s.key === 'lane'))
+  const cleared = clearedFilters(f, laneTabs)
   return <div className="lib-filters">
     <Field label={uiText('Search')}><input aria-label={uiText('Search')} type="search" value={f.q} onChange={e => set('q', e.target.value)} placeholder={uiText('Run, Study, metric')} /></Field>
     {selects.map(s => <Field key={s.key} label={uiText(s.label)}><select aria-label={uiText(s.label)} value={f[s.key]} onChange={e => set(s.key, e.target.value)}>
@@ -30,6 +62,6 @@ export function RunFilters({ rows, value: f, onChange }: { rows: HistoryRun[]; v
     </select></Field>)}
     <Field label={uiText('From (UTC)')} visible><input type="date" value={f.from} onChange={e => set('from', e.target.value)} /></Field>
     <Field label={uiText('To (UTC)')} visible><input type="date" value={f.to} onChange={e => set('to', e.target.value)} /></Field>
-    {Object.values(f).some(Boolean) && <button className="btn" onClick={() => onChange(emptyFilters)}>{uiText('Clear filters')}</button>}
+    {(Object.keys(f) as (keyof Filters)[]).some(k => f[k] !== cleared[k]) && <button className="btn" onClick={() => onChange(cleared)}>{uiText('Clear filters')}</button>}
   </div>
 }
