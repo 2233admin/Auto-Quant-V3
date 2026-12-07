@@ -103,6 +103,13 @@ Run. History sorts and pages verified row headers first; only returned rows
 request their Run's compact curve and validation spread. Missing historical
 explorer evidence is not a Project validation error.
 
+The Run's recorded audit and `visible-diagnostic` role govern disclosure, not
+the explorer's default labels. Without both, Studio withholds mixed-period
+explorers and test metrics, including comparisons against a hidden baseline.
+History retains the verified Run and its permitted development evidence. An
+unreadable optional curve never removes another Run's row; no repair writes
+to the historical Run.
+
 Project and Workspace snapshots observe the **recorded dataset**, not the live
 contents of its market files. Studio verifies the intake request, dataset
 manifest and Study bindings and inspects the file inventory. For an older

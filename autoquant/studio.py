@@ -1960,9 +1960,11 @@ def _observe_source(source, project_id, host=None):
         ]
         from .studio_library import library_projection
         from .studio_research import research_summary
+        from .studio_snapshot_visibility import gate_project_audits
 
         for project, observation in zip(projects, observations):
             observation["library"] = library_projection(project, observation, root)
+            gate_project_audits(observation)
             observation["research"] = research_summary(project.root_dir)
             if workspace is not None:
                 display, _ = displays[project.manifest.id]
@@ -2152,12 +2154,17 @@ def build_run_diagnostics(
         point_limit=DEFAULT_FACTOR_POINTS,
         workspace_root=None if direct else root,
     )
+    from .run_history import test_audit_visible
+    from .studio_snapshot_visibility import development_factor
+
+    visible = test_audit_visible(load_run(project, requested_run).result["metrics"])
     return {
         "schemaVersion": SCHEMA_VERSION,
         "kind": "autoquant-studio-run",
         "projectId": requested_project,
         "runId": requested_run,
-        "factorExplorer": diagnostics,
+        "factorExplorer": diagnostics if visible else None,
+        **({} if visible else {"developmentEvidence": development_factor(diagnostics)}),
     }
 
 
@@ -2811,6 +2818,19 @@ def _handler(
                     payload = build_run_diagnostics(
                         directory, requested_p, requested_r, project_id=project_id
                     )
+                    if payload["factorExplorer"] is None:
+                        self._json(
+                            HTTPStatus.CONFLICT,
+                            failure(
+                                ActionError(
+                                    409,
+                                    "studio.audit-withheld",
+                                    "Full Factor evidence includes a withheld test audit. Use Run history or Compare for validation evidence.",
+                                )
+                            ),
+                            head_only=head_only,
+                        )
+                        return
                     self._send_verified(_CachedPayload(payload, ""), head_only)
                     return
                 if path.startswith(STUDIO_APP_PREFIX):

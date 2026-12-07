@@ -26,6 +26,15 @@ def _find(snapshot, project, run):
     raise ValueError(f"Unknown verified Run: {project}/{run}")
 
 
+def _factor_for_comparison(row, directory, project_id):
+    from .studio import build_run_diagnostics
+
+    payload = build_run_diagnostics(
+        directory, row["project"]["id"], row["id"], project_id=project_id
+    )
+    return payload["factorExplorer"] or payload["developmentEvidence"]
+
+
 def comparison_payload(snapshot, query, directory, project_id):
     a = _find(snapshot, _one(query, "project"), _one(query, "a"))
     b = _find(
@@ -44,13 +53,9 @@ def comparison_payload(snapshot, query, directory, project_id):
         a["declaredProtocol"], b["declaredProtocol"]
     )
     if decision["status"] == "comparable" and a["lane"] == "Factor":
-        from .studio import build_run_diagnostics
-
         payload["factors"] = [
             _gated_factor(
-                build_run_diagnostics(
-                    directory, r["project"]["id"], r["id"], project_id=project_id
-                )["factorExplorer"],
+                _factor_for_comparison(r, directory, project_id),
                 run_audit=r.get("testAuditVisible", False),
             )
             for r in (a, b)
@@ -68,7 +73,7 @@ def set_comparison_payload(snapshot, query, directory, project_id):
     if len(projects) != len(runs) or not all(projects) or not all(runs):
         raise ValueError("Give one project for every Run, or one shared project")
     rows = [_find(snapshot, p, r) for p, r in zip(projects, runs)]
-    from .studio import _resolve_source, build_run_diagnostics
+    from .studio import _resolve_source
     from .trial_families import family_state
 
     contexts = {p.manifest.id: p for p in _resolve_source(directory, None)[3]}
@@ -83,9 +88,7 @@ def set_comparison_payload(snapshot, query, directory, project_id):
 
     return run_set_comparison(
         rows,
-        factor_loader=lambda r: build_run_diagnostics(
-            directory, r["project"]["id"], r["id"], project_id=project_id
-        )["factorExplorer"],
+        factor_loader=lambda r: _factor_for_comparison(r, directory, project_id),
         family_of=family_of,
     )
 

@@ -68,7 +68,9 @@ class StudioRlVisibilityTests(unittest.TestCase):
             visible["runs"][0]["metricLayers"]["testMeanNetSharpe"], self.audit
         )
         matrix = visible["sessions"][0]["decisionMatrix"]
-        self.assertEqual(matrix["trials"][0]["metrics"]["testMeanNetSharpe"], self.audit)
+        self.assertEqual(
+            matrix["trials"][0]["metrics"]["testMeanNetSharpe"], self.audit
+        )
 
         # A judge's unrestricted summary, unlike the validation objective, may
         # contain a formatted audit score. Exercise that copy as well.
@@ -82,7 +84,9 @@ class StudioRlVisibilityTests(unittest.TestCase):
         self.assertEqual(trial["runId"], row["id"])
         self.assertIs(row["history"]["testAuditVisible"], False)
         self.assertEqual(row["primaryValue"], self.validation)
-        self.assertEqual(row["metricLayers"]["validationMeanNetSharpe"], self.validation)
+        self.assertEqual(
+            row["metricLayers"]["validationMeanNetSharpe"], self.validation
+        )
         self.assertEqual(trial["metrics"]["validationMeanNetSharpe"], self.validation)
         for key in ("testMeanNetSharpe", "testSeedFoldStd"):
             with self.subTest(metric=key):
@@ -90,7 +94,9 @@ class StudioRlVisibilityTests(unittest.TestCase):
                 self.assertIsNone(trial["metrics"][key])
                 self.assertEqual(trial["vsBaseline"][key], "unavailable")
         with self.subTest(surface="rlExplorer"):
-            self.assertTrue(hidden["rlExplorer"] is None, "Hidden RL explorer published")
+            self.assertTrue(
+                hidden["rlExplorer"] is None, "Hidden RL explorer published"
+            )
         with self.subTest(surface="entire snapshot, including the Run summary"):
             self.assertEqual(list(_score_locations(snapshot, self.audit)), [])
 
