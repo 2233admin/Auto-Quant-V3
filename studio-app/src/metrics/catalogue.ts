@@ -40,6 +40,15 @@ const SPREAD_CAVEAT: Bi = {
   zh: 'Alphalens 与 jqfactor_analyzer 默认五分组。AutoQuant 的 Study 可以为完整因子报告声明 3、5 或 10 个分组（默认 3），报告中的多空行使用这些分组的最高组与最低组；此处的数字仍使用固定的低、中、高三组，因此 Study 声明 5 或 10 组时两者可能不同。预测周期大于 1 根K线时，重叠的多周期收益被逐K线复利，会夸大总收益和回撤。单资产时间序列模式下不提供。',
 }
 
+const SPREAD_ANNUALIZED_CORE: Bi = {
+  en: 'With P the bars per year frozen in the Study and h the primary horizon in bars: return = mean per bar x P / h, volatility = sample volatility per bar x sqrt(P / h), Sharpe = return / volatility. Published only when the Study declares P and the outcome is a forward return.',
+  zh: '设 P 为冻结在 Study 中的每年K线数，h 为以K线计的主预测周期：收益 = 每K线均值 × P / h，波动率 = 每K线样本波动率 × sqrt(P / h)，夏普 = 收益 / 波动率。仅当 Study 声明 P 且结果为前瞻收益时发布。',
+}
+const SPREAD_ANNUALIZED_CAVEAT: Bi = {
+  en: 'The figure is only as right as the declared bars per year, which the caller owns and Core never infers. For h > 1 the per-bar spreads overlap, so the scaling is an approximation that assumes independent bars. It reads the same fixed three-group spread as the other headline figures.',
+  zh: '该数字是否正确取决于声明的每年K线数，这个数由调用方负责，Core 从不推断。h 大于 1 时逐K线价差相互重叠，这种换算是假设各K线相互独立的近似。它与其他核心数字一样读取固定三分组价差。',
+}
+
 const PORTFOLIO_LEDGER: Bi = {
   en: 'Per bar: executed weights at close t times the next bar’s close-to-close return, minus modelled cost; cash earns 0. Annualised with bars per year inferred from timestamps (252 for date-only daily data).',
   zh: '逐K线：t 收盘的成交后权重乘以下一根K线收盘到收盘收益，再减去模型成本；现金收益为 0。年化所用的每年K线数由时间戳推断（只有日期的日频数据取 252）。',
@@ -426,14 +435,40 @@ export const METRIC_CATALOGUE = {
       zh: '逐K线价差的均值除以其标准差。',
     },
     read: {
-      en: 'Per bar, not annualised, so it is much smaller than an annual Sharpe. Above 0 means the spread was positive on average.',
-      zh: '按K线计，不年化，因此远小于年化夏普。大于 0 表示价差平均为正。',
+      en: 'Per bar, so it is much smaller than an annual Sharpe; when the Study declares bars per year the annualised ratio is shown beside it. Above 0 means the spread was positive on average.',
+      zh: '按K线计，因此远小于年化夏普；Study 声明每年K线数时，旁边另有年化比率。大于 0 表示价差平均为正。',
     },
     core: {
       en: 'Arithmetic mean divided by the sample standard deviation (ddof 1) of the gross spread.',
       zh: '毛价差的算术均值除以样本标准差（ddof 为 1）。',
     },
     caveat: SPREAD_CAVEAT,
+  },
+  spreadAnnualizedReturn: {
+    label: { en: 'Annualized return', zh: '年化收益' },
+    definition: {
+      en: 'The mean per-bar long-short spread scaled to a year with the bars per year the Study declares.',
+      zh: '用 Study 声明的每年K线数，把逐K线多空价差的平均值换算到一年。',
+    },
+    read: {
+      en: 'A simple yearly rate of the gross spread, not compounded and not a tradable portfolio result. Shown only when the Study declares bars per year. Diagnostic only; it does not change the verdict.',
+      zh: '毛价差的简单年化比率，不复利，也不是可交易组合的结果。仅在 Study 声明每年K线数时显示。仅供诊断，不改变判决。',
+    },
+    core: SPREAD_ANNUALIZED_CORE,
+    caveat: SPREAD_ANNUALIZED_CAVEAT,
+  },
+  spreadAnnualizedSharpe: {
+    label: { en: 'Annualized Sharpe', zh: '年化夏普' },
+    definition: {
+      en: 'The annualized long-short return divided by its annualized volatility.',
+      zh: '多空价差的年化收益除以其年化波动率。',
+    },
+    read: {
+      en: 'It equals the Sharpe per bar x sqrt(P / h); above 0 means the spread was positive on average. No risk-free rate is subtracted. Diagnostic only; it does not change the verdict.',
+      zh: '它等于每K线夏普 × sqrt(P / h)；大于 0 表示价差平均为正。不扣除无风险利率。仅供诊断，不改变判决。',
+    },
+    core: SPREAD_ANNUALIZED_CORE,
+    caveat: SPREAD_ANNUALIZED_CAVEAT,
   },
   spreadHitRate: {
     label: { en: 'Hit rate', zh: '命中率' },

@@ -262,6 +262,8 @@ def load_tearsheet(run, *, point_limit=200):
                 evidence["quantiles"],
                 evidence["primaryHorizon"],
                 compound=evidence["outcome"] == "forward-return",
+                # Caller-declared in the frozen Study; never inferred here.
+                periods_per_year=study["judge"].get("periodsPerYear"),
             )
             n = len(path_rows)
             limit = max(2, point_limit)

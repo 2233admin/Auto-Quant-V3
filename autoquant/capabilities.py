@@ -522,6 +522,16 @@ CLI_COMMANDS = [
                 "Frozen Factor tear-sheet groups: 3, 5 or 10; ohlcv-factor-lab only; absent means 3.",
                 default="None",
             ),
+            argument(
+                "periods-per-year",
+                "option",
+                "number",
+                False,
+                "Caller-declared bars per year frozen in the Study judge, 1..525600; "
+                "Factor statistics then also publish diagnostic annualized values; "
+                "Core never infers it; ohlcv-factor-lab only; absent means per bar only.",
+                default="None",
+            ),
             JSON_ARGUMENT,
         ],
     ),
@@ -793,6 +803,16 @@ CLI_COMMANDS = [
                 "integer",
                 False,
                 "Frozen Factor tear-sheet groups: 3, 5 or 10; absent means 3.",
+                default="None",
+            ),
+            argument(
+                "periods-per-year",
+                "option",
+                "number",
+                False,
+                "Caller-declared bars per year frozen in the Study judge, 1..525600; "
+                "Factor statistics then also publish diagnostic annualized values; "
+                "Core never infers it; absent means per bar only.",
                 default="None",
             ),
             argument(

@@ -176,17 +176,26 @@ export function GroupTable({ points }: { points: FactorCumulativePoint[] }) {
   )
 }
 
-const SPREAD_INFO = (basis: string | undefined) => (
+const SPREAD_INFO = (basis: string | undefined, periodsPerYear: number | null | undefined) => (
   <>
-    <p>{uiText("High minus low group, gross of costs, per-bar not annualised.")}</p>
+    <p>{typeof periodsPerYear === 'number'
+      ? uiTemplate("High minus low group, gross of costs. Per-bar figures are per bar; annualized figures use the Study's declared {0} bars per year.", [periodsPerYear])
+      : uiText("High minus low group, gross of costs, per-bar not annualised.")}</p>
     {basis && <p className="faint">{basis}</p>}
   </>
 )
+
+/** Core's annualized long-short figures, only when it published them (the Study declared bars per year); Studio scales nothing. */
+export const spreadAnnualized = (s: FactorSpreadSplit) => typeof s.annualizedReturn === 'number' || typeof s.annualizedSharpe === 'number'
 
 const spreadTiles = (s: FactorSpreadSplit): MetricGroup['tiles'] => [
   { label: uiText("Total return"), value: spct(s.totalReturn, 1), metric: 'spreadTotalReturn' },
   { label: uiText("Max drawdown"), value: spct(s.maximumDrawdown, 1), metric: 'spreadMaxDrawdown' },
   { label: uiText("Sharpe per bar"), value: num(s.sharpePerBar, 3), metric: 'spreadSharpePerBar' },
+  ...(spreadAnnualized(s) ? [
+    { label: uiText("Annualized return"), value: spct(s.annualizedReturn, 1), metric: 'spreadAnnualizedReturn' as const },
+    { label: uiText("Annualized Sharpe"), value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const },
+  ] : []),
   { label: uiText("Hit rate"), value: pct(s.hitRate, 1), metric: 'spreadHitRate' },
   { label: uiText("Mean per bar"), value: spct(s.meanPerBar, 3), metric: 'spreadMeanPerBar' },
   { label: uiText("Observations"), value: typeof s.observations === 'number' ? int(s.observations) : '—', metric: 'spreadObservations' },
@@ -200,7 +209,7 @@ export function spreadGroups(study: FactorDiagnostics, testShown: boolean): Metr
   const validation = by('validation')
   const test = testShown ? by('test') : undefined
   if (!validation) return []
-  const info = SPREAD_INFO(sum.basis)
+  const info = SPREAD_INFO(sum.basis, sum.periodsPerYear)
   return [
     { heading: uiText("Long-short · validation"), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(validation) },
     ...(test ? [{ heading: uiText("Long-short · test audit"), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(test) }] : []),
@@ -248,7 +257,7 @@ export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostic
       ]}
     />
   ) : undefined
-  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }])} />
+  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }, ...(spreadAnnualized(s) ? [{ label: "Annualized return", value: signedNumber(s.annualizedReturn == null ? null : s.annualizedReturn * 100, 1, "%"), signed: true, metric: 'spreadAnnualizedReturn' as const }, { label: "Annualized Sharpe", value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const }] : [])])} />
   if (view === 'group' && tearSplits.length > 0) {
     // The chips stay the Core long-short headline, which is the high-minus-low tertile spread; the scope says so beside an N-group chart.
     return <>{headline(translate(language, 'Three-group long-short · validation · development', '三分组多空 · 验证集 · 开发'))}<TearGroupHero study={study} splits={tearSplits} toggle={toggle} minHeight={minHeight} /></>
