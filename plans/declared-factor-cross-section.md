@@ -94,7 +94,9 @@ The following decisions are adopted for issue 92.
 
 ## Verification
 
-- W1–W13: pending. W0 establishes the contract; it supplies no executable Factor, CLI or Studio evidence.
+- W10, case 24 (2026-12-07): `python -m unittest -v tests.test_cross_section_end_to_end` creates a Project through `aq project intake --cross-section-table ... --exclude suspended` and runs its unchanged template Judge and starter candidate once. The Run succeeded under the 60-second Judge timeout. Across 210 daily bars and 256 prediction assets, the caller's intervals removed 64, 80 and 112 names per bar in three successive 70-bar blocks: 17,920 of 53,760 observed cells.
+- `load_tearsheet` returned `available` with schema 2. The explorer returned the same tear-sheet artifact and the same accounting as `load_cross_section`. The accounting and availability CSV both contained every fixture date in order, and `paired` matched the primary-horizon CSV count on every date, including zero-pair dates.
+- W10 verifies this Core path only. It does not certify Studio or the package-wide regression gate.
 
 ## Progress log
 
