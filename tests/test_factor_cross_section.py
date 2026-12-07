@@ -16,6 +16,7 @@ from autoquant.factor_cross_section import (
     declare_cross_section,
     mask_components,
     publish_cross_section,
+    winsor_bounds,
 )
 from autoquant.factor_runtime import FactorRuntimeError
 from autoquant.factor_tearsheet import compute_tearsheet
@@ -634,8 +635,13 @@ class FactorCrossSectionTests(unittest.TestCase):
     def test_16a_tail_bound_for_every_fully_paired_size(self):
         cases = 0
         for n in range(4, 257):
+            values = np.arange(n, dtype=float)
             for tail in (100, 250, 500):
                 tied_at_bound = tail * (n - 1) // 10_000 + 1
+                lo, hi = winsor_bounds(values, tail)
+                clipped = np.clip(values, lo, hi)
+                self.assertEqual(np.count_nonzero(clipped == lo), tied_at_bound)
+                self.assertEqual(np.count_nonzero(clipped == hi), tied_at_bound)
                 for groups in (3, 5, 10):
                     if n >= groups:
                         self.assertLessEqual(
@@ -805,6 +811,31 @@ class FactorCrossSectionTests(unittest.TestCase):
         self.assertLessEqual(
             elapsed, 6.0, f"declare + publish took {elapsed:.3f}s on 256 × 2,500"
         )
+
+    def test_declared_cross_section_refuses_non_daily_bars(self):
+        raw = panel(range(4))
+        days = raw.index
+        status = {"limit-locked": {"intervals": [interval(raw, raw.columns[0])]}}
+        study = self.study(
+            raw, {"exclude": ["limit-locked"]}, table(raw, status=status)
+        )
+        for case, index in (
+            (
+                "hourly UTC",
+                pd.date_range(days[0], periods=len(days), freq="h", tz="UTC"),
+            ),
+            ("midnight UTC", days.tz_localize("UTC")),
+            ("non-midnight", days + pd.Timedelta(hours=1)),
+            ("duplicate date", days[:-1].insert(1, days[0])),
+        ):
+            with self.subTest(case=case):
+                raw.index = index
+                _, frames = prices_and_frames(raw)
+                with self.assertRaisesRegex(
+                    FactorRuntimeError, r"study\.cross-section-daily"
+                ) as failure:
+                    declare_cross_section(study, raw, frames, MODE, CLAIM, self.root)
+                self.assertEqual(failure.exception.code, "factor.cross-section-binding")
 
     def test_binding_rechecks_exact_file_bytes_and_claim_at_execution(self):
         raw = panel(range(8))

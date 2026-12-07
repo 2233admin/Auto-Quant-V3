@@ -4,11 +4,12 @@ import hashlib
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import date, timedelta
 
 from autoquant.cross_section_contract import METHOD, TABLE_PATH, canonical_table_bytes
 from autoquant.runs import execute_study
-from autoquant.studies import load_study
+from autoquant.studies import create_study, load_study
 from autoquant.templates import OHLCV_STUDY_ID
 from autoquant.workspace import AutoQuantValidationError
 from tests.study_helpers import FAILURE_JUDGE
@@ -111,14 +112,14 @@ class RunCrossSectionTests(unittest.TestCase):
         self.assertEqual([error["code"] for error in run.result["errors"]], [code])
         return run.result["errors"][0]["message"]
 
-    def assert_protocol_refused(self):
+    def assert_protocol_refused(self, code="run.study-protocol-changed"):
         # list_runs ignores incomplete directories; check even hidden staging entries.
         before = set(self.runs.iterdir())
         with self.assertRaises(AutoQuantValidationError) as caught:
             self.execute()
         self.assertEqual(
             [issue.code for issue in caught.exception.issues],
-            ["run.study-protocol-changed"],
+            [code],
         )
         self.assertEqual(set(self.runs.iterdir()), before)
 
@@ -185,6 +186,45 @@ class RunCrossSectionTests(unittest.TestCase):
         self.write_successful_judge()
         self.declare_static_table("constant-in-window")
         self.assert_protocol_refused()
+
+    def test_stray_file_does_not_prevent_first_run(self):
+        (self.runs / "desktop.ini").touch()
+        self.write_successful_judge()
+        self.assertEqual(self.execute().result["status"], "succeeded")
+
+    def test_unrelated_damaged_run_does_not_freeze_this_study(self):
+        self.write_successful_judge()
+        other = replace(load_study(self.project, OHLCV_STUDY_ID).definition, id="other")
+        create_study(self.project, other)
+        prior = execute_study(self.project, other.id)
+        (prior.root_dir / "inputs/study.json").write_bytes(self.original)
+        (prior.root_dir / "manifest.json").write_text("broken", encoding="utf-8")
+
+        self.assertEqual(self.execute().result["status"], "succeeded")
+        self.declare_static_table("constant-in-window")
+        self.assert_protocol_refused()
+
+    def test_first_frozen_study_still_applies_when_result_is_damaged(self):
+        self.write_successful_judge()
+        first = self.execute()
+        self.declare_static_table("constant-in-window")
+        for contents in (b"broken", b'{"study":{"id":"other"}}'):
+            with self.subTest(contents=contents):
+                (first.root_dir / "result.json").write_bytes(contents)
+                self.assert_protocol_refused()
+
+    def test_tampering_first_frozen_study_cannot_bypass_freeze(self):
+        self.write_successful_judge()
+        first = self.execute()
+        self.execute()  # A later intact Run must not replace the baseline.
+        self.declare_static_table("constant-in-window")
+        frozen = first.root_dir / "inputs/study.json"
+        changed = json.loads(self.manifest.read_bytes())
+        for frozen_id in (OHLCV_STUDY_ID, "other"):
+            with self.subTest(frozen_id=frozen_id):
+                changed["id"] = frozen_id
+                frozen.write_text(json.dumps(changed), encoding="utf-8")
+                self.assert_protocol_refused("run.tampered")
 
     def test_pinned_judge_rejects_hand_written_membership_despite_matching_hash(self):
         self.declare_static_table("changes-in-window")

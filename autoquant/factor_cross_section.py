@@ -339,7 +339,13 @@ def declare_cross_section(
         raise FactorRuntimeError(
             "factor.cross-section", "Accounting exceeds 100,000 bars."
         )
-    days = factor_panel.index.strftime("%Y-%m-%d").tolist()
+    index = factor_panel.index
+    if index.tz is not None or not index.is_normalized or not index.is_unique:
+        raise FactorRuntimeError(
+            "factor.cross-section-binding",
+            "study.cross-section-daily: expected one timezone-naive midnight bar per date.",
+        )
+    days = index.strftime("%Y-%m-%d").tolist()
     live, labels, counts, flags = eligibility(
         declared, table, factor_panel, frames, days
     )
