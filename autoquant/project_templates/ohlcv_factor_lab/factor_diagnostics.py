@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from autoquant.factor_daily_ic import daily_pearson_correlation, daily_rank_correlation
 from autoquant.intervals import timestamp_label
 
 HORIZONS = (1, 5, 10)
@@ -173,61 +174,6 @@ def factor_outcome_panels(
     if outcome == "forward-realized-volatility":
         return forward_realized_volatility_panels(closes, horizons)
     raise ValueError(f"Unsupported Factor outcome: {outcome}")
-
-
-def daily_rank_correlation(
-    left: pd.DataFrame,
-    right: pd.DataFrame,
-    *,
-    minimum_assets: int = 4,
-    constant_left_value: float | None = None,
-) -> pd.Series:
-    values: dict[pd.Timestamp, float] = {}
-    for timestamp in left.index.intersection(right.index):
-        pair = pd.DataFrame(
-            {
-                "left": left.loc[timestamp],
-                "right": right.loc[timestamp],
-            }
-        ).dropna()
-        if len(pair) < minimum_assets:
-            continue
-        if pair["right"].nunique() < 2:
-            continue
-        if pair["left"].nunique() < 2:
-            if constant_left_value is not None:
-                values[timestamp] = float(constant_left_value)
-            continue
-        value = pair["left"].rank(method="average").corr(
-            pair["right"].rank(method="average")
-        )
-        if value is not None and math.isfinite(float(value)):
-            values[timestamp] = float(value)
-    return pd.Series(values, dtype=float).sort_index()
-
-
-def daily_pearson_correlation(
-    left: pd.DataFrame,
-    right: pd.DataFrame,
-    *,
-    minimum_assets: int = 4,
-) -> pd.Series:
-    values: dict[pd.Timestamp, float] = {}
-    for timestamp in left.index.intersection(right.index):
-        pair = pd.DataFrame(
-            {
-                "left": left.loc[timestamp],
-                "right": right.loc[timestamp],
-            }
-        ).dropna()
-        if len(pair) < minimum_assets:
-            continue
-        if pair["left"].nunique() < 2 or pair["right"].nunique() < 2:
-            continue
-        value = pair["left"].corr(pair["right"])
-        if value is not None and math.isfinite(float(value)):
-            values[timestamp] = float(value)
-    return pd.Series(values, dtype=float).sort_index()
 
 
 def hac_inference(
