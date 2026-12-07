@@ -26,6 +26,12 @@ Inspection found strict intake can be reached through orientation and the resear
 
 2026-12-08 — Registered after reviewing the Studio contract and the reported call chain. Benchmark setup and regression reproduction are separate from implementation.
 
+Integration resumed with the timing evidence below and the declaration-only
+worker already present. The remaining test gap is discovery: several Studio
+cases used module-level functions or pytest fixtures that CI cannot collect.
+Migrate the affected cases to `unittest.TestCase`, then exercise the archive
+exchange, Run visibility, variant recovery and cold GETs on the integrated tree.
+
 ### First HTTP GET, seconds
 
 | Endpoint | PR #103 | Recorded dataset reads | Interval loads before → after | Normalized CSV opens before → after |
