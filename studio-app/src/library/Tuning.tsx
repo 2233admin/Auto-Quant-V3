@@ -1,5 +1,5 @@
 import { coreWord, getLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
 import { jobError } from '../actions/ideaApi'
@@ -106,6 +106,10 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
   const everything = useMemo(() => tuningObjects(all), [all])
   const objects = kind ? everything.filter((o) => o.kind === kind) : everything
   const selected = objects.find((o) => o.id === chosen)?.id ?? objects[0]?.id ?? ''
+  // Projects arrive one at a time: the first card shown stays selected when a newer one arrives above it.
+  useEffect(() => {
+    if (chosen === null && selected) setChosen(selected)
+  }, [chosen, selected])
   const project = all.find((l) => l.summary.id === selected)?.project ?? null
   const reserved = useReservedRows('tuning-index', loading > 0 ? null : everything.length, 4)
   const missing = !!initial?.project && loading === 0 && !everything.some((o) => o.id === initial.project)
@@ -115,8 +119,7 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
       <PageHead icon="tuning" micro="TUNING" title={uiText('Tuning tasks')} lede={lede} />
       <LoadNote all={all} />
       {missing && <p className="small muted" role="status">{uiText('This Project has no Session.')}</p>}
-      {loading > 0 ? (
-        // Projects arrive one at a time; the list waits for all of them so the first card does not change under the user.
+      {everything.length === 0 && loading > 0 ? (
         <Loading minHeight={84 + 49 * reserved} />
       ) : everything.length === 0 ? (
         <Empty kind="message">{uiText('No Session in this Workspace.')}</Empty>
