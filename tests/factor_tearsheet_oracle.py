@@ -6,9 +6,18 @@ import numpy as np
 import pandas as pd
 
 from autoquant.factor_tearsheet import (
-    MIN_GROUP_MEMBERS, MIN_SAMPLE_BARS, SCHEMA_VERSION, SPLITS, factor_outcome_panels,
-    latest_cross_section, purged_split_masks, quantile_count, statistic, summarize_path,
+    MIN_GROUP_MEMBERS,
+    MIN_SAMPLE_BARS,
+    SCHEMA_VERSION,
+    SPLITS,
+    factor_outcome_panels,
+    latest_cross_section,
+    purged_split_masks,
+    quantile_count,
+    statistic,
+    summarize_path,
 )
+
 
 def rank_correlation(left, right):
     """Per-bar Spearman on finite paired names, average ties, minimum four."""

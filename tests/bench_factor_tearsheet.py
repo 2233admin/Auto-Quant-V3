@@ -48,9 +48,14 @@ def main():
         del data
     else:
         f, c = seeded(opts.rows)
-    args = ({"judge": {"quantiles": 5}}, f, c,
-            {"primaryForwardBars": 4, "diagnosticForwardBars": [1, 4, 12, 24, 48]},
-            "forward-return", "cross-sectional")
+    args = (
+        {"judge": {"quantiles": 5}},
+        f,
+        c,
+        {"primaryForwardBars": 4, "diagnosticForwardBars": [1, 4, 12, 24, 48]},
+        "forward-return",
+        "cross-sectional",
+    )
     funcs = [compute_tearsheet]
     if opts.compare or opts.oracle_only:
         funcs.insert(0, oracle.compute_tearsheet)
@@ -67,12 +72,18 @@ def main():
             elapsed = perf_counter() - t
             if profiler:
                 profiler.disable()
-                pstats.Stats(profiler).strip_dirs().sort_stats("cumtime").print_stats(30)
+                pstats.Stats(profiler).strip_dirs().sort_stats("cumtime").print_stats(
+                    30
+                )
             assert result["status"] == "available"
             paths = [len(d["path"]) for d in result["splits"].values()]
             assert all(paths)
-            digest = hashlib.sha256(json.dumps(result, allow_nan=False).encode()).hexdigest()
-            print(func.__module__, f.shape, paths, round(elapsed, 3), digest, flush=True)
+            digest = hashlib.sha256(
+                json.dumps(result, allow_nan=False).encode()
+            ).hexdigest()
+            print(
+                func.__module__, f.shape, paths, round(elapsed, 3), digest, flush=True
+            )
             assert expect is None or digest == expect, "artifact differs"
             expect = digest
             del result

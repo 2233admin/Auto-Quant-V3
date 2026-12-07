@@ -73,12 +73,81 @@ def published_cost_model(study, root):
     return {"model": policy["costModel"], "baseCostBps": bps, "source": relative}
 
 
-def rank_correlation(left, right):
-    """Per-bar Spearman on finite paired names, average ties, minimum four."""
+def _pandas_spearman(left, right):
     paired = left.notna() & right.notna()
     a, b = left.where(paired), right.where(paired)
     values = a.rank(axis=1).corrwith(b.rank(axis=1), axis=1)
     return values.where(paired.sum(axis=1) >= 4).replace([np.inf, -np.inf], np.nan)
+
+
+def _rank_cacheable(left, right):
+    # In particular, where/shift can upcast int64 columns and *create* ties
+    # above 2**53. Rank before masking only for already-floating panels.
+    # When this isn't a fast-path pair, preserve pandas' label alignment too.
+    return (
+        left.index.equals(right.index)
+        and left.columns.equals(right.columns)
+        and left.dtypes.eq(np.dtype("float64")).all()
+        and right.dtypes.eq(np.dtype("float64")).all()
+    )
+
+
+class _RankPanel:
+    """Full-bar average ranks and the reusable part of pandas' Pearson formula."""
+
+    def __init__(self, frame):
+        self.ranks = frame.rank(axis=1).to_numpy()
+        n = self.ranks.shape[1]
+        self.count = np.count_nonzero(~np.isnan(self.ranks), axis=1)
+        # In a complete row the mean is (n+1)/2 even with average ties.
+        # Thus the centered ranks are exact half-integers. Incomplete rows
+        # are handled separately on the actual paired population below.
+        self.centered = self.ranks - (n + 1) / 2
+        # Use the same std implementation as corrwith, including pandas'
+        # optional accelerated backend when enabled in the calling process.
+        self.std = pd.DataFrame(self.ranks).T.std().to_numpy()
+
+    def correlate(self, other, lag=0, *, rerank=True):
+        """Self at t-lag vs other at t. Result indexed by t (leading NaNs)."""
+        length, width = self.ranks.shape
+        values = np.full(length, np.nan)
+        if width < 4 or lag >= length:
+            return values
+        left, right = slice(0, length - lag), slice(lag, length)
+        na, nb = self.count[left], other.count[right]
+        use_pandas = (na < width) | (nb < width)
+        # n**3 bounds the sum of absolute products in units of quarter-ranks.
+        # Only reorder sums when the integer partial sums fit in a double.
+        if width**3 <= 2**53:
+            a, b = self.centered[left], other.centered[right]
+            numerator = np.einsum("ij,ij->i", a, b)
+            first, second = self.std[left], other.std[right]
+            if not rerank:  # Autocorrelation: current.corrwith(previous).
+                first, second = second, first
+            denom = (width - 1) * first * second
+            np.divide(numerator, denom, out=values[right], where=denom > 0)
+        else:
+            use_pandas[:] = True
+        sparse = use_pandas & (na >= 4) & (nb >= 4)
+        if sparse.any():
+            a = pd.DataFrame(self.ranks[left][sparse])
+            b = pd.DataFrame(other.ranks[right][sparse])
+            if rerank:
+                # Ranking the full ranks again after intersection is the
+                # same as ranking the original paired values, including ties.
+                paired_values = _pandas_spearman(a, b)
+            else:
+                common = a.notna() & b.notna()
+                paired_values = b.corrwith(a, axis=1).where(common.sum(axis=1) >= 4)
+            values[right][sparse] = paired_values.to_numpy()
+        return values
+
+
+def rank_correlation(left, right):
+    """Per-bar Spearman on paired names, average ties, minimum four."""
+    if not _rank_cacheable(left, right):
+        return _pandas_spearman(left, right)
+    return pd.Series(_RankPanel(left).correlate(_RankPanel(right)), index=left.index)
 
 
 def statistic(values):
@@ -91,8 +160,27 @@ def statistic(values):
     }
 
 
+def _pandas_groups(factors, outcomes, count):
+    """Let pandas perform dtype-specific selection/means off the float64 path."""
+    for timestamp in factors.index:
+        pair = pd.DataFrame(
+            {"factor": factors.loc[timestamp], "outcome": outcomes.loc[timestamp]}
+        ).dropna()
+        if len(pair) < count * MIN_GROUP_MEMBERS or pair.factor.nunique() < count:
+            yield None
+            continue
+        ordered = pair.sort_values("factor", kind="mergesort")
+        groups = [ordered.iloc[g] for g in np.array_split(np.arange(len(pair)), count)]
+        yield [g.index for g in groups], [float(g.outcome.mean()) for g in groups]
+
+
 def _ordered_groups(factors, outcomes, count):
     """Batch stable sorts and equal-name means for bars of the same size."""
+    if not (
+        factors.dtypes.eq(np.dtype("float64")).all()
+        and outcomes.dtypes.eq(np.dtype("float64")).all()
+    ):
+        return _pandas_groups(factors, outcomes, count)
     if not factors.index.equals(outcomes.index):
         outcomes = outcomes.loc[factors.index]
     if not factors.columns.equals(outcomes.columns):
@@ -102,7 +190,7 @@ def _ordered_groups(factors, outcomes, count):
     valid = factors.notna().to_numpy() & outcomes.notna().to_numpy()
     n = valid.sum(axis=1)
     ranks = np.argsort(f, axis=1, kind="stable")
-    assets = np.array(list(factors.columns), dtype=object)
+    assets = factors.columns.to_numpy(dtype=object)
     groups = [None] * len(f)
     for size in np.unique(n):
         if size < count * MIN_GROUP_MEMBERS:
@@ -111,7 +199,9 @@ def _ordered_groups(factors, outcomes, count):
         order = ranks[bars]
         if size != f.shape[1]:
             # Retain the relative ordering of the paired names only.
-            order = order[np.take_along_axis(valid[bars], order, axis=1)].reshape(-1, size)
+            order = order[np.take_along_axis(valid[bars], order, axis=1)].reshape(
+                -1, size
+            )
         ordered = np.take_along_axis(f[bars], order, axis=1)
         distinct = 1 + (ordered[:, 1:] != ordered[:, :-1]).sum(axis=1)
         accepted = distinct >= count
@@ -275,15 +365,33 @@ def compute_tearsheet(
     horizons = tuple(range(1, maximum + 1))
     outcomes = factor_outcome_panels(closes, outcome, horizons)
     masks, _, labels = purged_split_masks(pd.DatetimeIndex(factors.index), horizons)
-    ic = {h: rank_correlation(factors, outcomes[h]) for h in horizons}
-    # Signal delay: the factor k rows earlier against the primary outcome now.
-    delayed = {
-        k: rank_correlation(factors.shift(k), outcomes[primary])
-        for k in range(maximum + 1)
+    ranks = _RankPanel(factors)
+    if _rank_cacheable(factors, outcomes[primary]):
+        target = _RankPanel(outcomes[primary])
+        ic = {
+            h: pd.Series(
+                ranks.correlate(target if h == primary else _RankPanel(outcomes[h])),
+                index=factors.index,
+            )
+            for h in horizons
+        }
+        delayed = {
+            k: pd.Series(ranks.correlate(target, k), index=factors.index)
+            for k in horizons
+        }
+    else:
+        # Labeled alignment and dtype promotion must precede ranking here.
+        ic = {h: _pandas_spearman(factors, outcomes[h]) for h in horizons}
+        delayed = {
+            k: _pandas_spearman(factors.shift(k), outcomes[primary]) for k in horizons
+        }
+    delayed[0] = ic[primary]
+    # Autocorrelation compares full ranks without re-ranking common names.
+    # Legacy corrwith places current ranks first (denominator order matters).
+    auto = {
+        h: pd.Series(ranks.correlate(ranks, h, rerank=False), index=factors.index)
+        for h in horizons
     }
-    # Rank once on each full bar, then correlate ranks on common names. This
-    # follows Alphalens rank autocorrelation even for a changing universe.
-    ranks = factors.rank(axis=1, method="average")
     for split in SPLITS:
         selected = masks[primary][split]
         # Both the delayed and the current bar stay inside this split's mask.
@@ -302,15 +410,11 @@ def compute_tearsheet(
             count,
             cost_model if outcome == "forward-return" else None,
         )
-        split_ranks = ranks.loc[labels == split]
-        autocorrelation = []
-        for lag in horizons:
-            previous = split_ranks.shift(lag)
-            common = split_ranks.notna() & previous.notna()
-            values = split_ranks.corrwith(previous, axis=1).where(
-                common.sum(axis=1) >= 4
-            )
-            autocorrelation.append({"lag": lag, **statistic(values)})
+        in_split = labels == split
+        autocorrelation = [
+            {"lag": lag, **statistic(auto[lag].loc[in_split].iloc[lag:])}
+            for lag in horizons
+        ]
         base["splits"][split] = {
             **summarize_path(path, count),
             "refusedBars": refused,
