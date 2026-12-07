@@ -31,6 +31,8 @@ import { TrialCounter } from '../components/TrialCounter'
 import './factor.css'
 import { DiagnosticText } from '../components/DiagnosticText'
 import { OverlapLine, RedundancyTable } from './FactorRedundancy'
+import { FactorVersions } from './FactorVersions'
+import { FactorAnalysisHistory } from './FactorAnalysisHistory'
 
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
@@ -259,7 +261,7 @@ function RunSelector({ project, shown, loading, go }: { project: ProjectSnapshot
   )
 }
 
-type TabId = 'evidence' | 'checks' | 'stability' | 'provenance'
+type TabId = 'evidence' | 'checks' | 'stability' | 'provenance' | 'versions' | 'analyses'
 /** Old section anchors (`#sec-ledger` ...) now live inside a tab. */
 const ANCHOR_TAB: Record<string, TabId> = {
   'sec-ic': 'evidence',
@@ -279,7 +281,7 @@ const ANCHOR_TAB: Record<string, TabId> = {
   'sec-provenance': 'provenance',
   'sec-errors': 'provenance',
 }
-const TAB_IDS = ['evidence', 'checks', 'stability', 'provenance'] as const
+const TAB_IDS = ['evidence', 'checks', 'stability', 'provenance', 'versions', 'analyses'] as const
 
 type Loop = { outcome: LoopOutcome | null; onFinished: (o: LoopOutcome) => void; dismiss: () => void }
 
@@ -318,6 +320,8 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     { id: 'checks', label: uiText("Checks"), badge: failures > 0 ? `${failures} failing` : undefined },
     { id: 'stability', label: uiText("Stability") },
     { id: 'provenance', label: uiText("Provenance"), badge: failing ? 'run error' : undefined },
+    { id: 'versions', label: tr('Versions', '版本') },
+    { id: 'analyses', label: tr('Analysis history', '分析历史') },
   ]
   const [paramsOpen, setParamsOpen] = useState(false)
   const stats = factorStats(validation, study.protocol.primaryHorizon, adjustment)
@@ -458,6 +462,8 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
                   <NotPublished />
                 </>
               ),
+              versions: <FactorVersions project={project} shownRunId={study.run.id} />,
+              analyses: <FactorAnalysisHistory project={project} shownRunId={study.run.id} />,
             }}
           />
           <p className="muted small">
