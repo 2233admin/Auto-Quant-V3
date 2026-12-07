@@ -13,6 +13,7 @@ import { CodeField } from '../components/CodeField'
 import { ActionRow, PaneCard, SectionBar, WorkbenchShell, TitleCard, TabList, type ActionButton } from '../components/workbench'
 import { Modal } from '../shell/Modal'
 import { IdeaVerdict } from './IdeaVerdict'
+import { FactorEvidenceSections } from './Factor'
 import { NewIdeaDialog } from './NewIdeaDialog'
 import { Info } from '../components/Info'
 import { nextCandidateLabel, sessionTrialLabel } from '../components/TrialCounter'
@@ -193,6 +194,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   ]
   const frozen = !!latest || !!idea?.frozen
   const recoveryReason = !b ? 'Studio is read-only. Enable actions to edit this candidate.' : doc && !doc.editable ? doc.blockedReason ?? 'The Session is inactive.' : latest && !sessionId ? 'There is no active Session for this retained Run.' : null
+  // The recovery line beside Restart states why editing is off; the action row keeps that reason as tooltip only.
+  const recoveryShown = !!idea?.bound && !!recoveryReason && editorTab === 'hypothesis' && !busyReason && (!b || (!!doc && !doc.editable))
   const restart = async () => {
     if (!b || busyReason) return
     setBusy('Preparing a fresh Session…'); setError(''); setSecond(false)
@@ -205,33 +208,39 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const enableCommand = `aq studio serve '${(project.rootDir ?? '.').replaceAll("'", "''")}' --allow-actions --port ${window.location.port || '8881'}`
   return <div className="pg idea-workbench">
     <TitleCard title={project.name} subtitle={question} backHref={routeHref({ view: 'factors' })} type="Factor" micro="FACTOR" />
-    <WorkbenchShell id="idea" ratio={40} left={<PaneCard label={uiText("Factor idea editor")} tabs={<TabList label={uiText("Idea editor")} tabs={[{ id: 'hypothesis', label: uiText("Factor") }, { id: 'history', label: uiText("History") }]} active={editorTab} onSelect={setEditorTab} />} actions={<ActionRow primary={primary} secondary={[saveButton]} chip={trialChip} />}>
+    <WorkbenchShell id="idea" ratio={40} left={<PaneCard label={uiText("Factor idea editor")} tabs={<TabList label={uiText("Idea editor")} tabs={[{ id: 'hypothesis', label: uiText("Factor") }, { id: 'history', label: uiText("History") }]} active={editorTab} onSelect={setEditorTab} />} actions={<ActionRow primary={primary} secondary={[saveButton]} chip={idea?.bound ? undefined : trialChip} quietReason={recoveryShown} />}>
       <div className="idea-form" onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !reason) { e.preventDefault(); void prepare() } }} hidden={editorTab !== 'hypothesis'} role="tabpanel" aria-label={uiText("Factor")}>
+        {!idea?.bound && <>
         <div className="idea-question-line"><Icon name="lock" /><p className={expandedQuestion ? 'idea-question is-expanded' : 'idea-question'}>{question}</p><Info label={uiText("About the frozen question")}>{uiText("The original question is frozen at the first attempt. A new question needs a new Project; every trial stays in this history.")}<p>{uiText("Supported requires Core's decision-signal-positive diagnosis and a passed trial-family adjustment. Otherwise valid evidence is Inconclusive. Core has no arbitrary-question refutation protocol; this flow never invents a falsification. Execution or protocol failure means Could not be tested.")}</p><button className="linklike" onClick={() => setNewIdea(true)}>{uiText("Start a new question")}</button></Info><button className="linklike idea-question-expand" onClick={() => setExpandedQuestion(v => !v)} aria-expanded={expandedQuestion}>{expandedQuestion ? uiText("Less") : uiText("Expand question")}</button></div>
-        <p className="small muted">{uiText("This question is frozen")}</p>
+        </>}
         {!idea?.bound ? <fieldset disabled={!!busyReason}>
           <label className="afield">{uiText("Staged dataset")}<select aria-label={uiText("Staged dataset")} className="fe-input" value={dataset} onChange={e => { setDataset(e.target.value); setAssets([]); setAccepted(false); analysis.reset(); setError('') }}><option value="">{uiText("Select a complete package")}</option>{packages?.datasets.map(d => <option key={d.path} value={d.path}>{d.id} · {d.provider}</option>)}</select></label>
-          {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />)}</fieldset><p className="small muted">{uiText("Unselected assets supply context only.")}</p></>}
+          {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />)}</fieldset></>}
           <AnalysisParameters {...analysis} inspectReason={inspectReason && uiText(inspectReason)} onInspect={() => void prepare(true)} onChange={v => { analysis.change(v); setAccepted(false); setError('') }} />
           <label className="asecond"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><button className="abtn" onClick={() => void reload()}>{uiText("Refresh staged data")}</button></div>}
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}
         </fieldset> : <>
-          <StudyParams study={evidenceRun === shownRun?.id ? evidence : null} intake={!latest && project.intake?.study.id === STUDY ? project.intake : undefined}
+          <StudyParams compact study={evidenceRun === shownRun?.id ? evidence : null} intake={!latest && project.intake?.study.id === STUDY ? project.intake : undefined}
             request={{ horizon: idea?.request?.horizonPolicy?.primaryForwardBars, assets: idea?.request?.factorPolicy?.predictionAssets }} />
           {recoveryReason && <SessionRecovery reason={recoveryReason} actions={!!b} command={enableCommand} onRestart={() => void restart()} busy={!!busyReason} />}
           <section className="idea-source" aria-label={uiText("Candidate editor")}><SectionBar as="h3" icon="doc" micro="CANDIDATE">{uiText("Candidate")}</SectionBar><div className="idea-source-toolbar"><TabList label={uiText("Candidate language")} tabs={[{ id: 'expression', label: uiText("Expression") }, { id: 'python', label: uiText("Python") }]} active={advanced ? 'python' : 'expression'} onSelect={tab => { if (tab === 'python') { setDraft(source); setAdvanced(true) } else { setExpression(candidateExpression(draft)); setAdvanced(false) } }} />{!advanced && <ExpressionHelp />}<span className={`idea-check-chip${checked && checked.kind !== 'passed' ? ` is-${checked.kind}` : ''}`} role="status">{checked ? checkCopy(checked.kind, tr)[0] : source !== doc?.source ? uiText("Unsaved changes") : savedForTrial ? uiText("Needs check") : uiText("Saved")}</span>{(!doc?.editable || !b) && <span className="idea-readonly-label">{STATE_COPY.readOnly}</span>}</div>
             {checked && <CheckIssue verdict={checked} />}
             {advanced ? <CodeField label={uiText("Candidate source")} rows={12} value={draft} onChange={setDraft} readOnly={!b || !doc?.editable || !!busyReason} /> : <CodeField label={uiText("Factor expression")} rows={12} value={expression} onChange={setExpression} readOnly={!b || !doc?.editable || !!busyReason} />}
-            {!advanced && !expression && draft && <p className="small muted">{uiText("This Python candidate has no expression adapter. Open Python to edit its full source, or enter an expression to replace it.")}</p>}
+            {!advanced && !expression && draft && <p className="small muted">{uiText("This Python candidate has no expression adapter.")}</p>}
           </section>
           {frozen && <label className="idea-trial-note"><input aria-label={uiText("What changes in this trial?")} placeholder={uiText("What changes in this trial?")} value={note} minLength={8} maxLength={500} readOnly={!b || !doc?.editable || !!busyReason} onChange={e => setNote(e.target.value)} /><span className="small muted">{note.length}/500</span></label>}
         </>}
+        {idea?.bound && <details className="idea-question-fold"><summary><Icon name="lock" />{uiText("Research question (frozen)")}</summary>
+          <p className="idea-question-full">{question}</p>
+          <p className="small muted"><button className="linklike" onClick={() => setNewIdea(true)}>{uiText("Start a new question")}</button></p>
+          {trialChip && <p className="small muted">{trialChip}</p>}
+        </details>}
         {declare && b && <FamilyDeclaration bootstrap={b} projectId={project.id} studyId={STUDY} families={declare} onDeclared={() => { setDeclare(null); void restart() }} />}
         {error && <details open><summary className="sig">{uiText("Action needs attention")}</summary><pre className="cmd small" role="alert">{error}</pre></details>}
       </div>
-      {editorTab === 'history' && <div className="idea-history" role="tabpanel" aria-label={uiText("History")}><h2 className="set-title">{runs.length}{uiText(" immutable Runs")}</h2>{runs.length ? <ol>{runs.map((r, i) => <li key={r.id}><button className="linklike" onClick={() => setSelectedRun(r.id)}>{uiText("Trial ")}{runs.length - i} · {uiValue(r.status)}</button><p className="small muted">{r.startedAt}</p><a className="small" href={routeHref({ view: 'run', id: project.id, run: r.id })}>{r.id}</a></li>)}</ol> : <p className="small muted">{uiText("No trials yet. Preflight alone creates no Run.")}</p>}</div>}
-    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={evidenceRun === shownRun?.id ? evidence : null} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy} loading={shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
+      {editorTab === 'history' && <div className="idea-history" role="tabpanel" aria-label={uiText("History")}><h2 className="set-title">{runs.length}{uiText(" immutable Runs")}</h2>{runs.length ? <ol>{runs.map((r, i) => <li key={r.id}><button className="linklike" onClick={() => setSelectedRun(r.id)}>{uiText("Trial ")}{runs.length - i} · {uiValue(r.status)}</button><p className="small muted">{r.startedAt}</p><a className="small" href={routeHref({ view: 'run', id: project.id, run: r.id })}>{r.id}</a></li>)}</ol> : <p className="small muted">{uiText("No trials yet.")}</p>}</div>}
+    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={evidenceRun === shownRun?.id ? evidence : null} sections={evidence && evidenceRun === shownRun?.id ? <FactorEvidenceSections study={evidence} project={project} /> : undefined} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy} loading={shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
     <Modal open={!!preview} onClose={() => setPreview(null)} label={uiText("Confirm analysis")} className="adialog">
       {preview && <div className="adialog-body"><header className="adialog-head"><h2>{preview.actionId === 'project.intake' ? uiText("Confirm dataset") : preview.requiresSecondConfirm ? uiText("Confirm trial") : uiText("Confirm dataset")}</h2><p className="small">{idea?.hypothesis}</p></header>
         <div className="adialog-scroll">
@@ -239,14 +248,11 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
             <p className="trial-head">{preview.actionId === 'experiment.evaluate'
               ? nextCandidateLabel(preview.trial.n, preview.trial.m)
               : uiTemplate('Effective family trial count if the baseline source is new: {0}', [preview.trial.m])}</p>
-            <p className="small">{preview.actionId === 'experiment.evaluate'
-              ? <>{preview.trial.notice}{uiText(". Prior visible test evidence cannot serve as a sealed holdout; independent confirmation is required.")}</>
-              : uiText('Reusing a baseline does not add a source; failed preflight creates no Run.')}</p>
+            <p className="small">{preview.actionId === 'experiment.evaluate' ? preview.trial.notice : uiText('Reusing a baseline adds no source. A failed preflight creates no Run.')}</p>
           </div>}
           {preview.actionId === 'project.intake' && <PreviewWindow result={preview} />}
           <pre className="cmd mono">{preview.display}</pre><p className="small muted">{uiText(preview.writes)}</p>
           {!preview.requiresSecondConfirm && <p className="small">{uiText("Prediction population: ")}{assets.join(', ')} · {horizon}{uiText(" daily bars · decision-signal / forward-return.")}</p>}
-          <p className="small">{uiText("No sealed holdout is opened. Every completed or failed Run remains in history.")}</p>
           <details><summary>{uiText("Command hash")}</summary><p className="mono small">{preview.commandHash}</p></details>
         </div>
         {preview.requiresSecondConfirm && <div className="adialog-pinned"><label className="asecond"><input type="checkbox" checked={second} onChange={e => setSecond(e.target.checked)} />{uiText(preview.actionId === 'project.intake' ? "I confirm the displayed command, source declarations, prediction population and Project snapshot write." : "I understand this creates immutable evidence and counts the trial.")}</label></div>}

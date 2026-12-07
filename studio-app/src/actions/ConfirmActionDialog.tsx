@@ -166,7 +166,7 @@ export function ConfirmActionDialog({
     >
       <header className="adialog-head">
         <h2 id={ids.title}>{uiText("Run analysis")}</h2>
-        <p className="small muted">{uiText("Project: ")}<span translate="no">{project.name}</span>{uiText(" · Nothing runs until you confirm below.")}</p>
+        <p className="small muted">{uiText("Project: ")}<span translate="no">{project.name}</span></p>
       </header>
 
       <div className="adialog-scroll">
@@ -219,7 +219,6 @@ export function ConfirmActionDialog({
 
         <section className="apreview" aria-live="polite" aria-busy={preview.state === 'loading'}>
           <h3>{uiText("The exact command")}</h3>
-          {preview.state === 'idle' && <p className="small muted">{uiText("Enter a valid hypothesis to see the exact command Studio would run.")}</p>}
           {preview.state === 'loading' && <p className="small muted">{uiText("Checking preconditions and building the command…")}</p>}
           {preview.state === 'error' && hypothesisIssue && <p className="small muted">{uiText("No command was built: Studio refused the hypothesis above.")}</p>}
           {preview.state === 'error' && preview.kind !== 'validation' && <Notice kind="error" label={uiText("Error")} title={preview.copy.title} subtitle={preview.copy.detail} />}
@@ -268,13 +267,10 @@ export function ConfirmActionDialog({
       )}
       </div>
       <footer className="adialog-foot">
-        <button type="submit" className="abtn abtn--primary" disabled={!canConfirm}>
+        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><button type="submit" className="abtn abtn--primary" disabled={!canConfirm} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">
           {launch.state === 'busy' ? uiText("Starting…") : uiText("Confirm and run")}
         </button>
         <button type="button" className="abtn" onClick={onClose}>{uiText("Cancel")}</button>
-        <span className="small muted afoot-hint">
-          {!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}
-        </span>
       </footer>
     </form>
   )

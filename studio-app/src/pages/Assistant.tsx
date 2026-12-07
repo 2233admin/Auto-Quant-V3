@@ -187,7 +187,7 @@ export function Confirmation({ session, busy, snapshot, onConfirm }: {
     <section className="assistant-confirm" aria-label={uiText("Confirm proposed action")}>
       <h2>{t('Review the next action', '审阅下一步操作')}</h2>
       <p>{language === 'zh' ? `本对话第 ${session.usedTrials + 1} 次试验，共 ${session.trialBudget} 次。` : uiTemplate("Trial {0} of {1} in this chat.", [session.usedTrials + 1, session.trialBudget])}</p>
-      {preview.trial?.m !== undefined && <p className="assistant-subtle">{language === 'zh' ? `执行后的研究族试验总数：${preview.trial.m}。这与对话预算分别计算。` : uiTemplate("Research family count after this action: {0}. This is separate from the chat budget.", [preview.trial.m])}</p>}
+      {preview.trial?.m !== undefined && <p className="assistant-subtle">{language === 'zh' ? `执行后的研究族试验总数：${preview.trial.m}` : uiTemplate("Research family count after this action: {0}", [preview.trial.m])}</p>}
       <pre aria-label={uiText("Proposed command")}>{preview.display ?? JSON.stringify(preview.argv ?? [])}</pre>
       {preview.writes && <p>{preview.writes}</p>}
       {preview.trial?.notice && <p className="assistant-subtle">{preview.trial.notice}</p>}
@@ -215,7 +215,7 @@ function ArtifactLinks({ session }: { session: AssistantSession | null }) {
     <ul className="assistant-artifacts">
       {refs.map((ref) => <li key={ref.project + ':' + ref.run}><a href={routeHref({ view: 'run', id: ref.project, run: ref.run })}>{translate(language, 'Inspect Run', '查看运行记录')} <span className="mono">{ref.run}</span></a></li>)}
     </ul>
-  ) : <p className="assistant-subtle">{translate(language, 'Run links appear here when an action records its result.', '操作产生运行结果后，链接会显示在这里。')}</p>
+  ) : <p className="assistant-subtle">{translate(language, 'No Runs yet.', '暂无运行。')}</p>
 }
 
 function IntakeFields({ value, onChange, disabled }: { value: Intake; onChange: (value: Intake) => void; disabled: boolean }) {
@@ -241,7 +241,6 @@ function IntakeFields({ value, onChange, disabled }: { value: Intake; onChange: 
         onChange={(event) => onChange({ ...value, [field.key]: event.target.value })}
       />
     </label>)}
-    <p className="assistant-subtle">{t('Market, symbol and signal are required. Other fields may start with defaults.', '市场、标的和信号为必填。其余字段可以先用默认值。')}</p>
   </div>
 }
 
@@ -423,7 +422,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
   return (
     <div className={'assistant' + (drawer ? ' assistant--drawer' : '')}>
       <header className="assistant-head">
-        <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Local agent', '本地智能体')}</h1><p>{t('A local Claude Code or Codex session for development. Research conversations belong in OpenAlice.', '用于开发调试的本地 Claude Code 或 Codex 会话。研究对话请在 OpenAlice 中进行。')}</p></div><span className="mk" aria-hidden="true" translate="no">LOCAL AGENT</span></div>
+        <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Local agent', '本地智能体')}</h1></div><span className="mk" aria-hidden="true" translate="no">LOCAL AGENT</span></div>
         <label htmlFor={providerField}>{t('Local agent', '本地智能体')}
           <select id={providerField} value={session?.provider ?? provider} disabled={busy || !index} onChange={(event) => newChat(event.target.value)}>
             {!providers.some((item) => item.id === (session?.provider ?? provider)) && <option value={session?.provider ?? provider}>{t('Choose an agent', '选择智能体')}</option>}
@@ -464,7 +463,6 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
           <div className="assistant-thread" ref={thread} onScroll={() => { const box = thread.current; if (box) follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100 }}>
             {!session && !loading && <div className="assistant-empty assistant-empty--templates">
               <h2>{t('What would you like to investigate?', '你想研究什么？')}</h2>
-              <p>{t('Start from a template, or describe the research question in your own words.', '从模板开始，或者用自己的话描述研究问题。')}</p>
               <div className="assistant-templates">
                 {CHAT_TEMPLATE_GROUPS.map((group) => {
                   const items = CHAT_TEMPLATES.filter((item) => item.group === group.id)
@@ -477,7 +475,6 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
                         <p className="factor-card-description">{t(item.description[0], item.description[1])}</p>
                         <footer>
                           <button type="button" className="abtn" onClick={() => setDraft(t(item.prompt[0], item.prompt[1]))} disabled={busy}>{t('Use template', '使用模板')}</button>
-                          <span>{t('Fill and confirm', '填入后确认')}</span>
                         </footer>
                       </li>)}
                     </ul>
@@ -492,20 +489,19 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
             {session && <EventTimeline events={session.events} running={session.status === 'running'} />}
             {session?.pendingAction && <Confirmation session={session} busy={busy} snapshot={pendingProject ? snapshots[pendingProject] : undefined} onConfirm={(accepted, second) => void changeSession('confirm', accepted, second)} />}
             {sessionError && <p className="assistant-session-error" role="alert"><DiagnosticText value={sessionError} error /></p>}
-            {session?.status === 'cancelled' && <p className="assistant-subtle" role="status">{t('Turn stopped. Retained research evidence remains in the Project.', '本轮已停止，已保留的研究证据仍在项目中。')}</p>}
-            {session?.status === 'running' && <p className="assistant-subtle" role="status">{t('The local agent is working. Recorded activity appears above.', '本地智能体正在工作，操作记录显示在上方。')}</p>}
+            {session?.status === 'cancelled' && <p className="assistant-subtle" role="status">{t('Turn stopped.', '本轮已停止。')}</p>}
           </div>
           <form className="assistant-compose" onSubmit={(event) => void send(event)}>
             <label htmlFor={composer}>{t('Message', '消息')}</label>
             <textarea id={composer} rows={3} maxLength={16000} value={draft} disabled={busy || working || sealed} placeholder={t('Ask about your research…', '输入你的研究问题…')} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
               if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit() }
             }} />
-            <div><span>{t('Ctrl / ⌘ + Enter to send', 'Ctrl / ⌘ + Enter 发送')}</span><button className="abtn abtn--primary" type="submit" disabled={!canSend}>{busy ? t('Sending…', '发送中…') : t('Send', '发送')}</button></div>
+            <div><button className="abtn abtn--primary" type="submit" disabled={!canSend} title={t('Ctrl / ⌘ + Enter to send', 'Ctrl / ⌘ + Enter 发送')}>{busy ? t('Sending…', '发送中…') : t('Send', '发送')}</button></div>
           </form>
         </section>
         <aside className="assistant-inspector" aria-label={uiText("Research context")}>
           <SectionBar as="h2" icon="analysis" micro="OVERVIEW">{t('Research overview', '研究概览')}</SectionBar>
-          <div className="assistant-stage" role="status"><span>{t('Current step', '当前步骤')}</span><strong>{uiValue(stage)}</strong><p>{session?.pendingAction ? t('Review the proposed action in the conversation before it runs.', '运行前请在对话中审阅提议的操作。') : session?.status === 'running' ? t('Follow the recorded activity in the conversation.', '在对话中查看操作过程。') : session?.status === 'error' ? t('See the conversation for the error and next action.', '在对话中查看错误和下一步。') : session?.messages.length ? t('Review the response and any recorded results below.', '查看回复和下方记录的结果。') : t('Choose a project and tell the assistant what you want to investigate.', '选择项目，告诉助手你想研究什么。')}</p></div>
+          <div className="assistant-stage" role="status"><span>{t('Current step', '当前步骤')}</span><strong>{uiValue(stage)}</strong></div>
           <SectionBar as="h2" icon="params" micro="CONTEXT">{t('Research context', '研究上下文')}</SectionBar>
           <label htmlFor={projectField}>{t('Project', '项目')}
             <select id={projectField} value={boundProject ?? ''} disabled={!!context || !!session || busy} onChange={(event) => setProject(event.target.value)}>
@@ -516,16 +512,14 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
           </label>
           {context?.study && <p>{t('Study', '研究')} <span className="mono">{context.study}</span></p>}
           {context?.run && <p>{t('Run', '运行')} <span className="mono">{context.run}</span></p>}
-          <p className="assistant-subtle">{t('Only these object identifiers are attached. Evidence is queried through the governed aq tools.', '这里只附带对象标识；研究证据通过受约束的 aq 工具查询。')}</p>
           <SectionBar as="h2" icon="params" micro="INTAKE">{t('Intake fields', '六项清单')}</SectionBar>
           <IntakeFields value={intake} onChange={setIntake} disabled={!!session || busy} />
           <label htmlFor={budgetField}>{t('Trial budget', '试验预算')}
             <input id={budgetField} type="number" min={0} max={100} step={1} value={session?.trialBudget ?? budget} disabled={!!session || busy} onChange={(event) => setBudget(Math.max(0, Math.min(100, Math.floor(Number(event.target.value) || 0))))} />
           </label>
-          <p className="assistant-subtle">{session ? (language === 'zh' ? `已使用或预留 ${session.usedTrials} / ${session.trialBudget} 次试验。` : session.usedTrials + ' of ' + session.trialBudget + ' trials spent or reserved.') : t('Fixed when the chat starts. Each proposed trial still requires your confirmation.', '对话开始时固定预算；每次试验仍需你确认。')}</p>
+          {session && <p className="assistant-subtle">{uiTemplate('{0} of {1} trials spent or reserved.', [session.usedTrials, session.trialBudget])}</p>}
           <SectionBar as="h2" icon="doc" micro="ARTIFACTS">{t('Artifacts', '研究成果')}</SectionBar>
           <ArtifactLinks session={session} />
-          <p className="assistant-subtle">{t('Unsupported execution is blocked by the server. Provider and isolation errors appear in the conversation.', '不受支持的执行会被服务端阻止；智能体和隔离错误会显示在对话中。')}</p>
         </aside>
       </div>
     </div>

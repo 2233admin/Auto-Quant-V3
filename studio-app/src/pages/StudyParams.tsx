@@ -175,7 +175,10 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
  * The Study's frozen analysis parameters, one labelled row each with a "?" and a lock. There is deliberately no
  * control here: the Study froze these values so trials stay comparable, and none of them can be edited in place.
  */
-export function StudyParams({ study, request = null, intake, aside, footer }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode }) {
+/** The parameters a researcher sets first; `compact` shows these as a two-column grid and folds the rest. */
+const PRIMARY_PARAMS = ['window', 'horizon', 'groups', 'direction', 'universe']
+
+export function StudyParams({ study, request = null, intake, aside, footer, compact = false }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode; compact?: boolean }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
   const [open, setOpen] = useState(true)
@@ -184,8 +187,24 @@ export function StudyParams({ study, request = null, intake, aside, footer }: { 
   const rows = studyParamRows(study, request, tr, intake)
   const bound = study ? undefined : intake?.study.factorParameters
   const studyId = study?.run.studyId ?? (bound ? intake?.study.id : undefined)
+  const rowOf = (row: ParamRow) => (
+    <div className="sp-row" key={row.id} data-param={row.id}>
+      <dt>
+        <span className="sp-label">{row.label}</span>
+        <Info label={tr(`${row.label}: what it means`, `${row.label}：含义`)}>
+          <p>{row.help}</p>
+          {row.detail && <p className="mono" translate="no">{row.detail}</p>}
+          <p>{row.frozen}</p>
+        </Info>
+      </dt>
+      <dd>
+        <span className={row.mono ? 'sp-value mono' : 'sp-value'} translate={row.mono ? 'no' : undefined} title={compact && typeof row.value === 'string' ? row.value : undefined}>{row.value}</span>
+        <span className="sp-lock" role="img" aria-label={row.frozen} title={row.frozen}><Icon name="lock" /></span>
+      </dd>
+    </div>
+  )
   return (
-    <section className="sp" aria-labelledby={heading}>
+    <section className={compact ? 'sp sp--compact' : 'sp'} aria-labelledby={heading}>
       <div className="sp-head">
         <span className="wb-lock" role="img" aria-label={tr('Locked', '已锁定')}><Icon name="lock" /></span>
         <h3 className="sp-title" id={heading}>{tr('Analysis parameters', '分析参数')}</h3>
@@ -201,24 +220,12 @@ export function StudyParams({ study, request = null, intake, aside, footer }: { 
         </span>
       </div>
       <div id={body} hidden={!open}>
-        <dl className="sp-rows">
-          {rows.map((row) => (
-            <div className="sp-row" key={row.id} data-param={row.id}>
-              <dt>
-                <span className="sp-label">{row.label}</span>
-                <Info label={tr(`${row.label}: what it means`, `${row.label}：含义`)}>
-                  <p>{row.help}</p>
-                  {row.detail && <p className="mono" translate="no">{row.detail}</p>}
-                  <p>{row.frozen}</p>
-                </Info>
-              </dt>
-              <dd>
-                <span className={row.mono ? 'sp-value mono' : 'sp-value'} translate={row.mono ? 'no' : undefined}>{row.value}</span>
-                <span className="sp-lock" role="img" aria-label={row.frozen} title={row.frozen}><Icon name="lock" /></span>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {compact
+          ? <>
+            <dl className="sp-rows">{rows.filter(r => PRIMARY_PARAMS.includes(r.id)).map(rowOf)}</dl>
+            <details className="sp-more"><summary>{tr('More parameters', '更多参数')}</summary><dl className="sp-rows">{rows.filter(r => !PRIMARY_PARAMS.includes(r.id)).map(rowOf)}</dl></details>
+          </>
+          : <dl className="sp-rows">{rows.map(rowOf)}</dl>}
         {bound?.crossSection && <><h4>{uiText('Declared cross-section')}</h4><DeclarationSummary declaration={bound.crossSection} />
           {bound.crossSection.table && <p>{uiTemplate('Fingerprint: {0}', [bound.crossSection.table.sha256.slice(0, 12)])}</p>}</>}
         {footer}

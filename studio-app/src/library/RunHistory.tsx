@@ -21,8 +21,8 @@ export function CompareSelection({ count, decision, error, hint, onCompare }: { 
   const inRange = count >= MIN_COMPARE && count <= MAX_COMPARE
   const href = inRange && decision && !error ? routeHref(slotsRoute(decision.runs[0].project.id, runSlots(decision.runs))) : undefined
   return <div className="lib-bar">
-    <button className="abtn abtn--primary" disabled={!href || decision?.status !== 'comparable'} aria-describedby="compare-reason" onClick={() => href && onCompare(href)}>{inRange ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
-    <span id="compare-reason" role="status" className="small muted">{reason}{hint && !decision && <> <span className="run-basis-hint">{hint}</span></>}</span>
+    <button className="abtn abtn--primary" disabled={!href || decision?.status !== 'comparable'} title={inRange ? undefined : reason} aria-describedby="compare-reason" onClick={() => href && onCompare(href)}>{inRange ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
+    <span id="compare-reason" role="status" className={inRange ? "small muted" : "sr-only"}>{reason}{hint && !decision && <> <span className="run-basis-hint">{hint}</span></>}</span>
     {href && decision?.status === 'not-comparable' && <a className="small" href={href}>{uiText('View protocol differences')}</a>}
   </div>
 }
@@ -142,7 +142,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const href = (r: HistoryRun) => routeHref({ view: 'run', id: r.project.id, run: r.id })
   const empty = emptyRunMessage(language, { total: rows.length, inTab: inTab.length, projectId, lane, tabLane: filters.lane })
   return <div className="pg run-history">
-    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={uiText(projectId ? 'Portfolio Runs in this Project over time. Select two to four to check their evaluation baseline before comparing.' : 'Every immutable Run across objects and lanes. Select two to four Runs with the same evaluation baseline.')} />
+    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} />
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
     {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
     {!lane && <RunLaneTabs tabs={tabs} lane={filters.lane} onSelect={l => setFilters({ ...filters, lane: l })} />}
@@ -160,6 +160,6 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
       {shown.length > 0 && <DataTable rows={shown} cols={cols} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
     </div>
     </div>
-    {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics; verified Runs remain listed.')}</summary><p>{uiValue(history.warnings)}</p></details>}
+    {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics')}</summary><p>{uiValue(history.warnings)}</p></details>}
   </div>
 }

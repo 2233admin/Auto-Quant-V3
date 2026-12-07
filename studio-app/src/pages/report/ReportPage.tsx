@@ -453,7 +453,6 @@ export function ReportPage({ project, runId, split, go }: { project: ProjectSnap
     <div className="pg rpt-page">
       <header className="pg-head">
         <h1>{uiText('Strategy report')}</h1>
-        <p className="small muted">{uiText('One Portfolio Run, read from its verified artifacts by Core. Studio draws the published numbers and recomputes nothing.')}</p>
         <div className="rpt-controls">
           <RunSelect bar label={uiText('Portfolio Run')} runs={portfolioRuns.length ? portfolioRuns : project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'report', id: project.id, run: id, split: active }))} />
           <span className="rpt-split"><span>{uiText('Split:')}</span><SegmentedToggle label={uiText('Split')} options={splitOptions} value={active} onChange={goSplit} /></span>

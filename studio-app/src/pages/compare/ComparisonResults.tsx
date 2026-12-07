@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import { uiTemplate, uiText } from '../../i18n'
 import { num } from '../../format'
 import { bi, metricEntry } from '../../metrics/catalogue'
 import { MetricInfo } from '../../components/MetricInfo'
+import { Info } from '../../components/Info'
 import { signRole } from '../../design/signConvention'
 import { RUN_LETTERS, type Comparison } from '../../library/runHistoryApi'
 import { comparisonMetrics, type MetricRow } from './comparisonMetrics'
@@ -26,20 +28,18 @@ function ComparableMetrics({ comparison: c }: { comparison: Comparison }) {
   const rows = comparisonMetrics(c)
   const audit = rows.filter(r => r.scope === 'test-audit')
   return <>
-    <MetricTable rows={rows.filter(r => r.scope !== 'test-audit')} count={c.runs.length} />
-    {c.runs.length > 2 && <p className="small muted">{uiText('Best and worst mark each row by its declared direction for display only. There is no overall winner or combined score; selection stays with the validation Judge.')}</p>}
+    <MetricTable rows={rows.filter(r => r.scope !== 'test-audit')} count={c.runs.length} info={c.runs.length > 2 ? <Info label={uiText('About best and worst')}>{uiText('Best and worst mark each row by its declared direction for display only. There is no overall winner or combined score; selection stays with the validation Judge.')}</Info> : undefined} />
     <ComparisonCharts comparison={c} />
-    <p className="small muted">{uiText('Test audit requires every published audit and visible-diagnostic role; it never enters selection.')}</p>
     {audit.length > 0 && <details><summary>{uiText('Test audit')}</summary><MetricTable rows={audit} count={c.runs.length} /></details>}
   </>
 }
 
 const directionText = (direction: MetricRow['direction']) => direction === 'higher' ? uiText('Higher is better') : direction === 'lower' ? uiText('Lower is better') : uiText('No direction')
 
-function MetricTable({ rows, count }: { rows: MetricRow[]; count: number }) {
+function MetricTable({ rows, count, info }: { rows: MetricRow[]; count: number; info?: ReactNode }) {
   const runs = Array.from({ length: count }, (_, i) => i)
   return <div className="tablewrap"><table className="tbl cmp cmp-metrics" aria-label={uiText('Headline metrics')}>
-      <thead><tr><th>{uiText('Measure')}</th>{runs.map(i => <th key={i} className="r">{runLabel(i)}</th>)}{count === 2 && <th className="r">{uiText('Delta (B - A)')}</th>}</tr></thead>
+      <thead><tr><th>{uiText('Measure')}{info}</th>{runs.map(i => <th key={i} className="r">{runLabel(i)}</th>)}{count === 2 && <th className="r">{uiText('Delta (B - A)')}</th>}</tr></thead>
       <tbody>{rows.map(r => {
         const delta = count === 2 && r.values[0] !== null && r.values[1] !== null ? r.values[1] - r.values[0] : null
         return <tr key={`${r.scope}/${r.metric}`} data-core-metric={r.metric}>
@@ -57,9 +57,8 @@ export function TrialCount({ comparison: c }: { comparison: Comparison }) {
   const unresolved = c.trialFamilies?.unresolvedRuns ?? c.runs.map((_, i) => i)
   const letters = (runs: number[]) => runs.map(i => RUN_LETTERS[i]).join(', ')
   return <aside className="cmp-trials small" aria-label={uiText('Desk trial count')}>
-    {families.map(f => <p key={f.id}><strong className="type-value">{uiTemplate('{0} desk trials', [f.deskTrialCount])}</strong> {uiTemplate('in family {0} behind Runs {1}', [f.id, letters(f.runs)])}</p>)}
+    {families.map((f, i) => <p key={f.id}><strong className="type-value">{uiTemplate('{0} desk trials', [f.deskTrialCount])}</strong> {uiTemplate('in family {0} behind Runs {1}', [f.id, letters(f.runs)])}{i === 0 && <Info label={uiText('About desk trials')}>{uiText('Distinct candidate sources tried on this question across the desk (an upper bound); more trials make a best row less surprising.')}</Info>}</p>)}
     {unresolved.length > 0 && <p className="muted">{uiTemplate('Desk trial count unavailable for Runs {0}.', [letters(unresolved)])}</p>}
-    <p className="muted">{uiText('Distinct candidate sources tried on this question across the desk (an upper bound); more trials make a best row less surprising.')}</p>
   </aside>
 }
 

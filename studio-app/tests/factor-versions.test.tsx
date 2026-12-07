@@ -313,7 +313,6 @@ test('the Versions panel lists newest first with decision, hypothesis, value and
   assert.match(html, /<h3 class="h-small fv-detail-h"><span translate="no">V2<\/span> · REVERT/)
   assert.match(html, /Loading the two source texts/)
   assert.match(html, /Its evidence is shown above\./)
-  assert.match(html, /Read-only\. Restoring an older version/)
   assert.doesNotMatch(html, />(Restore|Roll back|Rollback|Save as version|Apply)</)
 })
 
@@ -425,7 +424,7 @@ test('every string of the panels has a Chinese rendering', () => {
   setLanguage('zh')
   try {
     const versions = renderToStaticMarkup(<FactorVersions project={twoFactorStudies()} studyId="factor-quality" shownRunId={R2} />)
-    for (const text of ['研究 factor-quality 的版本', '决定', '假设', '时间（UTC）', '会话创建于', '领先版本', '当前显示', '基线', '保留', '还原', '崩溃', '正在加载两版源代码', '只读', '本项目还有 1 个其他因子研究']) assert.ok(versions.includes(text), text)
+    for (const text of ['研究 factor-quality 的版本', '决定', '假设', '时间（UTC）', '会话创建于', '领先版本', '当前显示', '基线', '保留', '还原', '崩溃', '正在加载两版源代码', '本项目还有 1 个其他因子研究']) assert.ok(versions.includes(text), text)
     assert.doesNotMatch(versions, />(Version|Decision|Hypothesis|Leader|Shown|Baseline|Base|Time \(UTC\)|Session created)</)
     const history = renderToStaticMarkup(<FactorAnalysisHistory project={twoFactorStudies()} shownRunId={R1} />)
     assert.match(history, /只有成功的运行才有因子诊断。/)

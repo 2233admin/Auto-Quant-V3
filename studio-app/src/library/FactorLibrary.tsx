@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { FactorSummary, ProjectSummary, WorkspaceSummary } from '../api'
-import { MetricInfo, MetricListInfo } from '../components/MetricInfo'
+import { MetricListInfo } from '../components/MetricInfo'
 import { ActionRow, SignedValue } from '../components/workbench'
 import { signedNumber } from '../design/signConvention'
 import { num, when } from '../format'
@@ -49,40 +49,30 @@ function FactorCard({ project, assetClass }: { project: ProjectSummary; assetCla
   const factor = factorOf(project)
   const validation = validationOf(project)
   const description = factor.expression || project.description || factor.question
-  const rankLine = validation !== null && (finite(validation.rankIcir) || finite(validation.rankHitRate))
   // Core's per-bar mean of the validation long-short spread; shown as published, never annualised.
   const spreadMean = validation ? factor.validationSpread?.meanPerBar : null
+  const points = validation ? factorPoints(factor) : []
   return <li className="factor-card">
     <header>
-      <h3 title={project.name} translate="no">{project.name}</h3>
+      <h3 title={project.name} translate="no"><a className="factor-card-link" href={factorHref(project)} aria-label={`${translate(language, 'Factor analysis', '因子分析')} · ${project.name}`}>{project.name}</a></h3>
       <span className="factor-card-tags">
         <FactorTags assetClass={assetClass} dataset={factor.dataset} />
-        <span className="factor-card-state">{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
+        <span className="factor-card-state" data-state={factor.verdict}>{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
       </span>
     </header>
     <p className="factor-card-description" title={description}>{description}</p>
     <div className="factor-card-trend">
-      <MiniCurve points={validation ? factorPoints(factor) : []} label={factorCurveLabel()} />
-      {(rankLine || finite(spreadMean)) && <div className="factor-card-latest">
-        <span>{t('Latest Run · validation, per bar', '最新运行 · 验证集，按K线')}</span>
-        {rankLine && <>
-          <span className="mono">{`${uiText('Rank IC IR')} ${num(validation.rankIcir, 3)} · ${uiText('Hit rate')} ${num(validation.rankHitRate, 3)}`}</span>
-          <MetricListInfo ids={['rankIcir', 'rankHitRate']} label={t('Latest Run metric definitions', '最新运行指标定义')} />
-        </>}
-        {finite(spreadMean) && <>
-          <span className="mono">{`${t('Long-short mean per bar', '多空每K线均值')} ${signedNumber(spreadMean * 100, 3, '%')}`}</span>
-          <MetricInfo id="spreadMeanPerBar" label={t('Long-short mean per bar', '多空每K线均值')} />
-        </>}
-      </div>}
+      <p className="factor-card-line">
+        <span>{uiText('Validation rank IC')}</span> <span data-sign-area="library-headline"><SignedValue value={validation?.meanRankIc} digits={3} focal /></span>
+        <span> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span> · {uiText('Trials')} <span className="mono">{factor.trials}</span></span>
+        {finite(spreadMean) && <span> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span></span>}
+        <MetricListInfo ids={['meanRankIc', 'hacT', 'trialsCounted', ...(finite(spreadMean) ? ['spreadMeanPerBar' as const] : [])]} label={t('Card metric definitions', '卡片指标定义')} />
+      </p>
+      {points.length > 0 && <MiniCurve points={points} label={factorCurveLabel()} />}
     </div>
-    <dl className="factor-card-metrics">
-      <div><dt>{uiText('Validation rank IC')}</dt><dd data-sign-area="library-headline"><SignedValue value={validationOf(project)?.meanRankIc} digits={3} focal /></dd></div>
-      <div><dt>{uiText('HAC t')}</dt><dd>{hacText(project)}</dd></div>
-      <div><dt>{uiText('Trials')}</dt><dd>{factor.trials}</dd></div>
-    </dl>
     <footer>
+      <span className="factor-card-source">{uiText(factor.expression ? 'Expression' : 'Python')}</span>
       <span title={factor.updatedAt ?? undefined}>{factor.updatedAt ? `${uiText('Last updated')} · ${when(factor.updatedAt)}` : uiText('Not run')}</span>
-      <a className="abtn abtn--quiet" href={factorHref(project)} aria-label={`${translate(language, 'Factor analysis', '因子分析')} · ${project.name}`}>{translate(language, 'Factor analysis', '因子分析')}</a>
     </footer>
   </li>
 }
@@ -158,7 +148,6 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
           </section>)}
           <p className="library-end" role="status">{footer}</p>
         </div>}
-      <p className="factor-results-note">{t('Rank IC and HAC t use the published validation split. A dash means no value.', 'Rank IC 和 HAC t 使用已发布的验证集；横线表示没有数值。')}</p>
     </div>}
     {(references.length > 0 || invalidReferences) && <ResearchReferences entries={references} invalid={invalidReferences} query={query} layout={layout} />}
     <NewIdeaDialog open={create} onClose={() => setCreate(false)} />

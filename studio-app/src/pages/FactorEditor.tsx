@@ -20,6 +20,7 @@ import { StartSessionDialog } from '../actions/StartSessionDialog'
 import { useCatalog, type CatalogLoad } from '../actions/useCatalog'
 import type { ActionsBootstrap, CatalogSession } from '../actions/types'
 import { CodeField } from '../components/CodeField'
+import { Info } from '../components/Info'
 import { sessionTrialLabel } from '../components/TrialCounter'
 import { num, when } from '../format'
 import { ActionRow, FactChips, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
@@ -149,8 +150,7 @@ function VariantDialog({ project, study, b, close }: { project: ProjectSnapshot;
     return () => { current = false }
   }, [b, project.id, study.run.id])
   return <div className="adialog-body">
-    <header className="adialog-head"><h2>{uiText('New idea with these parameters')}</h2>
-      <p>{uiText('This creates a new Project and Study. The source Project and Run stay unchanged.')}</p></header>
+    <header className="adialog-head"><h2>{uiText('New idea with these parameters')}</h2><p>{uiText('Creates a new Project and Study. The source stays unchanged.')}</p></header>
     {data ? <VariantForm project={project} study={study} b={b} {...data} close={close} /> : <>
       <p role={error ? 'alert' : 'status'}>{error || uiText('Loading…')}</p><button className="abtn" onClick={close}>{uiText('Cancel')}</button>
     </>}
@@ -215,16 +215,14 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
     finally { setBusy(false) }
   }
   return <><div className="adialog-scroll idea-form"><fieldset disabled={busy}>
-    <p>{uiText('Keeping the question, dataset asset list and prediction assets unchanged shares the trial-family budget. Editing the question or either asset list starts a new family.')}</p>
     <label className="afield">{uiText('Project id')}<input autoFocus className="fe-input" value={id} maxLength={64} onChange={e => { setId(e.target.value); clearPreview() }} /></label>
     <label className="afield">{uiText('Original question')}<textarea className="fe-input" value={question} maxLength={500} onChange={e => { setQuestion(e.target.value); clearPreview() }} /></label>
-    <p className="small muted">{initial.bound ? uiText('Question copied from the Studio audit binding for the selected Run.') : uiText('This Run has no Studio question binding. The text is the current Project question, not a verified Run-time copy.')}</p>
+    {!initial.bound && <p className="small muted">{uiText('This Run has no Studio question binding. The text is the current Project question, not a verified Run-time copy.')}</p>}
     <label className="afield">{uiText('Staged dataset')}<select className="fe-input" value={source} onChange={e => { setSource(e.target.value); setRestored(false); setMissingTable(false); analysis.reset(); clearPreview() }}>
       <option value="">{uiText('Select a complete package')}</option>{sources.map(path => <option key={path}>{path}</option>)}</select></label>
-    <p className="small muted">{uiTemplate('Choose dataset {0}, version {1}, with the same assets. Matching metadata does not prove identical source bytes.', [study.dataset.id, study.dataset.version])}</p>
+    <p className="small muted">{uiTemplate('Choose dataset {0}, version {1}.', [study.dataset.id, study.dataset.version])} <Info label={uiText('About trial families')}>{uiText('Keeping the question, dataset asset list and prediction assets unchanged shares the trial-family budget. Editing the question or either asset list starts a new family.')} {uiText('Matching metadata does not prove identical source bytes.')}</Info></p>
     <fieldset className="idea-assets"><legend>{uiText('Prediction assets')}</legend>{study.dataset.universe.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); clearPreview() }} />)}</fieldset>
-    {!restored && <><p>{uiText('Review the staged package to load the frozen analysis parameters and find the original table by its digest.')}</p>
-      <FactChips label={uiText('Parameters fixed by the Study')} compact={false} locked facts={[...lockedFacts(study),
+    {!restored && <><FactChips label={uiText('Parameters fixed by the Study')} compact={false} locked facts={[...lockedFacts(study),
         { label: uiText('Groups'), value: study.tearSheet?.quantiles ?? uiText('Not published by this Run') },
         { label: uiText('Bars per year'), value: study.protocol.periodsPerYear === undefined ? uiText('Not published by this Run') : study.protocol.periodsPerYear ?? uiText('Not declared') },
       ]} /></>}
@@ -272,7 +270,7 @@ function History({ project, sessionId }: { project: ProjectSnapshot; sessionId: 
   const row = project.sessions.find((s) => (s.session?.id ?? s.id) === sessionId)
   const experiments = [...(row?.experiments ?? [])].sort((a, b) => b.sequence - a.sequence)
   const trials = [...(row?.decisionMatrix?.trials ?? [])].sort((a, b) => b.sequence - a.sequence)
-  if (!row) return <p className="small muted fe-pad">{uiText("No Session on this Study yet, so there is no trial history.")}</p>
+  if (!row) return <p className="small muted fe-pad">{uiText("No Session on this Study yet.")}</p>
   if (experiments.length === 0 && trials.length === 0) return <p className="small muted fe-pad">{uiText("This Session has no completed trials yet.")}</p>
   return (
     <div className="fe-hist" role="region" aria-label={uiText("Session trial history")} tabIndex={0}>
@@ -650,9 +648,8 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
                       <p className="small">
                         <strong>{uiText("The candidate file changed on disk")}</strong>{uiText(" after you opened it, so Studio did not overwrite it. Your edits are still in the field.")}</p>
                       <div className="fe-row">
-                        <button type="button" className="abtn" onClick={() => setReloadNonce((n) => n + 1)}>{uiText("Reload from disk")}</button>
+                        <button type="button" className="abtn" onClick={() => setReloadNonce((n) => n + 1)} title={uiText("Reload discards your edits.")}>{uiText("Reload from disk")}</button>
                         <CopyButton text={draft} label={uiText("Copy my edits")} />
-                        <span className="small muted">{uiText("Reload discards your edits; copy them first if you want to keep them.")}</span>
                       </div>
                     </div>
                   )}

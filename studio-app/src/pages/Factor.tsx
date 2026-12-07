@@ -1,6 +1,6 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getJson, type FactorDiagnostics, type FactorNoiseFrontier, type ProjectSnapshot, type RankSummary, type RunRow } from '../api'
 import { Glyph, Icon } from '../design/icons'
 import { signedNumber } from '../design/signConvention'
@@ -203,40 +203,6 @@ function Ledger({ checks }: { checks: Check[] }) {
   )
 }
 
-function Limits({ study, frontier }: { study: FactorDiagnostics; frontier: FactorNoiseFrontier }) {
-  const mode = study.predictionUniverse.evaluationMode ?? 'unspecified'
-  const assets = study.predictionUniverse.predictionAssets ?? []
-  const trials = frontier.status === 'available' ? frontier.trials : null
-  return (
-    <>
-      <div className="two">
-        <div>
-          <h3 className="h-small">{uiText("What the numbers show")}</h3>
-          <ul className="bullets">
-            <li>{uiText("How well the factor ranks next-")}{study.protocol.primaryHorizon}{uiText("-bar returns ")}<em>{uiText("over time")}</em>{uiText(" for")}{' '}
-              <span className="mono" translate="no">{assets.join(', ') || 'the prediction asset'}</span>{uiText(", split into train, validation and test windows.")}</li>
-            <li>{uiText("Whether each split's mean IC is distinguishable from zero, using a Newey–West HAC standard error (maximum lag 5 for cross-sectional scoring, the forward horizon for single-asset temporal scoring).")}</li>
-            <li>{uiText("The selection-adjusted view for the trials the Project ledger records.")}</li>
-          </ul>
-        </div>
-        <div>
-          <h3 className="h-small">{uiText("What they do not show")}</h3>
-          <ul className="bullets">
-            <li>{uiText("Cross-sectional ranking skill. The evaluation mode is ")}<span className="mono">{mode}</span>{uiText(": one asset scored through time, so there is no population to rank and no quantile groups.")}</li>
-            <li>{uiText("Independence of trials.")}{' '}
-              {trials === null
-                ? uiText("No trial ledger is available, so the number of tried candidates is unknown.")
-                : uiTemplate("N = {0} is an upper bound counted from unique candidate sources; ideas tried outside this Project are not counted.", [trials])}
-            </li>
-            <li>{uiText("Overlap-free samples. Forward returns overlap, so observations are not independent; the HAC lag corrects the standard error, not the sample size.")}</li>
-            <li>{uiText("Tradable performance. Costs, capacity and execution are outside this Run, and its trading authority is none.")}</li>
-          </ul>
-        </div>
-      </div>
-    </>
-  )
-}
-
 /** Every Factor Run of the Project, newest first, as one full-width select. Only the Run in `project.factorExplorer` is inlined; the rest load from /api/v1/run. */
 function RunSelector({ project, shown, loading, go }: { project: ProjectSnapshot; shown: string; loading: boolean; go: (href: string) => void }) {
   const runs = project.runs.filter((r) => r.subject.kind === 'factor' && !otherLaneOf(project, r.id)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -269,7 +235,6 @@ const ANCHOR_TAB: Record<string, TabId> = {
   'sec-ic-distribution': 'evidence',
   'sec-noise': 'evidence',
   'sec-quantiles': 'evidence',
-  'sec-limits': 'evidence',
   'sec-headline': 'evidence',
   'sec-reasons': 'checks',
   'sec-ledger': 'checks',
@@ -297,7 +262,11 @@ function LoopStatus({ loop, project }: { loop: Loop; project: ProjectSnapshot })
   )
 }
 
-function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagnostics; project: ProjectSnapshot; loadingRun?: boolean; go: (href: string) => void; loop: Loop }) {
+/**
+ * Every evidence section of one Run, in tabs: the full report, the checks behind the verdict, stability, provenance,
+ * versions and analysis history. Both Factor pages render it, so the idea workbench shows what the diagnostics page shows.
+ */
+export function FactorEvidenceSections({ study, project, selectRef }: { study: FactorDiagnostics; project: ProjectSnapshot; selectRef?: { current: ((id: TabId) => void) | undefined } }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const runRow: RunRow | undefined = project.runs.find((r) => r.id === study.run.id)
@@ -326,6 +295,96 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     { id: 'versions', label: tr('Versions', '版本') },
     { id: 'analyses', label: tr('Analysis history', '分析历史') },
   ]
+  if (selectRef) selectRef.current = selectTab
+  return (
+          <Tabs
+            label={uiText("Factor evidence sections")}
+            tabs={tabs}
+            active={tab}
+            onSelect={selectTab}
+            panels={{
+              evidence: (
+                <>
+                  <RedundancyTable projectId={project.id} redundancy={study.redundancy} />
+                  <FactorTearSheet study={study} />
+                  <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />} micro="IC / TIME">
+                    <IcOverTime study={study} />
+                  </Section>
+                  {study.icDistribution && (
+                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />} micro="IC / DISTRIBUTION">
+                      <IcDistribution study={study} />
+                    </Section>
+                  )}
+                  <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
+                    <NoiseSection frontier={frontier} runIc={runIc} runId={study.run.id} />
+                  </Section>
+                  <Section title={tr('Quantile returns', '分组收益')} id="sec-quantiles" icon={<Icon name="strategies" />} micro="QUANTILES">
+                    <Quantiles study={study} />
+                  </Section>
+                  <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />} micro="HEADLINE">
+                    <HeadlineMetrics splits={headlineSplits} horizon={study.protocol.primaryHorizon} defs={study.protocol.semantics} />
+                  </Section>
+                </>
+              ),
+              checks: (
+                <>
+                  <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />} micro="REASONS">
+                    <VerdictReasons study={study} adjustment={adjustment} />
+                  </Section>
+                  <Section title={tr('Check ledger', '检查记录')} id="sec-ledger" icon={<Icon name="check" />} micro="LEDGER">
+                    <Ledger checks={checks} />
+                  </Section>
+                  <Section title={tr('Qualification diagnosis', '资格诊断')} id="sec-qualification" icon={<Icon name="doc" />} micro="QUALIFICATION">
+                    <QualificationBlock study={study} />
+                  </Section>
+                </>
+              ),
+              stability: (
+                <>
+                  <Section title={tr('Chronological folds', '时间分折')} id="sec-folds" icon={<Icon name="versions" />} micro="FOLDS">
+                    <FoldTable study={study} />
+                  </Section>
+                  <Section title={tr('Horizon profile', '预测周期概览')} id="sec-horizons" icon={<Icon name="runs" />} micro="HORIZONS">
+                    <HorizonTable study={study} />
+                  </Section>
+                  <Section title={tr('Stability: regime, asset, style', '稳定性：市场状态、资产与风格')} id="sec-stability" icon={<Icon name="params" />} micro="STABILITY">
+                    <StabilityTables study={study} />
+                  </Section>
+                  <Section title={tr('Data coverage', '数据覆盖')} id="sec-coverage" icon={<Icon name="folder" />} micro="COVERAGE">
+                    <CoverageTable study={study} />
+                  </Section>
+                </>
+              ),
+              provenance: (
+                <>
+                  <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />} micro="PROTOCOL">
+                    <DeclaredCrossSectionPanel study={study} />
+                    {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}
+                    <ProtocolBox study={study} />
+                  </Section>
+                  <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />} micro="PROVENANCE">
+                    <ProvenanceBox study={study} row={runRow} />
+                  </Section>
+                  <Section title={tr('Run errors', '运行错误')} id="sec-errors" icon={<Icon name="warn" />} micro="ERRORS">
+                    <RunErrors row={runRow} />
+                  </Section>
+                  <NotPublished />
+                </>
+              ),
+              versions: <FactorVersions project={project} studyId={study.run.studyId} shownRunId={study.run.id} />,
+              analyses: <FactorAnalysisHistory project={project} shownRunId={study.run.id} />,
+            }}
+          />
+  )
+}
+
+function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagnostics; project: ProjectSnapshot; loadingRun?: boolean; go: (href: string) => void; loop: Loop }) {
+  const runRow: RunRow | undefined = project.runs.find((r) => r.id === study.run.id)
+  const adjustment = adjustmentOf(project)
+  const primary = study.horizonProfile.find((row) => row.horizon === study.protocol.primaryHorizon)
+  const validation = study.summary.validation ?? primary?.validation
+  const testVisible = studyTestVisible(study)
+  const selectSection = useRef<(id: TabId) => void>(undefined)
   const [paramsOpen, setParamsOpen] = useState(false)
   const stats = factorStats(validation, study.protocol.primaryHorizon, adjustment)
   const duration = typeof runRow?.durationMs === 'number' ? `${(runRow.durationMs / 1000).toFixed(1)} s` : undefined
@@ -339,7 +398,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     : { label: uiText("Export JSON"), disabled: true, disabledReason: uiTemplate("{0}: the raw snapshot is exported only when every number in it may be shown.", [uiText(TEST_HIDDEN_NOTE)]) }
   const resultActions: ActionButton[] = [
     { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study") },
-    ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectTab('provenance') }] : []),
+    ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectSection.current?.('provenance') }] : []),
     { label: uiText("Compare"), href: routeHref({ view: 'compare', id: project.id, a: study.run.id }) },
     { label: uiText("Open Project"), href: routeHref({ view: 'project', id: project.id }) },
     { label: uiText("Run summary"), href: routeHref({ view: 'run', id: project.id, run: study.run.id }) },
@@ -393,94 +452,14 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
           </div>
           <TrialCounter project={project} />
 
-          <Tabs
-            label={uiText("Factor evidence sections")}
-            tabs={tabs}
-            active={tab}
-            onSelect={selectTab}
-            panels={{
-              evidence: (
-                <>
-                  <RedundancyTable projectId={project.id} redundancy={study.redundancy} />
-                  <FactorTearSheet study={study} />
-                  <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />} micro="IC / TIME" caption={testVisible ? tr('Per-timestamp rank IC; validation drives selection, test is a visible audit.', '逐时间点的秩 IC；验证集用于选择，测试集作为可见审计。') : tr('Per-timestamp rank IC; validation drives selection.', '逐时间点的秩 IC；验证集用于选择。')}>
-                    <IcOverTime study={study} />
-                  </Section>
-                  {study.icDistribution && (
-                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />} micro="IC / DISTRIBUTION" caption={tr('Per-bar IC at the primary horizon: spread, tails, histogram and persistence. Diagnostic only.', '主预测周期上的逐 K 线 IC：离散程度、尾部、直方图与持续性。仅供诊断。')}>
-                      <IcDistribution study={study} />
-                    </Section>
-                  )}
-                  <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
-                    <NoiseSection frontier={frontier} runIc={runIc} runId={study.run.id} />
-                  </Section>
-                  <Section title={tr('Quantile returns', '分组收益')} id="sec-quantiles" icon={<Icon name="strategies" />} micro="QUANTILES">
-                    <Quantiles study={study} />
-                  </Section>
-                  <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />} micro="HEADLINE" caption={tr('Every published rank-IC figure for each shown split.', '各展示数据划分中已发布的全部秩 IC 指标。')}>
-                    <HeadlineMetrics splits={headlineSplits} horizon={study.protocol.primaryHorizon} defs={study.protocol.semantics} />
-                  </Section>
-                  <Section title={tr('What these numbers do and do not show', '数字能说明什么、不能说明什么')} id="sec-limits" icon={<Icon name="warn" />} micro="LIMITS" fold caption={tr("Scope and limits of this Run's evidence.", '本次运行证据的范围和限制。')}>
-                    <Limits study={study} frontier={frontier} />
-                  </Section>
-                </>
-              ),
-              checks: (
-                <>
-                  <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />} micro="REASONS" caption={tr('Every reason behind the verdict; the ? opens the field it reads.', '列出判决的各项原因；点击问号查看对应字段。')}>
-                    <VerdictReasons study={study} adjustment={adjustment} />
-                  </Section>
-                  <Section title={tr('Check ledger', '检查记录')} id="sec-ledger" icon={<Icon name="check" />} micro="LEDGER">
-                    <Ledger checks={checks} />
-                  </Section>
-                  <Section title={tr('Qualification diagnosis', '资格诊断')} id="sec-qualification" icon={<Icon name="doc" />} micro="QUALIFICATION">
-                    <QualificationBlock study={study} />
-                  </Section>
-                </>
-              ),
-              stability: (
-                <>
-                  <Section title={tr('Chronological folds', '时间分折')} id="sec-folds" icon={<Icon name="versions" />} micro="FOLDS">
-                    <FoldTable study={study} />
-                  </Section>
-                  <Section title={tr('Horizon profile', '预测周期概览')} id="sec-horizons" icon={<Icon name="runs" />} micro="HORIZONS">
-                    <HorizonTable study={study} />
-                  </Section>
-                  <Section title={tr('Stability: regime, asset, style', '稳定性：市场状态、资产与风格')} id="sec-stability" icon={<Icon name="params" />} micro="STABILITY" caption={tr('Per-split tables: market regime, asset and overlap with known styles.', '按数据划分展示市场状态、资产及与已知风格的重叠。')}>
-                    <StabilityTables study={study} />
-                  </Section>
-                  <Section title={tr('Data coverage', '数据覆盖')} id="sec-coverage" icon={<Icon name="folder" />} micro="COVERAGE" caption={tr('Bars and factor values each asset had in this Run, as published.', '本次运行中各资产的行情条数与因子取值情况（按已发布数据）。')}>
-                    <CoverageTable study={study} />
-                  </Section>
-                </>
-              ),
-              provenance: (
-                <>
-                  <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />} micro="PROTOCOL" caption={tr('Splits, horizons and the selection rules this Run was fixed under.', '本次运行固定的数据划分、预测周期和选择规则。')}>
-                    <DeclaredCrossSectionPanel study={study} />
-                    {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}
-                    <ProtocolBox study={study} />
-                  </Section>
-                  <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />} micro="PROVENANCE" caption={tr('Hashes, dataset and harness that produced this Run.', '产生本次运行的哈希、数据集和运行环境。')}>
-                    <ProvenanceBox study={study} row={runRow} />
-                  </Section>
-                  <Section title={tr('Run errors', '运行错误')} id="sec-errors" icon={<Icon name="warn" />} micro="ERRORS" caption={tr('Status and any errors the Run recorded.', '本次运行的状态和记录的错误。')}>
-                    <RunErrors row={runRow} />
-                  </Section>
-                  <NotPublished />
-                </>
-              ),
-              versions: <FactorVersions project={project} studyId={study.run.studyId} shownRunId={study.run.id} />,
-              analyses: <FactorAnalysisHistory project={project} shownRunId={study.run.id} />,
-            }}
-          />
+          <FactorEvidenceSections study={study} project={project} selectRef={selectSection} />
           <p className="muted small fr-note">
             <DiagnosticText value={study.warning} />{' '}
             <Info label={uiText("Why test is shown but not used for selection")} align="start">
               <p>{uiText("Validation drives selection; test is shown as a visible audit. The test split never enters selection (")}{study.protocol.testRole}{uiText("). Numbers from an external holdout are not drawn on this page.")}</p>
             </Info>
           </p>
-          <FactsDialog open={paramsOpen} onClose={() => setParamsOpen(false)} title={uiText("Parameters fixed by the Study")} note={<>{uiText("Run ")}<span className="mono" translate="no">{study.run.id}</span>{uiText(". Read-only: the Study fixes them so results stay comparable.")}</>} facts={lockedFacts(study)} />
+          <FactsDialog open={paramsOpen} onClose={() => setParamsOpen(false)} title={uiText("Parameters fixed by the Study")} note={<>{uiText("Run ")}<span className="mono" translate="no">{study.run.id}</span></>} facts={lockedFacts(study)} />
         </PaneCard>
       }
     />

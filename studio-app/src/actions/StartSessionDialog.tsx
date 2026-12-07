@@ -71,7 +71,7 @@ export function StartSessionDialog({
     >
       <header className="adialog-head">
         <h2 id={ids.title}>{uiText("Start session")}</h2>
-        <p className="small muted">{uiText("Project: ")}<span translate="no">{project.name}</span>{uiText(" · Study ")}<span className="mono" translate="no">{studyId}</span>{uiText(" · Nothing runs until you confirm below.")}</p>
+        <p className="small muted">{uiText("Project: ")}<span translate="no">{project.name}</span>{uiText(" · Study ")}<span className="mono" translate="no">{studyId}</span></p>
       </header>
       <div className="adialog-scroll">
         <section className="apreview" aria-live="polite" aria-busy={load.state === 'loading'}>
@@ -111,11 +111,10 @@ export function StartSessionDialog({
         )}
       </div>
       <footer className="adialog-foot">
-        <button type="submit" className="abtn abtn--primary" disabled={!ready || !second || busy}>
+        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><button type="submit" className="abtn abtn--primary" disabled={!ready || !second || busy} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">
           {busy ? uiText("Starting…") : uiText("Confirm and start")}
         </button>
         <button type="button" className="abtn" onClick={onClose}>{uiText("Cancel")}</button>
-        <span className="small muted afoot-hint">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span>
       </footer>
     </form>
   )

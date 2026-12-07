@@ -450,3 +450,15 @@ test('both editors quote the selected Session ledger, including zero candidate a
     }
   }
 })
+
+test('compact parameters show window, horizon, groups, direction and universe as a grid and fold the rest', () => {
+  setLanguage('en')
+  const html = renderToStaticMarkup(<StudyParams compact study={study('visible-diagnostic')} />)
+  const [grid, more] = html.split('<details class="sp-more">')
+  assert.match(html, /<section class="sp sp--compact"/)
+  assert.deepEqual([...grid.matchAll(/data-param="([^"]+)"/g)].map(m => m[1]), ['window', 'universe', 'horizon', 'groups', 'direction'])
+  assert.match(more, /<summary>More parameters<\/summary>/)
+  for (const id of ['dataset', 'interval', 'cost', 'splits']) assert.match(more, new RegExp(`data-param="${id}"`))
+  // The default list is unchanged: every row in one list, nothing folded.
+  assert.doesNotMatch(renderToStaticMarkup(<StudyParams study={study('visible-diagnostic')} />), /sp-more|sp--compact/)
+})

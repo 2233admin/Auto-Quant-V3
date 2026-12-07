@@ -145,7 +145,7 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
     <>
       <section id="evidence-verdict"><VerdictBar tone={verdict === 'fail' ? 'bad' : verdict === 'pass' ? 'ok' : 'warn'} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons).map((r) => ({ tone: r.tone === 'bad' ? 'bad' : 'info', text: r.text, field: r.field }))} detail={verdictSentence(fe, adjustment, verdict)}>
         {verdictClause(fe, verdict)}
-      </VerdictBar><p className="small muted">{uiText("Development evidence; the published diagnosis and trial adjustment do not provide independent confirmation.")}</p></section>
+      </VerdictBar></section>
       <section id="evidence-figures"><IcByHorizonCard study={fe} table={false} /><FactorComparisons study={fe} runs={project.runs.filter(r => r.studyId === fe.run.studyId)} projectId={project.id} /></section>
       <section id="evidence-strength"><MetricGrid groups={runMetricGroups(fe, project, showTest)} hiddenNote={showTest ? undefined : uiText(TEST_HIDDEN_NOTE)} /></section>
       <TrialCounter project={project} />
@@ -226,7 +226,7 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
           ),
           checks: (
             <>
-              <Section title={uiText("Why this verdict")} id="run-reasons" caption={uiText("Every reason behind the verdict; the ? opens the field it reads.")}>
+              <Section title={uiText("Why this verdict")} id="run-reasons">
                 <VerdictReasons study={fe} adjustment={adjustment} />
               </Section>
               {fe.factorQualification.diagnosis && (

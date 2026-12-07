@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { uiTemplate, uiText } from '../i18n'
 import { Notice } from '../Notice'
+import { Info } from '../components/Info'
 import { ActionHttpError, errorCopy, type ErrorCopy } from './client'
 import { launchPreviewed, previewAction } from './candidateApi'
 import { jobError, waitJob } from './ideaApi'
@@ -71,8 +72,7 @@ export function FamilyDeclaration({ bootstrap, projectId, studyId, families, onD
   const key = (c: Choice | null) => (c ? (c.kind === 'same' ? `same:${c.familyId}` : 'new') : '')
   return (
     <div className="family-declare" role="group" aria-labelledby={`${name}-title`}>
-      <h3 id={`${name}-title`}>{uiText('Is this the same hypothesis as an earlier trial family?')}</h3>
-      <p className="small">{uiText('This Study tests the same data scope as the trial family below. If it repeats that hypothesis, its trials are counted together with the earlier ones; if it asks something new, it gets its own family. Only you can answer this; Core records the answer and it cannot be changed later.')}</p>
+      <h3 id={`${name}-title`}>{uiText('Is this the same hypothesis as an earlier trial family?')}<Info label={uiText('About trial families')}>{uiText('This Study tests the same data scope as the trial family below. If it repeats that hypothesis, its trials are counted together with the earlier ones; if it asks something new, it gets its own family. Only you can answer this; Core records the answer and it cannot be changed later.')}</Info></h3>
       <fieldset className="family-options">
         <legend className="sr-only">{uiText('Your answer')}</legend>
         {families.map((family) => (

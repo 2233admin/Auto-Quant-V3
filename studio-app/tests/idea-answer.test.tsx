@@ -96,6 +96,7 @@ test('stale recovery exposes exact reason and restart, while read-only supplies 
   const stale = renderToStaticMarkup(<SessionRecovery reason={reason} actions command={command} onRestart={() => {}} />)
   assert.match(stale, /Restart session/)
   assert.match(stale, /Installed Harness differs from the Session baseline/)
+  assert.match(stale, />Stale session: Installed Harness differs from the Session baseline</, 'the cause is visible, not only a title')
   assert.doesNotMatch(stale, /Candidate is read-only/)
   const off = renderToStaticMarkup(<SessionRecovery reason="Actions are off" actions={false} command={command} onRestart={() => {}} />)
   assert.match(off, /Copy enable command/)
@@ -291,11 +292,12 @@ test('result order is selector, actions, status, one-line verdict, chart, metric
   assert.ok(positions.every((n, i) => n >= 0 && (!i || n > positions[i - 1])))
   assert.match(html, /Analysis Run/)
   assert.match(html, /Supported · Trial 1/)
-  assert.match(html, /This Studio session did not start this Run\. No stage timings are available/)
-  assert.match(answer({ job: { status: 'succeeded', stages: [] } }), /No stage timings were retained for this job/)
+  // Without stage timings the status line stops at the outcome word.
+  assert.match(html, /<span class="wb-status-text" title="Analysis complete">Analysis complete<\/span>/)
+  assert.match(answer({ job: { status: 'succeeded', stages: [] } }), /<span class="wb-status-text" title="Analysis complete">/)
   try {
     setLanguage('zh')
-    assert.match(answer(), /这次运行不是从当前 Studio 启动的，没有各阶段用时/)
+    assert.match(answer(), /<span class="wb-status-text" title="分析完成">分析完成<\/span>/)
   } finally { setLanguage('en') }
   assert.doesNotMatch(html, /<h2 class="idea-conclusion"/)
 })
@@ -383,7 +385,7 @@ test('captions use published validation totals, never cross-split chart endpoint
 test('paired comparisons have neutral direct labels and no dead export', () => {
   const html=renderToStaticMarkup(<ComparisonFigure title="Comparison" subtitle="Validation" label="FIG C" caption="Candidate is lower." baselineLabel="Previous" subjectLabel="Candidate" rows={[{label:'Rank IC',baseline:.2,subject:-.1}]} format={v=>signedNumber(v,4)} />)
   assert.match(html,/\+0.2000/);assert.match(html,/−0.1000/);assert.match(html,/FIG C/)
-  assert.doesNotMatch(html,/data-sign=|PNG|<button/)
+  assert.doesNotMatch(html,/data-sign=|PNG|figure-export/)
 })
 
 test('the catalogue uses one exact state wording and disabled actions show every reason', () => {
@@ -473,4 +475,16 @@ test('loading a finished Run’s evidence is not an analysis in progress, and a 
   assert.doesNotMatch(checking, /stages-list/, 'the finished job’s stages are not shown under a new action')
   const idle = answer({ job: done })
   assert.match(idle, /stages-list/, 'the finished job keeps its stages while nothing else runs')
+})
+
+test('with the full report passed in, the result pane renders it and offers tuning, versions and PDF export instead of a link away', () => {
+  setLanguage('en')
+  const full = answer({ sections: <p>FULL REPORT</p> })
+  assert.match(full, /<div class="idea-sections" data-measure="sections"><p>FULL REPORT<\/p><\/div>/)
+  for (const label of ['Tuning', 'Versions', 'Export PDF', 'Export JSON']) assert.ok(full.includes(`>${label}<`), label)
+  assert.match(full, /href="#tab-versions"/, 'Versions opens the versions tab')
+  assert.match(full, /aria-label="Export PDF"/, 'the accessible name matches the visible label')
+  assert.doesNotMatch(full, /Open diagnostics/)
+  assert.match(answer(), /Open diagnostics/)
+  assert.doesNotMatch(answer(), /idea-sections/)
 })

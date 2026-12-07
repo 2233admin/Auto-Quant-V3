@@ -186,10 +186,10 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       <div className="pg pf">
         <header className="pg-head">
           <h1>{uiText("Portfolio")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={routeHref({ view: 'project', id: project.id })}>{project.name}</a>{uiText(". Research diagnostics of a mechanical strategy; no trading authority.")}</p>
+          <p className="muted small">{uiText("Project ")}<a href={routeHref({ view: 'project', id: project.id })}>{project.name}</a></p>
         </header>
         <Empty title={uiText("No evidence in this Project")}>
-          <p>{uiText("This Project has no Portfolio Run, so there is no net-growth curve, viability diagnosis or parameter neighborhood to draw. Nothing is estimated in its place.")}</p>
+          <p>{uiText("This Project has no Portfolio Run.")}</p>
           <p className="small">
             <a href={routeHref({ view: 'project', id: project.id })}>{uiText("Back to the Project")}</a>
           </p>
@@ -392,7 +392,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
                   ))}
                 </ul>
                 {d && (
-                  <p className="small muted">{uiText("Stage ")}<span className="mono">{uiValue(d.stage)}</span>{uiText("; next focus ")}<span className="mono">{uiValue(d.iterationFocus)}</span>{uiText(". Read from the server stage only. This lane never shows Pass: even the best stage still needs robustness checks and a fresh external holdout.")}</p>
+                  <p className="small muted">{uiText("Stage ")}<span className="mono">{uiValue(d.stage)}</span>{uiText("; next focus ")}<span className="mono">{uiValue(d.iterationFocus)}</span></p>
                 )}
                 {testVisible && effective === 'test' && (
                   <p className="small muted">{uiText("Test is a visible audit.")}<Info label={uiText("About the test split")}>

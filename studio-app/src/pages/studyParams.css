@@ -16,3 +16,20 @@
 .sp-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .sp-lock { flex: none; display: inline-flex; color: var(--faint); }
 .sp-lock svg { width: 10px; height: 10px; }
+
+/* Compact: the five parameters a researcher sets first as a two-column grid of field-like values; the rest folded. */
+.sp--compact { border-block: 0; padding: 0; gap: var(--space-2); }
+.sp--compact .sp-study { display: none; }
+.sp--compact .sp-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+.sp--compact .sp-row { grid-template-columns: max-content minmax(0, 1fr); align-items: center; border-bottom: 0; }
+.sp--compact .sp-row[data-param='window'] { grid-column: 1 / -1; }
+.sp--compact .sp-row dd { height: 28px; padding: 0 var(--space-2); border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control); background: var(--pa-control, var(--raised)); }
+.sp--compact .sp-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
+.sp-more > summary { cursor: pointer; font: var(--type-small); color: var(--muted); list-style-position: inside; }
+.sp-more[open] > summary { margin-bottom: var(--space-2); }
+.sp--compact .sp-more .sp-rows { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.sp--compact .sp-more .sp-row { grid-template-columns: minmax(84px, 30%) minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.sp--compact .sp-more .sp-row dd { height: auto; min-height: 22px; padding: 0; border: 0; background: none; }
+.sp--compact .sp-more .sp-value { white-space: normal; overflow-wrap: anywhere; }
+.sp--compact .sp-row dt { overflow: visible; }
+.sp--compact .sp-label { overflow: visible; }

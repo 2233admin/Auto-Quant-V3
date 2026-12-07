@@ -26,7 +26,6 @@ export function StrategyAnalyses({ project, go }: { project: ProjectSnapshot; go
   }
   return <div className="vstack">
     <h2 className="type-section">{uiText('Analyses')}</h2>
-    <p className="small muted">{uiText('Only Book Risk, Path Stress, Allocation and governed RL Runs owned by this Project are linked here. Their assumptions and verdicts remain separate.')}</p>
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
     {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
     {!history.loading && !history.error && !rows.length && <Empty title={uiText('No evidence in this Project')}><p>{uiText('This Project has no published Runs in these analysis lanes.')}</p></Empty>}

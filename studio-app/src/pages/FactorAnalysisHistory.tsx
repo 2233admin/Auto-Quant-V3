@@ -23,7 +23,6 @@ export function FactorAnalysisHistory({ project, shownRunId }: { project: Projec
       id="sec-analyses"
       icon={<Icon name="runs" />}
       micro="ANALYSES"
-      caption={tr('Every Factor Run of this Project, newest first. Showing one opens its evidence above, the same as the Run selector. Version labels count within each Study. Values are on the validation split.', '本项目的每次因子运行，最新的在前。点击查看会在上方打开其证据，与运行选择器相同。版本标签在各研究内分别编号。数值来自验证集。')}
     >
       {runs.length === 0 ? (
         <p className="small muted">{tr('This Project has no Factor Run yet.', '本项目还没有因子运行。')}</p>

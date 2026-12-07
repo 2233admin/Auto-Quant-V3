@@ -192,10 +192,10 @@ export function RlPage({ project }: { project: ProjectSnapshot }) {
       <div className="pg rl">
         <header className="pg-head">
           <h1>{uiText("Governed RL policy")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a>{uiText(". A learned policy mixing fixed factor sleeves under a locked mandate; no trading authority.")}</p>
+          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a></p>
         </header>
         <Empty title={uiText("No evidence in this Project")}>
-          <p>{uiText("This Project has no Governed RL Run, so there are no fold and seed trials, baselines, training history or action audit to draw. Nothing is estimated in its place.")}</p>
+          <p>{uiText("This Project has no Governed RL Run.")}</p>
           <p className="small"><a href={back}>{uiText("Back to the Project")}</a></p>
         </Empty>
       </div>

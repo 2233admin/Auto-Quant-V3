@@ -47,7 +47,7 @@ export function LineageTree({ programs, bestPath, upTo, selected, onSelect }: { 
   const pos = (p: EvoProgram) => [x(p.generation), y(row.get(p.id) ?? 0)] as const
   return (
     <figure className="chart rs-lineage" ref={ref}>
-      <figcaption className="muted small">{uiTemplate("{0} of {1} programs up to generation {2}; the heavy line is the best program's ancestry.", [shown.length, programs.length, upTo])}</figcaption>
+      <figcaption className="muted small">{uiTemplate("{0} of {1} programs up to generation {2}.", [shown.length, programs.length, upTo])}</figcaption>
       <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={uiText("Program lineage tree")}>
         {[0, Math.round(maxGen / 2), maxGen].map((g) => <text key={g} x={x(g)} y={H - 8} textAnchor="middle" className="ax">{g}</text>)}
         {shown.map((p) => {

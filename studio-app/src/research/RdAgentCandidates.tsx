@@ -146,7 +146,7 @@ export function RdAgentCandidates() {
   }
   return <section className="rs-result-compare vstack" aria-labelledby={`${inputId}-title`}>
     <h2 id={`${inputId}-title`}>{t('RD-Agent and research candidates', 'RD-Agent 与研究候选')}</h2>
-    <p className="muted small" id={`${inputId}-help`}>{t('Open one receipt up to 512 KiB. Saving keeps the full JSON in this browser only and replaces any saved copy. Studio does not upload or execute the receipt.', '可打开最大 512 KiB 的回执。保存会在此浏览器保留完整 JSON，并替换旧副本。Studio 不会上传或执行回执。')}</p>
+    <p className="sr-only" id={`${inputId}-help`}>{t('Open one receipt up to 512 KiB. Saving keeps the full JSON in this browser only and replaces any saved copy. Studio does not upload or execute the receipt.', '可打开最大 512 KiB 的回执。保存会在此浏览器保留完整 JSON，并替换旧副本。Studio 不会上传或执行回执。')}</p>
     <div className="rs-result-controls"><label htmlFor={inputId}>{t('Choose extraction JSON receipt', '选择提取结果 JSON')}</label>
       <input id={inputId} type="file" accept=".json,application/json" aria-describedby={`${inputId}-help`} onChange={event => {
         const file = event.currentTarget.files?.[0]

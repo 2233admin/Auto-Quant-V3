@@ -118,11 +118,10 @@ export function FactorVersions({ project, studyId, shownRunId }: { project: Proj
       id="sec-versions"
       icon={<Icon name="versions" />}
       micro="VERSIONS"
-      caption={tr('Every candidate a Session of this Study evaluated, newest first. V1, V2 … are display labels in evaluation order within this Study; Core records each as an Experiment with its KEEP, REVERT or CRASH decision. Values are on the validation split. A version\'s time is when it was evaluated; a Base row\'s is when its Session was created.', '本研究的会话评估过的每个候选，最新的在前。V1、V2 … 是本研究内按评估顺序给出的显示标签；Core 将每个候选记为一次实验，并记录保留、还原或崩溃的决定。数值来自验证集。版本的时间为其评估时间；基线行的时间为其会话的创建时间。')}
     >
       <OtherStudies project={project} studyId={studyId} />
       {set.sessions === 0 ? (
-        <p className="small muted">{tr(`No Session of Study ${studyId} has evaluated a candidate yet. Each evaluated candidate becomes a numbered version here.`, `研究 ${studyId} 尚无会话评估过候选。每个被评估的候选都会在这里成为一个编号版本。`)}</p>
+        <p className="small muted">{tr(`No Session of Study ${studyId} has evaluated a candidate yet.`, `研究 ${studyId} 尚无会话评估过候选。`)}</p>
       ) : (
         <>
           <div className="tablewrap fv-wrap">
@@ -175,10 +174,9 @@ export function FactorVersions({ project, studyId, shownRunId }: { project: Proj
           {selected ? (
             <Detail project={project} set={set} version={selected} shownRunId={shownRunId} />
           ) : (
-            <p className="small muted">{tr('The Session has evaluated no candidate yet, so there is no version to compare.', '会话尚未评估任何候选，因此没有可对比的版本。')}</p>
+            <p className="small muted">{tr('No version to compare yet.', '暂无可对比的版本。')}</p>
           )}
-          <p className="small faint fv-readonly">{tr('Read-only. Restoring an older version or saving one by hand is a new research step that would count as a trial, so this page does not offer it.', '只读。恢复旧版本或手动保存版本属于新的研究步骤，会计为一次试验，因此本页不提供。')}</p>
-        </>
+          </>
       )}
     </Section>
   )

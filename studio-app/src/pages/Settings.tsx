@@ -68,7 +68,6 @@ function ActionsSection({ workspace }: { workspace: WorkspaceSummary }) {
       </p>
       {!on && (
         <>
-          <p className="small muted">{t('Start the server with the flag below to turn actions on. Studio never turns them on by itself.', '使用下方参数启动服务以开启操作权限。Studio 不会自行开启。')}</p>
           <div className="cmdrow">
             <pre className="cmd mono" translate="no">{ENABLE_COMMAND}</pre>
             <CopyButton text={ENABLE_COMMAND} label={t('Copy command', '复制命令')} />
@@ -159,7 +158,6 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
           <WorkspaceSection workspace={workspace} />
           <section className="set-sec" aria-labelledby="set-rules">
             <SectionBar as="h2" id="set-rules" icon="check" micro="RULES">{t('Research rules', '研究规则')}</SectionBar>
-            <p className="small muted">{t('Fixed by the Judge. Read-only.', '由判定器固定，仅供查看。')}</p>
             <ul>
               {RULES.map((r, i) => (
                 <li key={r}>{language === 'zh' ? ['试验按研究族计数，记录不会删除。', '封存的留出集只能打开一次。', '审计完成前不显示测试数字。', '判决由固定判定器产生。'][i] : r}</li>
@@ -170,7 +168,7 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
             <SectionBar as="h2" id="set-about" icon="doc" micro="ABOUT">{t('About', '关于')}</SectionBar>
             <KV rows={[['Studio', version, true]]} />
             <p className="small">
-              <a href="/legacy">{t('Open Legacy Studio', '打开旧版 Studio')}</a> <span className="muted">{t('for lanes that have no native page yet.', '查看尚无新版页面的研究方向。')}</span>
+              <a href="/legacy">{t('Open Legacy Studio', '打开旧版 Studio')}</a>
             </p>
           </section>
     </div>

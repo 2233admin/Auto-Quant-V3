@@ -92,7 +92,7 @@ async function previousRun(project: string, runId: string): Promise<string | nul
 }
 
 function Result({ job }: { job: Job }) {
-  const runId = job.createdRefs.runId
+  const runId = job.createdRefs?.runId
   const [previous, setPrevious] = useState<{ state: 'loading' } | { state: 'none' } | { state: 'ready'; id: string }>({ state: 'loading' })
   useEffect(() => {
     if (!runId) return
@@ -114,9 +114,9 @@ function Result({ job }: { job: Job }) {
     <div className="jr">
       <p className="small">
         <strong>{uiText("A new Run was written:")}</strong> <span className="mono" translate="no">{runId}</span>
-        {job.createdRefs.experimentId && (
+        {job.createdRefs?.experimentId && (
           <>
-            {' '}{uiText("from Experiment ")}<span className="mono" translate="no">{job.createdRefs.experimentId}</span>
+            {' '}{uiText("from Experiment ")}<span className="mono" translate="no">{job.createdRefs?.experimentId}</span>
           </>
         )}{uiText(". It counts as one trial and cannot be removed.")}</p>
       <p className="jr-links">
@@ -127,7 +127,6 @@ function Result({ job }: { job: Job }) {
           <span className="small muted">{previous.state === 'loading' ? uiText("Looking for the previous Run…") : uiText("No earlier Run on this Study to compare with.")}</span>
         )}
       </p>
-      <p className="small muted">{uiText("The verdict, trial counter and selection adjustment are on the Run page, read from the refreshed Project snapshot. This panel shows only the job's own status.")}</p>
     </div>
   )
 }
@@ -223,7 +222,7 @@ export function JobPanel({ jobId, bootstrap }: { jobId: string; bootstrap: Actio
                 <div className="jr" role="alert">
                   <p>
                     <strong>{uiText("The command failed")}</strong>{uiText(" with exit code ")}<span className="mono">{job.exitCode ?? uiText("unknown")}</span>{uiText(". Studio shows no verdict for a failed command.")}</p>
-                  {job.createdRefs.runId && <p className="small">{uiText("A Run was written before the failure: ")}<span className="mono">{job.createdRefs.runId}</span>{uiText(". It still counts as a trial.")}</p>}
+                  {job.createdRefs?.runId && <p className="small">{uiText("A Run was written before the failure: ")}<span className="mono">{job.createdRefs?.runId}</span>{uiText(". It still counts as a trial.")}</p>}
                 </div>
               )}
               {job.status === 'timed-out' && (
@@ -243,10 +242,9 @@ export function JobPanel({ jobId, bootstrap }: { jobId: string; bootstrap: Actio
 
           {!done && !stuck && (
             <div className="jobdock-actions">
-              <button type="button" className="abtn" onClick={requestCancel} disabled={cancel.state === 'busy' || !job}>
+              <button type="button" className="abtn" onClick={requestCancel} disabled={cancel.state === 'busy' || !job} title={uiText("Stops the process. A Run the command already wrote is kept.")}>
                 {cancel.state === 'busy' ? uiText("Cancelling…") : uiText("Cancel job")}
               </button>
-              <span className="small muted">{uiText("Stops the process. A Run the command already wrote is kept.")}</span>
             </div>
           )}
           {cancel.state === 'error' && <p className="small sig" role="alert">{cancel.message}</p>}

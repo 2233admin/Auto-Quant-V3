@@ -136,16 +136,36 @@
 /* flex like the real row: a block bar with a top margin collapsed through the list and made each row 40px, not 32. */
 #root .railitem.is-reserve { display: flex; align-items: center; }
 #root .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--pa-control); }
-#root .lib-scrollhint.is-idle { visibility: hidden; }
 /* The next-move action column keeps one width whatever the catalog reply says ("checking…" vs a two-line reason). */
 @media (min-width: 1101px) { #root .pj-next { grid-template-columns: minmax(0, 1fr) 320px; } #root .pj-next-act { max-width: none; } }
 /* Filter selects took the width of their longest option, so they widened when the run list arrived and pushed the
    date fields sideways. Each select has one width; long option text is cut by the control. */
 #root .lib-filters select { width: 11em; text-overflow: ellipsis; }
 /* The OpenAlice note line is reserved while the link loads, so the folded local agent below does not move. */
-#root .oa-handoff .oa-note.is-reserve { min-height: 1lh; }
 #root .updated.is-loading { display: inline-grid; cursor: default; }
 #root .updated.is-loading > * { grid-area: 1 / 1; }
 #root .updated-ghost { display: inline-flex; gap: var(--space-1); visibility: hidden; }
 #root .updated-label { justify-self: end; }
 /* Studio is desktop-only (2026-12-02): no rule in this layer targets a phone width; tests/desktop-only.test.tsx checks it. */
+
+/* ---- Reference look (owner decision 2026-12-07): every page takes the reference's rounded cards, floating rail
+   and pill controls, replacing the square chamfer of direction H (global on purpose). Our fonts and mark stay. ---- */
+:root { --radius-control: 10px; --radius-float: 16px; --chamfer: 0px; --pa-radius-card: 16px; }
+#root .floating-shell { padding: var(--space-2); gap: var(--space-2); }
+#root .floating-shell .rail { top: var(--space-2); height: calc(100dvh - 2 * var(--space-2)); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .floating-shell .nav { height: 36px; border-radius: var(--radius-control); }
+#root .floating-shell .nav.is-on { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
+#root .floating-shell .nav.is-on .icon { color: inherit; }
+#root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .wb-title-card { margin-bottom: var(--space-2); }
+#root .factor-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); padding: var(--space-4); }
+#root .factor-card:hover, #root .factor-card:focus-within { border-color: var(--pa-border-control); background: color-mix(in srgb, var(--pa-card) 92%, var(--text)); }
+#root .factor-card-kind, #root .factor-card-state { padding: 1px var(--space-2); border: 0; border-radius: 999px; background: var(--pa-control); font: var(--type-label); }
+#root .factor-card-results { padding: var(--space-2) 0 0; }
+#root .factor-card-grid { gap: var(--space-2); }
+#root .library-toolbar { border-bottom: 0; }
+#root .library-toolbar .abtn, #root .library-toolbar input, #root .library-toolbar select, #root .wb-actions .abtn, #root .idea-action-chips .abtn { border-radius: 999px; }
+#root .abtn--primary { clip-path: none; border-radius: 999px; }
+#root .idea-workbench .wb-pane { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .idea-workbench .cf, #root .idea-workbench .cf-area, #root .sp--compact .sp-row dd { border-radius: var(--radius-control); }
+#root .run-objects { border-color: var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
