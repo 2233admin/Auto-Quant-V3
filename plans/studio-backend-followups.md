@@ -1,6 +1,6 @@
 # Studio backend follow-ups
 
-- Status: `active`
+- Status: `completed`
 - Updated: `2026-12-08`
 - Related design: [[docs/design/studio-observation-surface]], [[docs/design/studio-local-actions]], [[docs/design/core-trial-gate]]
 
@@ -14,7 +14,7 @@ Issue #104 traced a read-only Project GET through Workspace projection into full
 - [x] Reproduce the prospective refusal on a source that already declared a related family; complete the manual declaration and counted baseline. Changed, missing and extra target files refuse both preview and worker resume.
 - [x] Publish Run completion on objects and rows, Portfolio development curves and separate validation Sharpe, Session hypotheses and attributable live evaluations. Hidden and malformed Run evidence stays out of other rows.
 - [x] Publish archived Project names and a typed confirmation descriptor, and document the exact client exchange. The real HTTP test archived and restored both a dated and a legacy record.
-- [ ] Verify formatting, nearby tests, evidence boundaries and contract docs.
+- [x] Verify pinned Ruff formatting, focused tests, evidence boundaries, contract docs and the Windows known-failure baseline.
 
 ## Findings and decisions
 
@@ -26,11 +26,9 @@ Inspection found strict intake can be reached through orientation and the resear
 
 2026-12-08 — Registered after reviewing the Studio contract and the reported call chain. Benchmark setup and regression reproduction are separate from implementation.
 
-Integration resumed with the timing evidence below and the declaration-only
-worker already present. The remaining test gap is discovery: several Studio
-cases used module-level functions or pytest fixtures that CI cannot collect.
-Migrate the affected cases to `unittest.TestCase`, then exercise the archive
-exchange, Run visibility, variant recovery and cold GETs on the integrated tree.
+The retained Studio regressions now run as `unittest.TestCase` methods without
+pytest imports. They exercise the archive exchange, Run visibility, variant
+recovery and cold GETs on the integrated tree.
 
 ### First HTTP GET, seconds
 
@@ -69,3 +67,12 @@ on rerun. The final variant module had one fixture preflight exceed its fixed
 8-second limit; the unchanged test passed alone. No trial gate or timeout
 was overridden. With pytest imports disabled, unittest discovery collected
 1,114 tests without import errors. Discovery count is not execution count.
+
+Windows discovery ran 1,114 cases (15 skipped, four initial failures/errors).
+The baseline checker reran all four after the fixes and reported zero persistent
+failures against an empty registry. The stale test of the old 64-point sampler
+now checks all 60 development sample indices, and Study loading keeps its
+optional recorded-data reader import local. The final four-module Study/intake/
+snapshot pytest run passed 24 tests and 154 subtests; the neighboring library
+recovery class passed all four tests. Pinned Ruff formatting and documentation
+links passed; no Study fixtures, market bytes or frontend assets changed.
