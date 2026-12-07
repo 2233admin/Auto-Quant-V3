@@ -1,0 +1,4 @@
+interface:
+  display_name: "Package AutoQuant Cross-Section Table"
+  short_description: "Compose caller interval and snapshot CSVs offline."
+  default_prompt: "Use $package-autoquant-cross-section-table to stage my local dated membership and eligibility CSVs as a canonical Factor table."

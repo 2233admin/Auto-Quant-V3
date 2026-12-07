@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.cross_section_contract import canonical_table_bytes
+from autoquant.cross_section_contract import canonical_table_bytes, table_issues
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +54,14 @@ class CrossSectionTableSkillTests(unittest.TestCase):
         # Use this checkout's public W1 package even when running from a source tree.
         pythonpath = os.pathsep.join(filter(None, (str(ROOT), os.getenv("PYTHONPATH"))))
         return subprocess.run(
-            [sys.executable, COMPOSER, "--manifest", self.manifest, "--output", output or self.output],
+            [
+                sys.executable,
+                COMPOSER,
+                "--manifest",
+                self.manifest,
+                "--output",
+                output or self.output,
+            ],
             cwd=self.root,  # Input references are relative to the manifest, not the caller.
             env={**os.environ, "PYTHONPATH": pythonpath},
             capture_output=True,
@@ -65,9 +72,16 @@ class CrossSectionTableSkillTests(unittest.TestCase):
         result = self.compose(sections, output)
         self.assertEqual(result.returncode, 0, result.stderr)
         expected = canonical_table_bytes(
-            {"schemaVersion": 1, "kind": "autoquant-factor-cross-section-table", **METADATA, **facts}
+            {
+                "schemaVersion": 1,
+                "kind": "autoquant-factor-cross-section-table",
+                **METADATA,
+                **facts,
+            }
         )
-        self.assertEqual((output or self.output).read_bytes(), expected)
+        emitted = (output or self.output).read_bytes()
+        self.assertEqual(emitted, expected)
+        self.assertEqual(table_issues(emitted), [])
 
     def assert_rejected(self, result):
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -79,35 +93,61 @@ class CrossSectionTableSkillTests(unittest.TestCase):
             "universes": {"index": {"coverage": WINDOW, "members": "members.csv"}},
             "status": {"suspended": {"coverage": span, "intervals": "status.csv"}},
             "groups": {
-                "industry": {"coverage": span, "asOf": "2024-02-15", "labels": "groups.csv"}
+                "industry": {
+                    "coverage": span,
+                    "asOf": "2024-02-15",
+                    "labels": "groups.csv",
+                }
             },
             "listed": "listed.csv",
         }
         facts = {
             "universes": {
-                "index": {"coverage": WINDOW, "members": [
-                    interval("A", "2024-02-01", "2024-02-27"),
-                    interval("B", "2024-02-20", "2024-03-08"),
-                ]}
+                "index": {
+                    "coverage": WINDOW,
+                    "members": [
+                        interval("A", "2024-02-01", "2024-02-27"),
+                        interval("B", "2024-02-20", "2024-03-08"),
+                    ],
+                }
             },
             "status": {
-                "suspended": {"coverage": span, "intervals": [
-                    interval("A", "2024-02-20", "2024-02-21"),
-                    interval("B", "2024-02-29", "2024-02-29"),
-                ]}
+                "suspended": {
+                    "coverage": span,
+                    "intervals": [
+                        interval("A", "2024-02-20", "2024-02-21"),
+                        interval("B", "2024-02-29", "2024-02-29"),
+                    ],
+                }
             },
             "groups": {
-                "industry": {"coverage": span, "asOf": "2024-02-15", "labels": [
-                    interval("A", "2024-02-15", "2024-02-29", label="energy"),
-                    interval("B", "2024-02-20", "2024-02-29", label="tech"),
-                ]}
+                "industry": {
+                    "coverage": span,
+                    "asOf": "2024-02-15",
+                    "labels": [
+                        interval("A", "2024-02-15", "2024-02-29", label="energy"),
+                        interval("B", "2024-02-20", "2024-02-29", label="tech"),
+                    ],
+                }
             },
             "listed": {"A": "2021-01-01", "B": "2023-12-31"},
         }
         csvs = {
-            "members.csv": ("asset,from,to", "A,2024-02-01,2024-02-27", "B,2024-02-20,2024-03-08"),
-            "status.csv": ("asset,from,to", "A,2024-02-20,2024-02-21", "B,2024-02-29,2024-02-29"),
-            "groups.csv": ("asset,label,from,to", "A,energy,2024-02-15,2024-02-29", "B,tech,2024-02-20,2024-02-29"),
+            "members.csv": (
+                "asset,from,to",
+                "A,2024-02-01,2024-02-27",
+                "B,2024-02-20,2024-03-08",
+            ),
+            "status.csv": (
+                "asset,from,to",
+                "A,2024-02-20,2024-02-21",
+                "B,2024-02-29,2024-02-29",
+            ),
+            "groups.csv": (
+                "asset,label,from,to",
+                "A,energy,2024-02-15,2024-02-29",
+                "B,tech,2024-02-20,2024-02-29",
+            ),
             "listed.csv": ("asset,listed", "A,2021-01-01", "B,2023-12-31"),
         }
         for reverse in (False, True):
@@ -116,7 +156,9 @@ class CrossSectionTableSkillTests(unittest.TestCase):
                     if reverse:
                         rows.reverse()
                     self.csv(name, "\n".join([header, *rows]) + "\n")
-                self.assert_composed(sections, facts, self.root / f"result-{reverse}.json")
+                self.assert_composed(
+                    sections, facts, self.root / f"result-{reverse}.json"
+                )
 
     def test_snapshots_start_at_first_observation_and_form_inclusive_intervals(self):
         # Scrambled manifest dates; A survives one rebalance, leaves, then re-enters.
@@ -139,16 +181,25 @@ class CrossSectionTableSkillTests(unittest.TestCase):
                     universe["coverage"] = coverage
                 self.assert_composed(
                     {"universes": {"index": universe}},
-                    {"universes": {"index": {
-                        "coverage": coverage,
-                        "snapshotDates": ["2024-02-26", "2024-02-28", "2024-03-01", "2024-03-04"],
-                        "members": [
-                            interval("A", "2024-02-26", "2024-02-29"),
-                            interval("A", "2024-03-04", end),
-                            interval("B", "2024-02-26", "2024-02-27"),
-                            interval("C", "2024-02-28", "2024-02-29"),
-                        ],
-                    }}},
+                    {
+                        "universes": {
+                            "index": {
+                                "coverage": coverage,
+                                "snapshotDates": [
+                                    "2024-02-26",
+                                    "2024-02-28",
+                                    "2024-03-01",
+                                    "2024-03-04",
+                                ],
+                                "members": [
+                                    interval("A", "2024-02-26", "2024-02-29"),
+                                    interval("A", "2024-03-04", end),
+                                    interval("B", "2024-02-26", "2024-02-27"),
+                                    interval("C", "2024-02-28", "2024-02-29"),
+                                ],
+                            }
+                        }
+                    },
                     self.root / f"snapshots-{end}.json",
                 )
 
@@ -164,10 +215,18 @@ class CrossSectionTableSkillTests(unittest.TestCase):
             "ambiguous member sources": {"universes": {"index": members | snapshots}},
             "missing member source": {"universes": {"index": {}}},
             "bad section name": {"universes": {"BAD KEY": members}},
-            "invalid day": {"universes": {"index": {"snapshots": {"2024-02-30": "one.csv"}}}},
-            "non-ISO day": {"universes": {"index": {"snapshots": {"20240226": "one.csv"}}}},
-            "snapshot outside coverage": {"universes": {"index": {"snapshots": {"2024-03-09": "one.csv"}}}},
-            "coverage before first snapshot": {"universes": {"index": snapshots | {"coverage": WINDOW}}},
+            "invalid day": {
+                "universes": {"index": {"snapshots": {"2024-02-30": "one.csv"}}}
+            },
+            "non-ISO day": {
+                "universes": {"index": {"snapshots": {"20240226": "one.csv"}}}
+            },
+            "snapshot outside coverage": {
+                "universes": {"index": {"snapshots": {"2024-03-09": "one.csv"}}}
+            },
+            "coverage before first snapshot": {
+                "universes": {"index": snapshots | {"coverage": WINDOW}}
+            },
         }
         for description, sections in cases.items():
             with self.subTest(description=description):
@@ -177,7 +236,10 @@ class CrossSectionTableSkillTests(unittest.TestCase):
         self.csv("one.csv", "asset\nA\n")
         snapshots = '{"2024-02-26":"one.csv","2024-02-26":"one.csv"}'
         self.manifest.write_text(
-            json.dumps(METADATA)[:-1] + ',"universes":{"index":{"snapshots":' + snapshots + '}}}',
+            json.dumps(METADATA)[:-1]
+            + ',"universes":{"index":{"snapshots":'
+            + snapshots
+            + "}}}",
             encoding="utf-8",
         )
         self.assert_rejected(self.invoke())
@@ -195,9 +257,15 @@ class CrossSectionTableSkillTests(unittest.TestCase):
             "bad calendar date": (members, header + "A,2024-02-01,2024-02-30\n"),
             "reversed interval": (members, header + "A,2024-02-29,2024-02-01\n"),
             "duplicate interval": (members, header + row + row),
-            "overlapping intervals": (members, header + row + "A,2024-02-28,2024-03-01\n"),
+            "overlapping intervals": (
+                members,
+                header + row + "A,2024-02-28,2024-03-01\n",
+            ),
             "duplicate snapshot asset": (snapshots, "asset\nA\nA\n"),
-            "conflicting listing dates": ({"listed": "data.csv"}, "asset,listed\nA,2020-01-01\nA,2020-02-01\n"),
+            "conflicting listing dates": (
+                {"listed": "data.csv"},
+                "asset,listed\nA,2020-01-01\nA,2020-02-01\n",
+            ),
         }
         for description, (sections, contents) in cases.items():
             with self.subTest(description=description):
@@ -206,8 +274,14 @@ class CrossSectionTableSkillTests(unittest.TestCase):
 
     def test_references_must_name_existing_files_confined_to_manifest_directory(self):
         self.csv("listed.csv", "asset,listed\nA,2024-02-01\n")
-        (self.root / "outside.csv").write_bytes((self.inputs / "listed.csv").read_bytes())
-        for reference in ("missing.csv", "../outside.csv", str(self.inputs / "listed.csv")):
+        (self.root / "outside.csv").write_bytes(
+            (self.inputs / "listed.csv").read_bytes()
+        )
+        for reference in (
+            "missing.csv",
+            "../outside.csv",
+            str(self.inputs / "listed.csv"),
+        ):
             with self.subTest(reference=reference):
                 self.assert_rejected(self.compose({"listed": reference}))
 
