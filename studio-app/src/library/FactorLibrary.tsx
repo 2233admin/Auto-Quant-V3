@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
-import type { ProjectSummary, WorkspaceSummary } from '../api'
+import type { FactorSummary, ProjectSummary, WorkspaceSummary } from '../api'
+import { MetricListInfo } from '../components/MetricInfo'
 import { ActionRow, SignedValue } from '../components/workbench'
 import { num, when } from '../format'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { OverlapLine } from '../pages/FactorRedundancy'
 import { NewIdeaDialog } from '../pages/NewIdeaDialog'
 import { routeHref } from '../route'
-import { FACTOR_FILTERS, factorMetricLine, factorPoints, filterCounts, GroupMean, isFactorProject, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitle, LibraryViewControls, type LibraryColumn, groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './LibraryCards'
-import { useFactorLibraryLayout } from './libraryView'
+import { FACTOR_FILTERS, factorCurveLabel, factorMetricLine, factorPoints, filterCounts, GroupMean, isFactorProject, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitle, LibraryViewControls, MiniCurve, type LibraryColumn, groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './LibraryCards'
+import { facetRows, useFactorLibraryLayout } from './libraryView'
+import { assetClassLabel, assetClassOf, assetClassOptions, factorSearchText, matchesSearch, UNDECLARED_CLASS } from './factorFacets'
 import { researchReferences, ResearchReferences } from './FactorResearch'
 
 const SPLITS = ['All', 'Development', 'No validation data']
@@ -29,17 +31,33 @@ const GROUPS = FACTOR_FILTERS.filter(f => f !== 'All')
 const factorHref = (p: ProjectSummary) => routeHref({ view: 'factor', id: p.id, study: factorOf(p).studyId }) + '&idea=1'
 const splitOf = (p: ProjectSummary) => validationOf(p) ? 'Development' : 'No validation data'
 const hacText = (p: ProjectSummary) => num(validationOf(p)?.hacTStatistic, 1)
+/** The latest Run's validation summary as Core publishes it (`summary.validation` of the factor explorer): per bar, never annualised. */
+type PublishedValidation = NonNullable<FactorSummary['validation']> & { rankIcir?: number | null; rankHitRate?: number | null }
+const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 
-function FactorCard({ project }: { project: ProjectSummary }) {
+function FactorCard({ project, assetClass }: { project: ProjectSummary; assetClass: string }) {
   const language = useLanguage()
+  const t = (en: string, zh: string) => translate(language, en, zh)
   const factor = factorOf(project)
+  const validation = validationOf(project) as PublishedValidation | null
   const description = factor.expression || project.description || factor.question
   return <li className="factor-card">
     <header>
       <h3 title={project.name} translate="no">{project.name}</h3>
-      <span className="factor-card-state">{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
+      <span className="factor-card-tags">
+        {assetClass !== UNDECLARED_CLASS && <span className="factor-card-kind">{assetClassLabel(assetClass, language)}</span>}
+        <span className="factor-card-state">{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
+      </span>
     </header>
     <p className="factor-card-description" title={description}>{description}</p>
+    <div className="factor-card-trend">
+      <MiniCurve points={validation ? factorPoints(factor) : []} label={factorCurveLabel()} />
+      {validation && (finite(validation.rankIcir) || finite(validation.rankHitRate)) && <div className="factor-card-latest">
+        <span>{t('Latest Run · validation, per bar', '最新运行 · 验证集，按K线')}</span>
+        <span className="mono">{`${uiText('Rank IC IR')} ${num(validation.rankIcir, 3)} · ${uiText('Hit rate')} ${num(validation.rankHitRate, 3)}`}</span>
+        <MetricListInfo ids={['rankIcir', 'rankHitRate']} label={t('Latest Run metric definitions', '最新运行指标定义')} />
+      </div>}
+    </div>
     <dl className="factor-card-metrics">
       <div><dt>{uiText('Validation rank IC')}</dt><dd data-sign-area="library-headline"><SignedValue value={validationOf(project)?.meanRankIc} digits={3} focal /></dd></div>
       <div><dt>{uiText('HAC t')}</dt><dd>{hacText(project)}</dd></div>
@@ -57,21 +75,24 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
   const t = (en: string, zh: string) => translate(language, en, zh)
   const view = useLibraryView()
   const [layout, setLayout] = useFactorLibraryLayout()
-  const [query, setQuery] = useState(''), [filter, setFilter] = useState('All'), [create, setCreate] = useState(false), [evidence, setEvidence] = useState('All'), [sort, setSort] = useState<Sort>(DEFAULT_SORT)
+  const [query, setQuery] = useState(''), [filter, setFilter] = useState('All'), [create, setCreate] = useState(false), [evidence, setEvidence] = useState('All'), [sort, setSort] = useState<Sort>(DEFAULT_SORT), [assetClass, setAssetClass] = useState('All')
   const rows = useMemo(() => (workspace?.projects ?? []).filter(isFactorProject), [workspace])
   const references = useMemo(() => researchReferences(workspace), [workspace])
   const invalidReferences = workspace?.projects.some(p => p.library?.factorReferences?.invalid) ?? false
   const showFormal = rows.length > 0 || references.length === 0
-  const matching = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return rows.filter(p => (evidence === 'All' || splitOf(p) === evidence) && (
-      !needle || [p.name, factorOf(p).question, factorOf(p).expression].join(' ').toLowerCase().includes(needle)
-    ))
-  }, [rows, evidence, query])
-  const counts = filterCounts(matching, FACTOR_FILTERS, p => factorOf(p).verdict)
+  const searchText = useMemo(() => new Map(rows.map(p => [p, factorSearchText(p)])), [rows])
+  const classOf = useMemo(() => new Map(rows.map(p => [p, assetClassOf(p)])), [rows])
+  const classOptions = useMemo(() => assetClassOptions(rows), [rows])
+  const matching = useMemo(() => rows.filter(p => (evidence === 'All' || splitOf(p) === evidence) && matchesSearch(searchText.get(p) ?? '', query)), [rows, evidence, query, searchText])
+  // Verdict and asset class are both tab facets: each tab counts what selecting it would show. Cards and list share `shown`.
+  const facets = useMemo(() => facetRows(matching, [
+    { options: FACTOR_FILTERS, selected: filter, of: p => factorOf(p).verdict },
+    { options: classOptions, selected: assetClass, of: p => classOf.get(p) ?? UNDECLARED_CLASS },
+  ]), [matching, filter, classOptions, assetClass, classOf])
+  const [counts, classCounts] = facets.counts
   const splitCounts = filterCounts(rows, SPLITS, splitOf)
-  const shown = useMemo(() => sortRows(matching.filter(p => filter === 'All' || factorOf(p).verdict === filter), sort, SORTERS[sort.key] ?? SORTERS.updated), [matching, filter, sort])
-  const filtered = filter !== 'All' || evidence !== 'All' || query !== '' || sort !== DEFAULT_SORT
+  const shown = useMemo(() => sortRows(facets.shown, sort, SORTERS[sort.key] ?? SORTERS.updated), [facets, sort])
+  const filtered = filter !== 'All' || assetClass !== 'All' || evidence !== 'All' || query !== '' || sort !== DEFAULT_SORT
   const groups = view.grouped
     ? groupRows(shown, GROUPS, p => factorOf(p).verdict).filter(g => g.rows.length).map(g => ({ ...g, heading: { label: language === 'zh' ? labels[g.id] ?? g.id : g.id, count: g.rows.length, summary: <GroupMean label={uiText('Mean IC')} value={meanOf(g.rows.map(p => validationOf(p)?.meanRankIc))} digits={3} /> } }))
     : [{ id: 'all', rows: shown, heading: undefined }]
@@ -90,7 +111,7 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
     <LibraryTitle count={rows.length + references.length} />
     <div className="library-toolbar" data-measure="toolbar">
       <div className="factor-controls">
-        <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={t('Search name, question or expression', '搜索名称、问题或表达式')} value={query} onChange={e => setQuery(e.target.value)} />
+        <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={t('Search name, id, expression, notes or assets', '搜索名称、ID、表达式、备注或资产')} title={t('Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, and asset class.', '匹配名称、项目 ID、问题、表达式、描述、假设、声明资产与预测资产，以及资产类别。')} value={query} onChange={e => setQuery(e.target.value)} />
         {showFormal && <>
           <select className="library-split" aria-label={uiText('Split')} value={evidence} onChange={e => setEvidence(e.target.value)}>{SPLITS.map(s => <option key={s} value={s}>{s === 'All' ? uiText('All splits') : uiText(s)} ({splitCounts[s]})</option>)}</select>
           <div className="factor-order">
@@ -102,7 +123,8 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
       </div>
       <div className="factor-facets">
         {showFormal && <>
-          <LibraryFilter options={FACTOR_FILTERS} counts={counts} selected={filter} onSelect={setFilter} onReset={filtered ? () => { setFilter('All'); setQuery(''); setEvidence('All'); setSort(DEFAULT_SORT) } : undefined} />
+          {classOptions.length > 0 && <LibraryFilter label={uiText('Asset class')} options={classOptions} counts={classCounts} selected={assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} />}
+          <LibraryFilter options={FACTOR_FILTERS} counts={counts} selected={filter} onSelect={setFilter} onReset={filtered ? () => { setFilter('All'); setAssetClass('All'); setQuery(''); setEvidence('All'); setSort(DEFAULT_SORT) } : undefined} />
           <LibraryViewControls density={view.density} onDensity={view.setDensity} grouped={view.grouped} onGrouped={view.setGrouped} />
         </>}
         <div className="library-density factor-layout" role="group" aria-label={t('Factor layout', '因子显示方式')}>
@@ -114,11 +136,11 @@ export function FactorLibrary({ workspace, go }: { workspace: WorkspaceSummary |
     {showFormal && <div className="factor-results">
       <p className="factor-results-note">{t('Rank IC and HAC t use the published validation split. A dash means no value.', 'Rank IC 和 HAC t 使用已发布的验证集；横线表示没有数值。')}</p>
       {layout === 'list'
-        ? <LibraryTable kind="factor" columns={COLUMNS} sections={groups.map(g => ({ id: g.id, heading: g.heading, rows: g.rows.map(row) }))} sort={sort} onSort={key => setSort(nextSort(sort, key))} density={view.density} fadeKey={`${filter}|${evidence}|${view.grouped}`} footer={footer} />
+        ? <LibraryTable kind="factor" columns={COLUMNS} sections={groups.map(g => ({ id: g.id, heading: g.heading, rows: g.rows.map(row) }))} sort={sort} onSort={key => setSort(nextSort(sort, key))} density={view.density} fadeKey={`${filter}|${assetClass}|${evidence}|${view.grouped}`} footer={footer} />
         : <div className="factor-card-results">
           {groups.filter(g => g.rows.length).map(g => <section key={g.id} aria-label={g.heading?.label ?? t('Factor results', '因子结果')}>
             {g.heading && <h2 className="factor-card-group">{g.heading.label} <span>{g.heading.count}</span> {g.heading.summary}</h2>}
-            <ul className="factor-card-grid">{g.rows.map(p => <FactorCard key={p.id} project={p} />)}</ul>
+            <ul className="factor-card-grid">{g.rows.map(p => <FactorCard key={p.id} project={p} assetClass={classOf.get(p) ?? UNDECLARED_CLASS} />)}</ul>
           </section>)}
           <p className="library-end" role="status">{footer}</p>
         </div>}
