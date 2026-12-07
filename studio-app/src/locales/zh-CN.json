@@ -3506,5 +3506,7 @@
   "{0} has the strongest validation raw evidence among explicitly declared components. This does not claim the declaration reconstructs the final factor.": "在显式声明的组件中，{0} 的验证集原始证据最强。这并不表示该声明能重建最终因子。",
   "Selected validation mean IC does not survive the 95% family-wise HAC threshold.": "所选因子的验证集平均 IC 没有通过 95% 研究族 HAC 阈值。",
   "Selected validation mean IC survives the 95% family-wise HAC threshold.": "所选因子的验证集平均 IC 通过了 95% 研究族 HAC 阈值。",
-  "{0} later candidate source iteration(s) followed a completed candidate test audit. Use a new external holdout before a fresh production-grade claim; Core records timing, not whether visible evidence guided the edit.": "候选测试审计完成后，候选源码又迭代了 {0} 次。提出新的生产级结论前，先用一个新的外部留出集检验；Core 只记录时间先后，不判断改动是否受到了已可见证据的影响。"
+  "{0} later candidate source iteration(s) followed a completed candidate test audit. Use a new external holdout before a fresh production-grade claim; Core records timing, not whether visible evidence guided the edit.": "候选测试审计完成后，候选源码又迭代了 {0} 次。提出新的生产级结论前，先用一个新的外部留出集检验；Core 只记录时间先后，不判断改动是否受到了已可见证据的影响。",
+  "All asset classes": "全部资产类别",
+  "Base interval {0}": "基础周期 {0}"
 }

@@ -49,7 +49,7 @@ export function basisGaps(reference: HistoryRun, run: HistoryRun): BasisGap[] {
   })
 }
 
-/** "Only Runs whose published protocol matches A": the picked Runs always stay; with no reference nothing is hidden. */
+/** "Only Runs that share A’s published evaluation baseline": the picked Runs always stay; with no reference nothing is hidden. */
 export function keepOnBasis(reference: HistoryRun | undefined, picked: string[], on: boolean) {
   return (r: HistoryRun) => !on || !reference || picked.includes(runKey(r)) || !basisGaps(reference, r).length
 }
@@ -59,18 +59,21 @@ export const gapText = (gaps: BasisGap[]) => differenceText(gaps.map(g => ({ ...
 
 const tr = (en: string, zh: string) => translate(getLanguage(), en, zh)
 
-/** Hover and screen-reader note on a row whose published protocol differs from the reference Run A. */
-export const rowBasisNote = (gaps: BasisGap[]) => (gaps.length ? tr('Differs from A: {0}', '与 A 不同：{0}').replace('{0}', gapText(gaps)) : undefined)
+/**
+ * The ≠ note on a row that cannot share the reference Run A's evaluation baseline. A field can be equal on both Runs and
+ * still lack authority (an unknown cost model), so the note says "not on A’s baseline", never "differs".
+ */
+export const rowBasisNote = (gaps: BasisGap[]) => (gaps.length ? tr('Not on A’s evaluation baseline: {0}', '与 A 的评估基线不一致或缺失：{0}').replace('{0}', gapText(gaps)) : undefined)
 
 /**
- * The early explanation for a selection, in reference order: empty when no published protocol field differs.
- * One selected Run names itself as the reference so the row marks have a meaning.
+ * The early explanation for a selection, in reference order: empty when the published protocols establish a common
+ * baseline. One selected Run names itself as the reference so the row marks have a meaning.
  */
 export function basisHint(runs: HistoryRun[]): string {
-  if (runs.length === 1) return tr('A is the reference Run. ≠ marks Runs whose published protocol differs from A.', 'A 是参考运行。≠ 标出已发布协议与 A 不同的运行。')
+  if (runs.length === 1) return tr('A is the reference Run. ≠ marks Runs that do not share A’s published evaluation baseline.', 'A 是参考运行。≠ 标出未与 A 共享已发布评估基线的运行。')
   const parts = runs.slice(1).flatMap((run, i) => {
     const gaps = basisGaps(runs[0], run)
     return gaps.length ? [`${RUN_LETTERS[i + 1]} — ${gapText(gaps)}`] : []
   })
-  return parts.length ? tr('Published protocols differ: {0}. Core’s check has the final say.', '已发布协议不一致：{0}。以核心检查结果为准。').replace('{0}', parts.join('; ')) : ''
+  return parts.length ? tr('Published protocols do not establish a common evaluation baseline: {0}. Core’s check has the final say.', '已发布协议无法确立共同评估基线：{0}。以核心检查结果为准。').replace('{0}', parts.join('; ')) : ''
 }

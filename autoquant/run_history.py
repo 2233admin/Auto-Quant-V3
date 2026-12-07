@@ -46,6 +46,21 @@ def validation_headlines(metrics):
     return {key: finite(net.get(field)) for key, field in fields.items()}
 
 
+def _published_text(value):
+    return value if isinstance(value, str) and value else None
+
+
+def _dataset_identity(dataset):
+    """The Run's own dataset block, as recorded: never derived from names."""
+    surface = dataset.get("intervalSurface")
+    return {
+        "assetClass": _published_text(dataset.get("asset_class")),
+        "baseInterval": _published_text(
+            surface.get("baseInterval") if isinstance(surface, dict) else None
+        ),
+    }
+
+
 def history_row(run):
     result = run.result
     metric = result["objective"]["metric"]
@@ -72,6 +87,7 @@ def history_row(run):
         "durationMs": result["durationMs"],
         "sourceHash": result["subject"]["sourceHash"],
         "datasetId": protocol["datasetId"],
+        **_dataset_identity(result["dataset"]),
         "splitWindows": protocol["splitWindows"],
         "costModelId": cost_model_id(protocol),
         "testAuditVisible": test_audit_visible(result["metrics"]),
