@@ -4,9 +4,11 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+from autoquant import studio_trials
 from autoquant.sessions import evaluate_experiment, start_session
 from autoquant.studio import create_studio_server
 from autoquant.studio_actions import ActionAudit, JobRunner
@@ -79,6 +81,26 @@ class StudioTrialsTests(unittest.TestCase):
                     {"train", "validation"},
                 )
                 self.assertIn("test", {point["split"] for point in visible["points"]})
+
+                original = studio_trials.frozen_parameters
+
+                def legacy_parameters(run):
+                    if run.result["id"] == pointer["runId"]:
+                        raise RuntimeError("Unsupported legacy input layout")
+                    return original(run)
+
+                with patch.object(
+                    studio_trials, "frozen_parameters", legacy_parameters
+                ):
+                    healthy, odd = self._get_trials(server, project.manifest.id, sid)[
+                        "trials"
+                    ]
+                self.assertEqual(healthy, baseline)
+                self.assertEqual(odd["trial"], visible["trial"])
+                self.assertNotIn("parameters", odd)
+                self.assertEqual(
+                    odd["diagnostic"]["code"], "studio.trial-evidence-unavailable"
+                )
 
                 # The verified candidate has an old, unreadable coverage figure:
                 # this valid JSON integer overflows when converted to a float.

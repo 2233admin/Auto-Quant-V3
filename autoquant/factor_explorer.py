@@ -238,7 +238,7 @@ def _fail(path: Path | str, code: str, message: str) -> None:
 def _finite(value: Any, path: Path | str) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         _fail(path, "factor.number", "Expected a finite numeric value")
     if not math.isfinite(number):
         _fail(path, "factor.number", "Expected a finite numeric value")
