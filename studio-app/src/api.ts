@@ -19,7 +19,8 @@ export type FactorSummary = {
   buildStrategy?: StrategyRoute
   studyId: string; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
   question: string; expression: string; bound: boolean
-  request: { horizonPolicy: { primaryForwardBars: number }; factorPolicy: { predictionAssets: string[] } } | null
+  /** The Project's request file as written; one made by `aq project intake` carries neither policy, so both are optional. */
+  request: { horizonPolicy?: { primaryForwardBars?: number }; factorPolicy?: { predictionAssets?: string[] } } | null
   evidence: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: SelectionIntegrity['selectionAdjustment'] } | null
   /** The latest Run's validation summary as the factor explorer publishes it (`summary.validation`): per bar, never annualised. */
   validation: { meanRankIc?: number | null; hacTStatistic?: number | null; rankIcir?: number | null; rankHitRate?: number | null } | null

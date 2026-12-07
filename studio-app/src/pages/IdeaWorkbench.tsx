@@ -173,8 +173,8 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
   const question = idea?.bindings[0]?.hypothesis ?? idea?.hypothesis ?? project.description
   const params = [
     { label: uiText("Dataset"), value: evidence?.dataset.id ?? 'Study snapshot' },
-    { label: uiText("Horizon"), value: uiTemplate('{0}-bar', [idea?.request?.horizonPolicy.primaryForwardBars ?? evidence?.protocol.primaryHorizon ?? '—']) },
-    { label: uiText("Assets"), value: (idea?.request?.factorPolicy.predictionAssets ?? evidence?.predictionUniverse.predictionAssets)?.join(', ') ?? 'Study population' },
+    { label: uiText("Horizon"), value: uiTemplate('{0}-bar', [idea?.request?.horizonPolicy?.primaryForwardBars ?? evidence?.protocol.primaryHorizon ?? '—']) },
+    { label: uiText("Assets"), value: (idea?.request?.factorPolicy?.predictionAssets ?? evidence?.predictionUniverse.predictionAssets)?.join(', ') ?? 'Study population' },
     { label: uiText("Validation window"), value: evidence ? `${evidence.protocol.splits.splits.validation.start} – ${evidence.protocol.splits.splits.validation.end}` : 'Fixed by Study' },
     { label: uiText("Test role"), value: evidence?.protocol.testRole ?? 'Study locked' },
     { label: uiText("Selection"), value: 'Validation only' },
@@ -209,7 +209,7 @@ export function IdeaWorkbench({ project }: { project: ProjectSnapshot }) {
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><button className="abtn" onClick={() => void reload()}>{uiText("Refresh staged data")}</button></div>}
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}
         </> : <>
-          <StudyParams study={evidence} request={{ horizon: idea?.request?.horizonPolicy.primaryForwardBars, assets: idea?.request?.factorPolicy.predictionAssets }} />
+          <StudyParams study={evidence} request={{ horizon: idea?.request?.horizonPolicy?.primaryForwardBars, assets: idea?.request?.factorPolicy?.predictionAssets }} />
           {recoveryReason && <SessionRecovery reason={recoveryReason} actions={!!b} command={enableCommand} onRestart={() => void restart()} busy={!!busyReason} />}
           <section className="idea-source" aria-label={uiText("Candidate editor")}><SectionBar as="h3" icon="doc" micro="CANDIDATE">{uiText("Candidate")}</SectionBar><div className="idea-source-toolbar"><TabList label={uiText("Candidate language")} tabs={[{ id: 'expression', label: uiText("Expression") }, { id: 'python', label: uiText("Python") }]} active={advanced ? 'python' : 'expression'} onSelect={tab => { if (tab === 'python') { setDraft(source); setAdvanced(true) } else { setExpression(candidateExpression(draft)); setAdvanced(false) } }} />{!advanced && <ExpressionHelp />}<span className={`idea-check-chip${checked && checked.kind !== 'passed' ? ` is-${checked.kind}` : ''}`} role="status">{checked ? checkCopy(checked.kind, tr)[0] : source !== doc?.source ? uiText("Unsaved changes") : savedForTrial ? uiText("Needs check") : uiText("Saved")}</span>{(!doc?.editable || !b) && <span className="idea-readonly-label">{STATE_COPY.readOnly}</span>}</div>
             {checked && <CheckIssue verdict={checked} />}
