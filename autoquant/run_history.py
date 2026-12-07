@@ -36,8 +36,7 @@ def finite(value):
     )
 
 
-def validation_headlines(metrics):
-    net = ((metrics.get("portfolio") or {}).get("validation") or {}).get("net") or {}
+def validation_headlines(net):
     fields = {
         "netTotalReturn": "total_return",
         "netAnnualReturn": "annual_return",
@@ -72,6 +71,8 @@ def history_row(run):
         if metric.startswith("validation_")
         else None
     )
+    metrics = result["metrics"]
+    net = ((metrics.get("portfolio") or {}).get("validation") or {}).get("net") or {}
     return {
         "id": result["id"],
         "project": result["project"],
@@ -83,8 +84,14 @@ def history_row(run):
         "status": result["status"],
         "primaryMetric": metric,
         "primaryValue": value,
-        "validationHeadlines": validation_headlines(result["metrics"]),
+        "validationHeadlines": validation_headlines(net),
+        **(
+            {"sharpe": finite(net.get("sharpe", value))}
+            if metric == "validation_net_sharpe"
+            else {}
+        ),
         "startedAt": result["startedAt"],
+        "endedAt": _published_text(result.get("completedAt")),
         "durationMs": result["durationMs"],
         "sourceHash": result["subject"]["sourceHash"],
         "datasetId": protocol["datasetId"],

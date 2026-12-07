@@ -92,26 +92,36 @@ def set_comparison_payload(snapshot, query, directory, project_id):
 
 def _history_curves(rows, directory, project_id):
     from .factor_cards import compact_factor
+    from .portfolio_cards import portfolio_points
+    from .portfolio_explorer import load_portfolio_diagnostics
     from .runs import load_run, run_read_memo
     from .studio_charts import resolve_studio_project
 
     projects = {}
     with run_read_memo():
         for row in rows:
-            if (
-                row["status"] != "succeeded"
-                or row["primaryMetric"] != "validation_mean_ic"
+            metric = row.get("primaryMetric")
+            if row.get("status") != "succeeded" or metric not in (
+                "validation_mean_ic",
+                "validation_net_sharpe",
             ):
                 continue
-            pid = row["project"]["id"]
-            if pid not in projects:
-                projects[pid] = resolve_studio_project(directory, pid, project_id)
-            run = load_run(projects[pid], row["id"])
+            if row.get("curveKind") and row.get("points"):
+                continue  # Already projected from the selected Run in this snapshot.
             try:
-                row.update(compact_factor(run))
-            except AutoQuantValidationError:
-                # A historical Run can be verified without modern explorer evidence.
-                pass
+                pid = row["project"]["id"]
+                if pid not in projects:
+                    projects[pid] = resolve_studio_project(directory, pid, project_id)
+                project = projects[pid]
+                if metric == "validation_mean_ic":
+                    row.update(compact_factor(load_run(project, row["id"])))
+                else:
+                    row.update(
+                        portfolio_points(load_portfolio_diagnostics(project, row["id"]))
+                    )
+            except Exception:
+                # Keep the verified row even if its optional evidence is unreadable.
+                continue
 
 
 def serve_history(handler, path, directory, project_id, snapshot, head_only):

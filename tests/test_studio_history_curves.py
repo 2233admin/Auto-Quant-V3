@@ -3,13 +3,13 @@
 import json
 import shutil
 import threading
-from unittest.mock import patch
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from urllib.request import urlopen
 
 import pytest
 
 from autoquant import factor_explorer
+from autoquant.run_history import history_row
 from autoquant.runs import list_runs, load_run
 from autoquant.studio import build_studio_snapshot, create_studio_server
 from autoquant.studio_compare import serve_history
@@ -128,8 +128,21 @@ def test_rejected_older_evidence_leaves_no_curve_or_factor_card_diagnostic(desk)
 
 
 def test_unexpected_historical_reader_error_is_local_to_its_row(desk, monkeypatch):
-    root, _, older, latest = desk
-    snapshot = build_studio_snapshot(root)
+    root, project, older, latest = desk
+    # Base rows, as for older history not already enriched in the snapshot.
+    snapshot = {
+        "diagnostics": [],
+        "projects": [
+            {
+                "diagnostics": [],
+                "sessions": [],
+                "runs": [
+                    {"history": history_row(load_run(project, rid))}
+                    for rid in (older, latest)
+                ],
+            }
+        ],
+    }
     original = factor_explorer.factor_run_evidence
 
     def odd_reader(run, *args, **kwargs):

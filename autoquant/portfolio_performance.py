@@ -9,6 +9,7 @@ from typing import Any
 import pandas as pd
 
 from .intervals import annualization_periods
+from .portfolio_cards import compact_development_points
 from .project_templates.ohlcv_portfolio_lab.portfolio_core import performance_metrics
 from .portfolio_projection import (
     BREAK_EVEN_COST_SEARCH_MAX_BPS,
@@ -634,5 +635,6 @@ def _path_projection(
             "totalCost": total_cost,
             "rebalanceDays": rebalances,
         },
+        "developmentPoints": compact_development_points(full),
         "points": [full[index] for index in selected],
     }
