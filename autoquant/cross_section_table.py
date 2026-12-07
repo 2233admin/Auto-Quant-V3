@@ -39,7 +39,7 @@ def interval_error(table):
             starts = set(snapshots)
             ends = {date.fromisoformat(s).toordinal() - 1 for s in snapshots}
             ends.add(date.fromisoformat(span["end"]).toordinal())
-        previous_asset, previous_end = None, 0
+        previous_asset, previous_end, previous_label = None, 0, None
         for i, row in enumerate(rows):
             asset, start, end = row["asset"], row["from"], row["to"]
             field = f"{path}/{SECTIONS[kind]}/{i}"
@@ -50,15 +50,17 @@ def interval_error(table):
                 return field, "Membership must follow the dated snapshot boundaries."
             if previous_asset is not None and asset < previous_asset:
                 return field, "Intervals must be sorted by asset and start date."
-            if (
-                asset == previous_asset
-                and date.fromisoformat(start).toordinal() <= previous_end + 1
-            ):
-                return (
-                    field,
-                    "Same-asset intervals must be ordered, non-overlapping and non-touching.",
-                )
-            previous_asset, previous_end = asset, last
+            label = row.get("label")
+            if asset == previous_asset:
+                first = date.fromisoformat(start).toordinal()
+                if first <= previous_end:
+                    return (
+                        field,
+                        "Same-asset intervals must be ordered and non-overlapping.",
+                    )
+                if first == previous_end + 1 and label == previous_label:
+                    return field, "Merge touching intervals that state the same fact."
+            previous_asset, previous_end, previous_label = asset, last, label
     return None
 
 

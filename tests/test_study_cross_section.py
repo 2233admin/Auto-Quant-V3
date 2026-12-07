@@ -247,7 +247,7 @@ class StudyCrossSectionTests(unittest.TestCase):
             )
 
     def test_study_and_contract_module_level_imports(self):
-        for name in ("studies", "cross_section_contract"):
+        for name in ("studies", "cross_section_contract", "cross_section_table"):
             path = ROOT / "autoquant" / f"{name}.py"
             for node in ast.parse(path.read_bytes()).body:
                 with self.subTest(module=name, line=node.lineno):

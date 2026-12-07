@@ -158,10 +158,14 @@ class TableTests(unittest.TestCase):
             "universes": {"one": {"members": many}, "two": {"members": many}}
         }
         self.assertIn("100,000", contract.table_issues(data)[0].message)
+
+    def test_duplicate_key_in_otherwise_valid_table(self):
+        draft = '{"name": "first",' + json.dumps(table())[1:]
+        issues = contract.table_issues(draft.encode("utf-8"))
         self.assertEqual(
-            contract.table_issues(b'{"listed":{},"listed":{}}')[0].code,
-            "intake.cross-section-table",
+            [issue.code for issue in issues], ["intake.cross-section-table"]
         )
+        self.assertIn("Duplicate JSON object key", issues[0].message)
 
     def test_overlaps_adjacency_order_and_inclusive_lookup(self):
         for kind, name, key in [
@@ -194,6 +198,22 @@ class TableTests(unittest.TestCase):
                 [extra.get("label", True), None, extra.get("label", True)],
             )
 
+    def test_group_reclassification_keeps_both_boundary_dates(self):
+        rows = [
+            row("A", end="2024-06-30", label="bank"),
+            row("A", start="2024-07-01", label="tech"),
+        ]
+        data = table() | {"groups": {"industry": {"labels": rows}}}
+        self.assertEqual(contract.table_issues(data), [])
+        index = contract.interval_index(
+            json.loads(contract.canonical_table_bytes(data))
+        )
+        self.assertEqual(index.lookup("groups", "industry", "A", "2024-06-30"), "bank")
+        self.assertEqual(index.lookup("groups", "industry", "A", "2024-07-01"), "tech")
+        rows[1]["from"] = "2024-06-30"
+        (issue,) = contract.table_issues(data)
+        self.assertEqual(issue.path, "table/groups/industry/labels/1")
+
     def test_snapshot_boundaries_and_no_backfill(self):
         section = {
             "snapshotDates": ["2024-04-01", "2024-07-01"],
@@ -207,7 +227,6 @@ class TableTests(unittest.TestCase):
 
         self.assertEqual(check({}), [])
         for patch in (
-            {"snapshotDates": ["2023-12-31"]},
             {"snapshotDates": []},
             {"snapshotDates": ["2024-07-01", "2024-04-01"]},
             {"members": [row("A", "2024-03-31")]},
@@ -217,6 +236,15 @@ class TableTests(unittest.TestCase):
         ):
             with self.subTest(patch=patch):
                 self.assertTrue(check(patch))
+        for dates in (
+            ["2023-12-31", *section["snapshotDates"]],
+            [*section["snapshotDates"], "2025-01-01"],
+        ):
+            with self.subTest(dates=dates):
+                self.assertEqual(
+                    [issue.path for issue in check({"snapshotDates": dates})],
+                    ["table/universes/index/snapshotDates"],
+                )
 
 
 class BindingTests(unittest.TestCase):
@@ -255,6 +283,23 @@ class BindingTests(unittest.TestCase):
             self.assertEqual(
                 bind(score, None, **opts)[0].code, "intake.cross-section-mode"
             )
+
+    def test_choice_message_names_permitted_listing_ages(self):
+        block = declaration(b"", exclude=["newly-listed"], min_listed_days=45)
+        (issue,) = contract.declaration_issues(block)
+        self.assertEqual(issue.path, "judge/cross_section/min_listed_days")
+        self.assertEqual(issue.code, "schema.choice")
+        for days in (30, 60, 90, 180, 365):
+            self.assertIn(str(days), issue.message)
+
+    def test_only_canonical_draft_bytes_can_be_bound(self):
+        draft = json.dumps(table(), indent=2).encode("utf-8")
+        self.assertEqual(contract.table_issues(draft), [])
+        issues = bind(declaration(draft, universe=universe()), draft)
+        self.assertEqual(
+            [issue.code for issue in issues], ["intake.cross-section-table"]
+        )
+        self.assertIn("canonical", issues[0].message)
 
     def test_exact_dependency_bytes_and_short_or_missing_members(self):
         payload = contract.canonical_table_bytes(table())
@@ -441,26 +486,22 @@ class BindingTests(unittest.TestCase):
             contract.echo_issue(None, output | {"metrics": {}}).code,
             "judge.cross-section-unexpected",
         )
+        for declared in (block | {"winsorize_tail_bps": 250.0}, {"method": "\ud800"}):
+            with self.subTest(declared=declared):
+                self.assertEqual(
+                    contract.echo_issue(
+                        block,
+                        output
+                        | {"metrics": {"factor_cross_section": {"declared": declared}}},
+                    ).code,
+                    "judge.cross-section-not-applied",
+                )
         self.assertEqual(
             contract.echo_issue(
                 None,
                 output | {"metrics": {"factor_cross_section": None}, "artifacts": []},
             ).code,
             "judge.cross-section-unexpected",
-        )
-        self.assertEqual(
-            contract.echo_issue(
-                block,
-                output
-                | {
-                    "metrics": {
-                        "factor_cross_section": {
-                            "declared": block | {"winsorize_tail_bps": 250.0}
-                        }
-                    }
-                },
-            ).code,
-            "judge.cross-section-not-applied",
         )
         self.assertIsNone(
             contract.echo_issue(

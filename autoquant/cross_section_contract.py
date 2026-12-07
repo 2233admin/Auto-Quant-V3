@@ -134,32 +134,34 @@ DECLARATION_JSON_SCHEMA = _object(
 def _shape(value, spec, path):
     """Check the closed subset of JSON Schema used by the two wire shapes."""
     kind = spec.get("type")
-    issue = Issue(path, "schema.choice", f"Invalid {path}; expected {kind or spec}.")
+
+    def expected(constraint):
+        return Issue(path, "schema.choice", f"Invalid {path}; expected {constraint}.")
+
     if (
         kind
         and type(value)
         is not {"object": dict, "array": list, "integer": int, "string": str}[kind]
     ):
-        return issue
-    if (
-        "const" in spec
-        and value != spec["const"]
-        or "enum" in spec
-        and value not in spec["enum"]
-    ):
-        return issue
+        return expected(kind)
+    if "const" in spec and value != spec["const"]:
+        return expected(repr(spec["const"]))
+    if "enum" in spec and value not in spec["enum"]:
+        return expected(f"one of {spec['enum']}")
     if kind == "string":
         if re.search(r"[\ud800-\udfff]", value):
             return Issue(path, "schema.choice", "Text must be encodable as UTF-8.")
-        if len(value) < spec.get("minLength", 0) or (
-            "pattern" in spec and not re.fullmatch(spec["pattern"], value)
-        ):
-            return issue
+        if len(value) < spec.get("minLength", 0):
+            return expected("non-empty text")
+        if "pattern" in spec and not re.fullmatch(spec["pattern"], value):
+            if spec.get("format") == "date":
+                return expected("a date in YYYY-MM-DD format")
+            return expected(f"text matching {spec['pattern']}")
         if spec.get("format") == "date":
             try:
                 date.fromisoformat(value)
             except ValueError:
-                return issue
+                return expected("a valid calendar date in YYYY-MM-DD format")
     if kind == "object":
         for key in spec.get("required", ()):
             if key not in value:
@@ -184,17 +186,15 @@ def _shape(value, spec, path):
                 path, "schema.missing", "The table must contain a data section."
             )
     if kind == "array":
-        if (
-            not spec.get("minItems", 0)
-            <= len(value)
-            <= spec.get("maxItems", len(value))
-        ):
-            return issue
+        if len(value) < spec.get("minItems", 0):
+            return expected(f"a minimum item count of {spec['minItems']}")
+        if "maxItems" in spec and len(value) > spec["maxItems"]:
+            return expected(f"at most {spec['maxItems']} items")
         for i, item in enumerate(value):
             if error := _shape(item, spec["items"], f"{path}/{i}"):
                 return error
         if spec.get("uniqueItems") and len(set(value)) != len(value):
-            return issue
+            return expected("unique items")
     return None
 
 
@@ -395,6 +395,13 @@ def binding_issues(
     data, issues = _validated_table(table)
     if issues:
         return errors + issues
+    if _wire(data) != table:
+        refuse(
+            "table",
+            "table",
+            "The bound table must use canonical JSON bytes; supply the draft to aq project intake --cross-section-table.",
+        )
+        return errors
     exclude = declaration.get("exclude", ())
     selected = [("status", r) for r in STATUS_REASONS if r in exclude]
     if "universe" in declaration:
@@ -541,10 +548,12 @@ def echo_issue(study_block, normalized):
             )
     elif normalized["status"] == "succeeded":
         echo = metrics.get("factor_cross_section")
-        if (
-            not isinstance(echo, dict)
-            or _wire(echo.get("declared")) != _wire(study_block)
-            or not any(a["kind"] == kind and a["path"] == path for a in artifacts)
+        try:
+            declared = _wire(echo.get("declared")) if isinstance(echo, dict) else None
+        except (TypeError, ValueError, RecursionError):
+            declared = None
+        if declared != _wire(study_block) or not any(
+            a["kind"] == kind and a["path"] == path for a in artifacts
         ):
             return Issue(
                 "metrics/factor_cross_section",
