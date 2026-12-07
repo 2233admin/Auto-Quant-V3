@@ -84,6 +84,13 @@ class StudioStrategyTests(unittest.TestCase):
         self.assertEqual(route["runId"], portfolio["latestRun"]["id"])
         self.assertEqual(route["factorRunId"], factor["latestRun"]["id"])
         summary = snapshot["library"]["strategy"]
+        run_id = portfolio["latestRun"]["id"]
+        selected = next(r for r in snapshot["runs"] if r["id"] == run_id)
+        recorded = json.loads((root / "runs" / run_id / "result.json").read_bytes())
+        self.assertEqual(selected["endedAt"], recorded["completedAt"])
+        self.assertEqual(selected["history"]["endedAt"], recorded["completedAt"])
+        self.assertEqual(selected["history"]["curveKind"], "portfolio-net-growth")
+        self.assertEqual(selected["history"]["points"], summary["points"])
         # Issue #21: the sample has one evaluation and only the pre-declared neighbourhood, so it is Backtested.
         self.assertEqual(summary["state"], "Backtested")
         self.assertEqual(
