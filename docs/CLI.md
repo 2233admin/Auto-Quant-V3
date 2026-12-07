@@ -85,7 +85,7 @@ aq project intake <workspace-dir> <project-id> \
   --request research-request.json \
   --dataset ohlcv-dataset-package.json \
   [--template ohlcv-factor-lab|ohlcv-portfolio-lab|ohlcv-rl-factor-lab|ohlcv-book-risk-lab|ohlcv-event-study-lab|ohlcv-allocation-lab|ohlcv-research-desk] \
-  [--name NAME] [--quantiles 3|5|10] [--json]
+  [--name NAME] [--quantiles 3|5|10] [--periods-per-year P] [--json]
 aq project from-factor <workspace-dir> <source-project> <project-id>   --mandate strategy-mandate.json [--dataset ohlcv-dataset-package.json]   [--name NAME] [--json]
 aq project list <workspace-dir> [--json]
 aq project default <workspace-dir> <project-id> [--json]
@@ -372,6 +372,15 @@ Factor tear-sheet group count in the Study judge exactly as `aq study create
 --quantiles` does, and intake refuses a count larger than the dataset universe
 or, for a cross-sectional population, larger than the prediction population.
 Leaving it out leaves the Study bytes unchanged and means 3 groups.
+`--periods-per-year P` is also accepted only with `ohlcv-factor-lab`. It
+freezes the caller-declared bars per year (a finite number from 1 to 525600,
+integer or decimal) as `judge.periods_per_year`, exactly as `aq study create
+--periods-per-year` does. Factor statistics then also publish diagnostic
+annualized values beside the per-bar ones (see `run factor` below). Core never
+infers the number from data, interval names or calendars: a 24/7 hourly series
+has 8760 bars per year, a 24/7 daily series 365, an exchange daily series
+roughly 240 to 252 depending on the market. Leaving it out leaves the Study
+bytes and `studyHash` unchanged and keeps per-bar statistics only.
 
 `--dataset` names the package manifest JSON file, not its containing directory;
 a directory returns `dataset.manifest-path-required`. Every asset `path` is
@@ -504,6 +513,7 @@ aq study create <path> <study-id> \
   --judge judges/evaluate.py \
   --judge-path 'judges/**' \
   (--editable 'factors/**' | --no-editable) \
+  [--periods-per-year P] \
   [--dependency 'models/fixed-input.py'] \
   [--request-path 'requests/recovery.json'] \
   [--position-snapshot-path 'requests/position-snapshot.json'] \
@@ -637,6 +647,11 @@ required together. Core resolves the immutable prior Run, fills its exact
 Study/result/input/artifact hashes into the new Study, and exposes copied
 evidence to the Judge at `AUTOQUANT_UPSTREAM_EVIDENCE_ROOT`. The CLI never
 selects a latest Run implicitly and does not accept multiple upstream Runs.
+
+`study create --periods-per-year P` freezes caller-declared bars per year
+(1..525600) as `judge.periods_per_year`; an explicit value enters `studyHash`,
+and an absent one keeps the historical bytes. It only adds diagnostic
+annualized Factor statistics and never enters an objective, gate or verdict.
 
 `study create` validates the complete fixed contract immediately. `run execute`
 freezes inputs, runs the Python Judge under its timeout, and atomically
@@ -837,8 +852,16 @@ aggregate; then deterministically samples 40–400 timestamp anchors. From the
 complete rows it also returns `icDistribution` (per split: IC standard
 deviation, tail shares beyond 0.02, histogram and autocorrelation) and, inside
 a published `tearSheet`, a `derived` block per split with per-bar statistics
-for every group, the universe and the gross and net spread. None of these is
-annualized or enters a verdict. The
+for every group, the universe and the gross and net spread. None of these
+enters a verdict. They are per bar; only when the frozen Study declares
+`judge.periods_per_year` P does every return series also carry an `annualized`
+block (return = mean per bar x P / h, volatility = volatility per bar x
+sqrt(P / h), Sharpe or information ratio = their quotient, with h the primary
+horizon), `spreadSummary` splits carry `annualizedReturn`,
+`annualizedVolatility` and `annualizedSharpe`, `protocol.periodsPerYear`
+echoes P, and the human view adds one selection-split long-short annualized
+line. For h > 1 the scaling is an approximation that assumes independent bars;
+drawdowns, hit rates, HAC t and IC statistics are never annualized. The
 response keeps horizon decay, quantiles, folds, causal regimes, assets, styles,
 coverage, rank turnover, and component quality/redundancy/fixed-blend
 leave-one-out machine-readable. Component declarations are explicit candidate

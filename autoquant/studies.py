@@ -32,6 +32,27 @@ DIRECTIONS = {"maximize", "minimize"}
 IGNORED_SOURCE_NAMES = {".DS_Store", "__pycache__"}
 # Frozen Factor tear-sheet group counts a Study may declare; absent means 3.
 QUANTILE_CHOICES = (3, 5, 10)
+# Bars per year a Study may declare for diagnostic annualized Factor statistics.
+# The caller owns the number; Core never infers it. Absent means per bar only.
+# The ceiling is one bar per minute of a 365-day year.
+PERIODS_PER_YEAR_MINIMUM = 1
+PERIODS_PER_YEAR_MAXIMUM = 525_600
+# One message for the Study key, the CLI flag and the Studio parameter, which
+# each spell the name differently.
+PERIODS_PER_YEAR_MESSAGE = (
+    "Bars per year must be a finite number from "
+    f"{PERIODS_PER_YEAR_MINIMUM} to {PERIODS_PER_YEAR_MAXIMUM}"
+)
+
+
+def valid_periods_per_year(value: Any) -> bool:
+    """True for a finite int or float bars-per-year inside the Study bounds."""
+
+    return (
+        type(value) in (int, float)
+        and math.isfinite(value)
+        and PERIODS_PER_YEAR_MINIMUM <= value <= PERIODS_PER_YEAR_MAXIMUM
+    )
 
 
 @dataclass(frozen=True)
@@ -49,6 +70,8 @@ class StudyJudge:
     arguments: list[str]
     timeout_seconds: int
     quantiles: int | None = None
+    # None leaves the Study bytes unchanged.
+    periods_per_year: int | float | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +138,8 @@ class StudyDefinition:
         value = asdict(self)
         if self.judge.quantiles is None:
             value["judge"].pop("quantiles")
+        if self.judge.periods_per_year is None:
+            value["judge"].pop("periods_per_year")
         if self.dataset.paths is None:
             value["dataset"].pop("paths")
         if self.dependencies is None:
@@ -588,7 +613,8 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
                 "arguments",
                 "timeout_seconds",
             }
-            | ({"quantiles"} if "quantiles" in judge_raw else set()),
+            | ({"quantiles"} if "quantiles" in judge_raw else set())
+            | ({"periods_per_year"} if "periods_per_year" in judge_raw else set()),
             path=f"{path}/judge",
         )
     )
@@ -602,6 +628,15 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
                 f"{path}/judge/quantiles",
                 "schema.choice",
                 "Quantiles must be 3, 5 or 10",
+            )
+        )
+    periods_per_year = judge_raw.get("periods_per_year")
+    if "periods_per_year" in judge_raw and not valid_periods_per_year(periods_per_year):
+        issues.append(
+            _issue(
+                f"{path}/judge/periods_per_year",
+                "schema.range",
+                PERIODS_PER_YEAR_MESSAGE,
             )
         )
     if judge_kind and judge_kind != "python":
@@ -866,6 +901,7 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
             judge_arguments,
             timeout,
             quantiles,
+            periods_per_year,
         ),
         objective=StudyObjective(
             metric,
@@ -1832,6 +1868,11 @@ STUDY_JSON_SCHEMA: dict[str, Any] = {
                 },
                 "arguments": {"type": "array", "items": {"type": "string"}},
                 "quantiles": {"type": "integer", "enum": list(QUANTILE_CHOICES)},
+                "periods_per_year": {
+                    "type": "number",
+                    "minimum": PERIODS_PER_YEAR_MINIMUM,
+                    "maximum": PERIODS_PER_YEAR_MAXIMUM,
+                },
                 "timeout_seconds": {
                     "type": "integer",
                     "minimum": 1,

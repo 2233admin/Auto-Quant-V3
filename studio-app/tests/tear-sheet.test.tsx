@@ -4,17 +4,17 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { setLanguage } from '../src/i18n'
 import { FactorTearSheet } from '../src/pages/FactorTearSheet'
 import { TearSheetPlot } from '../src/pages/TearSheetPlot'
-import { tearDerived, tearStudy } from './tearSheetFixture'
+import { olderRun, tearDerived, tearStudy } from './tearSheetFixture'
 
 const rowsOf = (html: string) => [...html.matchAll(/<tr data-row="([a-z0-9]+)">([\s\S]*?)<\/tr>/g)].map(m => ({ key: m[1], cells: [...m[2].matchAll(/<td class="r"[^>]*>([^<]*)<\/td>/g)].map(c => c[1]) }))
 
-test('tear sheet renders seven figures, all five groups, captions, tables and definitions', () => {
+test('tear sheet renders eight figures, all five groups, captions, tables and definitions', () => {
   const html = renderToStaticMarkup(<FactorTearSheet study={tearStudy()} />)
-  assert.equal((html.match(/class="wb-chart"/g) ?? []).length, 7)
+  assert.equal((html.match(/class="wb-chart"/g) ?? []).length, 8)
   for (const label of ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'IC decay', 'Rank autocorrelation', 'No cost model', 'Group index relative to universe']) assert.ok(html.includes(label), label)
-  assert.equal((html.match(/class="figure-caption"/g) ?? []).length, 7)
-  // One data table per figure plus the per-group statistics table.
-  assert.equal((html.match(/<table/g) ?? []).length, 8)
+  assert.equal((html.match(/class="figure-caption"/g) ?? []).length, 8)
+  // One data table per figure plus the per-group statistics table and the latest cross-section.
+  assert.equal((html.match(/<table/g) ?? []).length, 10)
   assert.ok(html.includes('tearTurnover'))
 })
 
@@ -25,17 +25,28 @@ test('per-group statistics table draws the published derived numbers row by row'
   assert.deepEqual(rows.map(r => r.key), ['q1', 'q2', 'q3', 'q4', 'q5', 'universe', 'gross'])
   assert.doesNotMatch(html, /Long-short net/)
   for (const name of ['Universe', 'Long-short gross', 'Per-group statistics']) assert.ok(html.includes(name), name)
-  // Columns: mean, volatility, Sharpe, HAC t, hit rate, monthly hit rate, total return, drawdown, excess, turnover.
-  assert.deepEqual(rows[4].cells, ['1.230%', '—', '—', '—', '100.0%', '100.0%', '1.23%', '0.00%', '0.984%', '—'])
+  // Columns: mean, volatility, Sharpe, HAC t, hit rate, monthly hit rate, total return, drawdown, excess,
+  // excess volatility, information ratio, excess drawdown, turnover.
+  assert.deepEqual(rows[4].cells, ['1.230%', '—', '—', '—', '100.0%', '100.0%', '1.23%', '0.00%', '0.984%', '0.400%', '2.460', '-3.21%', '—'])
+  // A published null in a group's excess block is the dash placeholder.
+  assert.deepEqual(rows[0].cells.slice(9, 12), ['—', '—', '—'])
   // Excess and turnover exist for groups only: the universe and spread rows leave those cells empty, not a dash.
-  assert.deepEqual(rows[5].cells, ['0.246%', '—', '—', '—', '100.0%', '100.0%', '0.25%', '0.00%', '', ''])
-  assert.deepEqual(rows[6].cells.slice(-2), ['', ''])
+  assert.deepEqual(rows[5].cells, ['0.246%', '—', '—', '—', '100.0%', '100.0%', '0.25%', '0.00%', '', '', '', '', ''])
+  assert.deepEqual(rows[6].cells.slice(-5), ['', '', '', '', ''])
   assert.match(html, /title="1 calendar months"/)
   assert.match(html, /Monotonicity across all 5 groups: <span class="mono">0\.71<\/span>/)
   assert.match(html, /Newey-West lag of 5 bars/)
   assert.ok(html.includes('per-bar equal-name group outcome at the primary horizon'), 'Core basis shown verbatim')
-  for (const id of ['tearSeriesMean', 'tearSeriesVolatility', 'tearSeriesSharpe', 'tearSeriesHacT', 'tearSeriesHitRate', 'tearMonthlyHitRate', 'tearSeriesTotalReturn', 'tearSeriesDrawdown', 'tearMeanExcess', 'tearMonotonicity', 'tearRelativeIndex']) assert.ok(html.includes(`data-metric="${id}"`), id)
+  for (const id of ['tearSeriesMean', 'tearSeriesVolatility', 'tearSeriesSharpe', 'tearSeriesHacT', 'tearSeriesHitRate', 'tearMonthlyHitRate', 'tearSeriesTotalReturn', 'tearSeriesDrawdown', 'tearMeanExcess', 'tearExcessVolatility', 'tearExcessInformationRatio', 'tearExcessDrawdown', 'tearMonotonicity', 'tearRelativeIndex']) assert.ok(html.includes(`data-metric="${id}"`), id)
   assert.doesNotMatch(html, /annuali[sz]ed (return|Sharpe|volatility)/i)
+})
+
+test('a Core without the excess block keeps the original ten columns', () => {
+  const study = tearStudy()
+  for (const group of study.tearSheet!.splits!.validation!.derived!.groups) delete group.excess
+  const html = renderToStaticMarkup(<FactorTearSheet study={study} />)
+  assert.equal(rowsOf(html)[4].cells.length, 10)
+  assert.doesNotMatch(html, /tearExcessVolatility/)
 })
 
 test('the net spread row appears only when Core publishes one', () => {
@@ -53,7 +64,7 @@ test('the net spread row appears only when Core publishes one', () => {
 })
 
 test('an older Core without derived statistics still renders the original six figures', () => {
-  const study = tearStudy()
+  const study = olderRun(tearStudy(), 'absent')
   for (const split of Object.values(study.tearSheet!.splits!)) {
     delete split.derived
     for (const point of split.path) { delete point.relativeCumulative; delete point.universeReturn; delete point.universeCumulative }
@@ -119,7 +130,7 @@ test('Chinese copy and risk boundary retain published units without return curve
   // A risk outcome has no return curves: the relative-to-universe figure goes with the cumulative ones, while the statistics table stays.
   assert.doesNotMatch(risk, /Cumulative group returns|Long-short gross and cost-adjusted|Group index relative to universe/)
   assert.match(risk, /Per-group statistics/)
-  assert.equal((risk.match(/class="wb-chart"/g) ?? []).length, 4)
+  assert.equal((risk.match(/class="wb-chart"/g) ?? []).length, 5)
 })
 
 test('derived test-split numbers stay behind the same gate', () => {

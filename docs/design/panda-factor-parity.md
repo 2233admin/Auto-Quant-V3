@@ -1,10 +1,12 @@
 # Panda factor-research parity table
 
 Status: alignment table, audited 2026-12-07 against `main` at `9adec55`, then
-updated for the result-page batch tracked in
-[issue 87](https://github.com/2233admin/Auto-Quant-V3/issues/87) and for the
+updated for the result-page batches tracked in
+[issue 87](https://github.com/2233admin/Auto-Quant-V3/issues/87) and
+[issue 88](https://github.com/2233admin/Auto-Quant-V3/issues/88) and for the
 factor research pages tracked in
-[issue 90](https://github.com/2233admin/Auto-Quant-V3/issues/90).
+[issue 90](https://github.com/2233admin/Auto-Quant-V3/issues/90); section C
+was re-checked against the R2 branch code on 2026-12-07.
 
 Related: [[docs/design/panda-display-gap-matrix]],
 [[docs/design/pandaai-reference-notes]],
@@ -42,14 +44,18 @@ copies the reference product's look, text or marks.
 | --- | --- | --- | --- | --- |
 | A Factor library and factor object | 17 | 12 | 4 | 1 |
 | B Analysis parameters and data | 13 | 4 | 4 | 5 |
-| C Result page | 27 | 22 | 2 | 3 |
+| C Result page | 27 | 26 | 0 | 1 |
 | D AI iteration | 11 | 2 | 8 | 1 |
 | E Factor to strategy and tuning | 9 | 3 | 5 | 1 |
-| Total | 77 | 43 | 23 | 11 |
+| Total | 77 | 47 | 21 | 9 |
 
-Before the result-page batch, section C stood at 15 / 6 / 6 and the total at
-30 / 31 / 16. Before the factor research pages, section A stood at 6 / 9 / 2,
-section E at 3 / 4 / 2 and the total at 37 / 27 / 13.
+Counts are have / partial / missing. Before the result-page batches, section C
+stood at 15 / 6 / 6 and the total at 30 / 31 / 16; after R1 (issue 87), at
+22 / 2 / 3 and 37 / 27 / 13. The factor research pages (issue 90) moved
+section A from 6 / 9 / 2 to 12 / 4 / 1 and section E from 3 / 4 / 2 to
+3 / 5 / 1. R2 (issue 88, with the annualization decision of issue 91) moved
+C5, C17, C21 and C24 to `have`; the one remaining gap in section C, C10, waits
+for the owner's decision.
 
 ## Work packages
 
@@ -59,7 +65,7 @@ gets its own issue and `plans/` entry before work starts.
 | Package | Content | Tracker |
 | --- | --- | --- |
 | R1 | Result page, read-side derived statistics, no Judge change | issue 87 |
-| R2 | Result page items that need a Judge change or an exporter | issue 86 |
+| R2 | Result page items that need a Judge change or an exporter | issue 88 |
 | P | Analysis parameters: preprocessing, neutralisation, named universes, tradability filters | issue 86 |
 | L | Factor library and factor object | issue 86 |
 | I | AI iteration surfaces | issue 86, host part issue 23 |
@@ -110,30 +116,30 @@ gets its own issue and `plans/` entry before work starts.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| C1 | Cumulative return by group | have | `autoquant/factor_tearsheet.py:158`; `studio-app/src/pages/FactorTearSheet.tsx`. The hero chart (`studio-app/src/pages/GroupReturn.tsx:22`) still draws tertiles; 5 or 10 groups need the Study to declare them | R2 |
+| C1 | Cumulative return by group | have | Every declared group's index in the tear sheet (`autoquant/factor_tearsheet.py:163`, `studio-app/src/pages/FactorTearSheet.tsx:73`). The hero chart draws the 5 or 10 groups a Study declares from the tear-sheet path (`studio-app/src/pages/GroupReturn.tsx:245`, `studio-app/src/pages/TearGroupHero.tsx:17`); a three-group Study keeps the tertile curve | |
 | C2 | Long-short curve | have | Gross and cost-adjusted index in the tear sheet | |
-| C3 | Excess over the universe mean | have | `relativeCumulative` per path row and `meanExcessPerBar` per group, from `autoquant/factor_derived.py` | |
+| C3 | Excess over the universe mean | have | `relativeCumulative` per path row and an `excess` block per group (mean, tracking error, information ratio, HAC t, hit rate, drawdown of the relative index) from `autoquant/factor_derived.py:313`; drawn as the relative-index figure (`studio-app/src/pages/FactorTearSheet.tsx:74`) and the excess columns of the statistics table (`studio-app/src/pages/TearGroupStats.tsx:45`) | |
 | C4 | Factor return | have | Spread total return, validation split, gross | |
-| C5 | Long-short summary | partial | N-group gross and net blocks with per-bar Sharpe, HAC t, hit rate, monthly hit rate, total return and drawdown. Not annualized (see decision 1 in issue 86) | D |
+| C5 | Long-short summary | have | Gross and net spread: total return, maximum drawdown, per-bar mean, volatility and Sharpe, HAC t, hit rate and monthly hit rate. Annualized return, volatility and Sharpe are published when the Study declares bars per year (`judge.periods_per_year`; `autoquant/factor_derived.py:309`, `autoquant/factor_explorer.py:3790`) and shown beside the per-bar figures (`studio-app/src/pages/GroupReturn.tsx:191`, `studio-app/src/pages/TearGroupStats.tsx:24`); per bar only otherwise. No risk-free rate is subtracted | |
 | C6 | Pearson IC mean | have | Diagnostics summary | |
 | C7 | Rank IC mean | have | Diagnostics summary | |
 | C8 | IC standard deviation | have | Rank and Pearson, per split, in `icDistribution` | |
 | C9 | IC information ratio | have | Diagnostics summary | |
-| C10 | Breadth information ratio | missing | Advise not building: it needs a count of independent bets, which a panel cannot estimate honestly | D |
+| C10 | Breadth information ratio | missing | Advise not building: it needs a count of independent bets, which a panel cannot estimate honestly. The reference product's "IR" definition is unverified: its page does not define it, and the open-source code computes mean IC times the square root of the name count ([[docs/design/panda-quantflow-logic-notes]] section 1.5) | D |
 | C11 | Share of bars with IC beyond 0.02 either side | have | `shareAbove` and `shareBelow` in `icDistribution` | |
 | C12 | t statistic and p value | have | Newey-West inference from the Judge | |
 | C13 | Monotonicity | have | Signed rank correlation over every declared group in `tearSheet.splits.*.derived` | |
 | C14 | Statistics table by group | have | `derived.groups`, `derived.universe` and `derived.spread` | |
 | C15 | IC time series | have | `icPath`, rank IC | |
 | C16 | IC histogram | have | 20 bins symmetric about zero in `icDistribution` | |
-| C17 | Decay | partial | Decay across horizons is published; decay across signal delay needs a Judge change | R2 |
+| C17 | Decay | have | Rank IC decay across horizons and across signal delay 0 to H, each with its bar count, per split (`autoquant/factor_tearsheet.py:268`; `studio-app/src/pages/FactorTearSheet.tsx:77`, `:79`) | |
 | C18 | IC autocorrelation | have | Lags 1 to 5 in `icDistribution`. The tear sheet's rank autocorrelation is a different quantity and stays | |
 | C19 | Turnover | have | Mean rank turnover tile; mean turnover per group in the statistics table | |
 | C20 | Short-sample warning | have | Judge and read-side blocks both flag fewer than 20 bars | |
-| C21 | Latest cross-section, top names | missing | The Judge publishes no per-asset factor values | R2 |
+| C21 | Latest cross-section, top names | have | Factor value, rank and group of every name on the last bar with a factor, at most 256 listed with the ranked count (`autoquant/factor_tearsheet.py:187`); Studio lists both ends and states the counts (`studio-app/src/pages/TearCrossSection.tsx:34`) | |
 | C22 | Coverage | have | Per-asset coverage table | |
 | C23 | Metric help | have | `studio-app/src/components/MetricInfo.tsx` | |
-| C24 | Export as a document | missing | JSON only | R2 |
+| C24 | Export as a document | have | JSON, and a print view saved as PDF from the browser's print dialog, headed with the Run, Study and hashes (`studio-app/src/components/PrintAction.tsx:10`, `studio-app/src/pages/Factor.tsx:340`, `studio-app/src/print.css:7`) | |
 | C25 | Split bands and verdict | have | Purged splits and the immutable verdict | |
 | C26 | Redundancy against other factors | have | `autoquant/factor_redundancy.py` | |
 | C27 | Trial count | have | Desk trial families | |

@@ -93,11 +93,13 @@ from .prediction_modes import (
     load_factor_population,
 )
 from .studies import (
+    PERIODS_PER_YEAR_MESSAGE,
     QUANTILE_CHOICES,
     StudyContext,
     hash_file,
     hash_json,
     load_study,
+    valid_periods_per_year,
 )
 from .workspace import (
     SCHEMA_VERSION,
@@ -602,6 +604,9 @@ class PreparedIntake:
     # Frozen Factor tear-sheet group count for ohlcv-factor-lab; None leaves
     # the Study judge without the field, which means three groups.
     quantiles: int | None = None
+    # Caller-declared bars per year for ohlcv-factor-lab; None leaves the Study
+    # judge without the field, which means per-bar statistics only.
+    periods_per_year: int | float | None = None
 
     @property
     def universe(self) -> list[str]:
@@ -1798,6 +1803,30 @@ def quantile_intake_issues(
     return []
 
 
+def periods_per_year_intake_issues(
+    template: str,
+    periods_per_year: Any,
+) -> list[ValidationIssue]:
+    """Refuse a bars-per-year declaration the frozen Study could not carry.
+
+    The number lands in the Study judge exactly as ``aq study create
+    --periods-per-year`` writes it, so the bounds are the Study's own. Core
+    never infers it; the caller owns it.
+    """
+
+    if not valid_periods_per_year(periods_per_year):
+        return [_issue("periods_per_year", "schema.range", PERIODS_PER_YEAR_MESSAGE)]
+    if template != "ohlcv-factor-lab":
+        return [
+            _issue(
+                "periods_per_year",
+                "intake.periods-per-year-template",
+                "--periods-per-year is consumed only by ohlcv-factor-lab",
+            )
+        ]
+    return []
+
+
 def prepare_project_intake(
     request_path: str | Path,
     package_path: str | Path,
@@ -1806,6 +1835,7 @@ def prepare_project_intake(
     minimum_observations_override: int | None = None,
     external_holdout: bool = False,
     quantiles: int | None = None,
+    periods_per_year: int | float | None = None,
 ) -> PreparedIntake:
     """Validate external request/data before a Project staging directory exists."""
 
@@ -2179,6 +2209,8 @@ def prepare_project_intake(
                 template, quantiles, request, list(prepared_by_symbol)
             )
         )
+    if periods_per_year is not None:
+        issues.extend(periods_per_year_intake_issues(template, periods_per_year))
     if len(prepared) < minimum_assets:
         issues.append(
             _issue(
@@ -2547,6 +2579,7 @@ def prepare_project_intake(
         start=str(start),
         end=str(end),
         quantiles=quantiles,
+        periods_per_year=periods_per_year,
     )
 
 

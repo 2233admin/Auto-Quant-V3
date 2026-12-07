@@ -18,7 +18,7 @@ export function TearSheetPlot({ width, height, series, labels, bars = false, per
   // Boundary labels: the widest step that keeps the centre boundary (zero of a symmetric range) and fits about 46px each.
   const half = labels.length / 2
   const step = [1, 2, 5, 10].find(s => Number.isInteger(half / s) && s * slot >= 46) ?? labels.length
-  return <svg width={width} height={height} role="img" aria-label={series.map(s => s.name).join(', ')}>
+  return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={series.map(s => s.name).join(', ')}>
     {[low, (high + low) / 2, high].map((v, i) => <g key={i}>
       <line x1={left} x2={left + w} y1={y(v)} y2={y(v)} stroke="var(--grid)" />
       <text x={left - 6} y={y(v) + 4} textAnchor="end" fill="var(--muted)" fontSize={11}>{format(v)}</text>

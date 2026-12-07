@@ -167,7 +167,7 @@ Eleven products in total; BigQuant was effectively skipped.
 |---|---|---|---|---|
 | Run comparison | PandaAI has a run history table and four comparison modes [our docs]; Qlib compares through the MLflow UI [doc] | **Partial**: Session Decision Matrix (within one Session); cross-Run history filtering and Compare **not done** (IA build order 4) | One of the most frequent user actions | **P0**: and it must **lock the same baseline** (same universe, window, horizon); refuse the comparison when baselines differ |
 | Versions/diffs | PandaAI has code, return and risk comparison [our docs] | **Partial**: Git and hashes exist; Studio has no diff view ([inferred]) | See exactly what changed | **P1** |
-| Report export | QC Download Report [doc]; PandaAI exports PDF [our docs]; pyfolio and Alphalens tear sheets [doc] | **Partial**: Report/Dossier are Markdown/JSON and Studio can export JSON; **no HTML/PDF** | To show others, or to archive | **P1**: export self-contained HTML with the test gate applied |
+| Report export | QC Download Report [doc]; PandaAI exports PDF [our docs]; pyfolio and Alphalens tear sheets [doc] | **Partial**: Report/Dossier are Markdown/JSON and Studio can export JSON; the Factor page prints to PDF through the browser (2026-12-07); **no self-contained HTML file** | To show others, or to archive | **P1**: export self-contained HTML with the test gate applied |
 | Notebook | QC research notebook, Mia can work inside notebooks [doc]; QuantRocket uses JupyterLab [inferred] | **Missing** | Researcher habit | **P2**: only "export a Run as a read-only notebook" |
 | Sharing | QC can publish a backtest as a link or embed [doc] | **Missing** (local loopback) | — | **P2** |
 | Independent review | None of the competitors read have it | **Present**: Independent Review, four evidence classes, correction chain | — | Keep and display prominently |
@@ -314,7 +314,7 @@ above and this section disagree, this section wins until the next re-audit.
 | 11 | PBO/CSCV | Shinka only | a Core Strategy verdict that carries PBO or `pbo-not-computed` |
 | 12 | Hypothesis/Verdict, Refuted protocol | Shinka only | `autoquant/hypotheses.py` and `aq hypothesis` (H1 onward) |
 | 13 | Sealed tail in Studio | Shinka only (lockbox); Core has the post-hoc external holdout | Workspace default seal, lock UI and unlock condition |
-| 14 | Self-contained HTML/PDF export | missing | only JSON and text downloads exist (`download.ts`) |
+| 14 | Self-contained HTML/PDF export | partial | the Factor page has a print view saved as PDF from the browser (`PrintAction.tsx`, `print.css`); no self-contained HTML file, other pages print without a header |
 | 15 | Forward shadow tracking, decay alerts | missing | forward Runs, forward IC curve, decay in Attention; no scheduler |
 
 ### Other gaps found

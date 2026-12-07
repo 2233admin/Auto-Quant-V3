@@ -7,10 +7,17 @@ Issue #9. Related: [[docs/design/factor-diagnostics]],
 ## Frozen authority and compatibility
 
 New Factor template Judges publish `factor-tear-sheet.json` (kind
-`factor-tear-sheet`). The envelope and evidence each carry `schemaVersion: 1`;
-the envelope binds `inputHash`. Run metrics contain `factor_tear_sheet`, the
-same evidence without full paths. Publication does not change any objective,
+`factor-tear-sheet`). The envelope and evidence each carry the same
+`schemaVersion`, now 2; the envelope binds `inputHash`. Run metrics contain
+`factor_tear_sheet`, the same evidence without full paths and without the
+latest cross-section rows. Publication does not change any objective,
 qualification, KEEP/REVERT logic, or legacy tertile artifact.
+
+Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`
+(see below) and must carry both; version 1 must carry neither. The Judge
+imports the computation from the installed package, so a new Run of any
+Project publishes version 2 without a template change. Runs already on disk
+keep their version 1 artifact and are never rewritten.
 
 Optional Study `judge.quantiles` accepts exactly integer 3, 5 or 10. CLI:
 `aq study create ... --quantiles 5`, or `aq project intake ... --template
@@ -97,14 +104,52 @@ union clock, Pearson-correlates rank vectors on at least four common names,
 and averages finite bars. Both endpoints stay inside the same split; missing
 names are never filled. Persistent ranks do not establish predictive quality.
 
+Signal delay holds the outcome fixed and moves the signal instead. Entry `k`
+(0..H inclusive) is the mean per-bar Spearman correlation between each name's
+factor observed `k` rows earlier and the primary-horizon outcome of the
+current bar, with the same rank rule, the same four-name minimum and the same
+primary-horizon purged mask as IC decay. A bar counts only when the bar `k`
+rows earlier is also inside that split's mask, so a delayed value never comes
+from another split; split rows minus primary horizon minus `k` bounds the
+observations. Delay 0 is the IC-decay entry at the primary horizon, value and
+count. Horizon decay asks how far ahead a fresh signal predicts; signal delay
+asks how much of that survives acting `k` bars late on the same outcome window.
+
+## Latest cross-section
+
+`latestCrossSection` lists the factor values of the last bar that has at
+least one finite factor value: `timestamp`, `split` (the split whose
+primary-horizon mask contains that bar, else null; the final bars are purged,
+so this is usually null), `quantiles`, `total`, `ranked` and `assets`. Each
+row has `asset`, `factor`, `rank` and `group`. Rank 1 is the highest factor.
+Groups use the path rule on the factor values alone, since the list reads no
+outcome: stable ascending order with ties kept in asset-column order,
+ordinal `array_split`, group 1 the lowest. Rank is the reverse of the same
+stable order, so a tie straddling a group boundary never makes the group rise
+as rank increases. A bar with fewer than Q names or fewer than Q distinct
+values gets null groups for every row, still ranked. `ranked` is the number of
+names with a finite factor on that bar, all of them ranked; at most 256 rows
+are listed, the highest ranks first, and `total` is the number listed. The
+Factor panel itself is capped at 256 names, so today `total` equals `ranked`.
+`ranked` is optional in schema version 2 and stays optional: it was added
+after the first version 2 artifacts, which omit it and must keep loading, so
+the version number did not change. Every new artifact carries it; the reader
+checks it only when present and never fills it in. Without it Studio shows
+only the listed count and states the cap instead of implying a complete list.
+The block carries no outcome or return. It is null when the status is
+`protocol-unavailable`.
+
 Formulas follow [jqfactor_analyzer performance.py](https://github.com/JoinQuant/jqfactor_analyzer/blob/master/jqfactor_analyzer/performance.py)
 and [Alphalens-reloaded performance.py](https://github.com/stefan-jansen/alphalens-reloaded/blob/main/src/alphalens/performance.py).
 Independent parity tests cover 5/10 equal-size groups, group returns, turnover,
-rank autocorrelation and IC decay within 1e-9. Intentional differences:
+rank autocorrelation and IC decay within 1e-9, and signal delay for 3/5/10
+groups. Intentional differences:
 Core retains ordinal `array_split` bins rather than value-boundary `qcut`, raw
 outcomes rather than default demeaning, independent split purges rather than
-cross-split history, and unannualized statistics. Core's existing HAC inference
-is unchanged; these curves have no new inferential or selection authority.
+cross-split history, and unannualized Judge statistics (read-side annualized
+figures exist only when the Study declares bars per year; see below). Core's
+existing HAC inference is unchanged; these curves have no new inferential or
+selection authority.
 
 ## Reader and Studio
 
@@ -117,6 +162,24 @@ spread, net cost, cumulative curves and summary means. Full paths validate
 before deterministic per-split thinning (40–400 points), retaining endpoints.
 Malformed new evidence fails closed. Legacy absence returns `not-published`
 and “Not published by this Run's Judge”, without recomputation or error.
+
+The reader accepts versions 1 and 2, with envelope and evidence equal. A
+version 1 artifact reads as before and returns `signalDelay: null` on every
+split and `latestCrossSection: null`. Version 2 is checked strictly: each
+delay entry has exactly `delay`, `value`, `observations` and `shortSample`
+with an integer delay, the delay axis is exactly 0..H, each entry is a bounded
+correlation statistic within the split population, and delay 0 equals the
+primary-horizon IC-decay entry. The cross-section header has exactly the keys
+above (`ranked` may be absent), and the cross-section must list unique names
+from the Run's prediction universe with finite factors, `total` equal to the
+row count and at most 256, an integer `ranked`, when present, no larger than
+the prediction universe and with `total` equal to the smaller of `ranked` and
+256, ranks exactly 1..total with non-increasing factor, groups all null or all
+in 1..Q and non-increasing, `quantiles` equal to the Study's, a timestamp
+inside the panel and a `split` that matches the primary-horizon signal
+windows. The Run metric keeps `signalDelay` like `icDecay` and the
+cross-section header without its rows, so the artifact and metric reconcile
+for both versions.
 
 ### Read-side derived statistics
 
@@ -131,6 +194,19 @@ the drawn path never changes a statistic.
   the Newey-West t statistic of the mean, hit rate, calendar-month hit rate
   with the month count, compounded total return and maximum drawdown. Groups
   add the mean excess over the universe and the mean turnover.
+- Each group also carries `excess`, the statistics of its per-bar outcome
+  minus the universe outcome of the same bar: observations, `shortSample`,
+  `meanPerBar`, `volatilityPerBar` (the sample deviation with n - 1, i.e. the
+  tracking error per bar, null with fewer than two bars),
+  `informationRatioPerBar` (mean over that deviation, null when the deviation
+  is null or effectively zero), `hacTStatistic` (same estimator and lag as
+  below), `hitRate` (share of bars with an excess above zero) and
+  `maximumDrawdown`, the largest fall of `relativeCumulative` from a running
+  peak that starts at 1. The drawdown is null when the split has no bar or
+  any of its relative values is unavailable, which includes every outcome
+  that is not a forward return. The group's `meanExcessPerBar` equals
+  `excess.meanPerBar`. Its only annualized figures are the optional
+  `annualized` block described below.
 - The universe outcome of a bar is the group-size-weighted mean of the group
   means. Groups are disjoint and cover every grouped name, so this equals the
   equal-weight mean of those names exactly.
@@ -143,11 +219,34 @@ the drawn path never changes a statistic.
   universe index.
 - The HAC lag is the larger of 5 and the primary horizon minus one, and the
   estimator is the Judge's Bartlett-weighted formula. Tests hold the two equal.
-- Nothing is annualized, for the reason given above. When the primary horizon
-  exceeds one bar the per-bar outcomes overlap, so a compounded figure
-  describes the published index and is not an investable return.
+- Nothing above is annualized; the optional annualized blocks are described
+  below. When the primary horizon exceeds one bar the per-bar outcomes
+  overlap, so a compounded figure describes the published index and is not an
+  investable return.
 - For an outcome that is not a forward return the compounded fields and the
   cumulative indices are null. `net` is null when the Study has no cost model.
+
+Annualized derived figures (2026-12-07, owner decision, issue 91).
+`derived.periodsPerYear` echoes the frozen Study's declared bars per year
+(`judge.periods_per_year`) or is null. Every series block (`groups[*]`,
+`universe`, `spread.gross`, `spread.net`) carries `annualized`: null or
+`{return, volatility, sharpe}`; every group's `excess` carries `annualized`:
+null or `{return, volatility, informationRatio}`. With P the declared bars per
+year and h the primary horizon: return = meanPerBar x P / h, volatility =
+volatilityPerBar x sqrt(P / h), ratio = return / volatility (null when the
+per-bar volatility is null or at most 1e-15). Blocks are null when nothing is
+declared or the outcome is not a forward return. Drawdowns, hit rates, HAC t,
+monotonicity and IC statistics are never annualized. For h > 1 the per-bar
+outcomes overlap, so the scaling is an approximation that assumes independent
+bars. Without a declaration `basis` is byte-identical to before; with one it
+reads "per bar" and appends the formula sentence. The number is the caller's:
+`aq study create --periods-per-year`, `aq project intake --periods-per-year`,
+or the optional Bars per year field beside the group count on the Studio idea
+workbench's data-binding step, which sends nothing when left empty. Core never
+infers it from timestamps, interval names or calendars. The reader refuses a
+frozen value outside the Study parser's own rule with
+`factor.periods-per-year`. Diagnostic only; never enters an objective, gate or
+verdict.
 
 The block states `authority: diagnostic-only`. It never enters an objective,
 a gate or a verdict.
@@ -160,4 +259,6 @@ spread. Each has a takeaway, metric-catalogue help and a data table.
 The existing test-audit gate applies before values, captions, tables or split
 controls are read; validation is the default. Charts use neutral strokes and
 line patterns. Labels and definitions are English/Chinese; evidence numbers
-come exclusively from the published read model.
+come exclusively from the published read model. Core publishes bar times
+without an offset; Studio reads them as UTC, so a printed date never shifts
+with the viewer's time zone.

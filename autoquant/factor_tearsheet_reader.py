@@ -16,15 +16,23 @@ import pandas as pd
 from .factor_derived import group_statistics
 from .factor_tearsheet import (
     ARTIFACT_KIND,
+    MAX_CROSS_SECTION,
     SPLITS,
     published_cost_model,
     summary_of,
     summarize_path,
 )
+from .studies import PERIODS_PER_YEAR_MESSAGE, valid_periods_per_year
 from .workspace import AutoQuantValidationError, ValidationIssue, confined_path
 
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 100_000
+# Version 1 predates `signalDelay` and `latestCrossSection`; both read as null.
+SUPPORTED_VERSIONS = (1, 2)
+SIGNAL_DELAY_KEYS = {"delay", "value", "observations", "shortSample"}
+CROSS_SECTION_KEYS = {"timestamp", "split", "quantiles", "total", "assets"}
+# `ranked` joined the version 2 header later; an earlier artifact omits it.
+CROSS_SECTION_HEADERS = (CROSS_SECTION_KEYS, CROSS_SECTION_KEYS | {"ranked"})
 
 
 def _require(condition, message):
@@ -115,6 +123,116 @@ def _validate_path(rows, count, window, cost, is_return):
             _require(actual == target, "Cumulative path mismatch")
 
 
+def _correlation_stat(value, bound):
+    _stat(value)
+    _require(value["observations"] <= bound, "Statistic exceeds split population")
+    _require(
+        value["value"] is None or -1.000000001 <= value["value"] <= 1.000000001,
+        "Correlation out of bounds",
+    )
+
+
+def _validate_signal_delay(values, ic_decay, maximum, primary, split_rows):
+    _require(
+        isinstance(values, list)
+        and all(
+            isinstance(v, dict)
+            and set(v) == SIGNAL_DELAY_KEYS
+            and type(v["delay"]) is int
+            for v in values
+        ),
+        "Invalid signal-delay entry",
+    )
+    _require(
+        [v["delay"] for v in values] == list(range(maximum + 1)),
+        "Incomplete signal-delay axis",
+    )
+    for value in values:
+        _correlation_stat(value, max(0, split_rows - primary - value["delay"]))
+    keys = ("value", "observations", "shortSample")
+    _require(
+        all(values[0][k] == ic_decay[primary - 1][k] for k in keys),
+        "Signal delay 0 differs from primary-horizon IC",
+    )
+
+
+def _validate_cross_section(cross, count, metrics, primary):
+    _require(
+        isinstance(cross, dict)
+        and set(cross) in CROSS_SECTION_HEADERS
+        and isinstance(cross["timestamp"], str),
+        "Invalid latest cross-section",
+    )
+    _require(
+        type(cross["quantiles"]) is int and cross["quantiles"] == count,
+        "Cross-section quantiles differ from frozen Study",
+    )
+    rows = cross["assets"]
+    _require(
+        isinstance(rows, list)
+        and type(cross["total"]) is int
+        and cross["total"] == len(rows)
+        and 1 <= len(rows) <= MAX_CROSS_SECTION,
+        "Invalid cross-section size",
+    )
+    if "ranked" in cross:
+        # Every finite name is ranked; the highest MAX_CROSS_SECTION are listed.
+        ranked = cross["ranked"]
+        _require(
+            type(ranked) is int
+            and len(rows) == min(ranked, MAX_CROSS_SECTION)
+            and ranked <= len(metrics["prediction_universe"]["prediction_assets"]),
+            "Invalid ranked count",
+        )
+    for row in rows:
+        _require(
+            set(row) == {"asset", "factor", "rank", "group"},
+            "Invalid cross-section row",
+        )
+        _finite(row["factor"])
+    names = [row["asset"] for row in rows]
+    universe = set(metrics["prediction_universe"]["prediction_assets"])
+    _require(
+        len(set(names)) == len(names) and set(names) <= universe,
+        "Foreign or duplicate cross-section asset",
+    )
+    _require(
+        [row["rank"] for row in rows] == list(range(1, len(rows) + 1))
+        and all(type(row["rank"]) is int for row in rows)
+        and all(a["factor"] >= b["factor"] for a, b in zip(rows, rows[1:])),
+        "Cross-section rank order mismatch",
+    )
+    groups = [row["group"] for row in rows]
+    _require(
+        all(g is None for g in groups)
+        or (
+            all(type(g) is int and 1 <= g <= count for g in groups)
+            and all(a >= b for a, b in zip(groups, groups[1:]))
+        ),
+        "Invalid cross-section groups",
+    )
+    stamp = pd.Timestamp(cross["timestamp"])
+    protocol = metrics["split_protocol"]
+    _require(
+        pd.Timestamp(protocol["splits"]["train"]["start"])
+        <= stamp
+        <= pd.Timestamp(protocol["splits"]["test"]["end"]),
+        "Cross-section outside the panel",
+    )
+    windows = protocol["horizons"][str(primary)]
+    inside = [
+        s
+        for s in SPLITS
+        if pd.Timestamp(windows[s]["signalStart"])
+        <= stamp
+        <= pd.Timestamp(windows[s]["signalEnd"])
+    ]
+    _require(
+        cross["split"] == (inside[0] if inside else None),
+        "Cross-section split mismatch",
+    )
+
+
 def _validate(evidence, metrics, study):
     count = study["judge"].get("quantiles", 3)
     mandate = metrics["research_horizon"]
@@ -122,11 +240,21 @@ def _validate(evidence, metrics, study):
         max(mandate["diagnosticForwardBars"]),
         mandate["primaryForwardBars"],
     )
+    version = evidence["schemaVersion"]
     _require(
-        evidence["schemaVersion"] == 1
+        type(version) is int
+        and version in SUPPORTED_VERSIONS
         and type(evidence["quantiles"]) is int
         and evidence["quantiles"] == count,
         "Quantiles/version differ from frozen Study",
+    )
+    _require(
+        ("latestCrossSection" in evidence) == (version == 2)
+        and all(
+            ("signalDelay" in data) == (version == 2)
+            for data in evidence["splits"].values()
+        ),
+        "Version/keys mismatch",
     )
     _require(
         count in (3, 5, 10)
@@ -146,6 +274,7 @@ def _validate(evidence, metrics, study):
     if evidence["status"] == "protocol-unavailable":
         _require(
             not evidence["splits"]
+            and evidence.get("latestCrossSection") is None
             and evidence["reason"] == "cross-sectional-population-required"
             and metrics["prediction_universe"]["evaluation_mode"] != "cross-sectional",
             "Invalid unavailable declaration",
@@ -199,16 +328,38 @@ def _validate(evidence, metrics, study):
                 "Incomplete decay/lag axis",
             )
             for value in values:
-                _stat(value)
-                _require(
-                    value["observations"] <= split_rows - value[field],
-                    "Statistic exceeds split population",
+                _correlation_stat(value, split_rows - value[field])
+        if version == 2:
+            _validate_signal_delay(
+                data["signalDelay"], data["icDecay"], maximum, primary, split_rows
+            )
+    if version == 2:
+        _validate_cross_section(evidence["latestCrossSection"], count, metrics, primary)
+
+
+def _frozen_periods_per_year(run):
+    """Caller-declared bars per year, checked with the Study parser's own rule.
+
+    An absent key declares nothing. An unreadable frozen Study is left to the
+    evidence read below, which refuses it as a tear-sheet error.
+    """
+    path = run.root_dir / "inputs/study.json"
+    try:
+        judge = json.loads(path.read_text(encoding="utf-8"))["judge"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(judge, dict) or "periods_per_year" not in judge:
+        return None
+    value = judge["periods_per_year"]
+    if not valid_periods_per_year(value):
+        raise AutoQuantValidationError(
+            [
+                ValidationIssue(
+                    str(path), "factor.periods-per-year", PERIODS_PER_YEAR_MESSAGE
                 )
-                _require(
-                    value["value"] is None
-                    or -1.000000001 <= value["value"] <= 1.000000001,
-                    "Correlation out of bounds",
-                )
+            ]
+        )
+    return value
 
 
 def load_tearsheet(run, *, point_limit=200):
@@ -220,6 +371,8 @@ def load_tearsheet(run, *, point_limit=200):
             "status": "not-published",
             "reason": "not-published-by-this-runs-judge",
         }
+    # Caller-declared in the frozen Study; never inferred here.
+    periods_per_year = _frozen_periods_per_year(run)
     try:
         _require(
             len(artifacts) == 1 and summary is not None,
@@ -232,12 +385,15 @@ def load_tearsheet(run, *, point_limit=200):
             "Invalid artifact identity/size",
         )
         payload = json.loads(path.read_text(encoding="utf-8"))
+        evidence = payload["evidence"]
         _require(
-            payload["schemaVersion"] == 1
+            type(payload["schemaVersion"]) is int
+            and payload["schemaVersion"] in SUPPORTED_VERSIONS
+            and type(evidence["schemaVersion"]) is int
+            and evidence["schemaVersion"] == payload["schemaVersion"]
             and payload["inputHash"] == run.result["inputHash"],
             "Artifact input/version mismatch",
         )
-        evidence = payload["evidence"]
         _require(summary_of(evidence) == summary, "Artifact metrics do not reconcile")
         study = json.loads(
             (run.root_dir / "inputs/study.json").read_text(encoding="utf-8")
@@ -250,6 +406,10 @@ def load_tearsheet(run, *, point_limit=200):
             "Cost model differs from frozen dependency",
         )
         _validate(evidence, run.result["metrics"], study)
+        if evidence["schemaVersion"] == 1:
+            evidence["latestCrossSection"] = None
+            for data in evidence["splits"].values():
+                data["signalDelay"] = None
         evidence["artifact"] = {
             "path": relative,
             "sha256": run.manifest["files"][relative],
@@ -262,6 +422,7 @@ def load_tearsheet(run, *, point_limit=200):
                 evidence["quantiles"],
                 evidence["primaryHorizon"],
                 compound=evidence["outcome"] == "forward-return",
+                periods_per_year=periods_per_year,
             )
             n = len(path_rows)
             limit = max(2, point_limit)

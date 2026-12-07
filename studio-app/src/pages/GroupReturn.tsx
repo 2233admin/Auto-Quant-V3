@@ -1,16 +1,16 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
+import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { FactorCumulativePoint, FactorDiagnostics, FactorSpreadSplit } from '../api'
 import { FigureCard, SegmentedToggle, StatChips, type MetricGroup } from '../components/workbench'
 import { signedNumber, signRole } from '../design/signConvention'
 import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
 import { groupReturnCaption } from './figureEvidence'
-import { num, pct } from '../format'
+import { num, pct, utcDay, utcMs } from '../format'
 import { IcByHorizonCard } from './FactorCharts'
 import { niceTicks, SPLIT_LABEL } from './factorMath'
 import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
+import { readoutX, TearGroupHero, tearHeroSplits } from './TearGroupHero'
 
-const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const int = (v: number) => v.toLocaleString('en-US')
 const growth = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(3)}×` : '—')
 /** Signed percentage of a per-bar fraction; `digits` is the decimals of the percent. */
@@ -32,7 +32,7 @@ const m = { l: 56, r: 16, t: 22, b: 40 }
 export function GroupPlot({ points, width: W, height: H, label }: { points: FactorCumulativePoint[]; width: number; height: number; label: string }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
-  const t = points.map((p) => Date.parse(p.timestamp))
+  const t = points.map((p) => utcMs(p.timestamp))
   const t0 = t[0]
   const t1 = t[t.length - 1]
   const all = points.flatMap((p) => [p.low, p.middle, p.high, p.spread]).filter(Number.isFinite)
@@ -65,7 +65,8 @@ export function GroupPlot({ points, width: W, height: H, label }: { points: Fact
   const hp = hover !== null ? points[hover] : null
   const boxW = 176
   const boxH = 18 * 5 + 10
-  const bx = hover !== null ? (x(t[hover]) + 12 + boxW > W - m.r ? x(t[hover]) - 12 - boxW : x(t[hover]) + 12) : 0
+  // Flips left of the pointer near the right margin and never leaves the plot on either side.
+  const bx = hover !== null ? readoutX(x(t[hover]), W, boxW) : 0
 
   return (
   <svg
@@ -102,8 +103,8 @@ export function GroupPlot({ points, width: W, height: H, label }: { points: Fact
           <text x={x(yr)} y={H - m.b + 16} textAnchor="middle" className="ax">{new Date(yr).getUTCFullYear()}</text>
         </g>
       ))}
-    <text x={m.l} y={H - 8} textAnchor="start" className="ax faint">{day(t0)}</text>
-    <text x={W - m.r} y={H - 8} textAnchor="end" className="ax faint">{day(t1)}</text>
+    <text x={m.l} y={H - 8} textAnchor="start" className="ax faint">{utcDay(points[0].timestamp)}</text>
+    <text x={W - m.r} y={H - 8} textAnchor="end" className="ax faint">{utcDay(points[points.length - 1].timestamp)}</text>
     {LINES.filter((l) => l.key !== 'spread').map((l) => (
       <path key={l.key} d={path(l.key)} fill="none" stroke={l.stroke} strokeWidth={l.width} strokeDasharray={l.dash} strokeLinejoin="round" strokeLinecap={l.round ? 'round' : undefined} />
     ))}
@@ -117,7 +118,7 @@ export function GroupPlot({ points, width: W, height: H, label }: { points: Fact
           <circle key={l.key} cx={x(t[hover])} cy={y(hp[l.key])} r="3.2" fill={l.stroke} stroke="var(--bg)" strokeWidth="1.5" />
         ))}
         <rect x={bx} y={m.t + 4} width={boxW} height={boxH} fill="var(--raised)" stroke="var(--line-strong)" />
-        <text x={bx + 8} y={m.t + 20} className="ax">{hp.timestamp.slice(0, 10)} · {SPLIT_LABEL[hp.split]}</text>
+        <text x={bx + 8} y={m.t + 20} className="ax">{utcDay(hp.timestamp)} · {SPLIT_LABEL[hp.split]}</text>
         {[...LINES].reverse().map((l, i) => (
           <text key={l.key} x={bx + 8} y={m.t + 38 + i * 18} className="val" data-sign={l.key === 'spread' ? signRole(hp.spread - 1) : undefined}>
             {l.key === 'spread' ? uiText("Long-short") : l.label.replace(' group', '')}: {growth(hp[l.key])}
@@ -162,7 +163,7 @@ export function GroupTable({ points }: { points: FactorCumulativePoint[] }) {
     <tbody>
       {points.map((p) => (
         <tr key={p.timestamp}>
-          <td className="mono">{p.timestamp.slice(0, 10)}</td>
+          <td className="mono">{utcDay(p.timestamp)}</td>
           <td>{SPLIT_LABEL[p.split]}</td>
           <td className="r mono">{growth(p.low)}</td>
           <td className="r mono">{growth(p.middle)}</td>
@@ -175,17 +176,26 @@ export function GroupTable({ points }: { points: FactorCumulativePoint[] }) {
   )
 }
 
-const SPREAD_INFO = (basis: string | undefined) => (
+const SPREAD_INFO = (basis: string | undefined, periodsPerYear: number | null | undefined) => (
   <>
-    <p>{uiText("High minus low group, gross of costs, per-bar not annualised.")}</p>
+    <p>{typeof periodsPerYear === 'number'
+      ? uiTemplate("High minus low group, gross of costs. Per-bar figures are per bar; annualized figures use the Study's declared {0} bars per year.", [periodsPerYear])
+      : uiText("High minus low group, gross of costs, per-bar not annualised.")}</p>
     {basis && <p className="faint">{basis}</p>}
   </>
 )
+
+/** Core's annualized long-short figures, only when it published them (the Study declared bars per year); Studio scales nothing. */
+export const spreadAnnualized = (s: FactorSpreadSplit) => typeof s.annualizedReturn === 'number' || typeof s.annualizedSharpe === 'number'
 
 const spreadTiles = (s: FactorSpreadSplit): MetricGroup['tiles'] => [
   { label: uiText("Total return"), value: spct(s.totalReturn, 1), metric: 'spreadTotalReturn' },
   { label: uiText("Max drawdown"), value: spct(s.maximumDrawdown, 1), metric: 'spreadMaxDrawdown' },
   { label: uiText("Sharpe per bar"), value: num(s.sharpePerBar, 3), metric: 'spreadSharpePerBar' },
+  ...(spreadAnnualized(s) ? [
+    { label: uiText("Annualized return"), value: spct(s.annualizedReturn, 1), metric: 'spreadAnnualizedReturn' as const },
+    { label: uiText("Annualized Sharpe"), value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const },
+  ] : []),
   { label: uiText("Hit rate"), value: pct(s.hitRate, 1), metric: 'spreadHitRate' },
   { label: uiText("Mean per bar"), value: spct(s.meanPerBar, 3), metric: 'spreadMeanPerBar' },
   { label: uiText("Observations"), value: typeof s.observations === 'number' ? int(s.observations) : '—', metric: 'spreadObservations' },
@@ -199,7 +209,7 @@ export function spreadGroups(study: FactorDiagnostics, testShown: boolean): Metr
   const validation = by('validation')
   const test = testShown ? by('test') : undefined
   if (!validation) return []
-  const info = SPREAD_INFO(sum.basis)
+  const info = SPREAD_INFO(sum.basis, sum.periodsPerYear)
   return [
     { heading: uiText("Long-short · validation"), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(validation) },
     ...(test ? [{ heading: uiText("Long-short · test audit"), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(test) }] : []),
@@ -215,7 +225,7 @@ export function groupCurvePoints(study: FactorDiagnostics): FactorCumulativePoin
   const testShown = studyTestVisible(study)
   return [...(study.quantilePath?.cumulative?.points ?? [])]
     .filter((p) => testShown || p.split !== 'test')
-    .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+    .sort((a, b) => utcMs(a.timestamp) - utcMs(b.timestamp))
 }
 
 type View = 'group' | 'ic'
@@ -226,11 +236,14 @@ type View = 'group' | 'ic'
  * live under it with the other metrics (`spreadGroups`).
  */
 export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostics; minHeight?: number }) {
+  const language = useLanguage()
   const testShown = studyTestVisible(study)
   const [choice, setChoice] = useState<View | null>(null)
   const quantiles = study.quantileEvidence.status === 'available' && study.predictionUniverse.evaluationMode !== 'single-asset-temporal'
   const points = groupCurvePoints(study)
-  const groups = quantiles && points.length >= 2
+  // A Study that declared 5 or 10 groups draws them from its tear sheet; every other Run keeps the tertile curve below.
+  const tearSplits = quantiles ? tearHeroSplits(study) : []
+  const groups = tearSplits.length > 0 || (quantiles && points.length >= 2)
   const view: View = choice ?? (groups ? 'group' : 'ic')
   const assets = study.predictionUniverse.predictionAssets?.length ?? 0
   const toggle = groups ? (
@@ -244,11 +257,16 @@ export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostic
       ]}
     />
   ) : undefined
+  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }, ...(spreadAnnualized(s) ? [{ label: "Annualized return", value: signedNumber(s.annualizedReturn == null ? null : s.annualizedReturn * 100, 1, "%"), signed: true, metric: 'spreadAnnualizedReturn' as const }, { label: "Annualized Sharpe", value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const }] : [])])} />
+  if (view === 'group' && tearSplits.length > 0) {
+    // The chips stay the Core long-short headline, which is the high-minus-low tertile spread; the scope says so beside an N-group chart.
+    return <>{headline(translate(language, 'Three-group long-short · validation · development', '三分组多空 · 验证集 · 开发'))}<TearGroupHero study={study} splits={tearSplits} toggle={toggle} minHeight={minHeight} /></>
+  }
   if (view === 'group' && groups) {
     const cum = study.quantilePath?.cumulative
     const desc = `Compounded growth multiple of the low, middle and high factor groups and of the long-short spread (high minus low), starting near 1.0. ${cum?.basis ?? ''} ${testShown ? `${points.length} of ${int(cum?.totalRows ?? points.length)}` : points.length} bars are drawn. ${testShown ? '' : TEST_HIDDEN_NOTE + '.'}`.trim()
     return (
-      <><StatChips label={uiText("Long-short headline")} scope="Long-short · validation · development" stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }])} /><FigureCard label={uiText("FIG A")} subtitle={uiText("Published group growth, before costs.")} caption={groupReturnCaption(study)} development
+      <>{headline("Long-short · validation · development")}<FigureCard label={uiText("FIG A")} subtitle={uiText("Published group growth, before costs.")} caption={groupReturnCaption(study)} development
         title={uiText("Group cumulative return")}
         info={
           <>

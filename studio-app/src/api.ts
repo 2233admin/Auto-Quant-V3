@@ -412,6 +412,12 @@ export type FactorSpreadStats = {
   maximumDrawdown?: number | null
   hitRate?: number | null
   basis?: string
+  /** Mean per bar x P / h, from the Study's declared bars per year P. Null when nothing is declared; absent from an older Core. */
+  annualizedReturn?: number | null
+  /** Volatility per bar x sqrt(P / h). Null when nothing is declared. */
+  annualizedVolatility?: number | null
+  /** Annualized return / annualized volatility. Null when nothing is declared. */
+  annualizedSharpe?: number | null
 }
 
 export type FactorSpreadSplit = FactorSpreadStats & { split: FactorSplit; role?: string }
@@ -474,6 +480,8 @@ export type FactorDiagnostics = {
     testEntersSelection: boolean
     horizons: number[]
     primaryHorizon: number
+    /** Bars per year the frozen Study declares; null when it declares none, absent from an older Core. */
+    periodsPerYear?: number | null
     semantics: { inference?: string; measure?: string; regimes?: string }
     splits: {
       method: string
@@ -528,7 +536,9 @@ export type FactorDiagnostics = {
     cumulative?: { horizon: number; basis?: string; totalRows: number; sampledRows: number; points: FactorCumulativePoint[] }
   }
   /** Long-short (high minus low) statistics per split; `splits` is empty when the evaluation mode has no groups. */
-  spreadSummary?: { status: string; evaluationMode?: string; horizon: number; basis: string; reasonCode: string | null; authority?: string; splits: FactorSpreadSplit[] }
+  spreadSummary?: { status: string; evaluationMode?: string; horizon: number; basis: string; reasonCode: string | null; authority?: string; splits: FactorSpreadSplit[]
+    /** Bars per year the frozen Study declares; null when it declares none, absent from an older Core. */
+    periodsPerYear?: number | null }
   warning: string
 }
 

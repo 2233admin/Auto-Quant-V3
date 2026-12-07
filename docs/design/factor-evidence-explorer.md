@@ -71,6 +71,11 @@ changed since the Run or records none. The split roles are:
 - validation — the only selection split;
 - test — visible audit evidence that never enters selection.
 
+`protocol.periodsPerYear` echoes the bars per year the Run's frozen Study
+declares in `judge.periods_per_year`, read from `inputs/study.json` exactly as
+the tear-sheet reader reads the group count; it is null when the Study
+declares none. Core never infers it.
+
 ### Summary
 
 Decision-useful summary fields include:
@@ -159,11 +164,21 @@ quantile artifacts publish a cumulative object with zero points.
 `spreadSummary` summarizes the primary-horizon high-minus-low return per split
 (`train`, `validation`, `test`, each with its `role`): `observations`,
 `meanPerBar`, `volatilityPerBar` (sample standard deviation), `sharpePerBar`
-(mean over volatility, not annualized because no verified periods-per-year
-exists), `totalReturn` and `maximumDrawdown` of the spread compounded within
-the split from a starting value of one (drawdown is zero or negative), and
-`hitRate` (share of bars with a positive spread). Everything is gross of costs
-and turnover. Temporal Runs publish `status=protocol-unavailable` with the
+(mean over volatility, per bar), `totalReturn` and `maximumDrawdown` of the
+spread compounded within the split from a starting value of one (drawdown is
+zero or negative), and `hitRate` (share of bars with a positive spread).
+Everything is gross of costs and turnover. The top-level `periodsPerYear` is
+the Study's declaration or null, and each split carries `annualizedReturn`
+(meanPerBar x P / h), `annualizedVolatility` (volatilityPerBar x sqrt(P / h))
+and `annualizedSharpe` (their quotient, null when the per-bar volatility is
+null or effectively zero), with P the declared bars per year and h the primary
+horizon. All three are null when the Study declares nothing or when the Factor
+outcome is not a forward return; for h > 1 the per-bar outcomes overlap, so
+the scaling is an approximation that assumes independent bars. Without a
+declaration `basis` keeps its sentence that per-bar statistics are not
+annualized because no verified periods-per-year is available; with one it
+states P and the formulas. `totalReturn`, `maximumDrawdown` and `hitRate` are
+never annualized. Temporal Runs publish `status=protocol-unavailable` with the
 same reason code as `quantileEvidence` and no split rows. Neither field changes
 any Run artifact; both are computed in the explorer from existing artifacts,
 and the existing `summary.testAudit` rule still governs test visibility.
@@ -277,6 +292,27 @@ Full artifacts are reconciled before these response bounds apply.
 10. Component declarations are explicit, never source-inferred; their
     diagnostics do not change final-factor selection or downstream authority.
 
+## Decision: caller-declared annualization (2026-12-07)
+
+Owner decision on 2026-12-07, GitHub issue 2233admin/Auto-Quant-V3#91.
+
+Earlier rule: every Factor statistic was published per bar and never
+annualized, because Core had no verified periods-per-year. Inferring one from
+timestamps, interval names or exchange calendars would have put an unverified
+number into published evidence.
+
+Current rule: the caller declares bars per year in the Study
+(`judge.periods_per_year`, a finite number from 1 to 525600, set by `aq study
+create --periods-per-year` or `aq project intake --periods-per-year`). The
+number is frozen with the Study and enters `studyHash`, so it is evidence the
+caller owns, not an inference. Core then publishes annualized mean, volatility
+and Sharpe or information ratio beside the per-bar figures in
+`spreadSummary` and `tearSheet.splits.*.derived`. A Study that declares
+nothing keeps its bytes, `studyHash` and per-bar output; the new fields are
+null. Annualized values are `diagnostic-only`: they never enter an objective,
+gate or verdict, outcomes stay raw, and drawdowns, hit rates, HAC t and every
+IC statistic stay per bar.
+
 ## Change checklist
 
 - Add an evidence field only with fixed timing, split, unit, and selection
@@ -294,7 +330,9 @@ Full artifacts are reconciled before these response bounds apply.
   underlying mean paths but does not reimplement every statistical estimator.
   The read-side blocks (`icDistribution`, and `tearSheet.splits.*.derived`
   described in [[docs/design/full-factor-tear-sheet]]) are reductions of
-  published rows and are not annualized.
+  published rows. IC statistics are never annualized; return series carry
+  annualized values only when the Study declares bars per year (see the
+  annualization decision below).
 - The explorer does not estimate capacity or portfolio performance.
 - The fixed single-Run HAC threshold is diagnostic only; Project-family
   selection-adjusted significance remains a separate Session-level surface.

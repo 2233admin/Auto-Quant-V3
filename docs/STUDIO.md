@@ -961,7 +961,12 @@ caveats), how AutoQuant Core computes it, and optional reference libraries
 (Alphalens, JoinQuant `jqfactor_analyzer`). The wording is AutoQuant's own and
 states where Core differs from those libraries, for example the Newey–West
 lag of 5 in cross-sectional mode, three quantile groups instead of five, and
-per-bar rather than annualised long-short and IC IR figures. The popover adds
+per-bar long-short and IC IR figures, with annualized long-short and
+tear-sheet figures shown beside them only when the Study declares bars per
+year (`judge.periods_per_year`, set by `--periods-per-year` or by the optional
+Bars per year field beside the group count on the idea workbench's
+data-binding step, which sends nothing when left empty; Studio scales nothing
+and shows Core's published values). The popover adds
 the page's own context (protocol semantics, minimum observations, benchmark
 value) beneath the static definition. Catalogue text is static, so an
 explanation never quotes a Run value and cannot reveal a hidden test number.

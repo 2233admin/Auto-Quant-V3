@@ -19,6 +19,8 @@ import { applyMotion, storedMotion } from './motion/motion'
 import './motion/motion.css'
 // Panda alignment layer: last, so it overrides the direction-H decoration above.
 import './design/panda-align.css'
+// Print layout: after every screen layer so paper colours and the expanded flow win.
+import './print.css'
 
 applySignConvention(storedSignConvention())
 applyMotion(storedMotion())

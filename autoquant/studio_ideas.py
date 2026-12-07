@@ -19,7 +19,7 @@ from .studio_actions import (
     confine_workspace_path,
     validate_save_params,
 )
-from .intake import quantile_intake_issues
+from .intake import periods_per_year_intake_issues, quantile_intake_issues
 from .runs import list_runs
 from .sessions import list_sessions
 from .workspace import load_workspace
@@ -258,7 +258,8 @@ def prepare(service, body):
         writes = "Creates one dedicated Project and stores the hypothesis in its description and research.md. No trial or Run."
     else:
         params = _params_object(
-            body.get("params"), {"dataset", "horizon", "predictionAssets", "quantiles"}
+            body.get("params"),
+            {"dataset", "horizon", "predictionAssets", "quantiles", "periodsPerYear"},
         )
         project = service._project(body.get("project"))
         pid = project.manifest.id
@@ -302,6 +303,13 @@ def prepare(service, body):
             )
             if refused:
                 raise ActionError(422, "validation.failed", refused[0].message)
+        if "periodsPerYear" in params:
+            # The same bounds `aq project intake --periods-per-year` applies.
+            refused = periods_per_year_intake_issues(
+                TEMPLATES[1], params["periodsPerYear"]
+            )
+            if refused:
+                raise ActionError(422, "validation.failed", refused[0].message)
         request_path = safe_path(service, f".autoquant/idea-inputs/{pid}.json")
         argv = [
             sys.executable,
@@ -322,6 +330,11 @@ def prepare(service, body):
             *(
                 ["--quantiles", str(params["quantiles"])]
                 if "quantiles" in params
+                else []
+            ),
+            *(
+                ["--periods-per-year", repr(params["periodsPerYear"])]
+                if "periodsPerYear" in params
                 else []
             ),
             "--json",

@@ -72,6 +72,14 @@ class IcDistributionTests(unittest.TestCase):
         self.assertEqual(sum(histogram([])["counts"]), 0)
         self.assertEqual(histogram([])["binEdges"][0], -1.0)
 
+    def test_histogram_keeps_a_range_for_values_below_the_rounding_step(self):
+        # Correlations this small are valid published values; the range must
+        # not round down to zero width.
+        result = histogram([1e-17, -1e-17, 3e-12], bins=4)
+        self.assertEqual(result["binEdges"], [-0.01, -0.005, 0.0, 0.005, 0.01])
+        self.assertEqual(sum(result["counts"]), 3)
+        self.assertEqual(histogram([0.0, 0.0])["binEdges"][-1], 1.0)
+
     def test_autocorrelation_matches_numpy_and_skips_missing_pairs(self):
         series = [0.1, -0.2, 0.3, None, 0.05, 0.2, -0.1, 0.15]
         result = autocorrelation(series, 1)
@@ -174,6 +182,50 @@ class GroupStatisticsTests(unittest.TestCase):
         self.assertAlmostEqual(rows[0]["universeReturn"], 0.05)
         self.assertAlmostEqual(rows[1]["relativeCumulative"][1], 1.21 / 1.1025)
         self.assertAlmostEqual(rows[1]["relativeCumulative"][0], 1.0 / 1.1025)
+
+    def test_excess_block_is_the_group_minus_universe_and_the_relative_drawdown(self):
+        returns = [[0.00, 0.04], [0.03, -0.01], [0.00, 0.02], [0.02, -0.02]]
+        rows = path_rows(returns, [1, 1])
+        result = group_statistics(rows, 2, 1)
+        top = result["groups"][1]["excess"]
+        excess = [(b - a) / 2 for a, b in returns]
+        self.assertEqual(top["observations"], 4)
+        self.assertTrue(top["shortSample"])
+        self.assertAlmostEqual(top["meanPerBar"], float(np.mean(excess)))
+        self.assertAlmostEqual(
+            result["groups"][1]["meanExcessPerBar"], top["meanPerBar"]
+        )
+        self.assertAlmostEqual(top["volatilityPerBar"], float(np.std(excess, ddof=1)))
+        self.assertAlmostEqual(
+            top["informationRatioPerBar"],
+            float(np.mean(excess)) / float(np.std(excess, ddof=1)),
+        )
+        self.assertAlmostEqual(top["hitRate"], 0.5)
+        self.assertAlmostEqual(top["hacTStatistic"], hac_t_statistic(excess, 5))
+        peak, drawdown = 1.0, 0.0
+        for row in rows:
+            level = row["relativeCumulative"][1]
+            peak = max(peak, level)
+            drawdown = min(drawdown, level / peak - 1.0)
+        self.assertLess(drawdown, 0.0)
+        self.assertAlmostEqual(top["maximumDrawdown"], drawdown)
+        # The two groups' excesses mirror each other around the universe.
+        bottom = result["groups"][0]["excess"]
+        self.assertAlmostEqual(bottom["meanPerBar"], -top["meanPerBar"])
+        self.assertAlmostEqual(bottom["volatilityPerBar"], top["volatilityPerBar"])
+
+        level_rows = path_rows([[5.0, 7.0]] * 3, [1, 1])
+        for row in level_rows:
+            row["groupCumulative"] = [None, None]
+        levels = group_statistics(level_rows, 2, 1, compound=False)["groups"][1][
+            "excess"
+        ]
+        self.assertAlmostEqual(levels["meanPerBar"], 1.0)
+        self.assertIsNone(levels["informationRatioPerBar"])
+        self.assertIsNone(levels["maximumDrawdown"])
+        self.assertIsNone(
+            group_statistics([], 2, 1)["groups"][0]["excess"]["meanPerBar"]
+        )
 
     def test_monotonicity_uses_every_group_with_average_ranks_for_ties(self):
         rising = path_rows([[0.0, 0.01, 0.02, 0.03, 0.04]] * 3, [1] * 5)

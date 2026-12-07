@@ -22,6 +22,11 @@ from .project_templates.ohlcv_factor_lab.factor_diagnostics import (
 )
 
 ARTIFACT_KIND = "factor-tear-sheet"
+# Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`.
+# `latestCrossSection.ranked` was added to version 2 later; readers accept
+# its absence, so earlier version 2 artifacts stay readable.
+SCHEMA_VERSION = 2
+MAX_CROSS_SECTION = 256
 MIN_GROUP_MEMBERS = 1
 MIN_SAMPLE_BARS = 20
 SPLITS = ("train", "validation", "test")
@@ -179,6 +184,43 @@ def summarize_path(rows, count):
     }
 
 
+def latest_cross_section(factors, count, masks):
+    """Factor values of the last bar with any finite value; no outcome is read.
+
+    Groups follow `group_path`: stable ascending factor order (ties keep
+    asset-column order), ordinal `array_split`, group 1 lowest, and the same
+    refusal rule applied to the factor values alone. Rank 1 is the highest
+    factor; rank is the reverse of that stable order, so groups never rise as
+    rank increases. At most the 256 highest-ranked names are listed: `total`
+    rows of the `ranked` names that have a finite factor on that bar.
+    """
+    numeric = factors.astype(float)
+    finite = numeric.where(np.isfinite(numeric))
+    present = finite.notna().any(axis=1)
+    if not present.any():
+        raise ValueError("Factor panel has no finite value")
+    timestamp = present.index[present.to_numpy()][-1]
+    ordered = finite.loc[timestamp].dropna().sort_values(kind="mergesort")
+    n = len(ordered)
+    groups = [None] * n
+    if n >= count * MIN_GROUP_MEMBERS and ordered.nunique() >= count:
+        for group, members in enumerate(np.array_split(np.arange(n), count), 1):
+            for position in members:
+                groups[position] = group
+    rows = [
+        {"asset": str(asset), "factor": float(value), "rank": n - p, "group": groups[p]}
+        for p, (asset, value) in enumerate(ordered.items())
+    ][::-1][:MAX_CROSS_SECTION]
+    return {
+        "timestamp": timestamp.isoformat(),
+        "split": next((s for s in SPLITS if masks[s].loc[timestamp]), None),
+        "quantiles": count,
+        "total": len(rows),
+        "ranked": n,
+        "assets": rows,
+    }
+
+
 def compute_tearsheet(
     study, factors, closes, horizon, outcome, evaluation_mode, cost_model=None
 ):
@@ -186,7 +228,7 @@ def compute_tearsheet(
     maximum = max(horizon["diagnosticForwardBars"])
     primary = horizon["primaryForwardBars"]
     base = {
-        "schemaVersion": 1,
+        "schemaVersion": SCHEMA_VERSION,
         "quantiles": count,
         "primaryHorizon": primary,
         "maximumLag": maximum,
@@ -196,6 +238,7 @@ def compute_tearsheet(
         "authority": "diagnostic-only",
         "costModel": cost_model,
         "splits": {},
+        "latestCrossSection": None,
     }
     if evaluation_mode != "cross-sectional":
         return {
@@ -211,11 +254,26 @@ def compute_tearsheet(
     outcomes = factor_outcome_panels(closes, outcome, horizons)
     masks, _, labels = purged_split_masks(pd.DatetimeIndex(factors.index), horizons)
     ic = {h: rank_correlation(factors, outcomes[h]) for h in horizons}
+    # Signal delay: the factor k rows earlier against the primary outcome now.
+    delayed = {
+        k: rank_correlation(factors.shift(k), outcomes[primary])
+        for k in range(maximum + 1)
+    }
     # Rank once on each full bar, then correlate ranks on common names. This
     # follows Alphalens rank autocorrelation even for a changing universe.
     ranks = factors.rank(axis=1, method="average")
     for split in SPLITS:
         selected = masks[primary][split]
+        # Both the delayed and the current bar stay inside this split's mask.
+        signal_delay = [
+            {
+                "delay": k,
+                **statistic(
+                    delayed[k].loc[selected & selected.shift(k, fill_value=False)]
+                ),
+            }
+            for k in range(maximum + 1)
+        ]
         path, refused = group_path(
             factors.loc[selected],
             outcomes[primary].loc[selected],
@@ -240,19 +298,31 @@ def compute_tearsheet(
                 for h in horizons
             ],
             "autocorrelation": autocorrelation,
+            "signalDelay": signal_delay,
         }
+    base["latestCrossSection"] = latest_cross_section(factors, count, masks[primary])
     return {**base, "status": "available", "reason": None}
 
 
 def summary_of(evidence):
-    """Keep full paths only in the artifact, summaries reconciled in Run metrics."""
-    return {
+    """Keep full paths only in the artifact, summaries reconciled in Run metrics.
+
+    `signalDelay` stays like `icDecay`; cross-section rows leave like `path`.
+    A version-1 evidence has neither key and summarizes exactly as before.
+    """
+    summary = {
         **evidence,
         "splits": {
             s: {k: v for k, v in data.items() if k != "path"}
             for s, data in evidence["splits"].items()
         },
     }
+    cross = evidence.get("latestCrossSection")
+    if cross is not None:
+        summary["latestCrossSection"] = {
+            k: v for k, v in cross.items() if k != "assets"
+        }
+    return summary
 
 
 def publish_tearsheet(
@@ -267,7 +337,11 @@ def publish_tearsheet(
         mode,
         published_cost_model(study, root),
     )
-    payload = {"schemaVersion": 1, "inputHash": input_hash, "evidence": evidence}
+    payload = {
+        "schemaVersion": SCHEMA_VERSION,
+        "inputHash": input_hash,
+        "evidence": evidence,
+    }
     (Path(artifacts) / "factor-tear-sheet.json").write_text(
         json.dumps(payload, allow_nan=False) + "\n", encoding="utf-8"
     )

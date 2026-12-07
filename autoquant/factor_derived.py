@@ -5,9 +5,14 @@ function reduces rows that the Run's Judge published and that the caller has
 already verified: the per-bar IC rows and the full tear-sheet group path. The
 numbers are diagnostic only and never enter an objective or a verdict.
 
-All statistics are per bar and not annualized. For a primary horizon above
-one the per-bar outcomes overlap, so compounded figures describe the published
-index and are not an investable return.
+All statistics are per bar. Only when the frozen Study declares bars per year
+(`judge.periods_per_year`, owned by the caller and never inferred here) does each
+return series also carry an `annualized` mean, volatility and ratio beside the
+per-bar ones; drawdowns, hit rates, HAC t and IC statistics are never
+annualized. For a primary horizon above one the per-bar outcomes overlap, so
+compounded figures describe the published index and are not an investable
+return, and the annualized scaling is an approximation that assumes
+independent bars.
 """
 
 from __future__ import annotations
@@ -33,8 +38,70 @@ GROUP_BASIS = (
     "mean is the group-size-weighted mean of the group means, which equals "
     "the equal-weight mean of every grouped name; totalReturn and "
     "maximumDrawdown compound the per-bar outcome from a starting value of 1 "
-    "and overlap when the primary horizon exceeds one bar"
+    "and overlap when the primary horizon exceeds one bar; a group's excess is "
+    "its per-bar outcome minus the universe mean, its volatility is the "
+    "tracking error per bar, the information ratio is their quotient, and the "
+    "excess maximumDrawdown is the largest fall of the group index divided by "
+    "the universe index"
 )
+
+
+def annualized_basis(periods_per_year: int | float, primary_horizon: int) -> str:
+    """The one sentence that states how a declared bars-per-year is applied."""
+
+    return (
+        f"the Study declares P = {periods_per_year} bars per year; with primary "
+        f"horizon h = {primary_horizon} bars the annualized return is the mean "
+        "per bar x P / h, the annualized volatility is the volatility per bar x "
+        "sqrt(P / h), and the annualized Sharpe or information ratio is their "
+        "quotient; for h > 1 the per-bar outcomes overlap, so this scaling is "
+        "an approximation that assumes independent bars; annualized values "
+        "exist only for a forward-return outcome and maximumDrawdown, hit "
+        "rates, HAC t and IC statistics are never annualized"
+    )
+
+
+def group_basis(periods_per_year: int | float | None, primary_horizon: int) -> str:
+    """GROUP_BASIS unchanged when nothing is declared; otherwise per bar plus scaling."""
+
+    if periods_per_year is None:
+        return GROUP_BASIS
+    return (
+        GROUP_BASIS.replace("unless stated, not annualized;", "unless stated, per bar;")
+        + "; "
+        + annualized_basis(periods_per_year, primary_horizon)
+    )
+
+
+def annualized(
+    mean: float | None,
+    volatility: float | None,
+    scale: float | None,
+    ratio: str,
+) -> dict[str, float | None] | None:
+    """Scale per-bar figures by `scale` = P / h; None when nothing is declared.
+
+    The ratio is None whenever the per-bar ratio is: no volatility, or one
+    that is effectively zero.
+    """
+
+    if scale is None:
+        return None
+    annual_return = mean * scale if mean is not None else None
+    annual_volatility = (
+        volatility * math.sqrt(scale) if volatility is not None else None
+    )
+    return {
+        "return": annual_return,
+        "volatility": annual_volatility,
+        ratio: (
+            annual_return / annual_volatility
+            if annual_return is not None
+            and volatility is not None
+            and volatility > 1e-15
+            else None
+        ),
+    }
 
 
 def _mean(values: list[float]) -> float | None:
@@ -79,7 +146,9 @@ def histogram(values: list[float], bins: int = IC_HISTOGRAM_BINS) -> dict[str, A
     """Equal-width bins on a range symmetric about zero; the last bin is closed."""
 
     limit = max((abs(value) for value in values), default=0.0)
-    limit = math.ceil(limit * 100.0 - 1e-9) / 100.0 if limit > 0.0 else 1.0
+    # At least one hundredth wide on each side, so values that are nonzero but
+    # below the rounding step still get a range instead of a zero bin width.
+    limit = max(1, math.ceil(limit * 100.0 - 1e-9)) / 100.0 if limit > 0.0 else 1.0
     width = 2.0 * limit / bins
     counts = [0] * bins
     for value in values:
@@ -194,7 +263,11 @@ def hac_t_statistic(values: list[float], lag: int) -> float | None:
 
 
 def _series_block(
-    values: list[float], timestamps: list[str], hac_lag: int, compound: bool
+    values: list[float],
+    timestamps: list[str],
+    hac_lag: int,
+    compound: bool,
+    scale: float | None = None,
 ) -> dict[str, Any]:
     count = len(values)
     mean = _mean(values)
@@ -233,6 +306,44 @@ def _series_block(
         ),
         "totalReturn": level - 1.0 if count and solvent else None,
         "maximumDrawdown": drawdown if count and solvent else None,
+        "annualized": annualized(mean, deviation, scale, "sharpe"),
+    }
+
+
+def _excess_block(
+    values: list[float],
+    relative: list[float | None],
+    hac_lag: int,
+    scale: float | None = None,
+) -> dict[str, Any]:
+    """Per-bar outcome of a group minus the universe, and the relative index."""
+
+    count = len(values)
+    mean = _mean(values)
+    deviation = None
+    if count > 1:
+        deviation = math.sqrt(
+            sum((value - mean) ** 2 for value in values) / (count - 1)
+        )
+    peak, drawdown = 1.0, 0.0
+    for level in relative:
+        if level is None:
+            break
+        peak = max(peak, level)
+        drawdown = min(drawdown, level / peak - 1.0)
+    complete = bool(relative) and all(level is not None for level in relative)
+    return {
+        "observations": count,
+        "shortSample": count < MIN_SAMPLE_BARS,
+        "meanPerBar": mean,
+        "volatilityPerBar": deviation,
+        "informationRatioPerBar": (
+            mean / deviation if deviation is not None and deviation > 1e-15 else None
+        ),
+        "hacTStatistic": hac_t_statistic(values, hac_lag),
+        "hitRate": sum(value > 0.0 for value in values) / count if count else None,
+        "maximumDrawdown": drawdown if complete else None,
+        "annualized": annualized(mean, deviation, scale, "informationRatio"),
     }
 
 
@@ -242,6 +353,7 @@ def group_statistics(
     primary_horizon: int,
     *,
     compound: bool = True,
+    periods_per_year: int | float | None = None,
 ) -> dict[str, Any]:
     """Per-group and spread statistics from one split's full tear-sheet path.
 
@@ -250,8 +362,15 @@ def group_statistics(
     are indices that start from 1, like the published `groupCumulative`. A
     relative value is the group index divided by the universe index. `compound` is
     false for an outcome that is not a return: compounded fields are then null.
+    `periods_per_year` is the frozen Study's declaration; every `annualized`
+    block is null without it or when `compound` is false.
     """
 
+    scale = (
+        periods_per_year / primary_horizon
+        if periods_per_year is not None and compound
+        else None
+    )
     hac_lag = max(HAC_MINIMUM_LAG, primary_horizon - 1)
     timestamps = [row["timestamp"] for row in rows]
     universe: list[float] = []
@@ -277,13 +396,18 @@ def group_statistics(
         turnover = [
             row["turnover"][index] for row in rows if row["turnover"][index] is not None
         ]
-        block = _series_block(values, timestamps, hac_lag, compound)
+        block = _series_block(values, timestamps, hac_lag, compound, scale)
+        excess = _excess_block(
+            [value - mean for value, mean in zip(values, universe)],
+            [row["relativeCumulative"][index] for row in rows],
+            hac_lag,
+            scale,
+        )
         block.update(
             {
                 "group": index + 1,
-                "meanExcessPerBar": _mean(
-                    [value - mean for value, mean in zip(values, universe)]
-                ),
+                "meanExcessPerBar": excess["meanPerBar"],
+                "excess": excess,
                 "meanTurnover": _mean(turnover),
             }
         )
@@ -296,18 +420,19 @@ def group_statistics(
     )
     net = [row["net"] for row in rows]
     return {
-        "basis": GROUP_BASIS,
+        "basis": group_basis(periods_per_year, primary_horizon),
         "authority": "diagnostic-only",
+        "periodsPerYear": periods_per_year,
         "hacLag": hac_lag,
         "monotonicity": monotonicity,
-        "universe": _series_block(universe, timestamps, hac_lag, compound),
+        "universe": _series_block(universe, timestamps, hac_lag, compound, scale),
         "groups": groups,
         "spread": {
             "gross": _series_block(
-                [row["gross"] for row in rows], timestamps, hac_lag, compound
+                [row["gross"] for row in rows], timestamps, hac_lag, compound, scale
             ),
             "net": (
-                _series_block(net, timestamps, hac_lag, compound)
+                _series_block(net, timestamps, hac_lag, compound, scale)
                 if rows and all(value is not None for value in net)
                 else None
             ),

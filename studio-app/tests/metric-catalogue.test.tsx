@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { FactorTearSheet } from '../src/pages/FactorTearSheet'
-import { icStudy, tearStudy } from './tearSheetFixture'
+import { declareBarsPerYear, icStudy, tearStudy } from './tearSheetFixture'
 import { IcDistribution } from '../src/pages/IcDistribution'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -63,9 +63,9 @@ function study(testRole = 'sealed'): FactorDiagnostics {
       { timestamp: '2024-02-01', split: 'validation', high: 1.1, middle: 1, low: 0.9, spread: 1.2 },
       { timestamp: '2024-02-02', split: 'validation', high: 1.2, middle: 1, low: 0.8, spread: 1.4 },
     ] } },
-    spreadSummary: { status: 'available', basis: 'Gross per-bar spread.', splits: [
-      { split: 'validation', totalReturn: 0.2, maximumDrawdown: -0.1, sharpePerBar: 0.5, hitRate: 0.6, meanPerBar: 0.01, observations: 30 },
-      { split: 'test', totalReturn: 9876.543, maximumDrawdown: -0.1, sharpePerBar: 0.5, hitRate: 0.6, meanPerBar: 0.01, observations: 99999 },
+    spreadSummary: { status: 'available', basis: 'Gross per-bar spread.', periodsPerYear: 252, splits: [
+      { split: 'validation', totalReturn: 0.2, maximumDrawdown: -0.1, sharpePerBar: 0.5, hitRate: 0.6, meanPerBar: 0.01, observations: 30, annualizedReturn: 2.52, annualizedVolatility: 1.2, annualizedSharpe: 2.1 },
+      { split: 'test', totalReturn: 9876.543, maximumDrawdown: -0.1, sharpePerBar: 0.5, hitRate: 0.6, meanPerBar: 0.01, observations: 99999, annualizedReturn: 9876.543, annualizedVolatility: 1.2, annualizedSharpe: 9876.543 },
     ] },
     horizonProfile: [{ horizon: 1, train: { ...rank, role: 'train' }, validation: { ...rank, role: 'selection' }, test: { ...hiddenRank, role: 'test' } }],
     stability: {
@@ -120,6 +120,7 @@ const pages = () => {
   const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'q', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
   return {
     'Full factor tear sheet': renderToStaticMarkup(<FactorTearSheet study={tearStudy()} />),
+    'Full factor tear sheet, declared bars per year': renderToStaticMarkup(<FactorTearSheet study={declareBarsPerYear(tearStudy())} />),
     'IC distribution': renderToStaticMarkup(<><IcDistribution study={icStudy()} /><MetricGrid groups={wholeRunGroups(icStudy())} /></>),
     'Custom Run comparison': renderToStaticMarkup(<ComparisonResults comparison={{ status: 'comparable', differences: [], runDifferences: [{ run: 1, differences: [] }], trialFamilies: null,
       runs: [{ primaryMetric: 'validation_custom', primaryValue: 0.1 } as HistoryRun, { primaryMetric: 'validation_custom', primaryValue: 0.2 } as HistoryRun],
