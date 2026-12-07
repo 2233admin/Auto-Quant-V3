@@ -4,10 +4,52 @@ from __future__ import annotations
 
 import unittest
 
+import exchange_calendars
+import numpy as np
 import pandas as pd
 
-from autoquant.intervals import aggregate_continuous_ohlcv
+from autoquant.intervals import (
+    IntervalContractError,
+    aggregate_continuous_ohlcv,
+    aggregate_xnys_session_ohlcv,
+    validate_xnys_session_ohlcv,
+)
 from tests import interval_aggregation_oracle as legacy
+
+
+HISTORY_ROWS = 30_001
+SESSION_BASES = ("1m", "5m", "15m", "30m", "1h")
+
+
+def feature_intervals(base: str, *, session: bool = False):
+    for feature, minutes in legacy.MINUTES.items():
+        if session and feature == "12h":
+            continue
+        if minutes > legacy.MINUTES[base] and minutes % legacy.MINUTES[base] == 0:
+            yield feature
+
+
+def market_bars(times: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    size = len(times)
+    opens = 100 * np.exp(rng.normal(0, 0.001, size=size).cumsum())
+    closes = opens * np.exp(rng.normal(0, 0.002, size=size))
+    volume = rng.lognormal(mean=8, sigma=1.5, size=size)
+    # Leave long runs of ordinary fractional volume, then stress the very same
+    # aggregation path with finite positive values hundreds of orders apart.
+    tail = size // 3
+    if tail:
+        volume[-tail:] = 10.0 ** rng.uniform(-250, 250, size=tail)
+    return pd.DataFrame(
+        {
+            "timestamp": times,
+            "open": opens,
+            "high": np.maximum(opens, closes) * (1 + rng.random(size) / 100),
+            "low": np.minimum(opens, closes) * (1 - rng.random(size) / 100),
+            "close": closes,
+            "volume": volume,
+        }
+    )
 
 
 class IntervalAggregationTests(unittest.TestCase):
@@ -49,3 +91,41 @@ class IntervalAggregationTests(unittest.TestCase):
         )
         self.assert_exact_bars(legacy.continuous(base, "1h", "3h"), expected)
         self.assert_exact_bars(aggregate_continuous_ohlcv(base, "1h", "3h"), expected)
+
+    def test_full_continuous_histories(self) -> None:
+        for i, (base, minutes) in enumerate(legacy.MINUTES.items()):
+            if base == "1d":
+                continue
+            bars = market_bars(
+                pd.date_range(
+                    "2006-10-25",
+                    periods=HISTORY_ROWS,
+                    freq=f"{minutes}min",
+                    tz="UTC",
+                    unit=("us", "ns")[i % 2],
+                ),
+                seed=131 + minutes,
+            )
+            for feature in feature_intervals(base):
+                with self.subTest(base=base, feature=feature):
+                    expected = legacy.continuous(bars, base, feature)
+                    self.assertFalse(expected.empty)
+                    actual = aggregate_continuous_ohlcv(bars, base, feature)
+                    self.assert_exact_bars(actual, expected)
+
+    def test_full_xnys_histories(self) -> None:
+        # Long enough for 30k hourly bars; even the 1m prefix crosses both a
+        # DST transition and a scheduled early close. No partial last session.
+        calendar = exchange_calendars.get_calendar(
+            "XNYS", start="2006-10-25", end="2025-12-31"
+        )
+        for i, base in enumerate(SESSION_BASES):
+            times, schedule = legacy.session_history(calendar.schedule, base, HISTORY_ROWS)
+            bars = market_bars(times.as_unit(("ns", "us")[i % 2]), seed=813 + i)
+            self.assertGreaterEqual(len(bars), HISTORY_ROWS)
+            for feature in feature_intervals(base, session=True):
+                with self.subTest(base=base, feature=feature):
+                    expected = legacy.xnys(bars, schedule, feature)
+                    self.assertFalse(expected.empty)
+                    actual = aggregate_xnys_session_ohlcv(bars, base, feature)
+                    self.assert_exact_bars(actual, expected)

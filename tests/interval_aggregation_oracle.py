@@ -106,7 +106,9 @@ def xnys(base: pd.DataFrame, schedule: pd.DataFrame, interval: str) -> pd.DataFr
                 & (session_frame["timestamp"] <= bucket_close)
             ]
             if group.empty:
-                raise AssertionError(f"fixture has no bars for ({previous}, {bucket_close}]")
+                raise AssertionError(
+                    f"fixture has no bars for ({previous}, {bucket_close}]"
+                )
             rows.append(_aggregate_rows(group, bucket_close))
             previous = bucket_close
         start = end
