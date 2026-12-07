@@ -63,9 +63,10 @@ because no verified periods-per-year existed. The owner decided on
   Studio computes no statistic.
 - [x] Python tests, format check, document links, and the Studio typecheck,
   i18n check and unit tests pass.
-- [ ] The print-slice review fixes are merged (by the integrator, in a later
-  merge).
-- [ ] Browser check of the result page and the print view on a real Run.
+- [x] The print-slice review fixes are merged.
+- [x] Browser check of the result page on a real Run (ten groups, 252 declared
+  bars per year); the print view was checked on its slice with before and after
+  PDFs in both languages.
 
 ## Work
 
@@ -73,7 +74,7 @@ because no verified periods-per-year existed. The owner decided on
 - [x] Studio: hero, cross-section, signal delay, excess columns, Bars per year
   field, print view.
 - [x] Review fixes on the core and Studio slices.
-- [ ] Print-slice review fixes, landed by the integrator.
+- [x] Print-slice review fixes merged.
 - [x] Parity table, design documents, CLI and Studio references.
 - [ ] Final completion audit.
 
@@ -92,8 +93,7 @@ because no verified periods-per-year existed. The owner decided on
 - 2026-12-07 — `latestCrossSection.ranked` was added to version 2 after its
   first artifacts, so it stays optional rather than forcing version 3.
 - 2026-12-07 — Review: 23 confirmed findings across the core, Studio and print
-  slices, all fixed. The core and Studio fixes are on this branch; the print
-  fixes are fixed on their slice and land in a later merge by the integrator.
+  slices, all fixed. All of them are on this branch.
 
 ## Verification
 

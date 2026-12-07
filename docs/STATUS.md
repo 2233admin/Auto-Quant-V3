@@ -242,7 +242,8 @@ AutoQuant evidence without moving live-trading authority into the quant desk.
   candidate save). Holdout,
   Report/Review/Dossier publication, Session promotion, research runs and
   handoff stay CLI-only.
-- Group neutralization, dated universe membership, HTML/PDF export, forward
+- Group neutralization, dated universe membership, a self-contained HTML
+  report export (the Factor page prints to PDF through the browser), forward
   shadow tracking and a Core Hypothesis/Refuted protocol are not built. PBO and
   a sealed tail exist only in the Shinka layer, not on Core Factor or Strategy
   verdicts.

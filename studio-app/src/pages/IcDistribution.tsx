@@ -36,7 +36,7 @@ export function IcDistribution({ study }: { study: FactorDiagnostics }) {
     { id: 'pearson', name: tr('Pearson IC', 'Pearson IC'), data: data.pearson, mean: 'meanPearsonIc', std: 'pearsonIcStd' },
   ]
   const shown = kinds.find(k => k.id === kind)!
-  const scope = `${shown.name} · ${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${dist.horizon} · ${tr('bars', '根 K 线')}`
+  const scope = `${shown.name} · ${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${dist.horizon} ${tr('bars', '根 K 线')}`
   const threshold = String(dist.tailThreshold)
   const warning = kinds.some(k => k.data.shortSample) || shown.data.autocorrelation.some(p => p.shortSample)
   const published = tr('Published diagnostics', '已发布的诊断')

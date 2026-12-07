@@ -31,7 +31,7 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   if (!data) return null
   const names = Array.from({ length: sheet.quantiles ?? 3 }, (_, i) => `Q${i + 1}`)
   const splitName = (s: FactorSplit) => s === 'validation' ? tr('Validation', '验证集') : s === 'train' ? tr('Train', '训练集') : tr('Test audit', '测试审计')
-  const scope = `${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${sheet.primaryHorizon} · ${tr('bars', '根 K 线')}`
+  const scope = `${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${sheet.primaryHorizon} ${tr('bars', '根 K 线')}`
   type Column = { name: string; values: (number | null)[]; format?: (v: number | null | undefined) => string }
   const table = (labels: string[], series: Column[]) => <table className="data-table"><thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name}>{s.name}</th>)}</tr></thead><tbody>{labels.map((label, i) => <tr key={i}><th>{label}</th>{series.map(s => <td key={s.name}>{(s.format ?? value)(s.values[i])}</td>)}</tr>)}</tbody></table>
   // `tableOnly` columns go to the data table but are not drawn (observation counts beside the plotted values).
