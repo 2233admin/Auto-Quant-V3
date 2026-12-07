@@ -39,6 +39,7 @@ from .studies import (
     PERIODS_PER_YEAR_MINIMUM,
     QUANTILE_CHOICES,
     STUDY_ID,
+    StudyContext,
     load_study,
     path_matches_pattern,
 )
@@ -378,7 +379,7 @@ class Job:
     progress_lock: threading.Lock = field(default_factory=threading.Lock)
 
     def measured_stages(self, terminal: bool):
-        if self.action_id != EVALUATE_ID:
+        if self.action_id not in MEASURED_RUN_ACTIONS:
             return []
         with self.progress_lock:
             marks = (
@@ -427,6 +428,16 @@ class Job:
             "startedAt": self.started_at,
             "endedAt": self.ended_at,
             "stageMode": "measured" if measured else "whole-action",
+            **(
+                {
+                    "stageCounts": {
+                        "completed": sum(s["state"] == "done" for s in measured),
+                        "total": len(measured),
+                    }
+                }
+                if measured
+                else {}
+            ),
             "stages": measured
             or [
                 {"id": stage_id, "label": label, "state": state}
@@ -621,7 +632,7 @@ class JobRunner:
         try:
             environment = self._environment().copy()
             environment.pop("AUTOQUANT_PROGRESS_PATH", None)
-            if job.action_id == EVALUATE_ID:
+            if job.action_id in MEASURED_RUN_ACTIONS:
                 try:
                     job.progress_stream = tempfile.NamedTemporaryFile(
                         prefix="aq-progress-", delete=False
@@ -812,6 +823,8 @@ def validate_evaluate_params(params: Any) -> dict[str, str]:
 
 
 START_ID = "session.start"
+MEASURED_RUN_ACTIONS = (EVALUATE_ID, START_ID)
+NON_FACTOR_JUDGES = ("judges/ohlcv_portfolio.py", "judges/ohlcv_rl_factor.py")
 CHECK_ID = "session.check"
 SAVE_ID = "candidate.save"
 BUILD_ID = "strategy.build"
@@ -1440,7 +1453,7 @@ class ActionService:
         )
         return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
 
-    def _start_block(self, project: ProjectContext, study_id: str) -> None:
+    def _start_block(self, project: ProjectContext, study_id: str) -> StudyContext:
         for item in list_sessions(project):
             if item.status == "active" and item.study_id == study_id:
                 # A stale Session is retained evidence, but cannot be edited again.
@@ -1461,6 +1474,7 @@ class ActionService:
                 f"Blocked: Study {study_id} has no editable research surface "
                 "and does not support iterative Sessions",
             )
+        return study
 
     def _study_ids(self, project: ProjectContext) -> list[str]:
         from .studies import list_studies
@@ -1737,7 +1751,7 @@ class ActionService:
                 evaluation.fingerprint,
                 evaluation.trial,
                 factor_progress=session.leader_run.result["judge"]["entrypoint"]
-                not in ("judges/ohlcv_portfolio.py", "judges/ohlcv_rl_factor.py"),
+                not in NON_FACTOR_JUDGES,
             )
         if action_id == DECLARE_ID:
             params = validate_declare_params(body.get("params"))
@@ -1775,7 +1789,7 @@ class ActionService:
             raise _validation(
                 "params/study", "study.missing", f"Unknown Study: {params['study']}"
             )
-        self._start_block(project, params["study"])
+        study = self._start_block(project, params["study"])
         confirm_trial = _studio_trial_gate(project, params["study"])
         argv = self._base_argv("session", "start", pid) + ["--study", params["study"]]
         if confirm_trial:
@@ -1797,6 +1811,7 @@ class ActionService:
             argv,
             self._fingerprint(project),
             self._start_trial(project, params["study"]),
+            factor_progress=study.definition.judge.entrypoint not in NON_FACTOR_JUDGES,
         )
 
     def preview(self, body: Any) -> dict[str, Any]:

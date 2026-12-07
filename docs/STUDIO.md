@@ -1114,7 +1114,9 @@ original Study. Review the copied question, prediction assets and effective
 window, select the staged data, and confirm Core's preview. Table-backed
 settings can only be copied from a staged table with the frozen digest.
 
-During evaluation, measured stages display the marks that Core actually
-received. A stage marked **not reported by this Run** is neither waiting nor
-complete. With no measured marks, Studio continues to report the command as
-a whole. See [[docs/design/declared-factor-cross-section]].
+Studio shows measured evaluation stages for both a candidate Run and a fresh
+Session baseline Run. Baseline marks cover the Run only: preflight is separate,
+and Session creation can still fail after the Run is recorded. When Core reuses
+an exact baseline it does not evaluate it again, so the job shows command-level
+progress. A missing mark is not a completed stage. Runs started outside Studio
+have no Studio stage timings. See [[docs/design/studio-local-actions]].

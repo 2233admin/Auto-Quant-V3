@@ -145,6 +145,7 @@ const measuredStages = [
 const measuredJob: Job = {
   jobId: 'evaluate-one', actionId: 'experiment.evaluate', project: project.id, status: 'succeeded',
   display: 'aq experiment evaluate', commandHash: 'hash', startedAt: null, endedAt: null,
+  stageCounts: { completed: 8, total: 9 },
   stageMode: 'measured', stages: measuredStages.map(([id]) => ({
     id, label: 'wire label, not UI copy', state: id === 'inputs-frozen' ? 'unreported' : 'done',
   })),
@@ -169,6 +170,16 @@ test('measured stage labels come from IDs; a successful job does not complete an
       }
     }
   } finally { setLanguage('en') }
+})
+
+test('baseline measurements describe the Run, not completion of the Session command', () => {
+  const job: Job = { ...measuredJob, actionId: 'session.start', status: 'running' }
+  for (const html of [loopLine(job), answer({ job, busy: 'Running preflight and analysis…' })]) {
+    assert.match(html, /data-state="running"/)
+    assert.match(html, /Baseline Run: 8\/9 stages complete/)
+    assert.doesNotMatch(html, /role="progressbar"/)
+  }
+  assert.doesNotMatch(loopLine({ ...job, stageCounts: undefined }), /\d+\/\d+ stages complete/)
 })
 
 test('unknown measured IDs stay verbatim; whole-action jobs keep their localized planned labels and no stage count', () => {
@@ -280,7 +291,12 @@ test('result order is selector, actions, status, one-line verdict, chart, metric
   assert.ok(positions.every((n, i) => n >= 0 && (!i || n > positions[i - 1])))
   assert.match(html, /Analysis Run/)
   assert.match(html, /Supported · Trial 1/)
-  assert.match(html, /Stage count not recorded/)
+  assert.match(html, /This Run has no recorded Studio launch and no stage timings/)
+  assert.match(answer({ job: { status: 'succeeded', stages: [] } }), /No stage timings were retained for this job/)
+  try {
+    setLanguage('zh')
+    assert.match(answer(), /这次运行没有 Studio 启动记录，也没有各阶段用时/)
+  } finally { setLanguage('en') }
   assert.doesNotMatch(html, /<h2 class="idea-conclusion"/)
 })
 
