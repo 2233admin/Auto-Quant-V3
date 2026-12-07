@@ -4,7 +4,6 @@ import csv
 import hashlib
 import json
 import os
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -193,7 +192,7 @@ class IntakeWindowTests(unittest.TestCase):
         self.assertEqual(snapshot["timeRange"], EFFECTIVE)
         self.assertEqual(old.read_bytes(), original)
 
-    def test_no_flags_preserve_legacy_file_bytes(self):
+    def test_no_flags_preserve_integrated_file_bytes(self):
         # Use the unmodified default fixture on the actual reference host. On
         # POSIX use exact integers for prices and volume: trailing libm digits
         # in the fixture's sin/exp values would alter the *source* CSV hashes.
@@ -214,25 +213,19 @@ class IntakeWindowTests(unittest.TestCase):
         snapshot = (root / "data/ohlcv/snapshot.json").read_bytes()
         manifest = (root / "intake.json").read_bytes()
         study = load_study(load_project(root), OHLCV_STUDY_ID)
-        # A later Judge change legitimately alters the composite input hash.
-        # Verify the live binding, then compare every other byte to the old writer.
+        # Raw files from b4ee0f4, the integrated pre-fix writer. Its Judge
+        # differs from pre-P (9a55479), so its studyInputHash differs too.
         self.assertEqual(json.loads(manifest)["studyInputHash"], study.input_hash)
-        manifest, n = re.subn(
-            rb'("studyInputHash": ")[0-9a-f]{64}(")',
-            lambda m: m[1] + b"0" * 64 + m[2],
-            manifest,
-        )
-        self.assertEqual(n, 1)
         if windows:
             expected = (
                 "024808dc7d4058a2f0c7aeceb8a90d6fdd66e6d145ce54c8004f13436aa0bc75",
-                "2610ee95a7b5e8011202bc8dc76ca8da886b01732a6042a9240214d78dac4ce1",
+                "e13b745902c250ecd5ed7a7670bdae40bd674cebce63390e9279738e8e5392be",
                 "c4ab4c0cb8d336142ba17fd3269c6ae99618fdf50659eea122776444734d4c90",
             )
         else:
             expected = (
                 "cb02c919d283af541fe7370059ad057a6ec96b5631a743c86f8b490a78a89d49",
-                "a2bd484866ffb29d4d2d32ef8f28200923a9c5b97397d62ac6ba9e2dad022a85",
+                "e89f577de8d549b0d24a100d8647e1bd74dc00ad4b47492f0e989e4924f62bf8",
                 "4ff4de738c2ba719ce8ab8c9489a75f2dcb0073475c3cfd21494a4a22d160096",
             )
         self.assertEqual(

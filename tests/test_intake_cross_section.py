@@ -15,7 +15,11 @@ from autoquant.cli import main
 from autoquant.studies import load_study
 from autoquant.templates import OHLCV_STUDY_ID
 from autoquant.workspace import initialize_workspace, load_project
-from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
+from tests.intake_helpers import (
+    INTAKE_ASSETS,
+    write_intake_inputs,
+    write_multi_interval_inputs,
+)
 
 
 TABLE_PATH = "strategies/factor-cross-section.json"
@@ -253,6 +257,213 @@ class DeclaredIntakeTests(unittest.TestCase):
             index["shortMembers"], {a: 1 if a == "AAPL" else 3 for a in INTAKE_ASSETS}
         )
         self.assertEqual(self.caller.read_bytes(), original)
+
+    def test_window_refusals_do_not_publish_a_project(self):
+        _, hourly = write_multi_interval_inputs(self.caller.parent)
+        for code, flags in (
+            ("intake.window-date", ("--start", "2024-13-01")),
+            ("intake.window-order", ("--start", END, "--end", START)),
+            ("intake.window-unsupported", ("--dataset", hourly, "--start", START)),
+        ):
+            with self.subTest(code=code):
+                status, result = cli(*self.base, *flags)
+                self.assertEqual(status, 1, result)
+                self.assertIn(code, [i["code"] for i in result["error"]["issues"]])
+                self.assertFalse(self.project_dir.exists())
+
+    def test_reader_rejects_requested_window_narrower_than_snapshot(self):
+        self.success(*self.base, "--start", START)
+        path = self.project_dir / "intake.json"
+        manifest = json.loads(path.read_bytes())
+        manifest["requestedWindow"]["start"] = "2024-01-03"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaises(intake.AutoQuantValidationError) as raised:
+            intake.load_project_intake(load_project(self.project_dir))
+        self.assertIn("intake.window-range", [i.code for i in raised.exception.issues])
+
+    def test_preview_uses_retained_dates_and_refuses_empty_window(self):
+        for row in self.table["universes"]["index"]["members"]:
+            row["from"] = "2024-01-02"
+        self.write_table()
+        check = ("data", "table", "check", self.caller, "--dataset", self.package)
+        data = self.success(*check, "--start", START, "--end", END)["data"]
+        created = self.success(
+            *self.base,
+            *self.universe,
+            "--allow-static-universe",
+            "--start",
+            START,
+            "--end",
+            END,
+        )["data"]
+        self.assertEqual(data["window"], created["effectiveWindow"])
+        self.assertEqual(data["requestedWindow"], created["requestedWindow"])
+        self.assertEqual(data["preview"], created["crossSectionPreview"])
+        self.assertEqual(data["preview"]["universes"]["index"]["changesInWindow"], 0)
+        status, result = cli(*check, "--end", START)
+        self.assertEqual(status, 1)
+        self.assertIn(
+            "intake.window-empty", [i["code"] for i in result["error"]["issues"]]
+        )
+
+    def test_preview_refuses_hourly_data_and_missing_asset_source(self):
+        _, hourly = write_multi_interval_inputs(self.caller.parent)
+        missing = self.package.parent / "MSFT.csv"
+        missing.rename(missing.with_suffix(".absent"))
+        for package, flags, code in (
+            (hourly, (), "study.cross-section-daily"),
+            (hourly, ("--start", START), "intake.window-unsupported"),
+            (self.package, (), "dataset.source-missing"),
+        ):
+            with self.subTest(code=code):
+                status, result = cli(
+                    "data", "table", "check", self.caller, "--dataset", package, *flags
+                )
+                self.assertEqual(status, 1)
+                self.assertIn(code, [i["code"] for i in result["error"]["issues"]])
+
+    def test_manual_daily_input_refuses_bad_column_and_impossible_date(self):
+        self.success(*self.base)
+        root = self.project_dir / "data/custom/ohlcv"
+        root.mkdir(parents=True)
+        for symbol in INTAKE_ASSETS:
+            (root / f"{symbol}.csv").write_bytes(
+                (self.project_dir / f"data/ohlcv/{symbol}.csv").read_bytes()
+            )
+        for header, day in (("date", "2024-02-29"), ("timestamp", "2024-02-30")):
+            with self.subTest(header=header):
+                (root / "AAPL.csv").write_text(
+                    f"{header},high,low\n{day},2,1\n", encoding="utf-8"
+                )
+                status, result = cli(
+                    "study",
+                    "create",
+                    self.project_dir,
+                    "bad-bars",
+                    "--subject-kind",
+                    "factor",
+                    "--no-editable",
+                    "--judge",
+                    "judges/ohlcv_factor.py",
+                    "--dataset-id",
+                    "custom",
+                    "--dataset-path",
+                    "custom/**",
+                    "--asset-class",
+                    "equity",
+                    "--start",
+                    START,
+                    "--end",
+                    END,
+                    "--exclude",
+                    "one-price-bar",
+                    *(v for a in INTAKE_ASSETS for v in ("--asset", a)),
+                )
+                self.assertEqual(status, 1, result)
+                self.assertIn(
+                    "study.cross-section-daily",
+                    [i["code"] for i in result["error"]["issues"]],
+                )
+
+    def test_owned_study_compares_effective_authorities_before_materializing(self):
+        original = json.loads(self.request.read_bytes())
+        self.set_policy({"claim": "known-style-validation", "knownStyle": "reversal_5"})
+        self.success(*self.base)
+        self.request.write_text(json.dumps(original), encoding="utf-8")
+        create = (
+            "study",
+            "create",
+            self.project_dir,
+            "owned",
+            "--subject-kind",
+            "factor",
+            "--no-editable",
+            "--judge",
+            "judges/ohlcv_factor.py",
+            "--request",
+            self.request,
+            "--dataset",
+            self.package,
+            *self.universe,
+        )
+        status, result = cli(*create, "--winsorize-tail-bps", "100")
+        self.assertEqual(status, 1, result)
+        self.assertIn(
+            "intake.cross-section-claim", [i["code"] for i in result["error"]["issues"]]
+        )
+        for path in (
+            "studies/owned",
+            "data/studies/owned",
+            "strategies/owned",
+            TABLE_PATH,
+        ):
+            self.assertFalse((self.project_dir / path).exists(), path)
+        original["question"] += " (Independent request.)"
+        self.request.write_text(json.dumps(original), encoding="utf-8")
+        self.set_policy({"claim": "known-style-validation", "knownStyle": "reversal_5"})
+        self.success(*create)
+        study = load_study(load_project(self.project_dir), "owned")
+        for path in (
+            "strategies/factor-claim.json",
+            "strategies/factor-population.json",
+            "strategies/research-horizon.json",
+        ):
+            self.assertEqual(
+                study.dependency_hashes[path],
+                hashlib.sha256((self.project_dir / path).read_bytes()).hexdigest(),
+            )
+
+    def test_creation_text_reports_requested_retained_and_declared_protocol(self):
+        for args in (
+            self.base,
+            (
+                "study",
+                "create",
+                self.project_dir,
+                "owned",
+                "--subject-kind",
+                "factor",
+                "--judge",
+                "judges/ohlcv_factor.py",
+                "--no-editable",
+                "--request",
+                self.request,
+                "--dataset",
+                self.package,
+            ),
+        ):
+            self.table["universes"]["index"]["members"][0]["from"] = START
+            self.write_table()
+            out = io.StringIO()
+            with redirect_stdout(out):
+                status = main(
+                    [
+                        str(v)
+                        for v in (
+                            *args,
+                            *self.universe,
+                            "--allow-static-universe",
+                            "--start",
+                            START,
+                            "--end",
+                            END,
+                            "--exclude",
+                            "suspended",
+                        )
+                    ]
+                )
+            with self.subTest(command=args[:2]):
+                self.assertEqual(status, 0, out.getvalue())
+                for value in (
+                    f"Requested window: {START}..{END}",
+                    "Retained window: 2024-01-02..2024-12-30",
+                    "index",
+                    "complete",
+                    "constant-in-window",
+                    "suspended",
+                    hashlib.sha256(expected_wire(self.table)).hexdigest(),
+                ):
+                    self.assertIn(value, out.getvalue())
 
     def test_missing_declared_section(self):
         self.refusal("table", *self.universe, "--exclude", "limit-locked")

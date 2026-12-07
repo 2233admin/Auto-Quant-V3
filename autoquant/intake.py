@@ -1928,7 +1928,9 @@ def check_cross_section_table(path, dataset=None, start=None, end=None) -> dict:
                 [
                     _issue(
                         package_path,
-                        "intake.window-unsupported",
+                        "intake.window-unsupported"
+                        if bounds
+                        else "study.cross-section-daily",
                         "Table preview needs a daily V1 or V4 package",
                     )
                 ]
@@ -1937,20 +1939,37 @@ def check_cross_section_table(path, dataset=None, start=None, end=None) -> dict:
             source = confined_path(
                 package_path.parent, asset["path"], "dataset/assets/path"
             )
-            frames[asset["symbol"]] = _canonical_frame(
-                source, market_clock=package["market"]["clock"]
-            )
+            if not source.is_file():
+                raise AutoQuantValidationError(
+                    [
+                        _issue(
+                            source,
+                            "dataset.source-missing",
+                            f"Missing asset source: {source}",
+                        )
+                    ]
+                )
+            frame = _canonical_frame(source, market_clock=package["market"]["clock"])
+            frames[asset["symbol"]] = _daily_frame_window(frame, bounds)
     dates = _observation_dates(frames)
     nonempty = [days for days in dates.values() if days]
-    span = (
-        {
+    if dataset is None:
+        window = _window(**{**table["coverage"], **bounds})
+    elif nonempty:
+        window = {
             "start": min(days[0] for days in nonempty),
             "end": max(days[-1] for days in nonempty),
         }
-        if nonempty
-        else table["coverage"]
-    )
-    window = _window(**{**span, **bounds})
+    else:
+        raise AutoQuantValidationError(
+            [
+                _issue(
+                    "window",
+                    "intake.window-empty",
+                    "No observed bars in the requested window.",
+                )
+            ]
+        )
     preview = cs.preview_counts(
         table,
         window,
@@ -1970,7 +1989,12 @@ def check_cross_section_table(path, dataset=None, start=None, end=None) -> dict:
                     if key in section:
                         section[key] = None
         preview["exclusions"] = {}
-    return {"table": _table_summary(table, raw), "window": window, "preview": preview}
+    return {
+        "table": _table_summary(table, raw),
+        "window": window,
+        "requestedWindow": bounds or None,
+        "preview": preview,
+    }
 
 
 def bind_intake_cross_section(
@@ -2084,11 +2108,74 @@ def creation_protocol(window, requested, declaration, raw, preview):
     return result
 
 
+CROSS_SECTION_FIXED_PATHS = (FACTOR_CLAIM, FACTOR_POPULATION, RESEARCH_HORIZON)
+
+
+def _fixed_cross_section_authorities(project, universe):
+    from .prediction_modes import resolve_prediction_population
+
+    def fixed(path):
+        return confined_path(project.root_dir, path, "study/dependencies")
+
+    claim = load_factor_claim(fixed(FACTOR_CLAIM))
+    population = load_factor_population(fixed(FACTOR_POPULATION))
+    try:
+        resolve_prediction_population(universe, claim, population)
+    except PredictionModeError as error:
+        raise AutoQuantValidationError(
+            [_issue(FACTOR_POPULATION, error.code, str(error))]
+        ) from error
+    return claim, population, load_research_horizon(fixed(RESEARCH_HORIZON))
+
+
+def check_owned_cross_section_authorities(project, prepared):
+    """Freeze Project authorities only if the owned request promises the same evaluation."""
+    universe = list(prepared.universe)
+    claim, population, horizon = _fixed_cross_section_authorities(project, universe)
+    expected_claim = build_factor_claim(prepared.request)
+    expected_population = build_factor_population(prepared.request, universe)
+    expected_horizon = normalize_horizon_policy(prepared.request.get("horizonPolicy"))
+    checks = (
+        (
+            FACTOR_CLAIM,
+            "intake.cross-section-claim",
+            all(claim[k] == expected_claim[k] for k in ("claim", "knownStyle"))
+            and factor_outcome(claim) == factor_outcome(expected_claim),
+        ),
+        (
+            FACTOR_POPULATION,
+            "intake.cross-section-mode",
+            all(
+                population[k] == expected_population[k]
+                for k in ("evaluationMode", "predictionAssets")
+            ),
+        ),
+        (
+            RESEARCH_HORIZON,
+            "intake.cross-section-horizon",
+            all(
+                horizon[k] == expected_horizon[k]
+                for k in ("primaryForwardBars", "diagnosticForwardBars")
+            ),
+        ),
+    )
+    for path, code, matches in checks:
+        if not matches:
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        path,
+                        code,
+                        f"The Study request differs from the fixed Judge authority at {path}.",
+                    )
+                ]
+            )
+
+
 def bind_manual_cross_section(
     project, study_id, dataset, options, quantiles, judge, dependencies
 ):
     """Use only the daily rows and fixed authorities that this Study can freeze."""
-    from .prediction_modes import resolve_prediction_population
 
     window = _window(dataset.time_range.start, dataset.time_range.end)
     data_root = confined_path(
@@ -2126,38 +2213,34 @@ def bind_manual_cross_section(
                 ]
             )
         path = data_root / candidates[0]
-        frame = pd.read_csv(path, usecols=["timestamp", "high", "low"])
-        days = frame["timestamp"]
-        if not (
-            days.map(
-                lambda day: (
-                    isinstance(day, str)
-                    and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) is not None
-                )
-            ).all()
-            and days.is_unique
-            and days.is_monotonic_increasing
-        ):
+        try:
+            frame = pd.read_csv(path, usecols=["timestamp", "high", "low"])
+            days = frame["timestamp"]
+            if not (
+                days.is_unique
+                and days.is_monotonic_increasing
+                and days.map(
+                    lambda d: (
+                        isinstance(d, str)
+                        and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) is not None
+                    )
+                ).all()
+            ):
+                raise ValueError("Invalid daily timeline")
+            pd.to_datetime(days, format="%Y-%m-%d", errors="raise")
+        except (OSError, ValueError) as error:
             raise AutoQuantValidationError(
                 [
                     _issue(
                         path,
                         "study.cross-section-daily",
-                        "Expected unique ordered daily timestamps.",
+                        "Expected timestamp, high and low with unique ordered daily dates.",
                     )
                 ]
-            )
-        pd.to_datetime(days, format="%Y-%m-%d", errors="raise")
+            ) from error
         frames[asset] = _daily_frame_window(frame, window)
 
-    def fixed(path):
-        return confined_path(project.root_dir, path, "study/dependencies")
-
-    pop = load_factor_population(fixed(FACTOR_POPULATION))
-    resolve_prediction_population(
-        dataset.universe, load_factor_claim(fixed(FACTOR_CLAIM)), pop
-    )
-    horizon = load_research_horizon(fixed(RESEARCH_HORIZON))
+    _, pop, horizon = _fixed_cross_section_authorities(project, dataset.universe)
     result = bind_intake_cross_section(
         options, frames, window, pop, horizon["diagnosticForwardBars"], quantiles, judge
     )

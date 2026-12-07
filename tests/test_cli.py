@@ -1156,10 +1156,15 @@ class AgentCliTests(unittest.TestCase):
             "trialFamilies": None,
         }
         self.assertNotIn("Frozen protocol differences", _run_compare_text(payload))
+        payload["protocolDifferences"] = [[]]
+        self.assertNotIn("Frozen protocol differences", _run_compare_text(payload))
         payload["protocolDifferences"] = [
-            {"field": "judge.cross_section", "reason": "different universe"}
+            [{"path": "judge.quantiles", "a": 3, "b": 5}],
+            None,
         ]
-        self.assertIn("different universe", _run_compare_text(payload))
+        text = _run_compare_text(payload)
+        self.assertIn("B vs A: judge.quantiles: 3 -> 5", text)
+        self.assertIn("C vs A: frozen protocol unreadable", text)
 
     def test_capabilities_describe_every_public_command(self) -> None:
         result = run_cli("capabilities", "--json")

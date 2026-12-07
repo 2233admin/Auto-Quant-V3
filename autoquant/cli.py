@@ -137,6 +137,8 @@ from .intake import (
     PROJECT_INTAKE,
     PROJECT_REQUEST,
     DATASET_SNAPSHOT,
+    CROSS_SECTION_FIXED_PATHS,
+    check_owned_cross_section_authorities,
     bind_manual_cross_section,
     check_cross_section_table,
     creation_protocol,
@@ -1973,6 +1975,37 @@ def _project_templates(args: argparse.Namespace) -> CommandResult:
     )
 
 
+def _creation_protocol_text(protocol):
+    if "effectiveWindow" not in protocol:
+        return ""
+    requested = protocol["requestedWindow"] or {}
+    retained = protocol["effectiveWindow"]
+    lines = [
+        f"Requested window: {requested.get('start', 'open')}..{requested.get('end', 'open')}",
+        f"Retained window: {retained['start']}..{retained['end']}",
+    ]
+    declaration = protocol.get("crossSection")
+    if declaration:
+        lines.append(f"Cross-section: {declaration['method']}")
+        if table := protocol.get("table"):
+            lines.append(f"Table: {table['name']} · sha256 {table['sha256']}")
+        if universe := declaration.get("universe"):
+            lines.append(
+                f"Universe: {universe['name']} · {universe['coverage']} · {universe['membership']}"
+            )
+        if exclusions := declaration.get("exclude"):
+            lines.append("Exclude: " + ", ".join(exclusions))
+        if "min_listed_days" in declaration:
+            lines.append(f"Minimum listed days: {declaration['min_listed_days']}")
+        if "winsorize_tail_bps" in declaration:
+            lines.append(
+                f"Winsorize (bps per tail): {declaration['winsorize_tail_bps']}"
+            )
+        if groups := declaration.get("neutralize"):
+            lines.append(f"Neutralize by group: {groups['groups']}")
+    return "\n".join(lines) + "\n"
+
+
 def _project_intake(args: argparse.Namespace) -> CommandResult:
     prepared = prepare_project_intake(
         args.request,
@@ -2129,6 +2162,13 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
                 immutable=False,
             )
         )
+    protocol = creation_protocol(
+        {"start": prepared.start, "end": prepared.end},
+        prepared.requested_window,
+        prepared.cross_section,
+        prepared.table_bytes,
+        prepared.cross_section_preview,
+    )
     return CommandResult(
         "project.intake",
         {
@@ -2137,13 +2177,7 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
             "researchBriefPath": str(research_path),
             "frameworkNeedsPath": str(framework_needs_path),
             "intake": intake,
-            **creation_protocol(
-                {"start": prepared.start, "end": prepared.end},
-                prepared.requested_window,
-                prepared.cross_section,
-                prepared.table_bytes,
-                prepared.cross_section_preview,
-            ),
+            **protocol,
         },
         (
             f"Created request-driven Project '{project.manifest.id}'\n"
@@ -2154,7 +2188,7 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
             f"Dataset: {prepared.package['id']}@{prepared.package['version']} · "
             f"{len(prepared.assets)} assets · {prepared.start}..{prepared.end}\n"
             f"Studies: {len(TEMPLATE_STUDY_SEQUENCES[args.template])} · "
-            f"primary {study_id}\n"
+            f"primary {study_id}\n" + _creation_protocol_text(protocol)
         ),
         project_context(project),
         artifacts,
@@ -2657,7 +2691,6 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
         )
     )
     declaration = raw_table = preview = None
-    fixed_paths = []
     requested = None
     if owned_dataset is not None:
         prepared = owned_dataset.prepared
@@ -2667,11 +2700,9 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
             prepared.cross_section_preview,
         )
         requested = prepared.requested_window
+        if declaration is not None:
+            check_owned_cross_section_authorities(project, prepared)
     elif options:
-        from .factor_claims import FACTOR_CLAIM
-        from .prediction_modes import FACTOR_POPULATION
-        from .horizons import RESEARCH_HORIZON
-
         declaration, raw_table, preview = bind_manual_cross_section(
             project,
             args.study_id,
@@ -2681,7 +2712,6 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
             judge_source,
             args.dependency or [],
         )
-        fixed_paths = [FACTOR_CLAIM, FACTOR_POPULATION, RESEARCH_HORIZON]
         requested = {"start": args.start, "end": args.end}
     dependency_paths = list(
         dict.fromkeys(
@@ -2692,7 +2722,7 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
                     else []
                 ),
                 *(args.dependency or []),
-                *fixed_paths,
+                *(CROSS_SECTION_FIXED_PATHS if declaration is not None else ()),
                 *([TABLE_PATH] if raw_table is not None else []),
             ]
         )
@@ -2805,6 +2835,7 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
                 if owned_dataset is not None
                 else ""
             )
+            + _creation_protocol_text(study_data)
         ),
         project_context(project),
         result_artifacts,
@@ -3333,11 +3364,17 @@ def _run_compare_text(payload: dict[str, Any]) -> str:
                 f"  {row['scope']} {row['metric']} "
                 f"({row['direction'] or 'no direction'}): {values}{marks}"
             )
-    if "protocolDifferences" in payload:
-        lines.append(
-            "Frozen protocol differences: "
-            + json.dumps(payload["protocolDifferences"], ensure_ascii=False)
-        )
+    differences = payload.get("protocolDifferences", [])
+    if any(group is None or group for group in differences):
+        lines.append("Frozen protocol differences:")
+        for letter, group in zip(letters[1:], differences):
+            if group is None:
+                lines.append(f"  {letter} vs A: frozen protocol unreadable")
+            else:
+                for item in group:
+                    lines.append(
+                        f"  {letter} vs A: {item['path']}: {item['a']} -> {item['b']}"
+                    )
     families = payload["trialFamilies"] or {"families": [], "unresolvedRuns": []}
     for family in families["families"]:
         lines.append(
