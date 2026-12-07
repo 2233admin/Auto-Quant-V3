@@ -19,6 +19,7 @@ from autoquant.factor_runtime import (
     factor_contract,
     values_to_wide,
 )
+from autoquant.factor_artifact_csv import write_factor_csvs
 from autoquant.factor_evidence_tables import coverage_by_asset, quantile_artifact
 from autoquant.factor_rank_targets import RankTargets
 from autoquant.factor_redundancy import validation_pairs
@@ -2422,42 +2423,8 @@ def main() -> None:
             json.dumps(report, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        daily_artifact = daily_evidence.copy()
-        daily_artifact.index = [
-            timestamp_label(value) for value in daily_artifact.index
-        ]
-        daily_artifact.index.name = "timestamp"
-        quantile_artifact = quantile_evidence.copy()
-        quantile_artifact["timestamp"] = quantile_artifact["timestamp"].map(
-            timestamp_label
-        )
-        qualification_artifact = qualification_evidence.copy()
-        qualification_artifact.index = [
-            timestamp_label(value) for value in qualification_artifact.index
-        ]
-        qualification_artifact.index.name = "timestamp"
-        availability_artifact = availability_evidence.copy()
-        availability_artifact.index = [
-            timestamp_label(value)
-            for value in availability_artifact.index
-        ]
-        availability_artifact.index.name = "timestamp"
-        daily_artifact.to_csv(
-            artifacts / "daily-factor-evidence.csv",
-            float_format="%.17g",
-        )
-        quantile_artifact.to_csv(
-            artifacts / "factor-quantiles.csv",
-            index=False,
-            float_format="%.17g",
-        )
-        qualification_artifact.to_csv(
-            artifacts / "factor-qualification.csv",
-            float_format="%.17g",
-        )
-        availability_artifact.to_csv(
-            artifacts / "factor-availability.csv",
-        )
+        write_factor_csvs(artifacts, daily_evidence, quantile_evidence,
+                          qualification_evidence, availability_evidence)
         if component_evidence is not None:
             (artifacts / "factor-components.json").write_text(
                 json.dumps(component_evidence, indent=2, sort_keys=True) + "\n",

@@ -18,15 +18,16 @@ Optimize the validated library loader and measured cross-sectional diagnostics; 
 
 ## Acceptance and work
 
-- [ ] Profile a byte copy, distinguishing nested phase timers from process wall time.
+- [x] Profile a byte copy, distinguishing nested phase timers from process wall time.
 - [ ] Match the reference on real and generated panels; retain oracles for ties, missing data and reductions.
 - [ ] Declare any size-derived time budgets at intake only and test the wide shape.
 - [ ] Verify an actual Session and inspect the baseline Run, hashes and any change in Judge identity.
-- On the byte copy, the first full rank pass alone took 23.882 s. In a separate 1,000-row profile (2,478,073 Python calls), `dropna` cost 0.582 s of 1.617 s, DataFrame construction 0.276 s, ranks 0.218 s and Series correlation 0.168 s. This candidate needs more than 100 such passes. A newly bound Judge is necessary; `studyHash` hashes the definition, not the Judge bytes. Re-intake the identical package to disclose the new `judgeHash` and combined input hash.
 
 ## Findings and decisions
 
 - The Project lists both Python Judge files in `judge.paths`; runtime substitution is not an optimization seam. Existing code may call faster Core functions, but newly extracted functions require explicit source rebinding.
+- On the byte copy, the first full rank pass alone took 23.882 s. In a separate 1,000-row profile (2,478,073 Python calls), `dropna` cost 0.582 s of 1.617 s, DataFrame construction 0.276 s, ranks 0.218 s and Series correlation 0.168 s. This candidate needs more than 100 such passes. A newly bound Judge is necessary; `studyHash` hashes the definition, not the Judge bytes. Re-intake the identical package to disclose the new `judgeHash` and combined input hash.
+- The first full instrumented replay with batched IC completed all eight artifacts, including the legacy tear sheet. The latter alone took 64.42 s; speeding up the first rank call did not solve the deadline. The installed tear-sheet library must preserve its distinct `corrwith` normalization.
 
 ## Verification
 
