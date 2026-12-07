@@ -369,17 +369,16 @@ def source_factor_evidence(
                 "totalExecutions": projection["totalExecutions"],
             }
     stage = None
-    try:
-        if not diagnostics:
-            raise KeyError("diagnostics skipped")
+    if diagnostics:
         from .factor_explorer import load_factor_diagnostics
 
-        diagnosis = load_factor_diagnostics(project, anchor_summary.id, point_limit=40)[
-            "factorQualification"
-        ].get("diagnosis")
-        stage = diagnosis.get("stage") if isinstance(diagnosis, dict) else None
-    except (AutoQuantValidationError, OSError, KeyError, TypeError, ValueError):
-        stage = None
+        try:
+            diagnosis = load_factor_diagnostics(
+                project, anchor_summary.id, point_limit=40
+            )["factorQualification"].get("diagnosis")
+            stage = diagnosis.get("stage") if isinstance(diagnosis, dict) else None
+        except (AutoQuantValidationError, OSError, KeyError, TypeError, ValueError):
+            pass  # A historical qualification is optional, never admission authority.
     return {
         "intake": intake,
         "request": request,

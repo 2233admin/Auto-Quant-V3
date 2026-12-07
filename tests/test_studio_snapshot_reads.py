@@ -1,6 +1,6 @@
 """First Studio GETs must project an hourly Factor Lab without opening its bars.
 
-Default: python -m pytest -q -s tests/test_studio_snapshot_reads.py
+Default: python -m unittest tests.test_studio_snapshot_reads
 Set AQ_STUDIO_BENCH_FULL=1 for 30 assets x 30,000 hourly bars. To measure an
 existing fixture without regenerating it, use a new scratch directory per GET:
     python -m tests.test_studio_snapshot_reads FIXTURE SCRATCH /api/v1/workspace
@@ -15,13 +15,13 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
+import unittest
 from collections import Counter
 from pathlib import Path
 from time import perf_counter
 from urllib.request import urlopen
-
-import pytest
 
 from autoquant import intake, intervals, studio
 from autoquant.workspace import create_project, initialize_workspace
@@ -33,10 +33,8 @@ PROJECT = f"/api/v1/project?id={FACTOR}"
 WORKSPACE = "/api/v1/workspace"
 
 
-@pytest.fixture(scope="module")
-def hourly_workspace(tmp_path_factory):
+def hourly_workspace(root: Path):
     count, rows = (30, 30_000) if os.getenv("AQ_STUDIO_BENCH_FULL") == "1" else (4, 192)
-    root = tmp_path_factory.mktemp("hourly") / "workspace"
     initialize_workspace(root)
     staging = root / "staging"
     staging.mkdir()
@@ -174,35 +172,45 @@ def cold_get(fixture: Path, root: Path, endpoint: str):
     )
 
 
-@pytest.mark.parametrize("endpoint", [PROJECT, WORKSPACE], ids=["project", "workspace"])
-def test_first_get_does_not_load_market_data(hourly_workspace, tmp_path, endpoint):
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            __name__,
-            str(hourly_workspace),
-            str(tmp_path / "cold"),
-            endpoint,
-        ],
-        capture_output=True,
-        text=True,
-        timeout=1000,
-    )
-    assert result.returncode == 0, result.stderr
-    print(result.stdout.strip())
-    sample = json.loads(result.stdout)
-    # Distinguish building only the requested Project from building both and
-    # filtering the response. The Workspace request exercises the same probe.
-    assert set(sample["projected"]) == set(sample["projects"])
-    # The intake reader also handles metadata-only reads. Its invocation is
-    # not a data load: count actual interval loads and market-file opens.
-    for key in (
-        "load_multi_interval_asset",
-        "normalized_csv_read_opens",
-        "staged_csv_read_opens",
-    ):
-        assert sample["counts"][key] == 0, sample
+class StudioSnapshotReadTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        cls.fixture = hourly_workspace(Path(directory.name) / "workspace")
+
+    def assert_cold_read(self, endpoint):
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "tests.test_studio_snapshot_reads",
+                    str(self.fixture),
+                    str(Path(directory) / "cold"),
+                    endpoint,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=1000,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        print(result.stdout.strip())
+        sample = json.loads(result.stdout)
+        # A targeted read must not build a sibling and filter it out later.
+        self.assertCountEqual(sample["projected"], sample["projects"])
+        for key in (
+            "load_multi_interval_asset",
+            "normalized_csv_read_opens",
+            "staged_csv_read_opens",
+        ):
+            self.assertEqual(sample["counts"][key], 0, sample)
+
+    def test_first_project_get_does_not_load_market_data(self):
+        self.assert_cold_read(PROJECT)
+
+    def test_first_workspace_get_does_not_load_market_data(self):
+        self.assert_cold_read(WORKSPACE)
 
 
 if __name__ == "__main__":
