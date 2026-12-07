@@ -33,7 +33,14 @@ from .sessions import (
     load_session,
     session_snapshot,
 )
-from .studies import QUANTILE_CHOICES, STUDY_ID, load_study, path_matches_pattern
+from .studies import (
+    PERIODS_PER_YEAR_MAXIMUM,
+    PERIODS_PER_YEAR_MINIMUM,
+    QUANTILE_CHOICES,
+    STUDY_ID,
+    load_study,
+    path_matches_pattern,
+)
 from .workspace import (
     SCHEMA_VERSION,
     AutoQuantValidationError,
@@ -1543,6 +1550,11 @@ class ActionService:
                             "quantiles": {
                                 "type": "integer",
                                 "enum": list(QUANTILE_CHOICES),
+                            },
+                            "periodsPerYear": {
+                                "type": "number",
+                                "minimum": PERIODS_PER_YEAR_MINIMUM,
+                                "maximum": PERIODS_PER_YEAR_MAXIMUM,
                             },
                         },
                     },

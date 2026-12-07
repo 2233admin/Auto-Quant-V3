@@ -18,7 +18,7 @@ from .factor_claims import (
     factor_outcome_contract,
     validate_factor_claim,
 )
-from .factor_derived import ic_distribution
+from .factor_derived import annualized, annualized_basis, ic_distribution
 from .horizons import (
     RESEARCH_HORIZON,
     RESEARCH_HORIZON_JSON_SCHEMA,
@@ -30,6 +30,12 @@ from .prediction_modes import (
     validate_prediction_population_metrics,
 )
 from .runs import RunContext, _memoized, load_run
+from .studies import (
+    PERIODS_PER_YEAR_MAXIMUM,
+    PERIODS_PER_YEAR_MESSAGE,
+    PERIODS_PER_YEAR_MINIMUM,
+    valid_periods_per_year,
+)
 from .workspace import (
     SCHEMA_VERSION,
     AutoQuantValidationError,
@@ -3651,14 +3657,40 @@ CUMULATIVE_GROUPS = (
 CUMULATIVE_BASIS = "compounded per-bar group return, gross of costs and turnover"
 
 
-def _spread_basis() -> str:
+def _spread_basis(periods_per_year: int | float | None = None) -> str:
+    if periods_per_year is None:
+        return (
+            f"high-minus-low group return at primary horizon {PRIMARY_HORIZON}, "
+            "gross of costs and turnover; per-bar statistics are not annualized "
+            "because no verified periods-per-year is available; totalReturn and "
+            "maximumDrawdown use the spread compounded within the split from a "
+            "starting value of 1"
+        )
     return (
         f"high-minus-low group return at primary horizon {PRIMARY_HORIZON}, "
-        "gross of costs and turnover; per-bar statistics are not annualized "
-        "because no verified periods-per-year is available; totalReturn and "
-        "maximumDrawdown use the spread compounded within the split from a "
+        "gross of costs and turnover; meanPerBar, volatilityPerBar and "
+        "sharpePerBar are per bar; "
+        f"{annualized_basis(periods_per_year, PRIMARY_HORIZON)}; totalReturn "
+        "and maximumDrawdown use the spread compounded within the split from a "
         "starting value of 1"
     )
+
+
+def _frozen_periods_per_year(run: RunContext) -> int | float | None:
+    """Caller-declared bars per year from the Run's frozen Study; never inferred."""
+
+    path = run.root_dir / "inputs/study.json"
+    try:
+        study = json.loads(path.read_text(encoding="utf-8"))
+        judge = study["judge"]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError):
+        _fail(path, "factor.frozen-study", "Run must carry its frozen Study judge")
+    if not isinstance(judge, dict):
+        _fail(path, "factor.frozen-study", "Run must carry its frozen Study judge")
+    value = judge.get("periodsPerYear")
+    if value is not None and not valid_periods_per_year(value):
+        _fail(path, "factor.periods-per-year", PERIODS_PER_YEAR_MESSAGE)
+    return value
 
 
 def _primary_quantile_rows(
@@ -3718,7 +3750,13 @@ def _cumulative_quantiles(quantiles: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _spread_split_summary(split: str, values: list[float]) -> dict[str, Any]:
+def _spread_split_summary(
+    split: str,
+    values: list[float],
+    scale: float | None = None,
+) -> dict[str, Any]:
+    """`scale` is the declared P / h for a return outcome, else None."""
+
     count = len(values)
     mean = sum(values) / count if count else None
     volatility = None
@@ -3736,6 +3774,7 @@ def _spread_split_summary(split: str, values: list[float]) -> dict[str, Any]:
         level *= 1.0 + value
         peak = max(peak, level)
         drawdown = min(drawdown, level / peak - 1.0)
+    scaled = annualized(mean, volatility, scale, "sharpe") or {}
     return {
         "split": split,
         "role": SPLIT_ROLES[split],
@@ -3748,14 +3787,24 @@ def _spread_split_summary(split: str, values: list[float]) -> dict[str, Any]:
         "hitRate": (
             sum(1 for value in values if value > 0.0) / count if count else None
         ),
+        "annualizedReturn": scaled.get("return"),
+        "annualizedVolatility": scaled.get("volatility"),
+        "annualizedSharpe": scaled.get("sharpe"),
     }
 
 
 def _spread_summary(
     evaluation_mode: str,
     quantiles: list[dict[str, Any]],
+    periods_per_year: int | float | None = None,
+    *,
+    return_outcome: bool = True,
 ) -> dict[str, Any]:
-    """Long-short summary of the high-minus-low group return per split."""
+    """Long-short summary of the high-minus-low group return per split.
+
+    `periods_per_year` is the frozen Study's declaration. Annualized fields
+    stay null without it, and for an outcome that is not a forward return.
+    """
 
     if evaluation_mode in {
         SINGLE_ASSET_TEMPORAL_MODE,
@@ -3765,11 +3814,17 @@ def _spread_summary(
             "status": "protocol-unavailable",
             "evaluationMode": evaluation_mode,
             "horizon": PRIMARY_HORIZON,
-            "basis": _spread_basis(),
+            "periodsPerYear": periods_per_year,
+            "basis": _spread_basis(periods_per_year),
             "reasonCode": "temporal-tertiles-not-defined",
             "authority": "diagnostic-only",
             "splits": [],
         }
+    scale = (
+        periods_per_year / PRIMARY_HORIZON
+        if periods_per_year is not None and return_outcome
+        else None
+    )
     rows = _primary_quantile_rows(quantiles)
     for row in rows:
         if row["highMinusLow"] <= -1.0:
@@ -3782,13 +3837,15 @@ def _spread_summary(
         "status": "available",
         "evaluationMode": evaluation_mode,
         "horizon": PRIMARY_HORIZON,
-        "basis": _spread_basis(),
+        "periodsPerYear": periods_per_year,
+        "basis": _spread_basis(periods_per_year),
         "reasonCode": None,
         "authority": "diagnostic-only",
         "splits": [
             _spread_split_summary(
                 split,
                 [row["highMinusLow"] for row in rows if row["split"] == split],
+                scale,
             )
             for split in SPLITS
         ],
@@ -3972,6 +4029,7 @@ def _load_factor_diagnostics_unlocked(
             "Factor report prediction universe differs from immutable metrics",
         )
     protocol = _split_protocol(metrics)
+    periods_per_year = _frozen_periods_per_year(run)
     daily = _parse_daily(
         paths["factor-daily"],
         protocol,
@@ -4191,6 +4249,7 @@ def _load_factor_diagnostics_unlocked(
             "testEntersSelection": False,
             "horizons": list(HORIZONS),
             "primaryHorizon": PRIMARY_HORIZON,
+            "periodsPerYear": periods_per_year,
             "semantics": semantics,
             "splits": protocol,
             "causality": _causality_projection(metrics),
@@ -4217,6 +4276,8 @@ def _load_factor_diagnostics_unlocked(
         "spreadSummary": _spread_summary(
             prediction_universe["evaluationMode"],
             quantiles,
+            periods_per_year,
+            return_outcome=outcome_contract["kind"] == FORWARD_RETURN_OUTCOME,
         ),
         "quantileSummary": _quantile_summary(
             metrics,
@@ -4620,6 +4681,12 @@ _FACTOR_COMPONENTS_SCHEMA: dict[str, Any] = {
 }
 
 
+_PERIODS_PER_YEAR_SCHEMA: dict[str, Any] = {
+    "type": ["number", "null"],
+    "minimum": PERIODS_PER_YEAR_MINIMUM,
+    "maximum": PERIODS_PER_YEAR_MAXIMUM,
+}
+
 FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "AutoQuant bounded Factor diagnostics",
@@ -4770,6 +4837,7 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                 "testEntersSelection",
                 "horizons",
                 "primaryHorizon",
+                "periodsPerYear",
                 "semantics",
                 "splits",
             ],
@@ -4793,6 +4861,7 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                     "minimum": 1,
                     "maximum": 252,
                 },
+                "periodsPerYear": _PERIODS_PER_YEAR_SCHEMA,
                 "semantics": {"type": "object"},
                 "splits": {"type": "object"},
             },
@@ -4932,6 +5001,7 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                 "status",
                 "evaluationMode",
                 "horizon",
+                "periodsPerYear",
                 "basis",
                 "reasonCode",
                 "authority",
@@ -4940,9 +5010,30 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
             "properties": {
                 "status": {"enum": ["available", "protocol-unavailable"]},
                 "horizon": {"type": "integer", "minimum": 1},
+                "periodsPerYear": _PERIODS_PER_YEAR_SCHEMA,
                 "basis": {"type": "string", "minLength": 1},
                 "authority": {"const": "diagnostic-only"},
-                "splits": {"type": "array", "maxItems": len(SPLITS)},
+                "splits": {
+                    "type": "array",
+                    "maxItems": len(SPLITS),
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "split",
+                            "annualizedReturn",
+                            "annualizedVolatility",
+                            "annualizedSharpe",
+                        ],
+                        "properties": {
+                            "annualizedReturn": {"type": ["number", "null"]},
+                            "annualizedVolatility": {
+                                "type": ["number", "null"],
+                                "minimum": 0,
+                            },
+                            "annualizedSharpe": {"type": ["number", "null"]},
+                        },
+                    },
+                },
             },
         },
         "quantileSummary": {

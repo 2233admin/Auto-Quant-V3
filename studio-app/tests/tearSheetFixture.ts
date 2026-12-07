@@ -40,6 +40,20 @@ export const crossSection = (total = 25): TearCrossSection => ({
   assets: Array.from({ length: total }, (_, i) => ({ asset: `A${String(i + 1).padStart(2, '0')}`, factor: Math.round((2.5 - i * .1) * 10) / 10, rank: i + 1, group: 5 - Math.floor(i * 5 / total) })),
 })
 
+/**
+ * The same tear sheet when the Study declares `periodsPerYear`: every derived block carries Core's annualized figures.
+ * The values are fixed literals (Studio scales nothing); excess blocks keep their published nulls where the per-bar ratio is null.
+ */
+export function declareBarsPerYear(study: FactorDiagnostics, periodsPerYear = 8760): FactorDiagnostics {
+  for (const split of Object.values(study.tearSheet!.splits!)) {
+    const derived = split.derived!
+    derived.periodsPerYear = periodsPerYear
+    for (const block of [derived.universe, derived.spread.gross, ...(derived.spread.net ? [derived.spread.net] : []), ...derived.groups]) block.annualized = { return: .3141, volatility: .2718, sharpe: 1.1557 }
+    for (const group of derived.groups) if (group.excess) group.excess.annualized = { return: .0421, volatility: group.excess.volatilityPerBar === null ? null : .1123, informationRatio: group.excess.informationRatioPerBar === null ? null : .3749 }
+  }
+  return study
+}
+
 /** A version-2 tear sheet: per-split `signalDelay` and `latestCrossSection` travel with schema version 2. */
 export function tearStudy(): FactorDiagnostics {
   return {

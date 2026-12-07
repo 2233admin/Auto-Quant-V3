@@ -1923,6 +1923,71 @@ class StudioActionsTests(unittest.TestCase):
             )
             self.assertEqual(study["judge"]["quantiles"], 5)
 
+    def test_idea_intake_passes_declared_bars_per_year_through_the_cli(
+        self,
+    ) -> None:
+        from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
+        from autoquant.workspace import initialize_workspace
+
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = initialize_workspace(Path(directory) / "workspace")
+            create_project(
+                workspace.root_dir,
+                "new-idea",
+                description=HYPOTHESIS,
+                template="ohlcv-factor-lab",
+            )
+            server = self._serve(workspace, spawn=FakeSpawn())
+            staging = workspace.root_dir / "staging"
+            staging.mkdir()
+            _, package = write_intake_inputs(
+                staging, observations=180, request_assets=INTAKE_ASSETS
+            )
+            params = {
+                "dataset": package.relative_to(workspace.root_dir).as_posix(),
+                "horizon": 1,
+                "predictionAssets": list(INTAKE_ASSETS),
+            }
+
+            def preview(extra: dict):
+                return self._request(
+                    server,
+                    "POST",
+                    "/api/v1/actions/preview",
+                    {
+                        "actionId": "project.intake",
+                        "project": "new-idea",
+                        "params": {**params, **extra},
+                    },
+                )
+
+            status, plain = preview({})
+            self.assertEqual(status, 200, plain)
+            self.assertNotIn("--periods-per-year", plain["data"]["argv"])
+            for value, text in ((8760, "8760"), (252.5, "252.5")):
+                status, declared = preview({"periodsPerYear": value})
+                self.assertEqual(status, 200, declared)
+                argv = declared["data"]["argv"]
+                index = argv.index("--periods-per-year")
+                self.assertEqual(argv[index : index + 2], ["--periods-per-year", text])
+                self.assertEqual(argv[-1], "--json")
+                self.assertNotEqual(
+                    declared["data"]["commandHash"], plain["data"]["commandHash"]
+                )
+            for bad in (0, 525601, "8760", None, True, [8760]):
+                status, refused = preview({"periodsPerYear": bad})
+                self.assertEqual(status, 422, (bad, refused))
+            status, listed = self._request(server, "GET", "/api/v1/actions")
+            intake = next(
+                action
+                for action in listed["data"]["actions"]
+                if action["id"] == "project.intake"
+            )
+            self.assertEqual(
+                intake["params"]["periodsPerYear"],
+                {"type": "number", "minimum": 1, "maximum": 525600},
+            )
+
     def test_idea_dataset_rejects_asset_escape(self) -> None:
         from tests.intake_helpers import write_intake_inputs
 

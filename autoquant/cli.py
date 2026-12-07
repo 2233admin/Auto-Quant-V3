@@ -224,6 +224,7 @@ from .sessions import (
     start_session,
 )
 from .studies import (
+    PERIODS_PER_YEAR_MESSAGE,
     QUANTILE_CHOICES,
     STUDY_JSON_SCHEMA,
     StudyDataset,
@@ -237,6 +238,7 @@ from .studies import (
     create_study,
     list_studies,
     load_study,
+    valid_periods_per_year,
 )
 from .workspace import (
     AutoQuantValidationError,
@@ -331,6 +333,30 @@ def _json_argument(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="emit one versioned machine-readable JSON envelope",
     )
+
+
+def _periods_per_year_argument(text: str) -> int | float:
+    """Bars per year as typed; an integer stays an integer in the Study bytes."""
+
+    try:
+        value: int | float = int(text)
+    except ValueError:
+        try:
+            value = float(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(PERIODS_PER_YEAR_MESSAGE) from None
+    if not valid_periods_per_year(value):
+        raise argparse.ArgumentTypeError(PERIODS_PER_YEAR_MESSAGE)
+    return value
+
+
+PERIODS_PER_YEAR_HELP = (
+    "freeze caller-declared bars per year in the Study judge so Factor "
+    "statistics also publish diagnostic annualized values (1..525600; for "
+    "example 8760 for a 24/7 hourly series, 365 for a 24/7 daily series, "
+    "about 240-252 for an exchange daily series); Core never infers it; "
+    "absent means per-bar statistics only"
+)
 
 
 def build_parser() -> RaisingArgumentParser:
@@ -567,6 +593,12 @@ def build_parser() -> RaisingArgumentParser:
             "(ohlcv-factor-lab only; default 3)"
         ),
     )
+    project_intake.add_argument(
+        "--periods-per-year",
+        type=_periods_per_year_argument,
+        metavar="P",
+        help=PERIODS_PER_YEAR_HELP + " (ohlcv-factor-lab only)",
+    )
     project_intake.set_defaults(command_id="project.intake")
     _json_argument(project_intake)
 
@@ -712,6 +744,12 @@ def build_parser() -> RaisingArgumentParser:
         type=int,
         choices=(3, 5, 10),
         help="Freeze Factor tear-sheet group count (default 3).",
+    )
+    study_create.add_argument(
+        "--periods-per-year",
+        type=_periods_per_year_argument,
+        metavar="P",
+        help=PERIODS_PER_YEAR_HELP,
     )
     editable_surface = study_create.add_mutually_exclusive_group(required=True)
     editable_surface.add_argument(
@@ -1884,6 +1922,7 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
         args.dataset,
         args.template,
         quantiles=args.quantiles,
+        periods_per_year=args.periods_per_year,
     )
     project = create_or_intake_project(
         args.workspace,
@@ -2556,6 +2595,7 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
             args.judge_arg,
             args.timeout,
             args.quantiles,
+            args.periods_per_year,
         ),
         objective=StudyObjective(
             args.metric,
@@ -3252,6 +3292,19 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
     selection_ic = next(
         item for item in ic_distribution["splits"] if item["split"] == "validation"
     )
+    spread = diagnostics["spreadSummary"]
+    selection_spread = next(
+        (item for item in spread["splits"] if item["split"] == "validation"), None
+    )
+    annualized_line = (
+        "Selection long-short annualized return / volatility / Sharpe: "
+        f"{selection_spread['annualizedReturn']} / "
+        f"{selection_spread['annualizedVolatility']} / "
+        f"{selection_spread['annualizedSharpe']} · "
+        f"declared {spread['periodsPerYear']} bars per year · diagnostic only\n"
+        if spread["periodsPerYear"] is not None and selection_spread is not None
+        else ""
+    )
     return CommandResult(
         "run.factor",
         diagnostics,
@@ -3270,6 +3323,7 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
             f"rank IC above / below ±{ic_distribution['tailThreshold']}: "
             f"{selection_ic['rank']['shareAbove']} / "
             f"{selection_ic['rank']['shareBelow']}\n"
+            f"{annualized_line}"
             f"Mean coverage / rank turnover: {summary['meanCoverage']} / "
             f"{summary['meanRankTurnover']}\n"
             f"{quantile_line}"
