@@ -4,7 +4,6 @@ import json
 
 from .factor_cards import compact_factor, sample_points
 from .runs import load_run, run_read_memo
-from .run_history import test_audit_visible
 from .sessions import load_session, list_experiments
 from .workspace import AutoQuantValidationError, ValidationIssue
 from .horizons import RESEARCH_HORIZON, load_research_horizon
@@ -82,15 +81,10 @@ def trial_figures(project, run):
 
     explorer = load_portfolio_diagnostics(project, r["id"])
     net = explorer["strategyViability"]["validation"]["net"]
-    allowed = (
-        ("train", "validation", "test")
-        if test_audit_visible(r["metrics"])
-        else ("train", "validation")
-    )
     points = [
         {"timestamp": p["timestamp"], "split": p["split"], "value": p["netGrowth"]}
         for p in explorer["path"]["points"]
-        if p["split"] in allowed
+        if p["split"] in ("train", "validation")
     ]
     return {
         "validationNet": {
@@ -117,8 +111,7 @@ def session_trials(project, session_id):
                 "sourceHash": r["subject"]["sourceHash"],
                 "objective": r["objective"],
                 "objectiveValue": value
-                if not r["objective"]["metric"].startswith("test")
-                or test_audit_visible(r["metrics"])
+                if r["objective"]["metric"].startswith("validation_")
                 else None,
             }
             # The Session and Run identities above are verified. Failure to read

@@ -162,11 +162,14 @@ def test_variant_confirm_refuses_active_job(variant_case, busy_project):
 def test_variant_runs_selected_trial_not_current_draft(variant_case, actions):
     ws, session, body = variant_case
     (session.worktree_project.root_dir / CANDIDATE).write_bytes(b"not the trial")
+    body["params"]["title"] = "Momentum over additional horizons"
     command = confirmed(actions, body)
     assert not (ws.projects_dir / "variant").exists()
     job = run_job(actions, command)
     assert job.status == "succeeded", job.to_dict()
     variant = load_project(ws.projects_dir / "variant")
+    assert variant.manifest.name == "Momentum over additional horizons"
+    assert not list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json"))
     new = load_session(variant, job.created_refs["sessionId"])
     run = new.baseline_run
     assert (run.root_dir / "sources" / CANDIDATE).read_bytes() == TRIAL_SOURCE
@@ -212,6 +215,7 @@ def test_variant_retries_owned_intake_after_failed_start(variant_case):
         start.assert_called_once()
         assert (failed.status, failed.exit_code) == ("failed", 1), failed.to_dict()
         assert list_sessions(load_project(target)) == []
+        assert not list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json"))
 
         params = body["params"]
         different = {**params["changes"], "referenceHorizons": [2, 6]}

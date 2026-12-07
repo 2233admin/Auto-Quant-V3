@@ -1209,6 +1209,8 @@ An invalid or unreadable sidecar has no display or archive effect. The Workspace
 returns one diagnostic with `category:"project-metadata:<id>"`, `path:<id>` and
 `code:"studio.invalid-project-metadata"`. Describe or restore replaces corrupt
 JSON atomically. Restore on a healthy, unarchived Factor Project is refused.
+Archive and restore require a Factor Study. A Portfolio Study editing Factor
+source belongs to the Portfolio lane and does not qualify.
 
 ### Session trial evidence
 
@@ -1224,7 +1226,8 @@ parameters. Instead of figures it carries
 Each row has `trial:{session,run}`, `sequence`, `experimentId` (null for the
 baseline), `role` (`baseline` or `candidate`), `verdict` (null or the Experiment
 verdict), Run `status`, `sourceHash`, `objective:{metric,direction,minimumImprovement}`,
-and `objectiveValue` (null for an unscored Run). `parameters` comes from that
+and `objectiveValue` (null for an unscored Run or any objective not named
+`validation_*`). `parameters` comes from that
 Run's frozen inputs: `window`, `universe`, and, when declared, `quantiles`,
 `periodsPerYear`, `crossSection`, `primaryForwardBars`, `diagnosticForwardBars`
 (including primary), `predictionAssets`, `evaluationMode`, and `costModel`.
@@ -1234,7 +1237,9 @@ to normalize. Applying a row passes its exact `trial` reference to `factor.varia
 Portfolio trial rows with published performance instead carry `validationNet`
 (`totalReturn`, `sharpe`, `maximumDrawdown`, `sortino`) and
 `curveKind:"portfolio-net-growth"` with compact `{timestamp,split,value}`
-points from the Run's net growth path. They are not Factor variant inputs.
+points from the Run's train/validation net growth path. Like the Strategy
+library, Portfolio trials withhold the test split even when a Run records a
+visible audit. Portfolio rows are not Factor variant inputs.
 
 ### Create and run a Factor variant
 
@@ -1252,6 +1257,10 @@ Session's frozen baseline or candidate (including reverted/failed candidates);
 active Session of the Study supplies the candidate, otherwise the canonical
 Project does. Multiple active Sessions require an explicit selection. The
 whole Factor source closure is carried, not just `candidate.py`.
+Optional `params.title` sets the new Project's display name and request title
+(1–120 single-line plain characters); otherwise it inherits the source request
+title. The id is independent of this name. The runner deletes the staged
+source-bearing job input before publishing a terminal job status.
 
 `changes` is optional. Unchanged settings come from the bound Factor Lab
 request and Study. The daily V1/V4 intake contract accepts:

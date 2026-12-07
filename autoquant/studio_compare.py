@@ -51,7 +51,7 @@ def comparison_payload(snapshot, query, directory, project_id):
                 build_run_diagnostics(
                     directory, r["project"]["id"], r["id"], project_id=project_id
                 )["factorExplorer"],
-                r.get("testAuditVisible", False),
+                run_audit=r.get("testAuditVisible", False),
             )
             for r in (a, b)
         ]

@@ -109,7 +109,8 @@ class ExperimentSourcesTests(unittest.TestCase):
         self.assertEqual(
             [r["verdict"] for r in rows], [None, "KEEP", "REVERT", "CRASH"]
         )
-        self.assertEqual([r["objectiveValue"] for r in rows], [1.25, 2, 1, None])
+        # This custom Study's `score` has no validation split authority.
+        self.assertEqual([r["objectiveValue"] for r in rows], [None] * 4)
         for row, experiment in zip(rows[1:], [keep, revert, crash]):
             selected = resolve_trial(self.project, "factor-quality", row["trial"])
             self.assertEqual(

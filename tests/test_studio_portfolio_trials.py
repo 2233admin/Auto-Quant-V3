@@ -75,3 +75,11 @@ def test_portfolio_trial_matches_validation_net_and_withholds_hidden_test(
     project, run = portfolio_baseline
     run.result["metrics"]["research_integrity"]["test_role"] = "hidden"
     assert_portfolio_row(project, run)
+
+
+def test_portfolio_trial_withholds_test_even_with_visible_run_audit(portfolio_baseline):
+    project, run = portfolio_baseline
+    metrics = run.result["metrics"]
+    assert metrics["research_integrity"]["test_role"] == "visible-diagnostic"
+    assert metrics["portfolio"]["test"]["net"]
+    assert_portfolio_row(project, run)

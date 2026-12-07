@@ -1,6 +1,7 @@
 """One confirmed strict Factor intake followed by one governed baseline."""
 
 import base64
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -23,6 +24,7 @@ from .studio_ideas import (
     _analysis_options,
     analysis_preview,
     safe_path,
+    text_param,
 )
 from .studio_trials import resolve_trial
 from .templates import OHLCV_STUDY_ID, factor_lab_family_fields
@@ -47,6 +49,7 @@ def catalog_entry():
             for k, t in (
                 ("study", "string"),
                 ("newProject", "string"),
+                ("title", "string"),
                 ("changes", "object"),
                 ("session", "string"),
                 ("trial", "object"),
@@ -183,7 +186,7 @@ def prepare(service, body, *, held=False):
 
     params = _params_object(
         body.get("params"),
-        {"study", "newProject", "changes", "trial", "session", "confirmTrial"},
+        {"study", "newProject", "title", "changes", "trial", "session", "confirmTrial"},
     )
     new = params.get("newProject")
     if not isinstance(new, str) or not PROJECT_ID.fullmatch(new):
@@ -227,7 +230,8 @@ def prepare(service, body, *, held=False):
     if not package or package["schemaVersion"] not in (1, 4):
         raise blocked("A daily V1/V4 Factor package is required")
     r = deepcopy(bound["request"])
-    r["title"] = new
+    if "title" in params:
+        r["title"] = text_param(params["title"], "title", maximum=120)
     if "assets" in changes:
         r["assets"] = changes["assets"]
     if "predictionAssets" in changes:
@@ -398,8 +402,17 @@ def launch(service, body):
             raise ActionError(
                 409, "studio.stale-preview", "Inputs changed; preview again"
             )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        service._atomic_write(path, json.dumps(plan, sort_keys=True).encode())
+
+        @contextmanager
+        def inputs():
+            # Only the runner holding the target lease can stage or unlink this plan.
+            path.parent.mkdir(parents=True, exist_ok=True)
+            service._atomic_write(path, json.dumps(plan, sort_keys=True).encode())
+            try:
+                yield
+            finally:
+                path.unlink(missing_ok=True)
+
         job = service.runner.create(
             action_id=ACTION,
             project=plan["project"],
@@ -408,6 +421,7 @@ def launch(service, body):
             command_hash=preview["commandHash"],
             timeout=15 * 60,
             cwd=str(service.root),
+            inputs=inputs(),
         )
     return {
         "project": plan["project"],

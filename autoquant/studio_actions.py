@@ -20,7 +20,7 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
@@ -515,6 +515,7 @@ class JobRunner:
         stages: tuple[tuple[str, str], ...] | None = None,
         factor_progress: bool = False,
         on_success: Callable[[Job], None] | None = None,
+        inputs: AbstractContextManager | None = None,
     ) -> Job:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         job = Job(
@@ -573,7 +574,10 @@ class JobRunner:
             ) from error
         job.status = "running"
         threading.Thread(
-            target=self._run, args=(job, cwd, on_success), name=job.id, daemon=True
+            target=self._run,
+            args=(job, cwd, on_success, inputs),
+            name=job.id,
+            daemon=True,
         ).start()
         return job
 
@@ -629,9 +633,12 @@ class JobRunner:
         except (OSError, ValueError):
             return
 
-    def _run(self, job: Job, cwd: str, on_success=None) -> None:
+    def _run(self, job: Job, cwd: str, on_success=None, inputs=None) -> None:
         status = "failed"
+        resources = ExitStack()
         try:
+            if inputs is not None:
+                resources.enter_context(inputs)
             environment = self._environment().copy()
             environment.pop("AUTOQUANT_PROGRESS_PATH", None)
             if job.action_id in MEASURED_RUN_ACTIONS:
@@ -700,6 +707,16 @@ class JobRunner:
             )
             status = "failed"
         finally:
+            try:
+                resources.close()
+            except OSError as error:
+                _append_capped(
+                    job.stderr,
+                    f"Cannot remove job inputs: {error}\n".encode(),
+                    self._cap,
+                    job,
+                )
+                status = "failed"
             with job.progress_lock:
                 if (stream := job.progress_stream) is not None:
                     job.final_marks = _read_marks(stream, job.factor_progress)

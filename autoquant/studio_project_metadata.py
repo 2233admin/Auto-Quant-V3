@@ -3,6 +3,7 @@
 import json
 from types import SimpleNamespace
 
+from .run_compare import LANES
 from .studio_actions import ActionError, _params_object, _sha256
 from .studio_ideas import safe_path, text_param
 from .studies import list_studies
@@ -52,6 +53,14 @@ def metadata(root, project):
         }
 
 
+def _factor_project(project):
+    # A Portfolio Lab edits Factor source but evaluates a Portfolio objective.
+    return any(
+        LANES.get(s.primary_metric, (s.subject_kind, None))[0] == "factor"
+        for s in list_studies(project)
+    )
+
+
 def catalog(service, projects):
     if service.scope != "workspace":
         return []
@@ -68,7 +77,7 @@ def catalog(service, projects):
                         bool(states[pid][0].get("archived")) == (action == RESTORE)
                         or (action == RESTORE and states[pid][1] is not None)
                     )
-                    and any(s.subject_kind == "factor" for s in list_studies(p))
+                    and _factor_project(p)
                 )
             )
         ]
@@ -113,7 +122,7 @@ def prepare(service, body, *, held=False):
             ),
         }
     else:
-        if not any(s.subject_kind == "factor" for s in list_studies(project)):
+        if not _factor_project(project):
             raise ActionError(409, "studio.blocked", "A Factor Project is required")
         params = _params_object(body.get("params"), set())
         archived = action == ARCHIVE

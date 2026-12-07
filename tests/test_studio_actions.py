@@ -1426,6 +1426,34 @@ class StudioActionsTests(unittest.TestCase):
             **kw,
         )
 
+    def test_restart_with_draft_refused_for_non_stale_session(self):
+        from autoquant.sessions import list_sessions
+
+        with tempfile.TemporaryDirectory() as directory:
+            ws, project, session = self._setup(directory)
+            server = self._serve(ws)
+            status, candidate = self._get_candidate(session, server)
+            self.assertEqual(status, 200, candidate)
+            self.assertTrue(candidate["data"]["editable"])
+            before = self._candidate_path(session).read_bytes()
+            sid = self._sid(session)
+
+            status, payload = self._post(
+                server,
+                "session.start",
+                {
+                    "study": "factor-quality",
+                    "restartFrom": sid,
+                    "source": "SCORE = 4.0\n",
+                    "baseSha256": candidate["data"]["sha256"],
+                },
+            )
+            self.assertEqual(
+                (status, payload["error"]["code"]), (409, "studio.blocked")
+            )
+            self.assertEqual([s.id for s in list_sessions(project)], [sid])
+            self.assertEqual(self._candidate_path(session).read_bytes(), before)
+
     def test_restart_carries_draft_after_reused_baseline(self):
         from autoquant.runs import list_runs
         from autoquant.sessions import load_session

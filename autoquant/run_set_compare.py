@@ -33,7 +33,7 @@ FACTOR_METRICS = (
 )
 
 
-def gated_factor(explorer, run_audit=True):
+def gated_factor(explorer, *, run_audit=False):
     """Allow-listed Factor summary and curve; test values pass the audit gate."""
     visible = run_audit and audit_visible(explorer["protocol"], explorer["summary"])
     return {
@@ -165,7 +165,9 @@ def run_set_comparison(rows, *, factor_loader=None, family_of=None):
         factors = None
         if rows[0]["lane"] == "Factor" and factor_loader is not None:
             factors = [
-                gated_factor(factor_loader(r), r.get("testAuditVisible", False))
+                gated_factor(
+                    factor_loader(r), run_audit=r.get("testAuditVisible", False)
+                )
                 for r in rows
             ]
             payload["factors"] = factors

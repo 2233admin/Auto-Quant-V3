@@ -36,6 +36,12 @@ include switching to a historical Run that the server had not parsed at startup.
 Run and dataset snapshot cache hits now check each file's own change time and
 identity, including on Windows when a modification preserves size and write time.
 
+Unreleased: Studio keeps the Workspace visible when display metadata is corrupt,
+checks a Factor variant's target family before intake, and resumes a matching
+intake after a refused baseline. Historical Factor curves load on the requested
+Run page; one unreadable trial figure no longer hides the Session table.
+See [[plans/studio-factor-review]].
+
 | Release | Bounded outcome | Exact evidence |
 | --- | --- | --- |
 | `v3.0.0` | First V3 release since upstream `v0.9.31`: rebuilt Studio frontend in visual direction H (Ideas home, Factor/Strategy libraries, workbench panes, Chinese default with English), governed local Assistant, staged data intake with quality reports, Run history and same-authority Run compare, Strategy workbench, Factor redundancy diagnostics, full frozen Factor tear sheet, Factor-to-Strategy conversion by reference, the OpenAlice `HARNESS_*` host contract merged from upstream `v0.9.34`, the Windows researcher launch fix, and a recorded known-failure test baseline. | [[plans/product-maturity-roadmap]], [[plans/studio-assistant]], [[plans/factor-to-portfolio-conversion]], [[docs/design/openalice-hosting]] |

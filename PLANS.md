@@ -20,7 +20,6 @@ invariants live in `docs/design/`.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
-| [[plans/studio-factor-review]] | Keep invalid presentation state and historical evidence local to their rows, and preflight/recover confirmed Factor variants. | 2026-12-08 |
 | [[plans/declared-factor-cross-section]] | Freeze a daily Factor Study's window and cross-section before evaluation; reconcile the result to the actual pairs and report measured progress. | 2026-12-07 |
 | [[plans/factor-result-r2]] | Show signal-delay decay, the latest cross-section, the declared-group hero, group excess and a print view, with annualized figures only when the Study declares bars per year. | 2026-12-07 |
 | [[plans/factor-research-pages]] | Find a factor by market, name, asset or dataset, edit it with an honest check state, read its versions as code diffs, pick Runs on one basis, read tuning as an attempt matrix with overlaid curves, and set every mandate field Core accepts. | 2026-12-07 |
@@ -75,6 +74,7 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/studio-factor-review]] | Keep invalid presentation state and historical evidence local to their rows, and preflight/recover confirmed Factor variants. | 2026-12-08 |
 | [[plans/studio-factor-functions]] | Publish verified Factor curves, values and Session trials, and compose confirmed workbench actions without rewriting research evidence. | 2026-12-08 |
 | [[plans/studio-factor-page-latency]] | Share verified Run reads across the Factor page without changing its evidence or action gates. | 2026-12-07 |
 | [[plans/studio-followup-95]] | Make Studio filters, source checks and evidence labels match their published inputs. | 2026-12-07 |

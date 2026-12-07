@@ -15,7 +15,7 @@ def test_temporal_compare_keeps_the_horizon_axis_and_drops_hidden_audit():
             }
         ],
     }
-    projected = gated_factor(explorer)
+    projected = gated_factor(explorer, run_audit=True)
     assert projected["curveKind"] == "rank-ic-by-horizon"
     assert projected["points"] == [
         {"split": "train", "horizon": 5, "meanRankIc": 0.04},
