@@ -126,7 +126,9 @@ def build_transfer_sources(root: Path, *, include_peer: bool = False):
             request, package, "ohlcv-factor-lab", cross_section_options=options
         )
         project = create_project(
-            workspace.root_dir, project_id, template="ohlcv-factor-lab",
+            workspace.root_dir,
+            project_id,
+            template="ohlcv-factor-lab",
             template_intake=intake,
         )
         (project.root_dir / "factors/candidate.py").write_text(
@@ -149,18 +151,32 @@ class DeclaredFactorConversionTests(unittest.TestCase):
                 with self.subTest(source=source_id):
                     target_id = f"{source_id}-strategy"
                     result = run_cli(
-                        "project", "from-factor", str(workspace.root_dir),
-                        source_id, target_id, "--mandate", str(mandate_path), "--json",
+                        "project",
+                        "from-factor",
+                        str(workspace.root_dir),
+                        source_id,
+                        target_id,
+                        "--mandate",
+                        str(mandate_path),
+                        "--json",
                     )
                     target = workspace.projects_dir / target_id
                     if source_id == "control":
-                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                        anchor = json_output(result)["data"]["lineage"]["source"]["anchorRun"]
+                        self.assertEqual(
+                            result.returncode, 0, result.stdout + result.stderr
+                        )
+                        anchor = json_output(result)["data"]["lineage"]["source"][
+                            "anchorRun"
+                        ]
                         self.assertEqual(anchor["id"], run.result["id"])
-                        self.assertEqual(anchor["qualificationStage"], "decision-signal-positive")
+                        self.assertEqual(
+                            anchor["qualificationStage"], "decision-signal-positive"
+                        )
                         self.assertTrue(target.is_dir())
                         skipped = source_factor_evidence(project, diagnostics=False)
-                        self.assertEqual(skipped["anchor"].result["id"], run.result["id"])
+                        self.assertEqual(
+                            skipped["anchor"].result["id"], run.result["id"]
+                        )
                         self.assertIsNone(skipped["qualificationStage"])
                     else:
                         self.assertNotEqual(result.returncode, 0)

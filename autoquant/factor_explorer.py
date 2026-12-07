@@ -105,6 +105,7 @@ TEMPORAL_EVALUATION_MODES = {
     TWO_ASSET_RELATIVE_VALUE_MODE,
 }
 COMPONENT_METHOD = "candidate-declared-components-v3"
+LEGACY_COMPONENT_METHOD = "candidate-declared-components-v2"
 MAX_COMPONENTS = 12
 QUALIFICATION_MIN_POSITIVE_HAC_T = 1.96
 QUALIFICATION_SIGNALS = (
@@ -2331,6 +2332,49 @@ def _timestamp_context_projection(
     }
 
 
+def _component_report_matches(evidence, report, modern_outcome):
+    raw = evidence.get("semantics") if isinstance(evidence, dict) else None
+    if not isinstance(raw, dict) or not isinstance(report, dict):
+        return False
+    method = evidence.get("method")
+    expected = {
+        "method": method,
+        "declaration": "candidate-explicit-not-source-inferred",
+        "roles": ["cross-sectional-score", "timestamp-context"],
+        "exhaustiveCompositionClaim": False,
+        "nearestPeerSelection": "train-only-target-free",
+        "ablationTarget": "fixed-diagnostic-blend-not-candidate-factor",
+        "timestampContext": raw.get("timestamp_context"),
+        "testRole": "visible audit only",
+        "portfolioAuthority": "none",
+        "rlActionAuthority": "none",
+        "tradingAuthority": "none",
+    }
+    if method == LEGACY_COMPONENT_METHOD:
+        # V2 has no evaluation-mode-aware score measure. Its verified header
+        # is readable, but its rows cannot support V3 component diagnostics.
+        return (
+            not modern_outcome
+            and not {"evaluation_mode", "score_measure"}.intersection(raw)
+            and raw.get("timestamp_context")
+            == "train-tertile-occupancy-transition-and-conditional-factor-ic"
+            and report == expected
+        )
+    fields = {
+        "evaluationMode": "evaluation_mode",
+        "scoreMeasure": "score_measure",
+        "residualization": "residualization",
+        "diagnosticBlend": "diagnostic_blend",
+        "timestampContext": "timestamp_context",
+    }
+    if "predictionTarget" in report:
+        fields["predictionTarget"] = "prediction_target"
+    if method != COMPONENT_METHOD or not all(key in raw for key in fields.values()):
+        return False
+    expected.update((key, raw[source]) for key, source in fields.items())
+    return expected == report
+
+
 def _factor_components_projection(
     evidence: Any,
     universe: list[str],
@@ -2364,6 +2408,13 @@ def _factor_components_projection(
             "factor.components-schema",
             "Factor component evidence has an invalid top-level contract",
         )
+    if evidence["method"] == LEGACY_COMPONENT_METHOD:
+        return {
+            **base,
+            "method": LEGACY_COMPONENT_METHOD,
+            "available": False,
+            "reason": "legacy-component-method-not-projected",
+        }
     if evidence.get("method") != COMPONENT_METHOD:
         _fail(
             "factor_components/method",
@@ -4216,51 +4267,8 @@ def _load_factor_diagnostics_unlocked(
             "Factor report qualification semantics are invalid",
         )
     component_semantics = semantics.get("components")
-    raw_component_semantics = (
-        component_evidence.get("semantics")
-        if isinstance(component_evidence, dict)
-        else None
-    )
-    expected_component_semantics = (
-        {
-            "method": COMPONENT_METHOD,
-            "evaluationMode": raw_component_semantics["evaluation_mode"],
-            "scoreMeasure": raw_component_semantics["score_measure"],
-            **(
-                {"predictionTarget": raw_component_semantics["prediction_target"]}
-                if isinstance(component_semantics, dict)
-                and "predictionTarget" in component_semantics
-                else {}
-            ),
-            "declaration": "candidate-explicit-not-source-inferred",
-            "roles": [
-                "cross-sectional-score",
-                "timestamp-context",
-            ],
-            "exhaustiveCompositionClaim": False,
-            "nearestPeerSelection": "train-only-target-free",
-            "ablationTarget": "fixed-diagnostic-blend-not-candidate-factor",
-            "residualization": raw_component_semantics["residualization"],
-            "diagnosticBlend": raw_component_semantics["diagnostic_blend"],
-            "timestampContext": raw_component_semantics["timestamp_context"],
-            "testRole": "visible audit only",
-            "portfolioAuthority": "none",
-            "rlActionAuthority": "none",
-            "tradingAuthority": "none",
-        }
-        if isinstance(raw_component_semantics, dict)
-        and {
-            "evaluation_mode",
-            "score_measure",
-            "residualization",
-            "diagnostic_blend",
-            "timestamp_context",
-        }.issubset(raw_component_semantics)
-        else None
-    )
-    if component_evidence is not None and (
-        expected_component_semantics is None
-        or component_semantics != expected_component_semantics
+    if component_evidence is not None and not _component_report_matches(
+        component_evidence, component_semantics, modern_outcome_contract
     ):
         _fail(
             paths["factor-report"],
@@ -4370,8 +4378,11 @@ def load_factor_diagnostics(
 ) -> dict[str, Any]:
     """Verify and project one immutable Factor Run into a bounded read model."""
 
+    from .cross_section_reader import load_cross_section
     from .factor_redundancy import load_factor_redundancy
     from .factor_tearsheet_reader import load_tearsheet
+    from .split_overlap import split_overlap
+    from .trial_families import workspace_root_for
 
     # Inside a Studio build several projections read the same Run; verify and
     # parse it once. Each caller gets its own copy because the result is
@@ -4390,6 +4401,26 @@ def load_factor_diagnostics(
         project, run, workspace_root=workspace_root
     )
     result["tearSheet"] = load_tearsheet(run, point_limit=point_limit)
+    section = load_cross_section(run)
+    result["crossSection"] = section
+    handoff = {"blocked": False}
+    if section["status"] == "available":
+        transformed = (
+            "winsorize_tail_bps" in section["declared"]
+            or "neutralize" in section["declared"]
+        )
+        handoff = {
+            "blocked": True,
+            "reason": "declared-value-transform-not-carried-to-portfolio"
+            if transformed
+            else "declared-population-not-carried-to-portfolio",
+        }
+        if result["factorQualification"]["available"]:
+            result["factorQualification"]["diagnosis"]["qualifiesForPortfolio"] = False
+    result["portfolioHandoff"] = handoff
+    result["splitOverlap"] = split_overlap(
+        run, workspace_root or workspace_root_for(project)
+    )
     return result
 
 
@@ -4595,7 +4626,7 @@ _FACTOR_COMPONENTS_SCHEMA: dict[str, Any] = {
                 "reason",
             ],
             "properties": {
-                "method": {"const": COMPONENT_METHOD},
+                "method": {"enum": [COMPONENT_METHOD, LEGACY_COMPONENT_METHOD]},
                 "evaluationMode": {
                     "enum": [
                         CROSS_SECTIONAL_MODE,
@@ -4606,7 +4637,12 @@ _FACTOR_COMPONENTS_SCHEMA: dict[str, Any] = {
                 "authority": {"const": "research-prioritization-only"},
                 "tradingAuthority": {"const": "none"},
                 "available": {"const": False},
-                "reason": {"const": "legacy-run-without-factor-components"},
+                "reason": {
+                    "enum": [
+                        "legacy-run-without-factor-components",
+                        "legacy-component-method-not-projected",
+                    ]
+                },
             },
         },
         {
@@ -4820,6 +4856,9 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
         "factorComponents",
         "redundancy",
         "tearSheet",
+        "crossSection",
+        "portfolioHandoff",
+        "splitOverlap",
         "horizonProfile",
         "quantileEvidence",
         "spreadSummary",
@@ -4852,6 +4891,9 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
         "researchHorizon": RESEARCH_HORIZON_JSON_SCHEMA,
         "redundancy": {"type": "object"},
         "tearSheet": {"type": "object"},
+        "crossSection": {"type": "object"},
+        "portfolioHandoff": {"type": "object"},
+        "splitOverlap": {"type": "object"},
         "factorOutcome": {
             "type": "object",
             "additionalProperties": False,

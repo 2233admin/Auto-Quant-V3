@@ -54,12 +54,17 @@ Run's `subject.sourceHash`. Stable refusal codes:
 | --- | --- |
 | `conversion.not-factor-lab` | not a request-bound standalone Factor Lab |
 | `conversion.risk-outcome` | a realized-volatility forecast has no return meaning |
+| `conversion.declared-cross-section` | the anchor's Factor population or score transforms do not carry to Portfolio's raw candidate |
 | `conversion.source-not-tested` | no Factor Run, or the latest one failed |
 | `conversion.source-changed` | candidate changed after its latest Run |
 | `conversion.data-not-reusable` | exact package not found under Workspace staging |
 | `conversion.data-mismatch` | supplied package is not the tested market data |
 | `conversion.mandate` | mandate incomplete, unconfirmed, or inconsistent |
 | `conversion.target-exists` | the new Project id exists |
+
+The declaration check precedes optional Factor diagnostics. A positive
+qualification stage describes the evaluated Factor; it does not waive this
+refusal, including for a declaration that only masks assets.
 
 ### Caller-owned mandate
 

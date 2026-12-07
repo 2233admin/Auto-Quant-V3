@@ -295,7 +295,7 @@ class HistoricalCrossSectionTests(unittest.TestCase):
                     run = load_run(project, run_id)
                     absent = {"status": "not-declared"}
                     self.assertEqual(load_cross_section(run), absent)
-                    if run.result["subject"]["kind"] != "factor":
+                    if run.result["objective"]["metric"] != "validation_mean_ic":
                         continue  # Portfolio samples have no Factor diagnostics API.
                     payload = load_factor_diagnostics(project, run_id, point_limit=64)
                     self.assertEqual(payload["crossSection"], absent)
