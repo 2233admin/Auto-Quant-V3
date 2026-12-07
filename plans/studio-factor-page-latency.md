@@ -30,3 +30,12 @@ Five fresh action-enabled servers served the `lorentzian-knn-btc-1h` page on the
 | Idea | 1.550 / 1.578 | 0.039 / 0.037 |
 
 Switching to another historical Run that startup had not parsed took 3.797 s before and 0.860–0.931 s after. Same-Run repeats now check peer evidence instead of trusting a target-only response cache. All 42 final benchmark bodies matched the original bytes. A simultaneous three-route read verified 39 distinct Runs exactly once each. The two targeted pytest batches passed 146 and 92 tests respectively (15 skips); the repository format check passed.
+
+## Verified-read review baseline
+
+On `94f10f6`, the same five-sequence Windows HTTP benchmark measured median
+cold/repeat seconds of 1.083/0.159 (Run), 0.303/0.287 (candidate), and
+0.050/0.050 (idea). The first switch to another Run took 1.007 s median.
+All 40 response bodies passed the harness checks. On a separate temporary
+fixture, direct `load_run` rejected changed evidence, but the next Studio read
+did not raise `AutoQuantValidationError` when size and write time were preserved.
