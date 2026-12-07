@@ -130,6 +130,16 @@ export type WorkspaceSummary = {
   host?: { kind: string; capability: string }
 }
 
+export type BoundFactorParameters = {
+  quantiles: number; evaluationMode: string; predictionAssets: string[]; scoreDirection: string
+  costModel: { model: string; baseCostBps: number } | null; splitMethod: string | null
+  selectionAuthority: string; testRole: string; crossSection: CrossSectionDeclaration | null
+}
+export type BoundFactorIntake = {
+  study: { id: string; factorParameters?: BoundFactorParameters }
+  dataset: { id: string; version: string; timeRange: { start: string; end: string }; frequency?: string; intervalSurface?: { baseInterval: string } }
+}
+
 export type StudyRow = {
   id: string
   name: string
@@ -210,6 +220,7 @@ export type ProjectSnapshot = {
   diagnostics: { category?: string; code?: string; message?: string }[]
   counts: Record<string, number | Record<string, number>>
   studies: StudyRow[]
+  intake?: BoundFactorIntake | null
   runs: RunRow[]
   sessions: SessionSnapshot[]
   timeline: TimelineRow[]

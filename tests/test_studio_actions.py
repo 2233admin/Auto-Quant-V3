@@ -405,6 +405,32 @@ class StudioActionsTests(unittest.TestCase):
                         ),
                         (5, 246.5),
                     )
+                    status, page = self._request(
+                        server, "GET", "/api/v1/project?id=wizard"
+                    )
+                    self.assertEqual(status, 200, page)
+                    project = page["projects"][0]
+                    self.assertEqual(project["runs"], [])
+                    intake = project["intake"]
+                    self.assertEqual(
+                        intake["dataset"]["timeRange"], prepared["effectiveWindow"]
+                    )
+                    self.assertEqual(intake["dataset"]["frequency"], "1d")
+                    self.assertEqual(intake["dataset"]["id"], study["dataset"]["id"])
+                    self.assertEqual(
+                        intake["study"]["factorParameters"],
+                        {
+                            "quantiles": 5,
+                            "evaluationMode": "cross-sectional",
+                            "predictionAssets": list(INTAKE_ASSETS),
+                            "scoreDirection": "higher-factor-predicts-higher-outcome",
+                            "costModel": None,
+                            "splitMethod": "dataset-fixed-chronological-60-20-20",
+                            "selectionAuthority": "validation-only",
+                            "testRole": "visible-audit",
+                            "crossSection": prepared["crossSection"],
+                        },
+                    )
 
     def test_case_35_progress_scope_lifetime_and_fallback(self):
         key = "AUTOQUANT_PROGRESS_PATH"

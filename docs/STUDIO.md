@@ -1087,6 +1087,15 @@ does not rerun them. See [[docs/design/factor-redundancy]].
 
 ## Evaluated cross-section
 
+Before binding, **Load table preview** shows the source, retrieval date, coverage
+and available sections. Select a named universe to see how many dataset symbols
+match, how many interval boundaries fall inside the window and how many observed
+asset-days fall outside membership. **Confirm dataset** lists the rules Core accepted.
+
+After binding, **Analysis parameters** shows the frozen settings before the
+first Run. The split policy is known at this point; dated split results and
+actual removal counts require Run evidence.
+
 On a Factor result, open **Evaluated cross-section** to see the frozen protocol
 under **Provenance**. Idea results also show the panel directly. It names the
 universe, membership history, exclusions, listing-age threshold, winsorization

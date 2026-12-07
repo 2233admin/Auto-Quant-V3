@@ -27,6 +27,8 @@ Unreleased: daily Factor Lab intake can bind a caller's suspension table before
 evaluation. The declared Run records how many names the Judge removed and how
 many scores had a forward outcome on each bar. [[plans/declared-factor-cross-section]]
 records the 256-asset CLI and reader proof.
+Studio now shows the accepted declaration at dataset confirmation and the
+frozen analysis parameters before the first Factor Run.
 
 | Release | Bounded outcome | Exact evidence |
 | --- | --- | --- |
