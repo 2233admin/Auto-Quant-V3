@@ -1213,6 +1213,10 @@ JSON atomically. Restore on a healthy, unarchived Factor Project is refused.
 tests candidate source revisions against a single fixed Study; it does not
 publish a grid of candidate hyperparameters. `sequence:0` is the baseline,
 followed by every Experiment, including REVERT and CRASH, not just the leader.
+If optional evidence is unreadable, the endpoint still returns HTTP 200. The
+affected row keeps its verified Run/Experiment fields and any readable
+parameters. Instead of figures it carries
+`diagnostic:{code:"studio.trial-evidence-unavailable",path:<run-id>}`.
 Each row has `trial:{session,run}`, `sequence`, `experimentId` (null for the
 baseline), `role` (`baseline` or `candidate`), `verdict` (null or the Experiment
 verdict), Run `status`, `sourceHash`, `objective:{metric,direction,minimumImprovement}`,

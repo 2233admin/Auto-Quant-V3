@@ -107,7 +107,7 @@ def session_trials(project, session_id):
 
         def row(run, sequence, experiment, verdict, value):
             r = run.result
-            return {
+            result = {
                 "trial": {"session": session_id, "run": r["id"]},
                 "sequence": sequence,
                 "experimentId": experiment,
@@ -120,9 +120,18 @@ def session_trials(project, session_id):
                 if not r["objective"]["metric"].startswith("test")
                 or test_audit_visible(r["metrics"])
                 else None,
-                "parameters": frozen_parameters(run),
-                **trial_figures(project, run),
             }
+            # The Session and Run identities above are verified. Failure to read
+            # optional frozen inputs or explorer figures is local to this row.
+            try:
+                result["parameters"] = frozen_parameters(run)
+                result.update(trial_figures(project, run))
+            except (OSError, ValueError, KeyError, TypeError):
+                result["diagnostic"] = {
+                    "code": "studio.trial-evidence-unavailable",
+                    "path": r["id"],
+                }
+            return result
 
         rows = [row(s.baseline_run, 0, None, None, s.manifest["baseline"]["value"])]
         for e in sorted(list_experiments(project, s), key=lambda x: x.sequence):
