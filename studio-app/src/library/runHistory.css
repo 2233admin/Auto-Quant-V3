@@ -44,6 +44,6 @@
 .run-split .lib-tbl--runs .run-project { max-width: 13ch; }
 .run-split .lib-tbl--runs .run-dataset { max-width: 13ch; }
 .run-split .lib-tbl--runs .run-id { width: 88px; max-width: 88px; }
-.run-split .lib-field input[type='search'] { width: 7rem; }
-.run-split .lib-field select { max-width: 7rem; }
-.run-split .lib-field input[type='date'] { width: 7.5rem; }
+.run-history .run-split .lib-field input[type='search'] { width: 7rem; }
+.run-history .run-split .lib-field select { max-width: 7rem; }
+.run-history .run-split .lib-field input[type='date'] { width: 7.5rem; }
