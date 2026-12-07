@@ -151,6 +151,8 @@ def validate_factor_component_metadata(
 def compute_factor_components(
     module: Any,
     panel: pd.DataFrame,
+    *,
+    _snapshot: pd.DataFrame | None = None,
 ) -> FactorComponents | None:
     """Execute and validate one optional component declaration."""
 
@@ -158,7 +160,7 @@ def compute_factor_components(
     if metadata is None:
         return None
     function = getattr(module, "compute_factor_components")
-    before = panel.copy(deep=True)
+    before = panel.copy(deep=True) if _snapshot is None else _snapshot
     try:
         result = function(panel)
     except Exception as error:

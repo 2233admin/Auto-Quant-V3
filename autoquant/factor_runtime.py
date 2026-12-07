@@ -174,10 +174,14 @@ def _candidate_function(module: Any) -> Any:
     return candidate
 
 
-def _run_factor_once(module: Any, panel: pd.DataFrame) -> pd.Series:
+def _run_factor_once(
+    module: Any, panel: pd.DataFrame, *, private_prefix: bool = False
+) -> pd.Series:
     candidate = _candidate_function(module)
     supplied = panel.copy(deep=True)
-    before = supplied.copy(deep=True)
+    # A prefix is an evaluator-owned snapshot, never passed to candidate code.
+    # The full panel, in contrast, can also be held by the caller.
+    before = panel if private_prefix else supplied.copy(deep=True)
     try:
         result = candidate(supplied)
     except Exception as error:
@@ -226,9 +230,13 @@ def _run_factor_once(module: Any, panel: pd.DataFrame) -> pd.Series:
 def _run_components_once(
     module: Any,
     panel: pd.DataFrame,
+    *,
+    private_prefix: bool = False,
 ) -> FactorComponents | None:
     try:
-        return compute_factor_components(module, panel.copy(deep=True))
+        return compute_factor_components(
+            module, panel.copy(deep=True), _snapshot=panel if private_prefix else None
+        )
     except FactorComponentError as error:
         raise FactorRuntimeError(error.code, str(error)) from error
 
@@ -375,7 +383,7 @@ def evaluate_factor(
     if audit_causality:
         for cutoff in _timestamp_cuts(panel):
             prefix_panel = panel.loc[panel["timestamp"] <= cutoff].copy()
-            prefix = _run_factor_once(module, prefix_panel)
+            prefix = _run_factor_once(module, prefix_panel, private_prefix=True)
             expected = first.loc[prefix_panel.index]
             if not _values_equal(expected, prefix):
                 raise FactorRuntimeError(
@@ -383,7 +391,9 @@ def evaluate_factor(
                     "Past panel factor values change when future timestamps "
                     "are withheld",
                 )
-            prefix_components = _run_components_once(module, prefix_panel)
+            prefix_components = _run_components_once(
+                module, prefix_panel, private_prefix=True
+            )
             if components is None and prefix_components is not None:
                 raise FactorRuntimeError(
                     "factor.components-nondeterministic",
