@@ -4,17 +4,41 @@ import numpy as np
 import pandas as pd
 
 
+def _pandas_correlations(left, right, index, minimum_assets, rank, constant_left_value):
+    """Preserve pandas row coercion and label semantics on non-Judge panels."""
+    values = {}
+    for t in index:
+        pair = pd.DataFrame({"a": left.loc[t], "b": right.loc[t]}).dropna()
+        if len(pair) < minimum_assets or pair.b.nunique() < 2:
+            continue
+        if pair.a.nunique() < 2:
+            if rank and constant_left_value is not None:
+                values[t] = float(constant_left_value)
+            continue
+        a, b = (pair.a.rank(), pair.b.rank()) if rank else (pair.a, pair.b)
+        value = a.corr(b)
+        if np.isfinite(value):
+            values[t] = float(value)
+    return pd.Series(values, dtype=float).sort_index()
+
+
 def _correlations(left, right, minimum_assets, *, rank, constant_left_value=None):
     index = left.index.intersection(right.index)
-    # DataFrame(dict_of_series) keeps equal axes as-is; otherwise pandas
-    # sorts the union. After dropna only the shared names can contribute.
-    if not left.columns.equals(right.columns):
-        columns = (
-            left.columns.union(right.columns)
-            .intersection(left.columns)
-            .intersection(right.columns)
+    if index.empty:
+        return pd.Series(dtype=float)
+    if not all(
+        frame.index.is_unique
+        and frame.columns.is_unique
+        and frame.dtypes.eq(np.dtype("float64")).all()
+        for frame in (left, right)
+    ):
+        return _pandas_correlations(
+            left, right, index, minimum_assets, rank, constant_left_value
         )
-        left, right = left[columns], right[columns]
+    if not left.columns.equals(right.columns):
+        # Ask the original two-Series constructor for its aligned asset order.
+        columns = pd.DataFrame({"a": left.iloc[0], "b": right.iloc[0]}).index
+        left, right = left.reindex(columns=columns), right.reindex(columns=columns)
     x = left.reindex(index, copy=False).to_numpy()
     y = right.reindex(index, copy=False).to_numpy()
     paired = pd.notna(x) & pd.notna(y)
@@ -47,6 +71,10 @@ def _correlations(left, right, minimum_assets, *, rank, constant_left_value=None
             corr = np.clip(corr, -1.0, 1.0)
         keep = left_varies & right_varies & np.isfinite(corr)
         result[rows[keep]] = corr[keep]
+    return _as_series(index, result)
+
+
+def _as_series(index, result):
     keep = ~np.isnan(result)
     if not keep.any():
         return pd.Series(dtype=float)

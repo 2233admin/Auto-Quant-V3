@@ -70,19 +70,25 @@ def cross_sectional_rank_residual(
     y_rank = candidate.where(paired).rank(axis=1, method="average", pct=True).to_numpy()
     x_rank = style.where(paired).rank(axis=1, method="average", pct=True).to_numpy()
     output = np.full(paired.shape, np.nan)
-    for i, mask in enumerate(paired.to_numpy()):
-        if np.count_nonzero(mask) < max(2, minimum_assets):
-            continue
-        # dropna preserved intersection order. Compact *before* mean and dot:
-        # padding, sorting, or summing products across a matrix can change the bits.
-        y = y_rank[i, mask]
-        x = x_rank[i, mask]
-        if y.max() == y.min() or x.max() == x.min():
-            continue
-        y -= y.mean()
-        x -= x.mean()
-        denominator = float(np.dot(x, x))
-        if denominator > 1e-15:
-            beta = float(np.dot(x, y) / denominator)
-            output[i, mask] = y - beta * x
+    valid = paired.to_numpy()
+    counts = valid.sum(axis=1)
+    for width in np.unique(counts[counts >= max(2, minimum_assets)]):
+        rows = np.flatnonzero(counts == width)
+        mask = valid[rows]
+        # Compact in candidate column order. The inner contiguous axis is
+        # the original 1-D vector; padding would change the mean and dot.
+        y = y_rank[rows][mask].reshape(-1, width)
+        x = x_rank[rows][mask].reshape(-1, width)
+        varies = (x != x[:, :1]).any(axis=1) & (y != y[:, :1]).any(axis=1)
+        x -= x.mean(axis=1, keepdims=True)
+        y -= y.mean(axis=1, keepdims=True)
+        # Retain the original two 1-D BLAS operations, not an algebraically
+        # equivalent sum of products with a different accumulation order.
+        beta = np.full(len(rows), np.nan)
+        for i in np.flatnonzero(varies):
+            denominator = float(np.dot(x[i], x[i]))
+            if denominator > 1e-15:
+                beta[i] = np.dot(x[i], y[i]) / denominator
+        row, col = np.nonzero(mask)
+        output[rows[row], col] = (y - beta[:, None] * x).ravel()
     return pd.DataFrame(output, index=index, columns=columns)
