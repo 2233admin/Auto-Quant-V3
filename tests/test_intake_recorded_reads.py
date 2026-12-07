@@ -15,7 +15,7 @@ from autoquant.intake import (
 )
 from autoquant.mandates import PORTFOLIO_MANDATE, build_portfolio_mandate
 from autoquant.recorded_datasets import recorded_dataset_reads
-from autoquant.studies import load_study
+from autoquant.studies import hash_file, load_study
 from autoquant.workspace import (
     AutoQuantValidationError,
     create_project,
@@ -111,6 +111,43 @@ class IntakeRecordedReadTests(unittest.TestCase):
             self.assertIn(
                 "study.dataset-file", {issue.code for issue in missing.exception.issues}
             )
+
+    def test_observed_intake_reads_legacy_json_paths_but_not_market_paths(self):
+        project = self.project()
+        strict = load_project_intake(project)
+        manifest = strict["manifest"]
+        manifest_path = project.root_dir / "intake.json"
+        legacy = project.root_dir / "legacy-snapshot.json"
+        canonical = project.root_dir / manifest["datasetSnapshotPath"]
+        legacy.write_bytes(canonical.read_bytes())
+        manifest["datasetSnapshotPath"] = legacy.name
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with forbid_market_opens(), recorded_dataset_reads():
+            self.assertEqual(load_project_intake(project)["dataset"], strict["dataset"])
+
+        # A self-consistent alternate snapshot must still match the Study inventory.
+        snapshot = strict["dataset"]
+        record = snapshot["assets"][0]
+        record["normalizedHash"] = "0" * 64
+        legacy.write_text(json.dumps(snapshot), encoding="utf-8")
+        manifest["datasetSnapshotHash"] = hash_file(legacy)
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with forbid_market_opens(), recorded_dataset_reads():
+            with self.assertRaises(AutoQuantValidationError) as mismatch:
+                load_project_intake(project)
+            self.assertIn(
+                "intake.data-hash", {issue.code for issue in mismatch.exception.issues}
+            )
+
+        for key in ("requestPath", "datasetSnapshotPath"):
+            with self.subTest(key=key), forbid_market_opens(), recorded_dataset_reads():
+                redirected = {**manifest, key: "data/" + record["normalizedPath"]}
+                manifest_path.write_text(json.dumps(redirected), encoding="utf-8")
+                with self.assertRaises(AutoQuantValidationError) as invalid:
+                    load_project_intake(project)
+                self.assertIn(
+                    "intake.record-path", {issue.code for issue in invalid.exception.issues}
+                )
 
     def test_observation_still_binds_valid_mandate_to_request(self):
         project = self.project()

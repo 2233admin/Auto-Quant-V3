@@ -96,6 +96,7 @@ from .prediction_modes import (
     build_factor_population,
     load_factor_population,
 )
+from .recorded_datasets import observing_records
 from .studies import (
     PERIODS_PER_YEAR_MESSAGE,
     snapshot_dataset,
@@ -130,6 +131,7 @@ OBSERVED_SCHEMA_VERSIONS = {
     OBSERVED_INTRADAY_SCHEMA_VERSION,
     MULTI_SOURCE_OBSERVED_SCHEMA_VERSION,
 }
+MULTI_INTERVAL_SNAPSHOT_VERSIONS = {2, 3, *OBSERVED_SCHEMA_VERSIONS}
 RAGGED_PANEL_POLICY = {
     "alignment": "observed-only",
     "missingObservation": "absent-no-fill",
@@ -4307,6 +4309,41 @@ def _validate_snapshot(
     return _validate_v1_snapshot(snapshot, path)
 
 
+def _snapshot_annualization(
+    snapshot: dict[str, Any],
+    snapshot_path: Path,
+    data_root: Path,
+    *,
+    target_symbol: str | None,
+    recorded_periods: int | None,
+) -> int:
+    if (
+        snapshot.get("schemaVersion") not in MULTI_INTERVAL_SNAPSHOT_VERSIONS
+        or not snapshot.get("assets")
+    ):
+        return 252
+    # For intraday authorities the only independent check of this validated
+    # record is inference from market rows, which is reserved for strict Core.
+    if recorded_periods is not None:
+        return recorded_periods
+    assets = snapshot["assets"]
+    asset = next(
+        (a for a in assets if isinstance(a, dict) and a.get("symbol") == target_symbol),
+        assets[0],
+    )
+    if isinstance(asset, dict):
+        base_interval = snapshot["intervalSurface"]["baseInterval"]
+        for row in asset.get("intervals", []):
+            if isinstance(row, dict) and row.get("interval") == base_interval:
+                path = confined_path(
+                    data_root,
+                    row.get("normalizedPath", ""),
+                    f"{snapshot_path}/assets/0/intervals",
+                )
+                return infer_annualization_periods(_read_source(path)["timestamp"])
+    return 252
+
+
 def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     """Verify and project optional request-driven Project intake state."""
 
@@ -4369,6 +4406,13 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
         manifest.get("datasetSnapshotPath", ""),
         f"{manifest_path}/datasetSnapshotPath",
     )
+    recorded = observing_records()
+    if recorded:
+        for record_path in (request_path, snapshot_path):
+            if record_path.suffix.lower() != ".json":
+                raise AutoQuantValidationError(
+                    [_issue(record_path, "intake.record-path", "Expected a JSON record")]
+                )
     request = validate_research_request(
         _read_json(request_path, "research request"),
         request_path,
@@ -4528,6 +4572,10 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                     + ", ".join(mismatched_classes),
                 )
             )
+    data_root = confined_path(
+        project.root_dir, project.manifest.directories["data"], "project/directories/data"
+    )
+    study = load_study(project, manifest.get("studyId", ""))
     ragged_dates_by_symbol: dict[str, list[str]] = {}
     observed_dates_by_symbol: dict[str, list[str]] = {}
     for asset in snapshot.get("assets", []):
@@ -4535,14 +4583,14 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
             continue
         normalized_rows = (
             asset.get("intervals", [])
-            if snapshot.get("schemaVersion") in {2, 3, *OBSERVED_SCHEMA_VERSIONS}
+            if snapshot.get("schemaVersion") in MULTI_INTERVAL_SNAPSHOT_VERSIONS
             else [asset]
         )
         for row in normalized_rows:
             if not isinstance(row, dict):
                 continue
             normalized_path = confined_path(
-                project.root_dir / project.manifest.directories["data"],
+                data_root,
                 row.get("normalizedPath", ""),
                 f"{snapshot_path}/assets/normalizedPath",
             )
@@ -4554,7 +4602,13 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                         "Normalized asset is missing",
                     )
                 )
-            elif hash_file(normalized_path) != row.get("normalizedHash"):
+                continue
+            digest = (
+                study.dataset_hashes.get(normalized_path.relative_to(data_root).as_posix())
+                if recorded
+                else hash_file(normalized_path)
+            )
+            if digest != row.get("normalizedHash"):
                 issues.append(
                     _issue(
                         normalized_path,
@@ -4562,9 +4616,11 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                         "Normalized asset hash mismatch",
                     )
                 )
-            elif snapshot.get(
-                "schemaVersion"
-            ) == RAGGED_DAILY_SCHEMA_VERSION and isinstance(asset.get("symbol"), str):
+            elif (
+                not recorded
+                and snapshot.get("schemaVersion") == RAGGED_DAILY_SCHEMA_VERSION
+                and isinstance(asset.get("symbol"), str)
+            ):
                 try:
                     normalized = _canonical_frame(
                         normalized_path,
@@ -4588,14 +4644,16 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                                 "canonical normalized rows",
                             )
                         )
+        if recorded:
+            continue
         if (
-            snapshot.get("schemaVersion") in {2, 3, *OBSERVED_SCHEMA_VERSIONS}
+            snapshot.get("schemaVersion") in MULTI_INTERVAL_SNAPSHOT_VERSIONS
             and isinstance(asset.get("symbol"), str)
             and isinstance(snapshot.get("timeRange"), dict)
         ):
             try:
                 loaded_interval_asset = load_multi_interval_asset(
-                    project.root_dir / project.manifest.directories["data"],
+                    data_root,
                     asset["symbol"],
                     start=snapshot["timeRange"].get("start", ""),
                     end=snapshot["timeRange"].get("end", ""),
@@ -4643,9 +4701,11 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                                 "canonical normalized rows",
                             )
                         )
-    if snapshot.get("schemaVersion") == RAGGED_DAILY_SCHEMA_VERSION and len(
-        ragged_dates_by_symbol
-    ) == len(snapshot.get("universe", [])):
+    if (
+        not recorded
+        and snapshot.get("schemaVersion") == RAGGED_DAILY_SCHEMA_VERSION
+        and len(ragged_dates_by_symbol) == len(snapshot.get("universe", []))
+    ):
         ordered_dates = [
             ragged_dates_by_symbol[symbol] for symbol in snapshot["universe"]
         ]
@@ -4671,7 +4731,6 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                     "Snapshot timeRange must equal the ragged panel union",
                 )
             )
-    study = load_study(project, manifest.get("studyId", ""))
     if study.study_hash != manifest.get("studyHash"):
         issues.append(
             _issue(study.manifest_path, "intake.study-hash", "Study hash mismatch")
@@ -4689,9 +4748,11 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                 "Study dataset hash mismatch",
             )
         )
-    if snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS and len(
-        observed_dates_by_symbol
-    ) == len(snapshot.get("universe", [])):
+    if (
+        not recorded
+        and snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS
+        and len(observed_dates_by_symbol) == len(snapshot.get("universe", []))
+    ):
         ordered_dates = [
             observed_dates_by_symbol[symbol] for symbol in snapshot["universe"]
         ]
@@ -4762,12 +4823,8 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     mandate_path = project.root_dir / PORTFOLIO_MANDATE
     if requires_mandate or mandate_path.exists() or mandate_path.is_symlink():
         mandate = load_portfolio_mandate(mandate_path)
-        annualization = 252
-        if snapshot.get("schemaVersion") in {
-            2,
-            3,
-            *OBSERVED_SCHEMA_VERSIONS,
-        } and snapshot.get("assets"):
+        target_symbol = None
+        if snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS:
             target_symbol = next(
                 (
                     item["symbol"]
@@ -4776,36 +4833,16 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                 ),
                 None,
             )
-            first_asset = next(
-                (
-                    item
-                    for item in snapshot["assets"]
-                    if (
-                        snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS
-                        and item.get("symbol") == target_symbol
-                    )
-                ),
-                snapshot["assets"][0],
-            )
-            if isinstance(first_asset, dict):
-                base_interval = snapshot["intervalSurface"]["baseInterval"]
-                base_record = next(
-                    (
-                        row
-                        for row in first_asset.get("intervals", [])
-                        if row.get("interval") == base_interval
-                    ),
-                    None,
-                )
-                if isinstance(base_record, dict):
-                    normalized_path = confined_path(
-                        project.root_dir / project.manifest.directories["data"],
-                        base_record.get("normalizedPath", ""),
-                        f"{snapshot_path}/assets/0/intervals",
-                    )
-                    annualization = infer_annualization_periods(
-                        _read_source(normalized_path)["timestamp"]
-                    )
+        annualization = _snapshot_annualization(
+            snapshot,
+            snapshot_path,
+            data_root,
+            target_symbol=target_symbol,
+            recorded_periods=(
+                mandate["construction"]["riskPolicy"]["annualizationPeriods"]
+                if recorded else None
+            ),
+        )
         expected_mandate = build_portfolio_mandate(
             request,
             list(snapshot.get("universe", [])),
@@ -5031,46 +5068,21 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     if allocation_present or requires_allocation:
         try:
             allocation = load_allocation_contract(allocation_path)
-            allocation_annualization = 252
-            if snapshot.get("schemaVersion") in {
-                2,
-                3,
-                *OBSERVED_SCHEMA_VERSIONS,
-            } and snapshot.get("assets"):
-                target_symbol = next(
-                    (
-                        item["symbol"]
-                        for item in request["assets"]
-                        if item.get("positionRole") == "long-only"
-                    ),
-                    None,
-                )
-                first_asset = next(
-                    (
-                        item
-                        for item in snapshot["assets"]
-                        if item.get("symbol") == target_symbol
-                    ),
-                    snapshot["assets"][0],
-                )
-                base_interval = snapshot["intervalSurface"]["baseInterval"]
-                base_record = next(
-                    (
-                        row
-                        for row in first_asset.get("intervals", [])
-                        if row.get("interval") == base_interval
-                    ),
-                    None,
-                )
-                if isinstance(base_record, dict):
-                    normalized_path = confined_path(
-                        project.root_dir / project.manifest.directories["data"],
-                        base_record.get("normalizedPath", ""),
-                        f"{snapshot_path}/assets/0/intervals",
-                    )
-                    allocation_annualization = infer_annualization_periods(
-                        _read_source(normalized_path)["timestamp"]
-                    )
+            target_symbol = next(
+                (
+                    item["symbol"]
+                    for item in request["assets"]
+                    if item.get("positionRole") == "long-only"
+                ),
+                None,
+            )
+            allocation_annualization = _snapshot_annualization(
+                snapshot,
+                snapshot_path,
+                data_root,
+                target_symbol=target_symbol,
+                recorded_periods=allocation["annualizationPeriods"] if recorded else None,
+            )
             expected_allocation = build_allocation_contract(
                 request,
                 list(snapshot.get("universe", [])),
@@ -5098,6 +5110,7 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     if issues:
         raise AutoQuantValidationError(issues)
     return {
+        **({"marketDataVerification": "recorded-manifest"} if recorded else {}),
         "manifest": manifest,
         "request": request,
         "dataset": snapshot,
@@ -5261,12 +5274,13 @@ def _bound_dataset_snapshot(
             f"{manifest_path}/dataset/namespace",
         )
     )
+    recorded = observing_records()
     for asset in snapshot.get("assets", []):
         if not isinstance(asset, dict):
             continue
         rows = (
             asset.get("intervals", [])
-            if snapshot.get("schemaVersion") in {2, 3, *OBSERVED_SCHEMA_VERSIONS}
+            if snapshot.get("schemaVersion") in MULTI_INTERVAL_SNAPSHOT_VERSIONS
             else [asset]
         )
         for row in rows:
@@ -5288,7 +5302,9 @@ def _bound_dataset_snapshot(
                         "Snapshot asset is outside the Study dataset closure",
                     )
                 )
-            elif hash_file(normalized_path) != row.get("normalizedHash"):
+            elif (
+                dataset_files[full_relative] if recorded else hash_file(normalized_path)
+            ) != row.get("normalizedHash"):
                 issues.append(
                     _issue(
                         normalized_path,
