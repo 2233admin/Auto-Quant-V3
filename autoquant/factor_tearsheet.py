@@ -91,6 +91,41 @@ def statistic(values):
     }
 
 
+def _ordered_groups(factors, outcomes, count):
+    """Batch stable sorts and equal-name means for bars of the same size."""
+    if not factors.index.equals(outcomes.index):
+        outcomes = outcomes.loc[factors.index]
+    if not factors.columns.equals(outcomes.columns):
+        # The old per-bar two-Series DataFrame used their sorted union.
+        factors, outcomes = factors.align(outcomes, axis=1, join="outer")
+    f, y = factors.to_numpy(), outcomes.to_numpy()
+    valid = factors.notna().to_numpy() & outcomes.notna().to_numpy()
+    n = valid.sum(axis=1)
+    ranks = np.argsort(f, axis=1, kind="stable")
+    assets = np.array(list(factors.columns), dtype=object)
+    groups = [None] * len(f)
+    for size in np.unique(n):
+        if size < count * MIN_GROUP_MEMBERS:
+            continue
+        bars = np.flatnonzero(n == size)
+        order = ranks[bars]
+        if size != f.shape[1]:
+            # Retain the relative ordering of the paired names only.
+            order = order[np.take_along_axis(valid[bars], order, axis=1)].reshape(-1, size)
+        ordered = np.take_along_axis(f[bars], order, axis=1)
+        distinct = 1 + (ordered[:, 1:] != ordered[:, :-1]).sum(axis=1)
+        accepted = distinct >= count
+        bars, order = bars[accepted], order[accepted]
+        values = np.take_along_axis(y[bars], order, axis=1)
+        # As in array_split, the first (size % count) bins get one extra.
+        ends = np.cumsum([size // count + (i < size % count) for i in range(count)])
+        slices = [slice(int(a), int(b)) for a, b in zip([0, *ends[:-1]], ends)]
+        means = np.column_stack([values[:, s].mean(axis=1) for s in slices])
+        for i, names, row_means in zip(bars, assets[order].tolist(), means.tolist()):
+            groups[i] = [names[s] for s in slices], row_means
+    return groups
+
+
 def group_path(factors, outcomes, count, cost_model=None):
     """Equal-name groups; turnover counts entrants/current members, not trades.
 
@@ -101,19 +136,17 @@ def group_path(factors, outcomes, count, cost_model=None):
     This is a target-change diagnostic without drift, fills, borrow or exits.
     """
     rows, previous, growth = [], None, np.ones(count + 2)
+    old = {}
     refused = 0
-    for timestamp in factors.index:
-        pair = pd.DataFrame(
-            {"factor": factors.loc[timestamp], "outcome": outcomes.loc[timestamp]}
-        ).dropna()
-        if len(pair) < count * MIN_GROUP_MEMBERS or pair.factor.nunique() < count:
+    for timestamp, bar in zip(factors.index, _ordered_groups(factors, outcomes, count)):
+        if bar is None:
             refused += 1
-            previous = None
+            previous, old = None, {}
             continue
-        ordered = pair.sort_values("factor", kind="mergesort")
-        groups = [ordered.iloc[g] for g in np.array_split(np.arange(len(pair)), count)]
-        names = [set(g.index) for g in groups]
-        means = [float(g.outcome.mean()) for g in groups]
+        groups, means = bar
+        # Insertion order in these sets and both key unions below determines
+        # the addition order (and last bits) of legacy tradedNotional.
+        names = [set(g) for g in groups]
         turnover = (
             [len(now - before) / len(now) for now, before in zip(names, previous)]
             if previous
@@ -123,18 +156,6 @@ def group_path(factors, outcomes, count, cost_model=None):
             a: (1 / len(names[-1]) if a in names[-1] else -1 / len(names[0]))
             for a in names[0] | names[-1]
         }
-        old = (
-            {
-                a: (
-                    1 / len(previous[-1])
-                    if a in previous[-1]
-                    else -1 / len(previous[0])
-                )
-                for a in previous[0] | previous[-1]
-            }
-            if previous
-            else {}
-        )
         traded = sum(
             abs(weights.get(a, 0) - old.get(a, 0)) for a in weights.keys() | old.keys()
         )
@@ -166,7 +187,7 @@ def group_path(factors, outcomes, count, cost_model=None):
                 "netCumulative": finite(growth[-1]) if net is not None else None,
             }
         )
-        previous = names
+        previous, old = names, weights
     return rows, refused
 
 
