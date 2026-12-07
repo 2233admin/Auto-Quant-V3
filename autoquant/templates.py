@@ -6,6 +6,7 @@ import csv
 import json
 import math
 import random
+from dataclasses import dataclass
 from datetime import date, timedelta
 from importlib import resources
 from pathlib import Path
@@ -639,7 +640,7 @@ def _write_factor_population(
     project: ProjectContext,
     intake: PreparedIntake | None,
     universe: list[str],
-) -> dict[str, object]:
+) -> dict[str, Any]:
     population = build_factor_population(
         intake.request if intake is not None else None,
         universe,
@@ -681,10 +682,10 @@ def _intake_dataset(
     project: ProjectContext,
     intake: PreparedIntake,
     study_id: str,
-) -> tuple[str, dict[str, object], str]:
+) -> tuple[str, dict[str, Any], str]:
     from .intake import materialize_intake_dataset
 
-    _, snapshot_hash = materialize_intake_dataset(project, intake, study_id)
+    snapshot, snapshot_hash = materialize_intake_dataset(project, intake, study_id)
     return (
         intake.end,
         {
@@ -693,6 +694,7 @@ def _intake_dataset(
             "asset_class": intake.package["assetClass"],
             "universe": intake.universe,
             "start": intake.start,
+            "snapshot": snapshot,
         },
         snapshot_hash,
     )
@@ -779,6 +781,46 @@ def _externalize_intake_guidance(
         path.write_text(text, encoding="utf-8")
 
 
+_FACTOR_TIMEOUT_UNIT = 1_000_000  # verified base asset-bars
+
+
+@dataclass(frozen=True)
+class _FactorTimeouts:
+    judge: int = 60
+    preflight: int = 8
+
+
+def _factor_intake_timeouts(
+    snapshot: dict[str, Any] | None, population: dict[str, Any]
+) -> _FactorTimeouts:
+    """Size only newly constructed Factor Studies, from rows actually written."""
+    if snapshot is None:  # Synthetic template fixture, not an intake.
+        return _FactorTimeouts()
+
+    base = snapshot.get("intervalSurface", {}).get("baseInterval")
+    # preflight/factor.py loads these assets in full before slicing to 256 rows.
+    selected = set(population["predictionAssets"][:2]) | set(
+        population["contextAssets"]
+    )
+    full_rows = selected_rows = 0
+    for asset in snapshot["assets"]:
+        record = (
+            asset
+            if base is None
+            else next(r for r in asset["intervals"] if r["interval"] == base)
+        )
+        rows = record["observations"]
+        full_rows += rows
+        if asset["symbol"] in selected:
+            selected_rows += rows
+
+    def seconds(rows: int, floor: int, cap: int) -> int:
+        scaled = (rows * floor + _FACTOR_TIMEOUT_UNIT - 1) // _FACTOR_TIMEOUT_UNIT
+        return min(cap, max(floor, scaled))
+
+    return _FactorTimeouts(seconds(full_rows, 60, 600), seconds(selected_rows, 8, 60))
+
+
 def _apply_ohlcv_factor_lab(
     project: ProjectContext,
     intake: PreparedIntake | None = None,
@@ -803,11 +845,12 @@ def _apply_ohlcv_factor_lab(
         (project.root_dir / TABLE_PATH).write_bytes(intake.table_bytes)
     _write_research_horizon(project, intake)
     _write_factor_claim(project, intake)
-    _write_factor_population(
+    population = _write_factor_population(
         project,
         intake,
         list(dataset["universe"]),
     )
+    timeouts = _factor_intake_timeouts(dataset.get("snapshot"), population)
     _write_surface_aligned_factor_candidate(
         project,
         intake,
@@ -845,7 +888,7 @@ def _apply_ohlcv_factor_lab(
                 "judges/factor_diagnostics.py",
             ],
             [],
-            60,
+            timeouts.judge,
             quantiles=intake.quantiles if intake is not None else None,
             periods_per_year=intake.periods_per_year if intake is not None else None,
             cross_section=intake.cross_section if intake is not None else None,
@@ -877,7 +920,9 @@ def _apply_ohlcv_factor_lab(
         _template_text("program.md"),
         encoding="utf-8",
     )
-    _write_preflight_manifest(study, entrypoint=preflight_entrypoint)
+    _write_preflight_manifest(
+        study, entrypoint=preflight_entrypoint, timeout_seconds=timeouts.preflight
+    )
     _externalize_intake_guidance(project, intake, study.program_path)
     study = load_study(project, OHLCV_STUDY_ID)
     _finalize_intake(project, intake, study, snapshot_hash)
@@ -1719,7 +1764,8 @@ def _apply_ohlcv_research_desk(
     )
     _write_research_horizon(project, intake)
     _write_factor_claim(project, intake)
-    _write_factor_population(project, intake, list(dataset["universe"]))
+    population = _write_factor_population(project, intake, list(dataset["universe"]))
+    timeouts = _factor_intake_timeouts(dataset.get("snapshot"), population)
 
     # Write every fixed/editable source before creating any Study identity.
     _write_surface_aligned_factor_candidate(
@@ -1806,7 +1852,7 @@ def _apply_ohlcv_research_desk(
                         "judges/factor_diagnostics.py",
                     ],
                     [],
-                    60,
+                    timeouts.judge,
                 ),
                 objective=StudyObjective(
                     "validation_mean_ic",
@@ -1908,6 +1954,7 @@ def _apply_ohlcv_research_desk(
     studies = []
     for definition, source_template in definitions:
         study = create_study(project, definition)
+        is_factor = definition.id == OHLCV_STUDY_ID
         study.program_path.write_text(
             _template_text("program.md", template=source_template),
             encoding="utf-8",
@@ -1917,6 +1964,7 @@ def _apply_ohlcv_research_desk(
             entrypoint=(
                 rl_preflight if definition.id == RL_STUDY_ID else factor_preflight
             ),
+            timeout_seconds=timeouts.preflight if is_factor else 8,
         )
         _externalize_intake_guidance(project, intake, study.program_path)
         studies.append(load_study(project, definition.id))
