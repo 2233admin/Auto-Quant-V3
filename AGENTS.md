@@ -506,6 +506,7 @@ Read the relevant linked document before changing a subsystem:
 - Caller-owned Factor prediction/context partition, evaluation modes, and
   strict separation from Portfolio construction authority:
   [[docs/design/caller-owned-factor-population]]
+- Declared per-bar Factor eligibility, transforms and verified pair counts: [[docs/design/declared-factor-cross-section]]
 - Caller-owned cash or named-asset benchmark references shared by Portfolio
   and governed RL:
   [[docs/design/caller-owned-benchmark-reference]]

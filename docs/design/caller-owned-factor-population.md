@@ -51,9 +51,13 @@ remain available as causal Factor context but never supply target observations
 or fixed decision scores. Position roles are irrelevant to this Factor-only
 partition and may be omitted when no Portfolio research is requested.
 
-`novel-factor` and `known-style-validation` claims always evaluate the complete
-Study research universe. They reject `predictionAssets`; narrowing such a
-population would contradict the caller's factor-identity claim.
+`novel-factor` and `known-style-validation` claims evaluate the complete
+Study research universe as eligible on each bar under the Study's declared
+cross-section. They reject `predictionAssets`: the candidate cannot choose a
+subset. The optional [[docs/design/declared-factor-cross-section]] fixes
+eligibility before the first Run; without it the complete-universe rule is
+unchanged. Known-style claims allow membership and exclusions, not value
+transforms that could break rank identity with the predeclared style.
 
 Core admits only:
 

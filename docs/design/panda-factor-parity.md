@@ -98,19 +98,19 @@ gets its own issue and `plans/` entry before work starts.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| B1 | Analysis window | partial | `aq study create --start/--end`; Studio shows it as fixed by the Study | P |
+| B1 | Analysis window | partial | `aq study create --start/--end`; Studio shows it as fixed by the Study | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |
 | B2 | Forward horizon | have | Study horizons with one primary horizon | |
 | B3 | Group count 3, 5 or 10 | have | `studio-app/src/pages/QuantileSelect.tsx:8` | |
 | B4 | Direction switch | missing | Advise not building: the sign is part of the claim, and flipping it after a result is another trial | D |
-| B5 | Named universe such as an index membership | missing | Universe is the packaged asset list | P |
-| B6 | Winsorise and z-score | missing | Candidate code may do it; no declared, frozen parameter | P |
-| B7 | Neutralisation | partial | Style residual diagnostics only; no industry or size neutralisation of the factor | P |
-| B8 | Untradable and special-treatment filters | missing | No tradability mask | P |
+| B5 | Named universe such as an index membership | missing | Universe is the packaged asset list | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |
+| B6 | Winsorise and z-score | missing | Candidate code may do it; no declared, frozen parameter | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)); winsorising only |
+| B7 | Neutralisation | partial | Style residual diagnostics only; no industry or size neutralisation of the factor | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)); group demeaning only |
+| B8 | Untradable and special-treatment filters | missing | No tradability mask | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |
 | B9 | Run analysis from the interface | have | `studio-app/src/actions/RunAnalysisButton.tsx:14`; needs `--allow-actions` | |
-| B10 | Stage progress | partial | Stages are shown but not measured | P |
+| B10 | Stage progress | partial | Stages are shown but not measured | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |
 | B11 | Parameters echoed with the result | have | Protocol block in the diagnostics payload | |
-| B12 | A-share data | partial | Acquisition skills for several public sources; no index constituents | P |
-| B13 | Futures | missing | No futures calendar or contract roll | P |
+| B12 | A-share data | partial | Acquisition skills for several public sources; no index constituents | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)); caller tables, no fetch route |
+| B13 | Futures | missing | No futures calendar or contract roll | Outside [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |
 
 ## C Result page
 
