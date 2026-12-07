@@ -577,6 +577,41 @@ class TearSheetRunTests(unittest.TestCase):
         self.assertNotIn("ranked", cross)
         self.assertEqual(cross["total"], len(cross["assets"]))
 
+    def frozen_judge(self, **judge):
+        """Copy the Run with `judge` merged into its frozen Study, rehashed."""
+        import shutil
+        from dataclasses import replace
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        target = Path(directory.name) / "run"
+        shutil.copytree(self.run_context.root_dir, target)
+        path = target / "inputs/study.json"
+        study = json.loads(path.read_text())
+        study["judge"].update(judge)
+        path.write_text(json.dumps(study))
+        rehash_run(target)
+        manifest = json.loads((target / "manifest.json").read_text())
+        return replace(self.run_context, root_dir=target, manifest=manifest)
+
+    def test_frozen_bars_per_year_is_checked_like_the_study(self):
+        study = json.loads(
+            (self.run_context.root_dir / "inputs/study.json").read_text()
+        )
+        self.assertNotIn("periods_per_year", study["judge"])
+        for data in load_tearsheet(self.run_context)["splits"].values():
+            self.assertIsNone(data["derived"]["periodsPerYear"])
+        declared = load_tearsheet(self.frozen_judge(periods_per_year=252))
+        for data in declared["splits"].values():
+            self.assertEqual(data["derived"]["periodsPerYear"], 252)
+        for bad in (0, 525601, "252", True, None, float("nan")):
+            with self.subTest(periods_per_year=bad):
+                with self.assertRaises(AutoQuantValidationError) as refused:
+                    load_tearsheet(self.frozen_judge(periods_per_year=bad))
+                issue = refused.exception.issues[0]
+                self.assertEqual(issue.code, "factor.periods-per-year")
+                self.assertTrue(issue.path.endswith("study.json"), issue.path)
+
     def test_version_one_artifact_reads_with_null_new_fields(self):
         def downgrade(payload, evidence):
             payload["schemaVersion"] = evidence["schemaVersion"] = 1

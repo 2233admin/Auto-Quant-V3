@@ -22,6 +22,7 @@ from .factor_tearsheet import (
     summary_of,
     summarize_path,
 )
+from .studies import PERIODS_PER_YEAR_MESSAGE, valid_periods_per_year
 from .workspace import AutoQuantValidationError, ValidationIssue, confined_path
 
 MAX_BYTES = 32 * 1024 * 1024
@@ -336,6 +337,31 @@ def _validate(evidence, metrics, study):
         _validate_cross_section(evidence["latestCrossSection"], count, metrics, primary)
 
 
+def _frozen_periods_per_year(run):
+    """Caller-declared bars per year, checked with the Study parser's own rule.
+
+    An absent key declares nothing. An unreadable frozen Study is left to the
+    evidence read below, which refuses it as a tear-sheet error.
+    """
+    path = run.root_dir / "inputs/study.json"
+    try:
+        judge = json.loads(path.read_text(encoding="utf-8"))["judge"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(judge, dict) or "periods_per_year" not in judge:
+        return None
+    value = judge["periods_per_year"]
+    if not valid_periods_per_year(value):
+        raise AutoQuantValidationError(
+            [
+                ValidationIssue(
+                    str(path), "factor.periods-per-year", PERIODS_PER_YEAR_MESSAGE
+                )
+            ]
+        )
+    return value
+
+
 def load_tearsheet(run, *, point_limit=200):
     artifacts = [a for a in run.result["artifacts"] if a["kind"] == ARTIFACT_KIND]
     summary = run.result["metrics"].get("factor_tear_sheet")
@@ -345,6 +371,8 @@ def load_tearsheet(run, *, point_limit=200):
             "status": "not-published",
             "reason": "not-published-by-this-runs-judge",
         }
+    # Caller-declared in the frozen Study; never inferred here.
+    periods_per_year = _frozen_periods_per_year(run)
     try:
         _require(
             len(artifacts) == 1 and summary is not None,
@@ -394,8 +422,7 @@ def load_tearsheet(run, *, point_limit=200):
                 evidence["quantiles"],
                 evidence["primaryHorizon"],
                 compound=evidence["outcome"] == "forward-return",
-                # Caller-declared in the frozen Study; never inferred here.
-                periods_per_year=study["judge"].get("periods_per_year"),
+                periods_per_year=periods_per_year,
             )
             n = len(path_rows)
             limit = max(2, point_limit)
