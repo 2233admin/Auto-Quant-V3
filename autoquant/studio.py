@@ -2022,6 +2022,7 @@ def build_project_snapshot(
     )
 
 
+@run_read_memo()
 def build_run_diagnostics(
     directory: str | Path,
     requested_project: str | None,
@@ -2333,6 +2334,9 @@ def _handler(
                     {**entry.payload, "actions": actions.bootstrap()},
                     entry.fingerprint,
                 )
+            self._send_verified(entry, head_only)
+
+        def _send_verified(self, entry: _CachedPayload, head_only: bool) -> None:
             candidates = {
                 value.strip().removeprefix("W/")
                 for value in self.headers.get("If-None-Match", "").split(",")
@@ -2723,20 +2727,12 @@ def _handler(
                     runs_q = query.get("id") or []
                     requested_p = projects_q[0] if len(projects_q) == 1 else None
                     requested_r = runs_q[0] if len(runs_q) == 1 else None
-                    self._cached(
-                        ("run", requested_p, requested_r),
-                        requested_p
-                        if requested_p
-                        and not any(token in requested_p for token in ("/", "\\", ".."))
-                        else None,
-                        lambda: build_run_diagnostics(
-                            directory,
-                            requested_p,
-                            requested_r,
-                            project_id=project_id,
-                        ),
-                        head_only,
+                    # This view reads peer Projects and the workspace family ledger;
+                    # its ETag cannot be validated from a target-Project fingerprint.
+                    payload = build_run_diagnostics(
+                        directory, requested_p, requested_r, project_id=project_id
                     )
+                    self._send_verified(_CachedPayload(payload, ""), head_only)
                     return
                 if path.startswith(STUDIO_APP_PREFIX):
                     name = path[len(STUDIO_APP_PREFIX) :]

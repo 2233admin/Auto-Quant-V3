@@ -87,6 +87,18 @@ Failure to verify one evidence category never turns unverified bytes into
 display data. The category returns no claims plus structured diagnostics, while
 other independently verified categories remain observable.
 
+Factor page readers share immutable Run verification within a request. Between
+requests, bounded in-memory caches reuse a verified Run or a Run-owned projection
+only while the complete Run tree, including its manifest, has the same file
+signature that bracketed verification. Each path is stamped from the file itself,
+not its directory listing: Studio checks file identity, size, write time and
+change time (NTFS ChangeTime on Windows). An incomplete initial signature requires
+a fresh read. The external dataset snapshot has its own stamp and expected hash.
+Requests receive private Run data and their own validation-pair frames.
+Studio still reads live Project snapshots, peer inventories, family declarations,
+candidate source and job state; a target Project alone cannot validate the Run
+response's ETag. Direct Core reads outside Studio's memo still verify from disk.
+
 ## Mutable Researcher progress
 
 Terminal Runs, Experiments, Campaigns, and Research Reports are immutable
