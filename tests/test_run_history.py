@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+from pathlib import Path
 import tempfile
 import threading
 import unittest
@@ -10,11 +11,14 @@ from urllib.request import urlopen
 
 from autoquant.run_history import history_row, history_page, audit_visible
 from autoquant.studio_compare import _gated_factor, comparison_payload
-from autoquant.studio import build_studio_snapshot, create_studio_server
+from autoquant.studio import create_studio_server
 from autoquant.studies import create_study
-from autoquant.runs import execute_study
+from autoquant.runs import execute_study, list_runs, load_run
+from autoquant.workspace import load_project
 from tests.study_helpers import make_project, study_definition
 from tests.test_run_compare import example_run
+
+SAMPLE = Path(__file__).resolve().parents[1] / "projects" / "sample-research-desk"
 
 
 def snapshot(rows):
@@ -42,6 +46,44 @@ class RunHistoryTests(unittest.TestCase):
         self.assertTrue(row["testAuditVisible"])
         self.assertNotIn("987654.321", json.dumps(row))
         self.assertEqual(history_page(snapshot([row]))["rows"][0]["verdict"], "KEEP")
+
+    def test_dataset_identity_is_the_runs_own_record_never_its_name(self):
+        run = example_run()
+        run.result["dataset"]["id"] = "crypto-1h-binance"
+        row = history_row(run)
+        self.assertIsNone(row["assetClass"])
+        self.assertIsNone(row["baseInterval"])
+        run.result["dataset"].update(
+            asset_class="equity",
+            intervalSurface={"baseInterval": "4h", "featureIntervals": ["4h", "1d"]},
+        )
+        row = history_row(run)
+        self.assertEqual((row["assetClass"], row["baseInterval"]), ("equity", "4h"))
+        published = history_page(snapshot([row]))["rows"][0]
+        self.assertEqual(published["assetClass"], "equity")
+        self.assertEqual(published["baseInterval"], "4h")
+        for surface in [None, {}, {"baseInterval": ""}, "4h"]:
+            with self.subTest(surface=surface):
+                run.result["dataset"]["intervalSurface"] = surface
+                self.assertIsNone(history_row(run)["baseInterval"])
+        run.result["dataset"]["asset_class"] = ""
+        self.assertIsNone(history_row(run)["assetClass"])
+
+    def test_checked_in_sample_runs_publish_their_recorded_dataset_identity(self):
+        project = load_project(SAMPLE)
+        summaries = list_runs(project)
+        self.assertTrue(summaries)
+        for summary in summaries:
+            with self.subTest(run=summary.id):
+                run = load_run(project, summary.id)
+                dataset = run.result["dataset"]
+                row = history_row(run)
+                self.assertEqual(row["assetClass"], dataset["asset_class"])
+                self.assertTrue(row["assetClass"])
+                self.assertEqual(
+                    row["baseInterval"],
+                    (dataset.get("intervalSurface") or {}).get("baseInterval"),
+                )
 
     def test_no_inferred_validation_or_nonfinite_objective(self):
         run = example_run()
@@ -164,6 +206,8 @@ class RunHistoryTests(unittest.TestCase):
                     payload = json.load(response)
                 self.assertEqual(payload["total"], 1)
                 self.assertEqual(payload["rows"][0]["id"], run.result["id"])
+                self.assertEqual(payload["rows"][0]["assetClass"], "equity")
+                self.assertIsNone(payload["rows"][0]["baseInterval"])
                 with self.assertRaises(HTTPError) as error:
                     urlopen(base + "/api/v1/runs?limit=201")
                 self.assertEqual(error.exception.code, 422)

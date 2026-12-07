@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { WorkspaceSummary } from '../api'
 import { routeHref } from '../route'
 import { DataTable } from './DataTable'
 import { Empty, PageHead } from './parts'
 import { dayOf } from './data'
-import { emptyFilters, laneTabId, laneTabs, matchesRun, RunFilters, RunLaneTabs } from './RunFilters'
+import { emptyFilters, laneTabId, laneTabs, matchesRun, RunFilters, RunLaneTabs, type Filters } from './RunFilters'
 import { compareUrl, MAX_COMPARE, MIN_COMPARE, runKey, useHistory, useRead, type Comparison, type HistoryRun } from './runHistoryApi'
-import { runColumns, runEdge } from './runColumns'
+import { PICK_LIMIT_ID, pickLimitText, runColumns, runEdge } from './runColumns'
 import { basisGaps, basisHint, keepOnBasis, rowBasisNote } from './runBasis'
 import { compareReason, runLabel } from '../pages/compare/comparisonCopy'
 import { slotsRoute } from '../pages/compare/compareRoute'
@@ -22,27 +22,55 @@ export function CompareSelection({ count, decision, error, hint, onCompare }: { 
   </div>
 }
 
-/** The picked Runs in comparison order (the first is the reference), each removable; selecting never changes a Run. */
-export function SelectedRuns({ runs, onRemove, sameBasis, onSameBasis }: { runs: HistoryRun[]; onRemove: (key: string) => void; sameBasis: boolean; onSameBasis: (on: boolean) => void }) {
+/** Which remove button takes focus when chip `index` of `count` is removed: the next one, else the previous; -1 when none is left. */
+export const focusAfterRemove = (index: number, count: number) => (count <= 1 ? -1 : index < count - 1 ? index + 1 : index - 1)
+
+/**
+ * The picked Runs in comparison order (the first is the reference), each removable; selecting never changes a Run.
+ * Removing a chip moves focus to a neighbouring chip before it unmounts, or to `onEmptied` when it was the last one.
+ */
+export function SelectedRuns({ runs, onRemove, onEmptied, sameBasis, onSameBasis }: { runs: HistoryRun[]; onRemove: (key: string) => void; onEmptied?: () => void; sameBasis: boolean; onSameBasis: (on: boolean) => void }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
+  const list = useRef<HTMLOListElement>(null)
   if (!runs.length) return null
+  const remove = (index: number) => {
+    const next = focusAfterRemove(index, runs.length)
+    if (next < 0) onEmptied?.()
+    else list.current?.querySelectorAll<HTMLButtonElement>('.run-unpick')[next]?.focus()
+    onRemove(runKey(runs[index]))
+  }
   return <div className="run-picks-bar">
-    <ol className="run-picks" aria-label={tr('Selected Runs', '已选运行')}>
+    <ol className="run-picks" ref={list} aria-label={tr('Selected Runs', '已选运行')}>
       {runs.map((r, i) => <li key={runKey(r)}>
         <span className="run-pick-role">{runLabel(i)}</span>
         <span className="run-pick-project" translate="no">{r.project.name}</span>
         <a className="mono small" href={routeHref({ view: 'run', id: r.project.id, run: r.id })}>{r.id}</a>
-        <button type="button" className="run-unpick" aria-label={tr('Remove {0} from the selection', '从选择中移除 {0}').replace('{0}', r.id)} onClick={() => onRemove(runKey(r))}><span aria-hidden="true">×</span></button>
+        <button type="button" className="run-unpick" aria-label={tr('Remove {0} from the selection', '从选择中移除 {0}').replace('{0}', r.id)} onClick={() => remove(i)}><span aria-hidden="true">×</span></button>
       </li>)}
     </ol>
-    <label className="run-same-basis small"><input type="checkbox" checked={sameBasis} onChange={e => onSameBasis(e.target.checked)} /> {tr('Only Runs whose published protocol matches A', '只显示已发布协议与 A 一致的运行')}</label>
+    {runs.length >= MAX_COMPARE && <p id={PICK_LIMIT_ID} className="small muted run-pick-limit">{pickLimitText(language)}</p>}
+    <label className="run-same-basis small"><input type="checkbox" checked={sameBasis} onChange={e => onSameBasis(e.target.checked)} /> {tr('Only Runs that share A’s published evaluation baseline', '只显示与 A 共享已发布评估基线的运行')}</label>
   </div>
 }
 
 export const scopedRuns = (rows: HistoryRun[], projectId?: string, lane?: string) => rows.filter(r => (!projectId || r.project.id === projectId) && (!lane || r.lane === lane))
 
+/**
+ * The empty table's sentence. Nothing in this scope yet: named by the fixed `lane` (Strategy versions lists Portfolio
+ * Runs only), or by the selected tab once other lanes have Runs. Otherwise the filters hide every Run.
+ */
+export function emptyRunMessage(language: Parameters<typeof translate>[0], { total, inTab, projectId, lane, tabLane }: { total: number; inTab: number; projectId?: string; lane?: string; tabLane?: string }): string {
+  const tr = (en: string, zh: string) => translate(language, en, zh)
+  if (total && inTab) return uiText('No Run matches these filters.')
+  const named = total ? tabLane : lane
+  if (named) return (projectId ? tr('No {0} Run in this Project yet.', '该项目还没有{0}运行。') : tr('No {0} Run in this workspace yet.', '工作区里还没有{0}运行。')).replace('{0}', uiText(named))
+  return projectId ? tr('No Run in this Project yet.', '该项目还没有运行记录。') : tr('No verified Run in this workspace yet.', '工作区里还没有已验证的运行。')
+}
+
 export type HistoryState = { rows: HistoryRun[]; loading: boolean; error?: string; warnings?: string }
+/** Where the page starts: tests render it in a given filter and selection state. */
+export type RunHistoryInitial = { filters?: Filters; picked?: string[] }
 
 export function RunHistory({ workspace, go, projectId, lane, revision }: { workspace: WorkspaceSummary | null; go: (href: string) => void; projectId?: string; lane?: string; revision?: string }) {
   const history = useHistory(revision ?? workspace?.generatedAt ?? '')
@@ -50,17 +78,19 @@ export function RunHistory({ workspace, go, projectId, lane, revision }: { works
 }
 
 /** Without a fixed `lane` the page opens on lane tabs with counts; the existing filters keep working inside the selected tab. */
-export function RunHistoryView({ history, go, projectId, lane }: { history: HistoryState; go: (href: string) => void; projectId?: string; lane?: string }) {
+export function RunHistoryView({ history, go, projectId, lane, initial }: { history: HistoryState; go: (href: string) => void; projectId?: string; lane?: string; initial?: RunHistoryInitial }) {
   const language = useLanguage()
-  const tr = (en: string, zh: string) => translate(language, en, zh)
-  const [filters, setFilters] = useState(emptyFilters)
-  const [picked, setPicked] = useState<string[]>([])
+  const [filters, setFilters] = useState(initial?.filters ?? emptyFilters)
+  const [picked, setPicked] = useState<string[]>(initial?.picked ?? [])
   const [sameBasis, setSameBasis] = useState(false)
+  const count = useRef<HTMLParagraphElement>(null)
   const rows = scopedRuns(history.rows, projectId, lane)
   const chosenRows = picked.map(k => rows.find(r => runKey(r) === k)).filter((r): r is HistoryRun => !!r)
+  // Only picks still in the rows count: a Run that left after a reload drops out of the letters, the list and the next toggle.
+  const keys = chosenRows.map(runKey)
   const reference = chosenRows[0]
   const gapsOf = (r: HistoryRun) => (reference && r !== reference ? basisGaps(reference, r) : [])
-  const keep = keepOnBasis(reference, picked, sameBasis)
+  const keep = keepOnBasis(reference, keys, sameBasis)
   const shown = rows.filter(r => keep(r) && matchesRun(r, filters))
   const tabs = lane ? [] : laneTabs(rows, filters, keep)
   const tabId = laneTabId(tabs, filters.lane)
@@ -69,18 +99,18 @@ export function RunHistoryView({ history, go, projectId, lane }: { history: Hist
   const inRange = chosen.length >= MIN_COMPARE && chosen.length <= MAX_COMPARE
   const check = useRead<Comparison>(inRange ? compareUrl(chosen) : undefined)
   const toggle = (k: string) => {
-    const next = picked.includes(k) ? picked.filter(x => x !== k) : [...picked, k]
+    const next = keys.includes(k) ? keys.filter(x => x !== k) : [...keys, k]
     setPicked(next)
     if (!next.length) setSameBasis(false)
   }
-  const clear = () => { setPicked([]); setSameBasis(false) }
+  // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
+  const focusCount = () => count.current?.focus()
+  const clear = () => { focusCount(); setPicked([]); setSameBasis(false) }
   const openCompare = () => {
     if (inRange) go(routeHref(slotsRoute(chosen[0].project, chosen)))
   }
   const href = (r: HistoryRun) => routeHref({ view: 'run', id: r.project.id, run: r.id })
-  const empty = !rows.length ? (projectId ? tr('No Run in this Project yet.', '该项目还没有运行记录。') : tr('No verified Run in this workspace yet.', '工作区里还没有已验证的运行。'))
-    : !inTab.length ? tr('No {0} Run in this workspace yet.', '工作区里还没有{0}运行。').replace('{0}', uiText(filters.lane))
-    : uiText('No Run matches these filters.')
+  const empty = emptyRunMessage(language, { total: rows.length, inTab: inTab.length, projectId, lane, tabLane: filters.lane })
   return <div className="pg run-history">
     <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={uiText(projectId ? 'Portfolio Runs in this Project over time. Select two to four to check their evaluation baseline before comparing.' : 'Every immutable Run across objects and lanes. Select two to four Runs with the same evaluation baseline.')} />
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
@@ -90,13 +120,13 @@ export function RunHistoryView({ history, go, projectId, lane }: { history: Hist
     <div className="run-panel" {...(lane ? {} : { role: 'tabpanel', id: `panel-${tabId}`, 'aria-labelledby': `tab-${tabId}` })}>
       <RunFilters rows={rows} value={filters} onChange={setFilters} laneTabs={!lane} />
       <div className="run-bar">
-        <p className="small muted run-count">{uiTemplate('{0} of {1} Runs', [shown.length, inTab.length])}</p>
+        <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, inTab.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={openCompare} />
-        {picked.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
+        {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
       </div>
-      <SelectedRuns runs={chosenRows} onRemove={toggle} sameBasis={sameBasis} onSameBasis={setSameBasis} />
+      <SelectedRuns runs={chosenRows} onRemove={toggle} onEmptied={focusCount} sameBasis={sameBasis} onSameBasis={setSameBasis} />
       {!history.loading && !history.error && !shown.length && <Empty kind="message">{empty}</Empty>}
-      {shown.length > 0 && <DataTable rows={shown} cols={runColumns(picked, toggle, { full: chosen.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) })} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : 'Runs across all Projects')} selected={r => picked.includes(runKey(r))} />}
+      {shown.length > 0 && <DataTable rows={shown} cols={runColumns(keys, toggle, { full: keys.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) })} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
     </div>
   </div>
 }

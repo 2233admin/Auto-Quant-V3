@@ -3,12 +3,12 @@ import { TabList } from '../components/workbench/Tabs'
 import type { HistoryRun } from './runHistoryApi'
 import { Field, uniq } from './parts'
 
-export type Filters = { q: string; object: string; lane: string; verdict: string; project: string; from: string; to: string }
-export const emptyFilters: Filters = { q: '', object: '', lane: '', verdict: '', project: '', from: '', to: '' }
+export type Filters = { q: string; object: string; lane: string; assetClass: string; verdict: string; project: string; from: string; to: string }
+export const emptyFilters: Filters = { q: '', object: '', lane: '', assetClass: '', verdict: '', project: '', from: '', to: '' }
 
 export function matchesRun(r: HistoryRun, f: Filters): boolean {
   const text = `${r.id} ${r.studyId} ${r.primaryMetric} ${r.subject} ${r.project.name} ${r.sourceHash}`.toLowerCase()
-  const pairs = [[f.object, r.objectKind], [f.lane, r.lane], [f.verdict, r.verdict], [f.project, r.project.id]]
+  const pairs = [[f.object, r.objectKind], [f.lane, r.lane], [f.assetClass, r.assetClass ?? ''], [f.verdict, r.verdict], [f.project, r.project.id]]
   if (pairs.some(([filter, value]) => filter && filter !== value)) return false
   const day = r.startedAt.slice(0, 10)
   if (f.from && day < f.from) return false
@@ -17,7 +17,7 @@ export function matchesRun(r: HistoryRun, f: Filters): boolean {
 }
 
 /** Core's lane order (`autoquant/run_compare.py` LANES); a custom analysis lane, named by its objective, follows by name. */
-const LANE_ORDER = ['Factor', 'Portfolio', 'RL policy', 'Book Risk', 'Event Study', 'Path Stress', 'Allocation']
+export const LANE_ORDER = ['Factor', 'Portfolio', 'RL policy', 'Book Risk', 'Event Study', 'Path Stress', 'Allocation']
 const laneRank = (lane: string) => (LANE_ORDER.includes(lane) ? LANE_ORDER.indexOf(lane) : LANE_ORDER.length)
 export const orderedLanes = (lanes: string[]) => [...new Set(lanes)].sort((a, b) => laneRank(a) - laneRank(b) || a.localeCompare(b))
 
@@ -45,15 +45,19 @@ export function RunLaneTabs({ tabs, lane, onSelect }: { tabs: LaneTab[]; lane: s
 /** What Clear filters leaves: nothing, or only the lane when the tabs own it. */
 export const clearedFilters = (f: Filters, keepLane: boolean): Filters => (keepLane ? { ...emptyFilters, lane: f.lane } : emptyFilters)
 
-/** With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. */
+/**
+ * With `laneTabs` the tabs own the lane: the Lane select is not repeated and Clear filters keeps the selected tab. The
+ * Asset class select lists only the classes the rows publish, and is left out while no row publishes one.
+ */
 export function RunFilters({ rows, value: f, onChange, laneTabs = false }: { rows: HistoryRun[]; value: Filters; onChange: (f: Filters) => void; laneTabs?: boolean }) {
   const set = (key: keyof Filters, value: string) => onChange({ ...f, [key]: value })
   const selects = [
     { key: 'object' as const, label: 'Object kind', all: 'All objects', values: uniq(rows.map(r => r.objectKind)) },
     { key: 'lane' as const, label: 'Lane', all: 'All lanes', values: uniq(rows.map(r => r.lane)) },
+    { key: 'assetClass' as const, label: 'Asset class', all: 'All asset classes', values: uniq(rows.flatMap(r => (r.assetClass ? [r.assetClass] : []))) },
     { key: 'verdict' as const, label: 'Verdict', all: 'All verdicts', values: uniq(rows.map(r => r.verdict)) },
     { key: 'project' as const, label: 'Project', all: 'All Projects', values: uniq(rows.map(r => r.project.id)) },
-  ].filter(s => !(laneTabs && s.key === 'lane'))
+  ].filter(s => !(laneTabs && s.key === 'lane') && !(s.key === 'assetClass' && !s.values.length && !f.assetClass))
   const cleared = clearedFilters(f, laneTabs)
   return <div className="lib-filters">
     <Field label={uiText('Search')}><input aria-label={uiText('Search')} type="search" value={f.q} onChange={e => set('q', e.target.value)} placeholder={uiText('Run, Study, metric')} /></Field>

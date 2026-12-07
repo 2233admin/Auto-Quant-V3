@@ -3,11 +3,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import './info.css'
 
 /**
- * A "?" button that opens a small popover holding the long-form text. Button plus region with aria-expanded and
- * aria-controls; Escape and a click outside close it. Used so a heading keeps one visible line and the full text
- * (and any field-name provenance) stays one click away.
+ * A "?" button (or another `glyph`) that opens a small popover holding the long-form text. Button plus region with
+ * aria-expanded and aria-controls; Escape and a click outside close it. Used so a heading keeps one visible line and the
+ * full text (and any field-name provenance) stays one click away.
  */
-export function Info({ label, children, align = 'start' }: { label: string; children: ReactNode; align?: 'start' | 'end' }) {
+export function Info({ label, children, align = 'start', glyph = '?' }: { label: string; children: ReactNode; align?: 'start' | 'end'; glyph?: string }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   const panel = useId()
@@ -46,7 +46,7 @@ export function Info({ label, children, align = 'start' }: { label: string; chil
   return (
     <span className="info" ref={root}>
       <button type="button" className="info-btn" aria-expanded={open} aria-controls={panel} aria-label={uiValue(label)} onClick={() => setOpen((v) => !v)}>
-        <span aria-hidden="true">?</span>
+        <span aria-hidden="true">{glyph}</span>
       </button>
       <span id={panel} role="region" aria-label={label} className={`info-body info-body--${flip ? 'end' : align}`} hidden={!open} ref={body}>
         {children}

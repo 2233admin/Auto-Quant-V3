@@ -9,6 +9,8 @@ export type HistoryRun = {
   primaryMetric: string; primaryValue: number | null; startedAt: string; durationMs: number
   validationHeadlines?: Partial<Record<'netTotalReturn' | 'netAnnualReturn' | 'maxDrawdown' | 'annualVolatility', number | null>>
   sourceHash: string; datasetId: string; costModelId: string | null
+  /** From the Run's own result dataset block (`asset_class`, `intervalSurface.baseInterval`); null when it records none. */
+  assetClass: string | null; baseInterval: string | null
   testAuditVisible: boolean; protocol: Protocol
 }
 export type HistoryPage = { rows: HistoryRun[]; total: number; diagnostics: { message: string }[] }
