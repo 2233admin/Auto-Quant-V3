@@ -1,6 +1,7 @@
 import json
 import threading
 import unittest
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,10 +16,27 @@ from tests import test_studio_actions as http_tests
 
 def _project_files(project):
     return {
-        path.relative_to(project.root_dir): path.read_bytes()
-        for path in project.root_dir.rglob("*")
-        if path.is_file()
+        f.relative_to(project.root_dir): f.read_bytes()
+        for f in project.root_dir.rglob("*")
+        if f.is_file()
     }
+
+
+@contextmanager
+def _factor_workspace():
+    with TemporaryDirectory() as directory:
+        root = initialize_workspace(Path(directory) / "desk").root_dir
+        project = create_project(
+            root,
+            "factor",
+            name="Canonical factor",
+            description="From the manifest.",
+            template="ohlcv-factor-lab",
+        )
+        sidecar = metadata_path(root, project)
+        sidecar.parent.mkdir(parents=True, exist_ok=True)
+        with create_studio_server(root, port=0, allow_actions=True) as server:
+            yield root, sidecar, server.actions
 
 
 def _project_display(summary):
@@ -37,27 +55,6 @@ def _available_metadata_actions(service):
 
 
 class StudioProjectMetadataTests(unittest.TestCase):
-    def setUp(self):
-        directory = self.enterContext(TemporaryDirectory())
-        self.root = initialize_workspace(Path(directory) / "desk").root_dir
-
-    def _server(self):
-        return self.enterContext(
-            create_studio_server(self.root, port=0, allow_actions=True)
-        )
-
-    def _factor_sidecar(self):
-        project = create_project(
-            self.root,
-            "factor",
-            name="Canonical factor",
-            description="From the manifest.",
-            template="ohlcv-factor-lab",
-        )
-        sidecar = metadata_path(self.root, project)
-        sidecar.parent.mkdir(parents=True, exist_ok=True)
-        return sidecar
-
     def _confirmed(self, actions, action, pid="factor", params=None):
         body = {"actionId": action, "project": pid, "params": params or {}}
         preview = actions.preview(body)
@@ -92,15 +89,21 @@ class StudioProjectMetadataTests(unittest.TestCase):
                     with self.assertRaises(ActionError) as error:
                         actions.create(refused)
                     self.assertEqual(error.exception.code, code)
+                    if field == "confirmationText":
+                        self.assertIn("Type the Project id", str(error.exception))
                     self.assertEqual(
                         sidecar.read_bytes() if sidecar.exists() else None, before
                     )
 
     def test_archiving_requires_typed_id_and_preserves_default_project(self):
-        project = create_project(self.root, "factor", template="ohlcv-factor-lab")
-        actions = self._server().actions
+        directory = self.enterContext(TemporaryDirectory())
+        root = initialize_workspace(Path(directory) / "desk").root_dir
+        project = create_project(root, "factor", template="ohlcv-factor-lab")
+        actions = self.enterContext(
+            create_studio_server(root, port=0, allow_actions=True)
+        ).actions
         before = _project_files(project)
-        sidecar = metadata_path(self.root, project)
+        sidecar = metadata_path(root, project)
         confirm = self._confirmed(actions, "project.archive")
         self.assertFalse(sidecar.exists())
         self._assert_confirmations_required(actions, confirm, sidecar)
@@ -117,39 +120,45 @@ class StudioProjectMetadataTests(unittest.TestCase):
         self.assertEqual(
             archived, {"archived": True, "archivedAt": result["archivedAt"]}
         )
-        self.assertEqual(build_workspace_summary(self.root)["projects"], [])
+        self.assertEqual(build_workspace_summary(root)["projects"], [])
 
         restore = self._confirmed(actions, "project.restore")
         self.assertEqual(json.loads(sidecar.read_bytes()), archived)
         self._assert_confirmations_required(actions, restore, sidecar)
         actions.create(restore)
         self.assertEqual(json.loads(sidecar.read_bytes()), {"archived": False})
-        projects = build_workspace_summary(self.root)["projects"]
+        projects = build_workspace_summary(root)["projects"]
         self.assertEqual([p["id"] for p in projects], ["factor"])
         self.assertEqual(_project_files(project), before)
 
     def test_description_is_display_only(self):
-        project = create_project(self.root, "factor", template="ohlcv-factor-lab")
-        before = _project_files(project)
-        actions = self._server().actions
-        actions.create(
-            self._confirmed(
-                actions,
-                "project.describe",
-                params={"name": "Display name", "description": "A short display note."},
+        directory = self.enterContext(TemporaryDirectory())
+        ws = initialize_workspace(Path(directory) / "desk")
+        p = create_project(ws.root_dir, "factor", template="ohlcv-factor-lab")
+        before = _project_files(p)
+        with create_studio_server(ws.root_dir, port=0, allow_actions=True) as server:
+            actions = server.actions
+            body = {
+                "actionId": "project.describe",
+                "project": "factor",
+                "params": {
+                    "name": "Display name",
+                    "description": "A short display note.",
+                },
+            }
+            preview = actions.preview(body)
+            actions.create(
+                {**body, "commandHash": preview["commandHash"], "confirm": True}
             )
-        )
-        self.assertEqual(
-            _project_display(build_workspace_summary(self.root)),
-            ("factor", "Display name", "A short display note."),
-        )
-        self.assertEqual(_project_files(project), before)
+            row = build_workspace_summary(ws.root_dir)["projects"][0]
+            self.assertEqual(
+                (row["id"], row["name"], row["description"]),
+                ("factor", "Display name", "A short display note."),
+            )
+            self.assertEqual(_project_files(p), before)
 
     def test_invalid_metadata_lists_canonical_project_and_allows_restore(self):
-        sidecar = self._factor_sidecar()
-        actions = self._server().actions
-        canonical = ("factor", "Canonical factor", "From the manifest.")
-        for label, content in (
+        cases = [
             ("malformed-json", b"{not json"),
             ("empty-file", b""),
             ("invalid-utf8", b"\xff"),
@@ -165,10 +174,15 @@ class StudioProjectMetadataTests(unittest.TestCase):
                 b'{"archived":true,"name":"Ignore this","description":null}',
             ),
             ("long-description", json.dumps({"description": "x" * 501}).encode()),
-        ):
-            with self.subTest(content=label):
+        ]
+        for case_id, content in cases:
+            with (
+                self.subTest(id=case_id),
+                _factor_workspace() as (root, sidecar, actions),
+            ):
                 sidecar.write_bytes(content)
-                summary = build_workspace_summary(self.root)
+                summary = build_workspace_summary(root)
+                canonical = ("factor", "Canonical factor", "From the manifest.")
                 self.assertEqual(_project_display(summary), canonical)
                 self.assertEqual(
                     summary["source"]["workspace"]["defaultProject"], "factor"
@@ -177,24 +191,66 @@ class StudioProjectMetadataTests(unittest.TestCase):
                 self.assertEqual(diagnostic["category"], "project-metadata:factor")
                 self.assertEqual(diagnostic["code"], "studio.invalid-project-metadata")
 
-                restore = self._confirmed(actions, "project.restore")
+                body = {
+                    "actionId": "project.restore",
+                    "project": "factor",
+                    "params": {},
+                }
+                preview = actions.preview(body)
                 self.assertEqual(sidecar.read_bytes(), content)
-                actions.create(restore)
+                actions.create(
+                    {
+                        **body,
+                        "commandHash": preview["commandHash"],
+                        "confirm": True,
+                        "secondConfirm": True,
+                        "confirmationText": "factor",
+                    }
+                )
                 self.assertIs(json.loads(sidecar.read_bytes())["archived"], False)
-                repaired = build_workspace_summary(self.root)
+                repaired = build_workspace_summary(root)
                 self.assertEqual(_project_display(repaired), canonical)
                 self.assertEqual(repaired["diagnostics"], [])
 
+    def test_catalog_offers_repair_and_describe_replaces_invalid_metadata(self):
+        with _factor_workspace() as (root, sidecar, actions):
+            sidecar.write_bytes(b"{not json")
+            available = _available_metadata_actions(actions)
+            self.assertLessEqual({"project.restore", "project.describe"}, available)
+
+            body = {
+                "actionId": "project.describe",
+                "project": "factor",
+                "params": {"name": "New display name", "description": "Repaired note."},
+            }
+            preview = actions.preview(body)
+            actions.create(
+                {**body, "confirm": True, "commandHash": preview["commandHash"]}
+            )
+
+            repaired = build_workspace_summary(root)
+            self.assertEqual(
+                _project_display(repaired),
+                ("factor", "New display name", "Repaired note."),
+            )
+            self.assertEqual(repaired["diagnostics"], [])
+            self.assertEqual(
+                _available_metadata_actions(actions),
+                {"project.archive", "project.describe"},
+            )
+
     def test_archive_timestamp_is_optional_but_strict_when_present(self):
-        project = create_project(self.root, "factor", template="ohlcv-factor-lab")
-        path = metadata_path(self.root, project)
+        directory = self.enterContext(TemporaryDirectory())
+        root = initialize_workspace(Path(directory) / "desk").root_dir
+        project = create_project(root, "factor", template="ohlcv-factor-lab")
+        path = metadata_path(root, project)
         path.parent.mkdir(parents=True, exist_ok=True)
 
         stamp = "2026-02-01T10:00:00Z"
         for state in ({"archived": True}, {"archived": True, "archivedAt": stamp}):
             with self.subTest(state=state):
                 path.write_text(json.dumps(state), encoding="utf-8")
-                self.assertEqual(metadata(self.root, project), (state, None))
+                self.assertEqual(metadata(root, project), (state, None))
 
         for state in (
             {"archivedAt": stamp},
@@ -206,41 +262,18 @@ class StudioProjectMetadataTests(unittest.TestCase):
         ):
             with self.subTest(state=state):
                 path.write_text(json.dumps(state), encoding="utf-8")
-                display, diagnostic = metadata(self.root, project)
+                display, diagnostic = metadata(root, project)
                 self.assertEqual(display, {})
                 self.assertEqual(diagnostic["code"], "studio.invalid-project-metadata")
 
-    def test_catalog_offers_repair_and_describe_replaces_invalid_metadata(self):
-        sidecar = self._factor_sidecar()
-        actions = self._server().actions
-        sidecar.write_bytes(b"{not json")
-        self.assertLessEqual(
-            {"project.restore", "project.describe"},
-            _available_metadata_actions(actions),
-        )
-        actions.create(
-            self._confirmed(
-                actions,
-                "project.describe",
-                params={"name": "New display name", "description": "Repaired note."},
-            )
-        )
-        repaired = build_workspace_summary(self.root)
-        self.assertEqual(
-            _project_display(repaired), ("factor", "New display name", "Repaired note.")
-        )
-        self.assertEqual(repaired["diagnostics"], [])
-        self.assertEqual(
-            _available_metadata_actions(actions),
-            {"project.archive", "project.describe"},
-        )
-
     def test_workspace_get_lists_archives_and_restores_legacy_project(self):
+        directory = self.enterContext(TemporaryDirectory())
+        root = initialize_workspace(Path(directory) / "desk").root_dir
         legacy = create_project(
-            self.root, "old", name="Manifest name", template="ohlcv-factor-lab"
+            root, "old", name="Manifest name", template="ohlcv-factor-lab"
         )
-        create_project(self.root, "new", name="New factor", template="ohlcv-factor-lab")
-        path = metadata_path(self.root, legacy)
+        create_project(root, "new", name="New factor", template="ohlcv-factor-lab")
+        path = metadata_path(root, legacy)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b'{"archived":true}')
         legacy_row = {
@@ -250,7 +283,9 @@ class StudioProjectMetadataTests(unittest.TestCase):
             "archivedAt": None,
         }
 
-        server = self._server()
+        server = self.enterContext(
+            create_studio_server(root, port=0, allow_actions=True)
+        )
         actions = server.actions
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

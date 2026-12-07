@@ -149,6 +149,11 @@ The calendar library does not own evidence. Its pinned version enters
 OHLCV are independently verified by AutoQuant whenever intake or a Run is
 loaded.
 
+Aggregation must reproduce the materialized OHLCV bytes, not just values
+within the loader's reconciliation tolerance. In particular, sum the ordered
+volumes for each completed bar in the original accumulator dtype before
+converting to float64. A compensated grouped sum can change dataset identity.
+
 ## Annualization
 
 Intraday Portfolio and RL metrics annualize from the verified decision clock:

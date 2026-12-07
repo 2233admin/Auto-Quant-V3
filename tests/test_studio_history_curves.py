@@ -2,10 +2,10 @@
 
 import json
 import shutil
-import tempfile
 import threading
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 from urllib.request import urlopen
 
@@ -19,28 +19,25 @@ from tests.test_factor_conversion import SOURCE, build_source
 from tests.test_factor_explorer import rehash_run
 
 
-class StudioHistoryCurveTests(unittest.TestCase):
+class StudioHistoryCurvesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Execute the same Study with two different momentum lookbacks once.
-        directory = cls.enterClassContext(tempfile.TemporaryDirectory())
+        # Executes the same Study with two different momentum lookbacks.
+        directory = cls.enterClassContext(TemporaryDirectory())
         cls.factor_workspace = build_source(Path(directory), runs=2)
 
     def setUp(self):
         # Fresh Run paths keep the verified-read caches cold, regardless of test order.
-        directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.root = shutil.copytree(
-            self.factor_workspace, Path(directory) / "workspace"
-        )
-        self.project = load_project(self.root / "projects" / SOURCE)
-        older, latest = sorted(
-            list_runs(self.project), key=lambda r: (r.started_at, r.id)
-        )
-        self.assertEqual((older.status, latest.status), ("succeeded", "succeeded"))
-        self.older, self.latest = older.id, latest.id
+        directory = self.enterContext(TemporaryDirectory())
+        root = shutil.copytree(self.factor_workspace, Path(directory) / "workspace")
+        project = load_project(root / "projects" / SOURCE)
+        older, latest = sorted(list_runs(project), key=lambda r: (r.started_at, r.id))
+        self.assertEqual(older.status, latest.status)
+        self.assertEqual(latest.status, "succeeded")
+        self.desk = root, project, older.id, latest.id
 
-    def history_page(self, query=""):
-        with create_studio_server(self.root, port=0) as server:
+    def history_page(self, root, query=""):
+        with create_studio_server(root, port=0) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
@@ -52,34 +49,34 @@ class StudioHistoryCurveTests(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
-    def older_history_page(self):
-        page = self.history_page("?offset=1&limit=1")
+    def older_history_page(self, root):
+        page = self.history_page(root, "?offset=1&limit=1")
         self.assertEqual((page["total"], page["offset"], page["limit"]), (2, 1, 1))
         return page
 
     def test_cold_snapshot_parses_only_the_latest_factor_run(self):
+        root, _, older, latest = self.desk
         with patch.object(
             factor_explorer,
             "_load_factor_diagnostics_unlocked",
             wraps=factor_explorer._load_factor_diagnostics_unlocked,
         ) as parse:
-            (project,) = build_studio_snapshot(self.root)["projects"]
+            (project,) = build_studio_snapshot(root)["projects"]
 
-        self.assertEqual({r["id"] for r in project["runs"]}, {self.older, self.latest})
-        self.assertEqual(project["factorExplorer"]["run"]["id"], self.latest)
+        self.assertEqual({r["id"] for r in project["runs"]}, {older, latest})
+        self.assertEqual(project["factorExplorer"]["run"]["id"], latest)
         self.assertEqual(
-            [call.args[0].result["id"] for call in parse.call_args_list], [self.latest]
+            [call.args[0].result["id"] for call in parse.call_args_list], [latest]
         )
 
     def test_older_history_page_carries_that_runs_exact_curve_and_spread(self):
-        (row,) = self.older_history_page()["rows"]
-        self.assertEqual(row["id"], self.older)
+        root, project, older, _ = self.desk
+        (row,) = self.older_history_page(root)["rows"]
+        self.assertEqual(row["id"], older)
 
         # Compare to the older Run's full published evidence, not the latest card
         # or another call to the history projection under test.
-        evidence = factor_explorer.factor_run_evidence(
-            load_run(self.project, self.older)
-        )
+        evidence = factor_explorer.factor_run_evidence(load_run(project, older))
         points = evidence["quantilePath"]["cumulative"]["points"]
         if not (
             evidence["protocol"]["testRole"] == "visible-diagnostic"
@@ -119,29 +116,31 @@ class StudioHistoryCurveTests(unittest.TestCase):
         )
 
     def test_rejected_older_evidence_leaves_no_curve_or_factor_card_diagnostic(self):
-        run_root = load_run(self.project, self.older).root_dir
+        root, project, older, latest = self.desk
+        run_root = load_run(project, older).root_dir
         daily = run_root / "artifacts" / "daily-factor-evidence.csv"
         lines = daily.read_bytes().splitlines(keepends=True)
         daily.write_bytes(b"".join(lines[:-1]))
         rehash_run(run_root)
-        verified = load_run(self.project, self.older)
+        verified = load_run(project, older)
         with self.assertRaises(AutoQuantValidationError):
             factor_explorer.factor_run_evidence(verified)
 
-        (snapshot,) = build_studio_snapshot(self.root)["projects"]
-        self.assertEqual(snapshot["factorExplorer"]["run"]["id"], self.latest)
-        page = self.older_history_page()
+        (snapshot,) = build_studio_snapshot(root)["projects"]
+        self.assertEqual(snapshot["factorExplorer"]["run"]["id"], latest)
+        page = self.older_history_page(root)
         (row,) = page["rows"]
-        self.assertEqual((row["id"], row["status"]), (self.older, "succeeded"))
+        self.assertEqual((row["id"], row["status"]), (older, "succeeded"))
         self.assertFalse(row.get("points"))
         self.assertIsNone(row.get("validationSpread"))
         for diagnostics in (snapshot["diagnostics"], page["diagnostics"]):
             self.assertNotIn(
-                f"factor-card:{self.older}", [d["category"] for d in diagnostics]
+                f"factor-card:{older}", [d["category"] for d in diagnostics]
             )
 
     def test_cold_history_retains_latest_run_when_its_coverage_overflows(self):
-        run = load_run(self.project, self.latest)
+        root, project, older_id, latest_id = self.desk
+        run = load_run(project, latest_id)
         report_path = run.root_dir / "artifacts" / "factor-report.json"
         report = json.loads(report_path.read_text(encoding="utf-8"))
         coverage = report["coverageByAsset"]
@@ -150,18 +149,19 @@ class StudioHistoryCurveTests(unittest.TestCase):
         report_path.write_text(json.dumps(report), encoding="utf-8")
         rehash_run(run.root_dir)
 
-        latest, older = self.history_page()["rows"]
-        self.assertEqual((latest["id"], latest["status"]), (self.latest, "succeeded"))
+        latest, older = self.history_page(root)["rows"]
+        self.assertEqual((latest["id"], latest["status"]), (latest_id, "succeeded"))
         self.assertEqual(
             latest["primaryValue"], run.result["metrics"]["validation_mean_ic"]
         )
         self.assertFalse(latest.get("points"))
         self.assertNotIn("curveKind", latest)
-        self.assertEqual(older["id"], self.older)
+        self.assertEqual(older["id"], older_id)
         self.assertEqual(older["curveKind"], "long-short-growth")
         self.assertTrue(older["points"])
 
     def test_unexpected_historical_reader_error_is_local_to_its_row(self):
+        root, project, older_id, latest_id = self.desk
         # Base rows, as for older history not already enriched in the snapshot.
         snapshot = {
             "diagnostics": [],
@@ -170,8 +170,8 @@ class StudioHistoryCurveTests(unittest.TestCase):
                     "diagnostics": [],
                     "sessions": [],
                     "runs": [
-                        {"history": history_row(load_run(self.project, rid))}
-                        for rid in (self.older, self.latest)
+                        {"history": history_row(load_run(project, rid))}
+                        for rid in (older_id, latest_id)
                     ],
                 }
             ],
@@ -179,21 +179,19 @@ class StudioHistoryCurveTests(unittest.TestCase):
         original = factor_explorer.factor_run_evidence
 
         def odd_reader(run, *args, **kwargs):
-            if run.result["id"] == self.latest:
+            if run.result["id"] == latest_id:
                 raise RuntimeError("legacy evidence is unreadable")
             return original(run, *args, **kwargs)
 
         handler = Mock(path="/api/v1/runs")
         with patch.object(factor_explorer, "factor_run_evidence", odd_reader):
-            serve_history(
-                handler, "/api/v1/runs", self.root, None, lambda: snapshot, False
-            )
+            serve_history(handler, "/api/v1/runs", root, None, lambda: snapshot, False)
         status, page = handler._json.call_args.args
         self.assertEqual(status, 200)
         odd, healthy = page["rows"]
-        self.assertEqual((odd["id"], odd["status"]), (self.latest, "succeeded"))
+        self.assertEqual((odd["id"], odd["status"]), (latest_id, "succeeded"))
         self.assertFalse(odd.get("points"))
         self.assertNotIn("curveKind", odd)
-        self.assertEqual(healthy["id"], self.older)
+        self.assertEqual(healthy["id"], older_id)
         self.assertEqual(healthy["curveKind"], "long-short-growth")
         self.assertTrue(healthy["points"])

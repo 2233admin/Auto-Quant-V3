@@ -20,22 +20,21 @@ from tests.test_factor_explorer import make_lab, rehash_run
 from tests.test_studio_actions import FakeHandle
 
 
-def _hide_test_role(run):
-    # Keep the audit data; only its visibility changes. The explorer requires
-    # the Factor report's metrics to agree with the immutable RunResult.
-    for name in ("result.json", "artifacts/factor-report.json", "judge-output.json"):
-        path = run.root_dir / name
-        record = json.loads(path.read_bytes())
-        if not record["metrics"]["test"]:
-            raise AssertionError(f"Expected test metrics before hiding {path}")
-        record["metrics"]["research_integrity"]["test_role"] = "hidden"
-        path.write_text(json.dumps(record), encoding="utf-8")
-    rehash_run(run.root_dir)
-
-
-class StudioTrialsTests(unittest.TestCase):
-    def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+class StudioTrialTests(unittest.TestCase):
+    def _hide_test_role(self, run):
+        # Keep the audit data; only its visibility changes. The explorer requires
+        # the Factor report's metrics to agree with the immutable RunResult.
+        for name in (
+            "result.json",
+            "artifacts/factor-report.json",
+            "judge-output.json",
+        ):
+            path = run.root_dir / name
+            record = json.loads(path.read_bytes())
+            self.assertTrue(record["metrics"]["test"])
+            record["metrics"]["research_integrity"]["test_role"] = "hidden"
+            path.write_text(json.dumps(record), encoding="utf-8")
+        rehash_run(run.root_dir)
 
     def _get_trials(self, server, project_id, session_id):
         query = urlencode({"project": project_id, "session": session_id})
@@ -47,7 +46,8 @@ class StudioTrialsTests(unittest.TestCase):
     def test_session_trials_isolates_unreadable_factor_evidence_and_hides_test_split(
         self,
     ):
-        workspace, project, _ = make_lab(self.root)
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        workspace, project, _ = make_lab(Path(directory))
         session = start_session(project, OHLCV_STUDY_ID)
         sid = session.manifest["id"]
         source = session.worktree_project.root_dir / "factors/candidate.py"
@@ -56,7 +56,7 @@ class StudioTrialsTests(unittest.TestCase):
         experiment = evaluate_experiment(project, sid, "Repeat the baseline signal.")
         pointer = experiment.result["candidate"]
         candidate_root = project.root_dir / "runs" / pointer["runId"]
-        _hide_test_role(session.baseline_run)
+        self._hide_test_role(session.baseline_run)
 
         with create_studio_server(workspace.root_dir, port=0) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -108,42 +108,66 @@ class StudioTrialsTests(unittest.TestCase):
                 report = json.loads(report_path.read_bytes())
                 coverage = report["coverageByAsset"]
                 coverage[next(iter(coverage))] = 10**400
-                report_path.write_text(json.dumps(report), encoding="utf-8")
-                rehash_run(candidate_root)
-                payload = self._get_trials(server, project.manifest.id, sid)
+                for label, content in (
+                    ("coverage-overflow", json.dumps(report).encode("utf-8")),
+                    ("malformed-json", b"{not json"),
+                ):
+                    with self.subTest(report=label):
+                        report_path.write_bytes(content)
+                        rehash_run(candidate_root)
+                        payload = self._get_trials(server, project.manifest.id, sid)
+                        self.assertEqual(payload["kind"], "autoquant-session-trials")
+                        self.assertEqual(payload["projectId"], project.manifest.id)
+                        self.assertEqual(payload["studyId"], OHLCV_STUDY_ID)
+                        self.assertEqual(payload["sessionId"], sid)
+                        self.assertNotIn(
+                            "budget", payload
+                        )  # V1 Sessions have no declared maxTrials.
+                        self.assertNotIn("liveTrial", payload)
+                        healthy, bad = payload["trials"]
+                        self.assertEqual(healthy, baseline)
+                        self.assertEqual(
+                            healthy["hypothesis"], "Fixed Session baseline"
+                        )
+                        self.assertEqual(
+                            bad["hypothesis"], "Repeat the baseline signal."
+                        )
+                        self.assertEqual(
+                            bad["diagnostic"]["code"],
+                            "studio.trial-evidence-unavailable",
+                        )
+                        for key in ("curveKind", "points", "validationSpread"):
+                            self.assertNotIn(key, bad)
+                        self.assertEqual(
+                            bad["trial"], {"session": sid, "run": pointer["runId"]}
+                        )
+                        self.assertEqual(bad["sequence"], 1)
+                        self.assertEqual(bad["role"], "candidate")
+                        self.assertEqual(bad["experimentId"], experiment.result["id"])
+                        self.assertEqual(bad["sourceHash"], pointer["sourceHash"])
+                        self.assertEqual(bad["status"], "succeeded")
+                        self.assertEqual(bad["verdict"], experiment.result["verdict"])
+                        self.assertEqual(
+                            bad["objective"], experiment.result["objective"]
+                        )
+                        self.assertEqual(bad["objectiveValue"], pointer["value"])
+                        frozen = json.loads(
+                            (candidate_root / "inputs/study.json").read_bytes()
+                        )
+                        self.assertEqual(
+                            bad["parameters"]["window"], frozen["dataset"]["time_range"]
+                        )
+                        self.assertEqual(
+                            bad["parameters"]["universe"], frozen["dataset"]["universe"]
+                        )
+                        self.assertEqual(bad["parameters"], visible["parameters"])
             finally:
                 server.shutdown()
                 thread.join()
 
-        self.assertEqual(payload["kind"], "autoquant-session-trials")
-        self.assertEqual(payload["projectId"], project.manifest.id)
-        self.assertEqual(payload["studyId"], OHLCV_STUDY_ID)
-        self.assertEqual(payload["sessionId"], sid)
-        self.assertNotIn("budget", payload)  # V1 Sessions have no declared maxTrials.
-        self.assertNotIn("liveTrial", payload)
-        healthy, bad = payload["trials"]
-        self.assertEqual(healthy, baseline)
-        self.assertEqual(healthy["hypothesis"], "Fixed Session baseline")
-        self.assertEqual(bad["hypothesis"], "Repeat the baseline signal.")
-        self.assertEqual(bad["diagnostic"]["code"], "studio.trial-evidence-unavailable")
-        for key in ("curveKind", "points", "validationSpread"):
-            self.assertNotIn(key, bad)
-        self.assertEqual(bad["trial"], {"session": sid, "run": pointer["runId"]})
-        self.assertEqual(bad["sequence"], 1)
-        self.assertEqual(bad["role"], "candidate")
-        self.assertEqual(bad["experimentId"], experiment.result["id"])
-        self.assertEqual(bad["sourceHash"], pointer["sourceHash"])
-        self.assertEqual(bad["status"], "succeeded")
-        self.assertEqual(bad["verdict"], experiment.result["verdict"])
-        self.assertEqual(bad["objective"], experiment.result["objective"])
-        self.assertEqual(bad["objectiveValue"], pointer["value"])
-        frozen = json.loads((candidate_root / "inputs/study.json").read_bytes())
-        self.assertEqual(bad["parameters"]["window"], frozen["dataset"]["time_range"])
-        self.assertEqual(bad["parameters"]["universe"], frozen["dataset"]["universe"])
-        self.assertEqual(bad["parameters"], visible["parameters"])
-
     def test_only_the_attributable_live_evaluation_is_reported(self):
-        workspace, project = make_project(str(self.root))
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        workspace, project = make_project(directory)
         create_study(project, study_definition())
         session = start_session(project, "factor-quality")
         sid, pid = session.manifest["id"], project.manifest.id
