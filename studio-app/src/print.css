@@ -1,0 +1,94 @@
+/* Print layout (issue #88): the browser's print dialog, "Save as PDF" included, is how a result page leaves Studio.
+   Every rule sits inside @media print except the one that keeps the print-only Run header off screen, so the screen
+   layout does not change. Loaded last (main.tsx) so it wins over the theme, motion and Panda layers. */
+
+.print-header { display: none; }
+
+@media print {
+  @page { margin: 12mm 12mm 14mm; }
+
+  /* ---- Black on white whatever theme is active: every page and chart draws with these tokens ---- */
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --bg: #ffffff; --rail: #ffffff; --raised: #ffffff; --hover: #eeeeee; --selected: #e4e4e4;
+    --line: #c8c8c8; --line-strong: #8a8a8a; --text: #000000; --muted: #333333; --faint: #555555;
+    --signal: #000000; --signal-graphic: #000000; --stroke: #6a6a6a; --grid: #cccccc;
+    --contrast: #000000; --on-contrast: #ffffff; --bar: #e4e4e4; --bar-text: #000000;
+    --verdict-bg: #ffffff; --notice-error-bg: #f0f0f0; --hatch-ink: rgb(0 0 0 / 0.09); --contour-ink: #000000;
+    --brk: rgb(0 0 0 / 0.55); --ramp-0: #8d8d90; --ramp-1: #18181b; --up: #b3294a; --dn: #1b7f58; --warn: #333333;
+    --pa-card: #ffffff; --pa-control: transparent; --pa-border: rgb(0 0 0 / 0.2); --pa-border-control: rgb(0 0 0 / 0.3);
+    --pa-seg-on: #171717; --pa-seg-on-text: #ffffff;
+  }
+  html, body { height: auto !important; overflow: visible !important; background: #ffffff !important; color: #000000; }
+
+  /* Final states only: entrance animations, count-ups and their decoration are screen motion. */
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .wb-title-card::after, .runrow::after, .wb-pane-head::after, .mo-hl::before, .mo-hl::after { content: none !important; }
+  .countup > .countup-frame { display: none !important; }
+  .countup > .countup-final { visibility: visible !important; }
+  /* A closed collapse is a 0fr grid row; paged layout gives that row its content height, so it would print as a gap. */
+  .mo-collapse:not([data-open]) { display: none !important; }
+
+  /* ---- App shell: navigation, top bar, theme and language switches, assistant and floating buttons ---- */
+  .skip, .rail, .top, .tabbar, .assistant-ask, .assistant-drawer, .jobdock, .palette, .wb-split { display: none !important; }
+  .shell, .floating-shell, .shell .main { display: block !important; min-height: 0 !important; padding: 0 !important; background: none !important; }
+  .floating-shell .page, .shell .page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; overflow: visible !important; border: 0 !important; }
+
+  /* ---- Scroll areas expand: the workbench is one column of normal flow, no pane scrolls ---- */
+  .wb-shell { display: block !important; height: auto !important; max-width: none !important; padding: 0 !important; }
+  .wb-col { display: block !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+  .wb-pane { display: block !important; overflow: visible !important; }
+  .wb-pane-head { position: static !important; border: 0 !important; background: none !important; }
+  .wb-pane-status { padding: 0 !important; }
+  .wb-pane-body { display: block !important; overflow: visible !important; padding: 0 !important; }
+  .wb-pane-body > * + *, .wb-tabs > * + *, .wb-tabpanel > * + * { margin-top: 4mm; }
+  .wb-tabs, .wb-tabpanel { display: block !important; }
+  .tablewrap, .tablewrap--tall, .datatable[open] .tablewrap { max-height: none !important; overflow: visible !important; }
+  .tablewrap--tall thead th { position: static !important; }
+  /* Headline figure above its numbers, not beside them: the number list is longer than the figure. */
+  .result-pair { display: block !important; }
+  .result-pair > * + * { margin-top: 4mm; }
+  .result-pair .wb-metrics .ctg, .result-pair .wb-metrics .has-long .ctg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 6mm !important; }
+  .result-pair .wb-metrics .ct-pad2 { display: block !important; }
+  .result-pair .wb-metrics .ct-pad3 { display: none !important; }
+
+  /* The Factor page prints its result pane; the editor column beside it is the input workspace. */
+  .wb-shell:has(.print-header) > .wb-col:not(:has(.print-header)) { display: none !important; }
+
+  /* ---- Controls: actions, Run and split selectors, chart kind toggles, "?" help, disclosure links ---- */
+  .wb-resultbar, .wb-actions, .wb-tools, .strategy-build, .info, .wb-chart-toggle, .wb-seg-setting, .wb-seg, .seg,
+  .runsel, label:has(> select), .wb-link, .linklike, .figure-export, .regmark { display: none !important; }
+  #content button:not([role='tab']), #content select { display: none !important; }
+  /* Only the tab on show is printed; its name stays as the label of what follows. */
+  .wb-tab:not([aria-selected='true']) { display: none !important; }
+  .wb-tab[aria-selected='true'] { padding: 0 0 1mm !important; border: 0 !important; border-bottom: 2px solid #000000 !important; color: #000000 !important; }
+  .wb-tablist { overflow: visible !important; }
+  .sec--fold > details > summary::after { content: none !important; }
+
+  /* ---- Charts: drawn at the size measured on screen, scaled down when the paper column is narrower ---- */
+  .wb-chart { height: auto !important; }
+  .wb-chart-body { flex: none !important; min-height: 0 !important; overflow: visible !important; }
+  .wb-chart-fill { position: relative !important; inset: auto !important; }
+  .wb-chart-fill > svg, svg.plot { max-width: 100% !important; height: auto !important; }
+
+  /* ---- Tables: a smaller face and wrapping headers instead of a cut at the page edge ---- */
+  table { max-width: 100%; }
+  .tbl th, .tbl td, .lib-tbl th, .lib-tbl td { font-size: 8pt !important; line-height: 1.35 !important; }
+  .tbl thead th, .lib-tbl thead th { white-space: normal !important; }
+
+  /* ---- Pagination: keep figures, tables and their headings together where a page allows ---- */
+  figure, .wb-chart, .chart, svg, tr, .answer-strip, .print-header, .trial, .kv, .empty, .notice, .ct { break-inside: avoid; }
+  h1, h2, h3, h4, .sec-bar, .wb-chart-head, .wb-metric-h, .sec-cap, .figure-subtitle, .wb-tablist { break-after: avoid; }
+  /* Chrome left a section heading alone at a page foot despite break-after: a section card that fits a page starts
+     on a new one instead; a longer one (tear sheet) still breaks inside. */
+  .wb-tabpanel > section { break-inside: avoid; }
+
+  /* ---- Run identity at the top of the first page ---- */
+  .print-header { display: block !important; margin: 0 0 4mm; padding: 0 0 3mm; border-bottom: 1px solid #000000; color: #000000; }
+  .print-header-title { margin: 0 0 2mm; font: 600 13pt/1.3 var(--font-sans); }
+  .print-header-ids { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.6mm 4mm; margin: 0; font: 400 8pt/1.4 var(--font-sans); }
+  .print-header-ids > div { display: contents; }
+  .print-header-ids dt { color: #333333; }
+  /* No ligatures: the mono face draws "//" in the address as one glyph, which reads (and copies) as one slash. */
+  .print-header-ids dd { margin: 0; font-family: var(--font-mono); font-variant-ligatures: none; overflow-wrap: anywhere; }
+}
