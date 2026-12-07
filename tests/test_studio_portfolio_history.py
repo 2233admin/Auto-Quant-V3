@@ -78,7 +78,9 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
                     break
                 split = "train" if timestamp <= splits["train"]["end"] else "validation"
                 growth *= 1 + float(bar["net_return"])
-                visible.append({"timestamp": timestamp, "split": split, "value": growth})
+                visible.append(
+                    {"timestamp": timestamp, "split": split, "value": growth}
+                )
         self.assertGreater(len(visible), 60)
         expected = [visible[i * (len(visible) - 1) // 59] for i in range(60)]
         self.assertEqual(row["endedAt"], r["completedAt"])

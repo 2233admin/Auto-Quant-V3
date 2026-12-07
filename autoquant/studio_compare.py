@@ -124,7 +124,9 @@ def _history_curves(rows, directory, project_id):
                 continue
 
 
-def serve_history(handler, path, directory, project_id, snapshot, head_only):
+def serve_history(
+    handler, path, directory, project_id, snapshot, head_only, *, runner=None
+):
     if path not in {
         "/api/v1/runs",
         "/api/v1/run-compare",
@@ -154,7 +156,7 @@ def serve_history(handler, path, directory, project_id, snapshot, head_only):
             project = resolve_studio_project(
                 directory, _one(query, "project"), project_id
             )
-            payload = session_trials(project, _one(query, "session"))
+            payload = session_trials(project, _one(query, "session"), runner=runner)
         elif path == "/api/v1/runs":
             payload = history_page(
                 snapshot(),

@@ -29,7 +29,9 @@ class StudioHistoryCurveTests(unittest.TestCase):
     def setUp(self):
         # Fresh Run paths keep the verified-read caches cold, regardless of test order.
         directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.root = shutil.copytree(self.factor_workspace, Path(directory) / "workspace")
+        self.root = shutil.copytree(
+            self.factor_workspace, Path(directory) / "workspace"
+        )
         self.project = load_project(self.root / "projects" / SOURCE)
         older, latest = sorted(
             list_runs(self.project), key=lambda r: (r.started_at, r.id)

@@ -349,6 +349,20 @@ def _diagnostics(
     ]
 
 
+def _explorer_issues(lane, run_id, error):
+    category = f"{lane}-explorer:{run_id}"
+    if isinstance(error, AutoQuantValidationError):
+        return _diagnostics(category, error)
+    return [
+        {
+            "category": category,
+            "path": run_id,
+            "code": "studio.run-evidence-unavailable",
+            "message": f"Cannot read optional {lane} evidence for this Run",
+        }
+    ]
+
+
 def _read_category(
     category: str,
     operation: Callable[[], Any],
@@ -1326,6 +1340,7 @@ def _project_snapshot(
         summary = item.to_dict()
         verified_run = load_run(project, item.id)
         summary["history"] = history_row(verified_run)
+        summary["endedAt"] = summary["history"]["endedAt"]
         run_result = verified_run.result
         summary["summary"] = run_result["summary"]
         summary["errors"] = run_result["errors"]
@@ -1384,13 +1399,9 @@ def _project_snapshot(
             history.update(
                 compact_evidence(factor_explorer, history["testAuditVisible"])
             )
-        except AutoQuantValidationError as error:
-            diagnostics.extend(
-                _diagnostics(
-                    f"factor-explorer:{factor_candidate.id}",
-                    error,
-                )
-            )
+        except Exception as error:
+            factor_explorer = None
+            diagnostics.extend(_explorer_issues("factor", factor_candidate.id, error))
     portfolio_explorer = None
     portfolio_candidate = current_program_run("portfolio")
     if research_program_status is None:
@@ -1410,12 +1421,16 @@ def _project_snapshot(
                 portfolio_candidate.id,
                 point_limit=DEFAULT_PORTFOLIO_POINTS,
             )
-        except AutoQuantValidationError as error:
+            from .portfolio_cards import portfolio_points
+
+            history = next(
+                r["history"] for r in runs if r["id"] == portfolio_candidate.id
+            )
+            history.update(portfolio_points(portfolio_explorer))
+        except Exception as error:
+            portfolio_explorer = None
             diagnostics.extend(
-                _diagnostics(
-                    f"portfolio-explorer:{portfolio_candidate.id}",
-                    error,
-                )
+                _explorer_issues("portfolio", portfolio_candidate.id, error)
             )
     rl_explorer = None
     rl_candidate = current_program_run("rl")
@@ -2695,6 +2710,7 @@ def _handler(
                         ).payload
                     ),
                     head_only,
+                    runner=actions.runner if actions is not None else None,
                 ):
                     return
                 from .studio_charts import serve_charts
