@@ -23,8 +23,12 @@
 .tn-cell.is-crash { border-style: dotted; border-width: 2px; border-color: var(--signal); }
 .tn-cell.is-crash .tn-cell-word { color: var(--signal); }
 .tn-cell.is-baseline { border-style: dashed; }
-.tn-cell.is-leader { outline: 2px solid var(--signal-graphic); outline-offset: 1px; }
+/* The leader ring is a shadow, not an outline, so the focus ring (an outline) still shows on the leader; there it sits
+   outside the 2px ring so the two read as separate marks. */
+.tn-cell.is-leader { box-shadow: 0 0 0 2px var(--signal-graphic); }
 .tn-cell.is-picked { background: var(--selected); box-shadow: inset 0 -3px 0 var(--text); }
+.tn-cell.is-leader.is-picked { box-shadow: 0 0 0 2px var(--signal-graphic), inset 0 -3px 0 var(--text); }
+.tn-cell.is-leader:focus-visible { outline-offset: 4px; }
 
 .tn-note { margin: var(--space-2) 0; }
 .tn-curve-legend { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }

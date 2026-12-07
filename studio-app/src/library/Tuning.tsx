@@ -13,9 +13,9 @@ import { useReservedRows } from '../components/reserve'
 import { DataTable, type Col } from './DataTable'
 import { Empty, LoadNote, PageHead } from './parts'
 import { Loading } from '../components/States'
-import { AttemptMatrix, MatrixLegend, TrialSpend } from './TuningMatrix'
+import { AttemptMatrix, MatrixLegend, selectionSplitNote, TrialSpend } from './TuningMatrix'
 import { AttemptRunChart, OverlaidCurves } from './TuningCurves'
-import { attemptsOf, defaultPicks, selectionSplitOf, togglePick } from './tuningAttempts'
+import { attemptsOf, currentPicks, declaredSelectionSplit, togglePick } from './tuningAttempts'
 /** Trial as the Session decision matrix publishes it; `metrics` is only read for display. */
 type Trial = TrialRow & { metrics?: Record<string, number | null> }
 type Matrix = {
@@ -205,27 +205,39 @@ function Neighborhood({ project }: { project: ProjectSnapshot }) {
   )
 }
 
-/** One Session of the tuning view. Exported for tests; remount it per Session so the picks start fresh. */
-export function SessionView({ project, session, go }: { project: ProjectSnapshot; session: SessionSnapshot; go: (href: string) => void }) {
+/**
+ * One Session of the tuning view. The page passes `picks` and `onPicks` so the user's picks outlive a remount (the
+ * workspace poll shows Loading whenever a new Run lands); without them the view keeps its own picks, as in tests.
+ */
+export function SessionView({ project, session, go, picks: held, onPicks }: { project: ProjectSnapshot; session: SessionSnapshot; go: (href: string) => void; picks?: string[]; onPicks?: (picks: string[]) => void }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const m = matrixOf(session)
   const trials = trialsOf(session)
   const attempts = useMemo(() => attemptsOf(session), [session])
-  const [picks, setPicks] = useState(() => defaultPicks(attempts))
+  const [own, setOwn] = useState<string[]>()
+  const [released, setReleased] = useState<string | null>(null)
+  const picks = currentPicks(onPicks ? held : own, attempts)
+  const toggle = (runId: string) => {
+    const next = togglePick(picks, runId)
+    if (onPicks) onPicks(next.picks)
+    else setOwn(next.picks)
+    setReleased(next.released)
+  }
   const s = sessionOf(session)
   const fam = session.selectionIntegrity?.researchFamily
   const metric = m?.objective?.metric ?? null
+  const split = declaredSelectionSplit(session)
   return (
     <>
       <p className="muted small">{uiText("Session ")}<span className="mono" translate="no">{s.id}</span> · {s.status ? uiText(s.status) : uiText("status not published")}{uiText(" · Study ")}<span className="mono" translate="no">{s.studyId}</span>
         {m?.objective && <>{uiText(" · objective: ")}{m.objective.direction ?? '—'} <span className="mono" translate="no">{m.objective.metric ?? '—'}</span>{typeof m.objective.minimumImprovement === 'number' && <>{uiText(", minimum improvement ")}{m.objective.minimumImprovement}</>}</>}
       </p>
-      {trials.length === 0 ? (
+      {attempts.length === 0 ? (
         <Empty>{tr('This Session has no recorded trials yet.', '此会话还没有记录试验。')}</Empty>
       ) : (
         <>
-          <Section title={tr('Counters', '试验计数')} id="tn-counters" caption={tr("Counted from each trial's recorded status.", '根据每次试验记录的状态计数。')}>
+          {trials.length > 0 && <Section title={tr('Counters', '试验计数')} id="tn-counters" caption={tr("Counted from each trial's recorded status.", '根据每次试验记录的状态计数。')}>
             <Counters trials={trials} />
             <p className="muted small">
               {tr('Counted from finished trials.', '根据已完成的试验计数。')}
@@ -237,18 +249,20 @@ export function SessionView({ project, session, go }: { project: ProjectSnapshot
                 </p>
               </Info>
             </p>
-          </Section>
+          </Section>}
           <Section title={tr('Attempt status', '尝试状态')} id="tn-matrix" caption={tr('One cell per attempt in sequence order, with its decision and objective value; B is the baseline. Click cells to pick up to four attempts for the curves and the ranked table.', '每格代表一次尝试，按顺序排列，显示决定和目标值；B 为基线。点击格子可选取最多四次尝试，用于曲线和排名表。')}>
             <TrialSpend session={session} shown={attempts.length} />
             <MatrixLegend attempts={attempts} picks={picks} />
-            <AttemptMatrix attempts={attempts} picks={picks} metric={metric} onToggle={(runId) => setPicks((p) => togglePick(p, runId))} />
+            <AttemptMatrix attempts={attempts} picks={picks} metric={metric} onToggle={toggle} released={released} />
           </Section>
-          <Section title={tr('Curves', '曲线')} id="tn-curves" caption={tr('Published values only; the test split is never drawn here.', '仅绘制已发布数值；此处从不绘制测试数据段。')}>
-            <OverlaidCurves projectId={project.id} attempts={attempts} picks={picks} split={selectionSplitOf(session)} factorLane={m?.metricFamily === 'factor'} />
-            <AttemptRunChart attempts={attempts} metric={metric} />
+          <Section title={tr('Curves', '曲线')} id="tn-curves" caption={tr('Published values only; test-split points appear only where Core publishes a visible test audit.', '仅绘制已发布数值；只有 Core 发布了可见的测试审计时，才绘制测试集的点。')}>
+            <OverlaidCurves projectId={project.id} attempts={attempts} picks={picks} family={m?.metricFamily ?? null} />
+            <AttemptRunChart attempts={attempts} metric={metric} split={split} />
           </Section>
-          <Section title={tr('Ranked values', '结果排名')} id="tn-ranking" caption={tr('Ordered by the Session objective; in-sample on the selection split. Picked attempts are highlighted.', '按会话目标排序，使用选择数据集上的样本内结果。已选尝试会高亮显示。')}>
-            <Ranking trials={trials} direction={m?.objective?.direction} projectId={project.id} go={go} picks={picks} />
+          <Section title={tr('Ranked values', '结果排名')} id="tn-ranking" caption={trials.length > 0 ? tr(`Ordered by the Session objective. ${selectionSplitNote(split, tr)} Picked attempts are highlighted.`, `按会话目标排序。${selectionSplitNote(split, tr)}已选尝试会高亮显示。`) : undefined}>
+            {trials.length > 0
+              ? <Ranking trials={trials} direction={m?.objective?.direction} projectId={project.id} go={go} picks={picks} />
+              : <p className="muted small">{tr('Core published no decision matrix rows for this Session, so there is no ranked table.', 'Core 没有为此会话发布决策矩阵行，因此没有排名表。')}</p>}
           </Section>
         </>
       )}
@@ -262,6 +276,8 @@ function Detail({ workspace, id, go }: { workspace: WorkspaceSummary | null; id:
   const all = useAllProjects(workspace)
   const item = all.find((l) => l.summary.id === id)
   const [chosen, setChosen] = useState('')
+  // Picks per Session live here: Detail stays mounted while a new Run reloads the Project, SessionView does not.
+  const [picksBySession, setPicksBySession] = useState<Record<string, string[]>>({})
   if (!workspace || (item && item.state === 'loading')) return <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
   if (!item) return <div className="pg"><Notice kind="error" label={uiText("Error")} title={uiText("Unknown Project.")} subtitle={id} /><p><a href={routeHref({ view: 'tuning' })}>{uiText("Back to tuning tasks")}</a></p></div>
   const project = item.project
@@ -279,7 +295,7 @@ function Detail({ workspace, id, go }: { workspace: WorkspaceSummary | null; id:
           </select>
         </label>
       )}
-      {session ? <SessionView key={sessionOf(session).id} project={project} session={session} go={go} /> : <Empty>{tr('This Project has no Session, so there is no tuning task to show.', '此项目没有会话，因此没有可显示的调优任务。')}</Empty>}
+      {session ? <SessionView key={sessionOf(session).id} project={project} session={session} go={go} picks={picksBySession[sessionOf(session).id]} onPicks={(picks) => setPicksBySession((all) => ({ ...all, [sessionOf(session).id]: picks }))} /> : <Empty>{tr('This Project has no Session, so there is no tuning task to show.', '此项目没有会话，因此没有可显示的调优任务。')}</Empty>}
       <Section title={tr('Parameter neighborhood', '参数邻域')} id="tn-neighborhood" caption={tr('Published by the Portfolio lane only.', '仅由组合研究方向发布。')}>
         <Neighborhood project={project} />
       </Section>

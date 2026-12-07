@@ -1,5 +1,4 @@
-import type { ExperimentRow, FactorCumulativePoint, SessionSnapshot, TrialRow } from '../api'
-import { testVisible } from '../pages/testGate'
+import type { ExperimentRow, SessionSnapshot, TrialRow } from '../api'
 import { MAX_COMPARE } from './runHistoryApi'
 
 /** The Session decision as Core wrote it; anything else stays visible as OTHER rather than being dropped. */
@@ -20,7 +19,6 @@ export type Attempt = {
   hypothesis: string
   value: number | null
   leaderValue: number | null
-  improvement: number | null
   leader: boolean
   /** Run status where the decision matrix carries the row; Experiments alone publish only the verdict. */
   status: string | null
@@ -46,16 +44,16 @@ export function attemptsOf(session: SessionSnapshot): Attempt[] {
   const leaderRun = session.session?.leader?.runId ?? trials.find((t) => t.isCurrentLeader)?.runId ?? null
   const baseline = trials.find((t) => t.role === 'baseline')
   const head: Attempt[] = baseline
-    ? [{ runId: baseline.runId, role: 'baseline', sequence: 0, verdict: baseline.verdict, decision: 'BASELINE', hypothesis: baseline.hypothesis, value: finite(baseline.primaryValue), leaderValue: null, improvement: null, leader: baseline.runId === leaderRun, status: baseline.status, inMatrix: true }]
+    ? [{ runId: baseline.runId, role: 'baseline', sequence: 0, verdict: baseline.verdict, decision: 'BASELINE', hypothesis: baseline.hypothesis, value: finite(baseline.primaryValue), leaderValue: null, leader: baseline.runId === leaderRun, status: baseline.status, inMatrix: true }]
     : []
   const experiments: ExperimentRow[] = [...(session.experiments ?? [])].sort((a, b) => a.sequence - b.sequence)
   const rest: Attempt[] = experiments.length
     ? experiments.map((e) => {
         const t = byRun.get(e.runId)
-        return { runId: e.runId, role: 'candidate', sequence: e.sequence, verdict: e.verdict, decision: decisionOf('candidate', e.verdict), hypothesis: e.hypothesis, value: finite(e.candidateValue), leaderValue: finite(e.leaderValue), improvement: finite(e.improvement), leader: e.runId === leaderRun, status: t?.status ?? null, inMatrix: !!t }
+        return { runId: e.runId, role: 'candidate', sequence: e.sequence, verdict: e.verdict, decision: decisionOf('candidate', e.verdict), hypothesis: e.hypothesis, value: finite(e.candidateValue), leaderValue: finite(e.leaderValue), leader: e.runId === leaderRun, status: t?.status ?? null, inMatrix: !!t }
       })
     : trials.filter((t) => t.role !== 'baseline').sort((a, b) => a.sequence - b.sequence).map((t) => ({
-        runId: t.runId, role: 'candidate', sequence: t.sequence, verdict: t.verdict, decision: decisionOf('candidate', t.verdict), hypothesis: t.hypothesis, value: finite(t.primaryValue), leaderValue: null, improvement: finite(t.objectiveImprovementVsPriorLeader), leader: t.runId === leaderRun, status: t.status, inMatrix: true,
+        runId: t.runId, role: 'candidate', sequence: t.sequence, verdict: t.verdict, decision: decisionOf('candidate', t.verdict), hypothesis: t.hypothesis, value: finite(t.primaryValue), leaderValue: null, leader: t.runId === leaderRun, status: t.status, inMatrix: true,
       }))
   return [...head, ...rest]
 }
@@ -80,27 +78,28 @@ export function defaultPicks(attempts: Attempt[]): string[] {
   return [...new Set(ids)].slice(0, MAX_PICKS)
 }
 
-/** Click on a cell: unpick a picked attempt; otherwise add it, letting the earliest pick go past the limit. */
-export function togglePick(picks: string[], runId: string): string[] {
-  if (picks.includes(runId)) return picks.filter((id) => id !== runId)
+/**
+ * Click on a cell: unpick a picked attempt; otherwise add it. Past the limit the earliest pick is let go and named in
+ * `released`, so the page can announce a change the user did not make directly.
+ */
+export function togglePick(picks: string[], runId: string): { picks: string[]; released: string | null } {
+  if (picks.includes(runId)) return { picks: picks.filter((id) => id !== runId), released: null }
   const next = [...picks, runId]
-  return next.length > MAX_PICKS ? next.slice(next.length - MAX_PICKS) : next
-}
-
-/** The split selection reads. A test split, or none declared, falls back to validation. */
-export function selectionSplitOf(session: SessionSnapshot): string {
-  const s = session.selectionIntegrity?.selectionSplit
-  return s && s !== 'unspecified' && s !== 'test' ? s : 'validation'
+  return next.length > MAX_PICKS ? { picks: next.slice(next.length - MAX_PICKS), released: next[0] } : { picks: next, released: null }
 }
 
 /**
- * Published cumulative points of one Run, sliced to one split. The test split additionally needs the shared test
- * gate, so a selection-split slice can never carry an unaudited test value.
+ * The picks shown: the opening picks until the user picks anything, then the user's own picks (an empty set included),
+ * kept to attempts the Session still lists.
  */
-export function splitSegment(
-  factor: { protocol: { testRole?: string }; summary: { testAudit?: unknown }; points: FactorCumulativePoint[] },
-  split: string,
-): FactorCumulativePoint[] {
-  if (split === 'test' && !testVisible(factor.protocol, factor.summary)) return []
-  return factor.points.filter((p) => p.split === split)
+export function currentPicks(stored: string[] | undefined, attempts: Attempt[]): string[] {
+  if (!stored) return defaultPicks(attempts)
+  const listed = new Set(attempts.map((a) => a.runId))
+  return stored.filter((id) => listed.has(id))
+}
+
+/** The selection split exactly as Core declares it. `unspecified` or no value is no declaration and is never filled in. */
+export function declaredSelectionSplit(session: SessionSnapshot): string | null {
+  const s = session.selectionIntegrity?.selectionSplit
+  return s && s !== 'unspecified' ? s : null
 }

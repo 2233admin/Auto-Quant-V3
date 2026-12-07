@@ -36,13 +36,6 @@
 .lib-tbl input[type='checkbox'] { width: 16px; height: 16px; }
 
 .lib-counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); max-width: 40rem; }
-.lib-matrix { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.lib-cell { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 44px; height: 30px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); background: var(--raised); color: var(--text); text-decoration: none; font-size: var(--size-small); }
-.lib-cell:hover { background: var(--hover); }
-.lib-cell:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.lib-cell.is-failed { border-style: dashed; }
-.lib-cell.is-queued, .lib-cell.is-running { border-color: var(--faint); }
-.lib-cell.is-leader { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lib-na { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font: var(--type-body); }
 .lib-na li { padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
 
