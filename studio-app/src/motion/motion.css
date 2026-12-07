@@ -87,8 +87,9 @@ html[data-fx='1'] .wb-actions-row .abtn:nth-child(4) { animation-delay: 260ms; }
 @keyframes fx-drift { from { transform: translate(0, 0); } to { transform: translate(-6px, 4px); } }
 @keyframes fx-blink { 0%, 90%, 100% { opacity: 1; } 95% { opacity: 0.35; } }
 
-/* CountUp: the final text reserves the box; the counting frame sits on top of it, end-aligned, tabular. */
+/* CountUp: the final text (and, for AnimatedValue, the wider end value) reserves the box; the counting frame sits on
+   top of it, end-aligned, tabular. */
 .countup { position: relative; display: inline-grid; font-variant-numeric: tabular-nums; }
-.countup > .countup-final, .countup > .countup-frame { grid-area: 1 / 1; }
+.countup > .countup-final, .countup > .countup-frame, .countup > .countup-reserve { grid-area: 1 / 1; }
 .countup > .countup-frame { justify-self: end; }
-.countup:has(> .countup-frame) > .countup-final { visibility: hidden; }
+.countup:has(> .countup-frame) > .countup-final, .countup > .countup-reserve { visibility: hidden; }

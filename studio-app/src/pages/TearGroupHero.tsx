@@ -6,7 +6,7 @@ import { FigureCard } from '../components/workbench'
 import { MetricExplanation } from '../components/MetricInfo'
 import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
 import { signRole } from '../design/signConvention'
-import { niceTicks, SPLIT_LABEL } from './factorMath'
+import { chartTextWidth, niceTicks, SPLIT_LABEL } from './factorMath'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -58,6 +58,28 @@ function runs(values: (number | null)[], x: (i: number) => number, y: (v: number
 }
 const pathOf = (parts: CurvePoint[][]) => parts.map((run) => run.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ')).join(' ')
 
+export type ReadoutLine = { kind: 'header' | 'spread' | 'group'; text: string; x: number; y: number }
+
+/**
+ * The hover readout of the N-group plot, laid out from its own text: the date and split, the spread on a line of its own,
+ * then the groups from the top, in two columns once there are more than five. Widths come from the text, so no line runs
+ * out of the box or into the next column. `x` and `y` are text baselines relative to the box's top-left corner.
+ */
+export function readoutLayout(header: string, spread: string, groups: string[]): { width: number; height: number; lines: ReadoutLine[] } {
+  const columns = groups.length > 5 ? 2 : 1
+  const perColumn = Math.ceil(groups.length / columns)
+  const colW = Math.max(0, ...groups.map((g) => chartTextWidth(g, true))) + 12
+  return {
+    width: 16 + Math.max(chartTextWidth(header), chartTextWidth(spread, true), columns * colW - 12),
+    height: 48 + perColumn * 16,
+    lines: [
+      { kind: 'header', text: header, x: 8, y: 16 },
+      { kind: 'spread', text: spread, x: 8, y: 34 },
+      ...groups.map((text, i): ReadoutLine => ({ kind: 'group', text, x: 8 + Math.floor(i / perColumn) * colW, y: 52 + (i % perColumn) * 16 })),
+    ],
+  }
+}
+
 /** The N group indices and the long-short gross index of one split, drawn from the published tear-sheet path at `width` x `height` CSS px. */
 export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, height: H, label }: {
   rows: TearPoint[]; quantiles: number; split: FactorSplit; spreadName: string; width: number; height: number; label: string
@@ -95,12 +117,10 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
     setHover((h) => Math.max(0, Math.min(rows.length - 1, (h ?? (e.key === 'ArrowRight' ? -1 : rows.length)) + (e.key === 'ArrowRight' ? 1 : -1))))
   }
   const hp = hover !== null ? rows[hover] : null
-  // Readout: the spread first, then the groups from the top; two columns once there are more than five groups.
-  const entries = hp ? [{ name: spreadName, value: hp.grossCumulative, spread: true }, ...series.map((s, q) => ({ name: s.name, value: groupValue(hp, q), spread: false })).reverse()] : []
-  const perColumn = quantiles > 5 ? Math.ceil(entries.length / 2) : entries.length
-  const colW = 124
-  const boxW = (quantiles > 5 ? 2 : 1) * colW + 8
-  const boxH = 30 + perColumn * 16
+  const readout = hp
+    ? readoutLayout(`${hp.timestamp.slice(0, 10)} · ${SPLIT_LABEL[split]}`, `${spreadName}: ${growth(hp.grossCumulative)}`, series.map((s, q) => `${s.name}: ${growth(groupValue(hp, q))}`).reverse())
+    : null
+  const boxW = readout?.width ?? 0
   const bx = hover !== null ? (x(hover) + 12 + boxW > W - m.r ? x(hover) - 12 - boxW : x(hover) + 12) : 0
 
   return (
@@ -144,7 +164,7 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
       {finite(last) && (
         <text x={W - m.r - 4} y={y(last) + (last >= 1 ? 18 : -8)} textAnchor="end" className="val end-label" data-sign={signRole(last - 1)}>{growth(last)}</text>
       )}
-      {hp && hover !== null && (
+      {hp && readout && hover !== null && (
         <g pointerEvents="none">
           <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={H - m.b} stroke="var(--text)" strokeWidth="1" strokeDasharray="2 2" />
           {series.map((s, q) => {
@@ -152,11 +172,10 @@ export function TearGroupPlot({ rows, quantiles, split, spreadName, width: W, he
             return finite(v) ? <circle key={s.name} cx={x(hover)} cy={y(v)} r="3" fill={s.stroke} stroke="var(--bg)" strokeWidth="1.5" /> : null
           })}
           {finite(hp.grossCumulative) && <circle cx={x(hover)} cy={y(hp.grossCumulative)} r="3.2" fill="var(--text)" stroke="var(--bg)" strokeWidth="1.5" />}
-          <rect x={bx} y={m.t + 4} width={boxW} height={boxH} fill="var(--raised)" stroke="var(--line-strong)" />
-          <text x={bx + 8} y={m.t + 20} className="ax">{hp.timestamp.slice(0, 10)} · {SPLIT_LABEL[split]}</text>
-          {entries.map((e, i) => (
-            <text key={e.name} x={bx + 8 + Math.floor(i / perColumn) * colW} y={m.t + 38 + (i % perColumn) * 16} className="val" data-sign={e.spread && finite(e.value) ? signRole(e.value - 1) : undefined}>
-              {e.name}: {growth(e.value)}
+          <rect x={bx} y={m.t + 4} width={readout.width} height={readout.height} fill="var(--raised)" stroke="var(--line-strong)" />
+          {readout.lines.map((line, i) => (
+            <text key={i} x={bx + line.x} y={m.t + 4 + line.y} className={line.kind === 'header' ? 'ax' : 'val'} data-sign={line.kind === 'spread' && finite(hp.grossCumulative) ? signRole(hp.grossCumulative - 1) : undefined}>
+              {line.text}
             </text>
           ))}
         </g>

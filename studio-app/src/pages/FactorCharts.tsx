@@ -7,6 +7,8 @@ import { Info } from '../components/Info'
 import { FigureCard } from '../components/workbench'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import {
+  chartTextWidth,
+  fitLabel,
   hacStandardError,
   niceTicks,
   samplePoints,
@@ -374,6 +376,8 @@ export function IcByHorizon({ study, hero }: { study: FactorDiagnostics; hero?: 
 /* ---------------------------------------------------------------- 2. IC over time */
 
 const WINDOW = 12
+/** Baseline step between two stacked lines of a 12px chart label: the height of one line's text box. */
+const LABEL_LINE = 17
 
 export function IcOverTime({ study }: { study: FactorDiagnostics }) {
   const [plotRef, W] = useChartWidth()
@@ -388,20 +392,26 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
   }
   const smooth = trailingMean(points, WINDOW)
   const H = 320
-  const m = { l: 60, r: 16, t: 30, b: 46 }
   const t0 = points[0].t
   const t1 = points[points.length - 1].t
   const maxAbs = Math.max(0.1, ...points.map((p) => Math.abs(p.ic)))
   const ticks = niceTicks(-maxAbs * 1.08, maxAbs * 1.08)
   const yMin = ticks[0]
   const yMax = ticks[ticks.length - 1]
-  const x = (t: number) => m.l + ((t - t0) / (t1 - t0)) * (W - m.l - m.r)
-  const y = (v: number) => m.t + ((yMax - v) / (yMax - yMin)) * (H - m.t - m.b)
+  const side = { l: 60, r: 16 }
+  const x = (t: number) => side.l + ((t - t0) / (t1 - t0)) * (W - side.l - side.r)
   const windows = shownSplits.map((split) => ({
     split,
     start: Math.max(t0, Date.parse(study.protocol.splits.splits[split].start)),
     end: Math.min(t1, Date.parse(study.protocol.splits.splits[split].end)),
   }))
+  // Each window's label is centred over it and kept inside it, so neighbouring labels never overprint: "Split · role"
+  // on one line, else the two words stacked, else the split name alone.
+  const splitLabels = windows.map((w) =>
+    fitLabel([`${SPLIT_LABEL[w.split]} · ${SPLIT_ROLE[w.split]}`, [SPLIT_LABEL[w.split], SPLIT_ROLE[w.split]], SPLIT_LABEL[w.split]], x(w.end) - x(w.start) - 8),
+  )
+  const m = { ...side, t: 30 + LABEL_LINE * (Math.max(1, ...splitLabels.map((l) => l?.length ?? 0)) - 1), b: 46 }
+  const y = (v: number) => m.t + ((yMax - v) / (yMax - yMin)) * (H - m.t - m.b)
   const row = study.horizonProfile.find((r) => r.horizon === horizon)
   const line = smooth.flatMap((v, i) => (v === null ? [] : [`${x(points[i].t).toFixed(1)},${y(v).toFixed(1)}`])).join(' ')
   const years: number[] = []
@@ -461,7 +471,7 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
     >
       {({ labelledBy }) => (
           <svg className="plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={labelledBy}>
-          {windows.map((w) =>
+          {windows.map((w, i) =>
             w.end > w.start ? (
               <g key={w.split}>
                 <rect
@@ -472,9 +482,11 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
                   fill={w.split === 'validation' ? 'var(--hover)' : w.split === 'test' ? 'var(--selected)' : 'none'}
                   opacity={w.split === 'test' ? 0.55 : 1}
                 />
-                <text x={(x(w.start) + x(w.end)) / 2} y={m.t - 10} textAnchor="middle" className="grp">
-                  {SPLIT_LABEL[w.split]} · {SPLIT_ROLE[w.split]}
-                </text>
+                {splitLabels[i]?.map((line, k, lines) => (
+                  <text key={k} x={(x(w.start) + x(w.end)) / 2} y={m.t - 10 - (lines.length - 1 - k) * LABEL_LINE} textAnchor="middle" className="grp">
+                    {line}
+                  </text>
+                ))}
               </g>
             ) : null,
           )}
@@ -520,6 +532,10 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
 
 /* ---------------------------------------------------------------- 3. Quantile returns */
 
+const GROUPS = ['low', 'middle', 'high'] as const
+/** Each bar's name, full and short (catalogue keys). */
+const GROUP_WORDS = { low: ['Low group', 'Low'], middle: ['Middle group', 'Middle'], high: ['High group', 'High'] } as const
+
 export function Quantiles({ study }: { study: FactorDiagnostics }) {
   const [plotRef, W] = useChartWidth()
   const evidence = study.quantileEvidence
@@ -552,6 +568,14 @@ export function Quantiles({ study }: { study: FactorDiagnostics }) {
   const y = (v: number) => m.t + ((yMax - v) / (yMax - yMin)) * (H - m.t - m.b)
   const gw = (W - m.l - m.r) / rows.length
   const bw = Math.min(54, gw / 4.5)
+  // Bar names are centred under bars bw + 8 apart, and a split's high bar sits gw - 2(bw + 8) from the next split's low
+  // bar: the names take the longest form whose neighbours keep a 6px gap, or none (the caption names the groups in order
+  // and the data table has every value).
+  const form = [0, 1].find((k) => {
+    const [low, middle, high] = GROUPS.map((name) => chartTextWidth(uiText(GROUP_WORDS[name][k])))
+    const clear = (a: number, b: number, pitch: number) => (a + b) / 2 + 6 <= pitch
+    return clear(low, middle, bw + 8) && clear(middle, high, bw + 8) && clear(high, low, gw - 2 * (bw + 8))
+  })
   return (
     <Chart
       title={uiTemplate("Mean forward return by factor quantile, {0}-bar horizon", [primary])}
@@ -625,9 +649,11 @@ export function Quantiles({ study }: { study: FactorDiagnostics }) {
                       <text x={cx} y={v >= 0 ? y(v) - 6 : y(v) + 14} textAnchor="middle" className="val">
                         {ret(v)}
                       </text>
-                      <text x={cx} y={H - m.b + 16} textAnchor="middle" className="ax">
-                        {uiText(name === 'low' ? 'Low group' : name === 'middle' ? 'Middle group' : 'High group')}
-                      </text>
+                      {form !== undefined && (
+                        <text x={cx} y={H - m.b + 16} textAnchor="middle" className="ax">
+                          {uiText(GROUP_WORDS[name][form])}
+                        </text>
+                      )}
                     </g>
                   )
                 })}

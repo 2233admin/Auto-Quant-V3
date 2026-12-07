@@ -42,6 +42,29 @@ export function trailingMean(points: RollingPoint[], window: number): (number | 
   })
 }
 
+/**
+ * Upper estimate of the drawn width, in px, of one line of 12px chart text (axis, group, split and value labels): a CJK
+ * character is one em; any other is 0.6 em in the sans face (its widest measured Latin average is 0.56) and 0.64 em in
+ * the mono face of value labels (measured 0.62).
+ */
+export function chartTextWidth(text: string, mono = false): number {
+  let width = 0
+  for (const ch of text) width += /[⺀-鿿豈-﫿＀-￯]/.test(ch) ? 12 : (mono ? 0.64 : 0.6) * 12
+  return width
+}
+
+/**
+ * The first variant (one line, or several stacked lines) whose every line fits `room` px, so a label is shortened or
+ * dropped before it overprints its neighbour; null when none fits. Every value stays in the chart's data table.
+ */
+export function fitLabel(variants: (string | string[])[], room: number): string[] | null {
+  for (const variant of variants) {
+    const lines = Array.isArray(variant) ? variant : [variant]
+    if (lines.every((line) => chartTextWidth(line) <= room)) return lines
+  }
+  return null
+}
+
 export function niceTicks(min: number, max: number, target = 5): number[] {
   const span = max - min || 1
   const raw = span / target
