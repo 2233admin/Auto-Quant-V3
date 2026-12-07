@@ -77,7 +77,9 @@ class RankResidualTests(unittest.TestCase):
         rng = np.random.default_rng(51)
         a = pd.DataFrame(rng.normal(size=(6, 8)), dates, cols)
         b = pd.DataFrame(rng.normal(size=(6, 8)), dates, cols)
-        self.assert_matches_oracle(a.iloc[[2, 1, 3, 0, 4]], b.iloc[::-2, [5, 1, 3, 0, 6]])
+        self.assert_matches_oracle(
+            a.iloc[[2, 1, 3, 0, 4]], b.iloc[::-2, [5, 1, 3, 0, 6]]
+        )
         self.assert_matches_oracle(a.iloc[:0], b)
         self.assert_matches_oracle(a, b.iloc[:, :0])
         self.assert_matches_oracle(a.iloc[:3], b.iloc[3:])
