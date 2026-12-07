@@ -6,7 +6,7 @@ import { bi, metricEntry, type MetricId } from '../metrics/catalogue'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { Glyph } from '../design/icons'
 import { Info } from '../components/Info'
-import { plural, when } from '../format'
+import { pct, plural, when } from '../format'
 import { SPLITS, SPLIT_LABEL } from './factorMath'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 
@@ -60,7 +60,7 @@ type Available = Extract<CrossSection, { status: 'available' }>
 function TableSource({ table }: { table: NonNullable<Available['table']> }) {
   return <div><h3>{uiText('Caller-supplied table')}</h3><p>{uiTemplate('Table: {0} · Source: {1}', [table.name, table.source.name])}<br />
     {uiTemplate('Retrieved: {0} · Coverage: {1}', [table.source.retrievedAt ?? uiText('Not reported'), range(table.coverage)])}<br />
-    {uiText('Table fingerprint')}: <Hash value={table.sha256} /></p>
+    <Hash value={table.sha256} /></p>
     <ul>{[table.universe, table.groups].map((s, i) => s && <li key={i}>{i === 0 ? uiText('Universe') : uiText('Group demeaning')}: {s.name} · {range(s.coverage)} · {uiTemplate('Interval changes in window: {0}', [s.changesInWindow])}</li>)}
     {table.universe?.snapshotDates && <li>{uiTemplate('Membership snapshot dates: {0}', [table.universe.snapshotDates.join(', ')])}</li>}
     {table.groups?.asOf && <li>{uiTemplate('Group labels as of {0}', [table.groups.asOf])}</li>}
@@ -84,6 +84,12 @@ const diagnostics: Column[] = [
   ['xsClipped', s => s.clippedLow, 'Lower tail'], ['xsClipped', s => s.clippedHigh, 'Upper tail'],
   ['xsTied', s => s.tied], ['xsTieCutBars', s => s.tieCutBars], ['xsZeroed', s => s.zeroed], ['xsExitBarFlagged', s => s.exitBarFlagged],
 ]
+// Core publishes these two as fractions; a percentage is display only and the full value stays in the title.
+const ratios = new Set<MetricId>(['xsLossShare', 'xsMembershipCoverage'])
+function cell(metric: MetricId, value: number | null) {
+  if (value == null) return uiText('Not reported')
+  return ratios.has(metric) ? <span title={String(value)}>{pct(value, 1)}</span> : value
+}
 function Accounting({ study, section, caption, columns }: { study: FactorDiagnostics; section: Available; caption: string; columns: Column[] }) {
   const id = useId()
   return <div className="tablewrap" role="region" tabIndex={0} aria-labelledby={id}><table className="tbl">
@@ -92,7 +98,7 @@ function Accounting({ study, section, caption, columns }: { study: FactorDiagnos
       const label = [bi(metricEntry(metric).label), ...(tail ? [uiText(tail)] : [])].join(' · ')
       return <th key={label} scope="col" className="r" data-metric={metric}>{label}<MetricInfo id={metric} label={label} /></th>
     })}</tr></thead><tbody>{visibleSplits(study).map(split => <tr key={split}><th scope="row">{SPLIT_LABEL[split]}</th>
-      {columns.map(([metric, select, tail]) => <td className="r" key={tail ?? metric}>{select(section.splits[split]) ?? uiText('Not reported')}</td>)}</tr>)}</tbody>
+      {columns.map(([metric, select, tail]) => <td className="r" key={tail ?? metric}>{cell(metric, select(section.splits[split]))}</td>)}</tr>)}</tbody>
   </table></div>
 }
 

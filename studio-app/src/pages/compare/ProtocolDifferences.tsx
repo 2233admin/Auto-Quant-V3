@@ -42,7 +42,7 @@ function displayValue(path: string, value: Value | undefined) {
       if (value === 'changes-in-window') return uiText('Membership changes during the window')
       if (value === 'constant-in-window') return uiText('Membership stays constant during the window')
       break
-    case 'judge.cross_section.winsorize_tail_bps': return uiTemplate('{0} basis points per side', [value])
+    case 'judge.cross_section.winsorize_tail_bps': return uiTemplate('{0} per side', [`${Number(value) / 100}%`])
     case 'judge.quantiles': return uiTemplate('{0} groups', [value])
     case 'research_horizon.primaryForwardBars': return uiTemplate('{0} bars', [value])
     case 'dataset.time_range.start': case 'dataset.time_range.end': case 'judge.periods_per_year': case 'judge.cross_section.min_listed_days': return value

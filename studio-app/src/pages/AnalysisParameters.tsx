@@ -99,7 +99,7 @@ function TableFacts({ table }: { table: StagedTable }) {
 
 export function PreviewWindow({ result }: { result: CreationProtocol }) {
   if (!result.effectiveWindow) return null
-  return <div><p>{uiText('Requested window')}: {result.requestedWindow?.start ?? '—'} – {result.requestedWindow?.end ?? '—'}<br />
+  return <div><p>{uiText('Requested window')}: {result.requestedWindow?.start || result.requestedWindow?.end ? `${result.requestedWindow?.start ?? '—'} – ${result.requestedWindow?.end ?? '—'}` : uiText('Not set: the whole dataset is used')}<br />
     {uiText('Effective window')}: {result.effectiveWindow.start} – {result.effectiveWindow.end}</p>
     {result.table && <p>{uiText('Staged cross-section table')}: {result.table.name} · {result.table.coverage.start} – {result.table.coverage.end}<br /><code className="idea-hash">{result.table.sha256}</code></p>}</div>
 }

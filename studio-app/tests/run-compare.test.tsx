@@ -143,7 +143,7 @@ test('flat pair and single-subject set reports render both values above metrics,
   for (const protocolDifferences of [pair, [pair]]) {
     for (const c of [decision, refused('study')]) {
       const html = renderToStaticMarkup(<ComparisonResults comparison={{ ...c, protocolDifferences }} />)
-      assert.match(html, /Winsorize each bar \(tail per side\)<\/th><td>Not declared<\/td><td>250 basis points per side<\/td>/)
+      assert.match(html, /Winsorize each bar \(tail per side\)<\/th><td>Not declared<\/td><td>2\.5% per side<\/td>/)
       assert.ok(html.indexOf('Protocol differences') < html.indexOf(c.status === 'comparable' ? 'cmp-metrics' : 'cmp-refusal'))
     }
   }
