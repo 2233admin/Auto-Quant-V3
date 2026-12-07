@@ -10,7 +10,7 @@ Issue #104 traced a read-only Project GET through Workspace projection into full
 
 ## Acceptance and work
 
-- [ ] Measure first Workspace and Project GETs on 30 × 30,000 generated hourly rows. Verify zero data loads separately and no sibling projection on a Project read.
+- [x] Measured first Workspace and Project GETs on 30 × 30,000 generated hourly rows. Both had zero interval loads and zero normalized CSV opens; the Project GET projected only its target.
 - [ ] Reproduce a prospective family declaration refusal, exercise its resolution, and reject resume when the target's factor file set or bytes change.
 - [ ] Publish historical timestamps, Strategy curves and validation Sharpe, recorded Session facts and per-row evidence gaps.
 - [ ] Publish archived Project names and a typed confirmation descriptor, and document the exact client exchange.
@@ -25,3 +25,20 @@ Inspection found strict intake can be reached through orientation and the resear
 ## Verification and progress
 
 2026-12-08 — Registered after reviewing the Studio contract and the reported call chain. Benchmark setup and regression reproduction are separate from implementation.
+
+### First HTTP GET, seconds
+
+| Endpoint | PR #103 | Recorded dataset reads | Interval loads before → after | Normalized CSV opens before → after |
+| --- | ---: | ---: | ---: | ---: |
+| `/api/v1/project?id=hourly-factor` | 84.2486 | 0.7193 | 90 → 0 | 1,560 → 0 |
+| `/api/v1/workspace` | 158.6733 | 0.5188 | 90 → 0 | 1,560 → 0 |
+
+`tests/test_studio_snapshot_reads.py` generated a strict 30-asset Factor Lab
+with 30,000 base hourly rows per asset, completed 1d features, no Run and one
+unrelated blank Project. Each sample used a fresh process and server, a fresh
+copy of the same fixture, and a complete HTTP 200 body. Both revisions
+returned `source-not-tested` and the expected Project ids. One first GET per
+endpoint per revision on a shared Windows host; startup and fixture setup were
+excluded, OS caches were not flushed. Timings describe this fixture, not a
+service-level guarantee. Set `AQ_STUDIO_BENCH_FULL=1` for the large fixture;
+the default regression runs both endpoints with four assets and 192 bars.
