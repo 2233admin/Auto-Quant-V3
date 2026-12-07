@@ -1,4 +1,4 @@
-# AutoQuant V2 release history
+# AutoQuant V3 release history
 
 Status: concise chronological index.
 
