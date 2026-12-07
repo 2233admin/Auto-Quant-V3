@@ -1,6 +1,6 @@
 # Wide hourly Factor Judge
 
-- Status: `active`
+- Status: `completed`
 - Updated: `2026-12-08`
 - Related design: [[docs/design/factor-diagnostics]], [[docs/design/causal-multi-interval-factor-inputs]]
 
@@ -65,3 +65,25 @@ subprocess bound. Focused pytest: 113 passed, 433 subtests passed. Real-panel
 fresh-process timings with the original reference replay still active were
 34.297–64.828 s (five runs, median 38.016 s). These do not measure the
 30 s quiet-machine target.
+
+With no other verification or benchmarks from this task running, five fresh
+processes on the second local NVMe completed in **27.718 s median** (25.688–
+32.734 s); all five reproduced the original output JSON and eight artifact
+files exactly. On the original temporary volume the five-process median was
+58.391 s (49.656–80.297 s). These are sequential, not simultaneous drive
+measurements: they establish sensitivity to the host and storage conditions,
+not a guaranteed deadline or a controlled comparison of SSD models.
+
+An independent re-intake of the original package with `--quantiles 5`
+reproduced the original dataset, snapshot, request and Study definition hashes.
+The data, candidate, strategies and Study files matched the original bytes.
+Running the **old** copied scripts with the **new** Core on a separate copy
+still hit the 60 s deadline; ordinary installation is not a template migration.
+
+## Completion
+
+Runtime `b41f1c3` passed the five-bin wide regression. Windows discovery ran
+1,122 tests with 15 skips, two failures and one error on the first pass.
+All three passed on the known-failure checker's rerun; it exited 0 with no
+persistent failures. Ruff 0.15.21 format checked 304 files. The original
+Project retained all 199 files byte for byte and still had no Runs or Sessions.
