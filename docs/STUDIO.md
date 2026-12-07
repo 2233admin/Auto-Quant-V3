@@ -1084,3 +1084,35 @@ The Factor Evidence tab lists all peers and their immutable Run identities.
 “Possible duplicate” is a display heuristic, never a Judge verdict. Historical
 Runs without published validation pairs disclose unavailable evidence; Studio
 does not rerun them. See [[docs/design/factor-redundancy]].
+
+## Evaluated cross-section
+
+On a Factor result, open **Evaluated cross-section** to see the frozen protocol
+under **Provenance**. Idea results also show the panel directly. It names the
+universe, membership history, exclusions, listing-age threshold, winsorization
+per tail and group label set. When a table was used, the panel shows its source,
+retrieval date, fingerprint and section coverage. AutoQuant verifies the bytes,
+not the historical accuracy of caller-supplied data.
+
+Read the split tables from observed cells through first-removal reasons to
+evaluated cells and finally cells paired with an outcome. Dropped bars are a
+separate count from removed cells. Each numeric header has a keyboard-operated
+definition. Counts and shares come from Core and are diagnostic only. A
+positive Factor result can still have **Build strategy** disabled: Portfolio
+does not carry the declared population or score transform.
+
+The split-overlap report distinguishes earlier test dates used for selection
+from earlier selection dates in this Run's test. An empty bounded Workspace
+scan does not establish independence. **Compare** lists frozen protocol
+differences separately from metrics; matching these fields is not a
+comparability decision.
+
+**New idea with these parameters** opens a new Project rather than changing the
+original Study. Review the copied question, prediction assets and effective
+window, select the staged data, and confirm Core's preview. Table-backed
+settings can only be copied from a staged table with the frozen digest.
+
+During evaluation, measured stages display the marks that Core actually
+received. A stage marked **not reported by this Run** is neither waiting nor
+complete. With no measured marks, Studio continues to report the command as
+a whole. See [[docs/design/declared-factor-cross-section]].

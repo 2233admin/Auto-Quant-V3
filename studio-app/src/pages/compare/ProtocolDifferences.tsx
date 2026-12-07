@@ -55,7 +55,7 @@ const isFlatPair = (report: Report): report is Pair => report.every(entry => ent
 export function ProtocolDifferences({ comparison }: { comparison: ProtocolComparison }) {
   const { runs, protocolDifferences: report } = comparison
   const grouped = report == null ? [] : isFlatPair(report) ? [report] : report
-  const pairs = runs.slice(1).map((_, i) => grouped[i] ?? null)
+  const pairs = runs.slice(1).map((_, i) => report?.length === 0 ? [] : grouped[i] ?? null)
   const available = pairs.every(pair => pair !== null)
   const rows = new Map<string, (Value | undefined)[]>()
   pairs.forEach((pair, i) => pair?.forEach(({ path, a, b }) => {

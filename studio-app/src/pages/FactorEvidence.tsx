@@ -2,9 +2,10 @@ import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { ReactNode } from 'react'
 import type { FactorDiagnostics, FactorFold, FactorSplit, RankSummary, RunRow, SelectionIntegrity } from '../api'
 import { Glyph } from '../design/icons'
-import { num, plural, when } from '../format'
+import { num, plural } from '../format'
 import { SPLIT_LABEL, SPLITS } from './factorMath'
-import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
+import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
+import { SplitCell, visibleSplits } from './DeclaredCrossSectionPanel'
 import { Empty } from './FactorCharts'
 import { Info } from '../components/Info'
 import { MetricExplanation, MetricInfo } from '../components/MetricInfo'
@@ -12,12 +13,8 @@ import type { MetricId } from '../metrics/catalogue'
 import { VerdictBar } from '../components/workbench'
 
 const int = (v: number) => v.toLocaleString('en-US')
-const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '—')
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '0')
-
-/** The test split is drawn only when the Run publishes its visible audit; until then no test number appears. */
-export const visibleSplits = (study: FactorDiagnostics): FactorSplit[] => gatedSplits(study, SPLITS)
 
 // ---------------------------------------------------------------------------------------------
 // Verdict strip
@@ -32,24 +29,24 @@ const FAIL_STAGES = new Set<string>()
 type Adjustment = SelectionIntegrity['selectionAdjustment']
 
 /**
- * Reads the server's own qualification verdict and lines up the numbers beside it.
- * Verdict label: `factorQualification.diagnosis.qualifiesForPortfolio` (boolean) and `.stage` (enum), demoted to
- * inconclusive when the Session ledger says `selectionAdjustment.passes === false`. Nothing else is derived;
- * the reasons only quote published values and compare them with published thresholds.
+ * The development verdict follows the Factor diagnosis, not admission to Portfolio.
+ * A declared Run can retain a positive Factor stage while its Portfolio route is closed.
  */
 export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | undefined): { verdict: Verdict; reasons: Reason[] } {
   const q = study.factorQualification
   const diagnosis = q.diagnosis
   const familywiseFailed = adjustment?.passes === false
+  const positive = diagnosis?.qualifiesForPortfolio || (study.portfolioHandoff?.blocked &&
+    ['decision-signal-positive', 'factor-qualification-positive', 'known-style-validation-positive'].includes(diagnosis?.stage ?? ''))
   let verdict: Verdict
   if (!diagnosis) verdict = 'inconclusive'
-  else if (diagnosis.qualifiesForPortfolio) verdict = familywiseFailed ? 'inconclusive' : 'pass'
+  else if (positive) verdict = familywiseFailed ? 'inconclusive' : 'pass'
   else verdict = FAIL_STAGES.has(diagnosis.stage) ? 'fail' : 'inconclusive'
 
   const reasons: Reason[] = []
   if (diagnosis) {
     reasons.push({
-      tone: diagnosis.qualifiesForPortfolio ? 'good' : 'bad',
+      tone: positive ? 'good' : 'bad',
       text: <>{uiValue(diagnosis.explanation)}</>,
       field: `factorQualification.diagnosis.stage = ${diagnosis.stage}`,
       metric: 'qualificationStage',
@@ -138,8 +135,6 @@ export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | 
 
 const VERDICT_WORD: Record<Verdict, string> = { pass: 'Supported', fail: 'Inconclusive', inconclusive: 'Inconclusive' }
 
-const ic4 = (v: number) => `${v < 0 ? '-' : ''}${Math.abs(v).toFixed(4)}`
-
 /**
  * One plain sentence, built only from the server's qualification stage verdict (via buildVerdict) and the
  * published validation numbers and pass line. No new statistic is computed.
@@ -154,7 +149,7 @@ export function verdictSentence(study: FactorDiagnostics, adjustment: Adjustment
   }
   const dir = v.meanRankIc > 0 ? 'positive' : v.meanRankIc < 0 ? 'negative' : 'zero'
   const t = v.hacTStatistic
-  const parts = [ic4(v.meanRankIc)]
+  const parts = [v.meanRankIc.toFixed(4)]
   if (finite(t)) {
     parts.push(`HAC t ${num(t, 2)}`)
     if (finite(line)) parts.push(`${t >= line ? 'at or above' : 'below'} the ${num(line, 2)} line`)
@@ -239,15 +234,6 @@ function foldOrder(a: { split: FactorSplit; id?: string }, b: { split: FactorSpl
 }
 
 const T = ({ v, d = 2 }: { v: number | null | undefined; d?: number }) => <>{num(v, d)}</>
-
-function SplitCell({ split, role }: { split: FactorSplit; role: string }) {
-  return (
-    <>
-      {SPLIT_LABEL[split]}
-      <span className="faint small"> · {uiValue(role)}</span>
-    </>
-  )
-}
 
 export function FoldTable({ study }: { study: FactorDiagnostics }) {
   const language = useLanguage()
@@ -577,147 +563,6 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------
-// Boxes
-
-const Hash = ({ value }: { value: string | undefined }) =>
-  value ? <span className="mono hash" translate="no">{value}</span> : <span className="faint">{uiText("not recorded")}</span>
-
-export function ProvenanceBox({ study, row }: { study: FactorDiagnostics; row: RunRow | undefined }) {
-  const language = useLanguage()
-  const t = (en: string, zh: string) => translate(language, en, zh)
-  const h = study.harness
-  const duration = row?.durationMs
-  return (
-    <dl className="kv box">
-      <dt>{t('Run', '运行')}</dt>
-      <dd className="mono" translate="no">{study.run.id}</dd>
-      <dt>{t('Study', '研究')}</dt>
-      <dd className="mono" translate="no">{study.run.studyId}</dd>
-      <dt>{t('Started / completed (UTC)', '开始 / 完成时间 (UTC)')}</dt>
-      <dd>
-        {when(study.run.startedAt)} / {when(study.run.completedAt)}
-        {typeof duration === 'number' && <span className="faint"> · {(duration / 1000).toFixed(1)} s</span>}
-      </dd>
-      <dt>{t('Input hash', '输入哈希')}</dt>
-      <dd><Hash value={study.run.inputHash} /></dd>
-      <dt>{t('Study hash', '研究哈希')}</dt>
-      <dd><Hash value={study.run.studyHash} /></dd>
-      <dt>{t('Candidate source hash', '候选源码哈希')}</dt>
-      <dd><Hash value={study.run.sourceHash} /></dd>
-      <dt>{t('Dataset', '数据集')}</dt>
-      <dd>
-        <span className="mono" translate="no">{study.dataset.id}</span>{uiText(", version ")}<span className="mono" translate="no">{study.dataset.version}</span>, {day(study.dataset.timeRange?.start)}{uiText(" to")}{' '}
-        {day(study.dataset.timeRange?.end)}, {plural(study.dataset.universe.length, 'asset')}
-      </dd>
-      <dt>{t('Dataset hash', '数据集哈希')}</dt>
-      <dd><Hash value={study.dataset.hash} /></dd>
-      <dt>{uiText("Harness")}</dt>
-      <dd>
-        {h ? (
-          <>
-            <span className="mono" translate="no">{h.id}</span> {h.version}{uiText(" · Python ")}{h.python ?? '—'} · {h.buildProvenance ?? uiText("unknown build")}
-          </>
-        ) : (
-          <span className="faint">{uiText("not recorded")}</span>
-        )}
-      </dd>
-      <dt>{t('Harness commit', '运行环境提交')}</dt>
-      <dd>
-        <Hash value={h?.commit} />
-        {h?.dirty !== undefined && <span className={h.dirty ? 'sig' : 'faint'}> · {h.dirty ? uiText("dirty working tree") : uiText("clean")}</span>}
-      </dd>
-      <dt>{t('Harness source hash', '运行环境源码哈希')}</dt>
-      <dd><Hash value={h?.sourceHash} /></dd>
-    </dl>
-  )
-}
-
-export function ProtocolBox({ study }: { study: FactorDiagnostics }) {
-  const language = useLanguage()
-  const t = (en: string, zh: string) => translate(language, en, zh)
-  const p = study.protocol
-  const w = p.splits.splits
-  const horizon = study.researchHorizon
-  const c = p.causality
-  return (
-    <div className="stack">
-      <dl className="kv box">
-        <dt>{t('Causality', '因果性')}</dt>
-        <dd>
-          {c?.available ? (
-            <>
-              <span className="state"><Glyph kind="supported" />{uiText("Audited")}</span>, <span className="mono">{c.audit}</span>{uiText(" at ")}{plural(c.cuts?.length ?? 0, 'cut')}{uiText("; cross-asset context")}{' '}
-              <span className="mono">{c.crossAssetContext ?? uiText("not recorded")}</span>
-            </>
-          ) : c ? (
-            <>{uiText("Not recorded: ")}{uiValue(c.reason)}</>
-          ) : (
-            <span className="faint">{uiText("This server does not send the causality audit.")}</span>
-          )}
-        </dd>
-        <dt>{t('Split', '数据划分')}</dt>
-        <dd>
-          <span className="mono">{p.splits.method}</span>{uiText("; candidate dependent: ")}{p.splits.candidateDependent ? uiText("yes") : uiText("no")}{uiText("; target crosses a boundary: ")}{p.splits.targetCrossesBoundary ? uiText("yes") : uiText("no")}
-        </dd>
-        <dt>{t('Selection', '选择')}</dt>
-        <dd>{uiText("on ")}<span className="mono">{p.selectionSplit}</span>{uiText("; test is ")}<span className="mono">{p.testRole}</span>{uiText(", enters selection: ")}{p.testEntersSelection ? uiText("yes") : uiText("no")}
-        </dd>
-        <dt>{t('Horizon policy', '预测周期规则')}</dt>
-        <dd>
-          {horizon ? (
-            <>
-              <span className="mono">{horizon.source.horizonPolicy}</span>: {horizon.source.horizon}{uiText(". Selection reads ")}<span className="mono">{horizon.selectionAuthority.primary}</span>{uiText(" at the")}{' '}
-              {horizon.primaryForwardBars}{uiText("-bar horizon; the ")}{horizon.diagnosticForwardBars.filter((b) => b !== horizon.primaryForwardBars).join(' and ')}{uiText("-bar horizons are")}{' '}
-              <span className="mono">{horizon.selectionAuthority.diagnostics}</span>{uiText(". Target: ")}<span className="mono">{horizon.targetSemantics}</span>.
-            </>
-          ) : (
-            <>{uiText("Primary ")}{p.primaryHorizon}{uiText("-bar; horizons ")}{p.horizons.join(', ')}.
-            </>
-          )}
-        </dd>
-      </dl>
-      <div className="tablewrap">
-        {!studyTestVisible(study) && <p className="faint small">{uiText(TEST_HIDDEN_NOTE)}</p>}
-        <table className="tbl">
-          <caption className="faint small">
-            {t('Split windows, fixed from the dataset before any candidate ran.', '数据划分窗口在任何候选运行前根据数据集固定。')}
-            <Info label={t('About purged rows', '关于边界剔除行')}>
-              <p>{t('Rows purged at the boundary keep forward targets from crossing it.', '剔除边界附近的行，防止前瞻目标跨越边界。')}</p>
-            </Info>
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('Split', '数据划分')}</th>
-              <th scope="col">{t('From', '开始')}</th>
-              <th scope="col">{t('To', '结束')}</th>
-              <th scope="col" className="r">{t('Rows', '行数')}</th>
-              {Object.keys(p.splits.horizons).map((h) => (
-                <th scope="col" className="r" key={h}>{language === 'zh' ? `已剔除，${h} 个周期` : uiTemplate("Purged, {0}-bar", [h])}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visibleSplits(study).map((s) => (
-              <tr key={s}>
-                <th scope="row">
-                  <span><SplitCell split={s} role={w[s].role} /></span>
-                </th>
-                <td className="mono">{day(w[s].start)}</td>
-                <td className="mono">{day(w[s].end)}</td>
-                <td className="r mono">{int(w[s].rows)}</td>
-                {Object.entries(p.splits.horizons).map(([h, by]) => (
-                  <td className="r mono" key={h}>{int(by[s].purgedBoundaryRows)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   )

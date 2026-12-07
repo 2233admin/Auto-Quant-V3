@@ -1,4 +1,4 @@
-import type { FactorDiagnostics, FactorSplit } from '../src/api'
+import type { CrossSectionDeclaration, FactorDiagnostics, FactorSplit } from '../src/api'
 
 /** A daily, three-split read model in the shape returned by load_cross_section and load_factor_diagnostics. */
 export function declaredCrossSectionStudy() {
@@ -11,7 +11,7 @@ export function declaredCrossSectionStudy() {
     universe: { name: universe, coverage: 'partial' as const, membership: 'changes-in-window' as const },
     exclude: ['limit-locked', 'newly-listed', 'one-price-bar', 'special-treatment', 'suspended'],
     min_listed_days: 180, winsorize_tail_bps: 250, neutralize: { groups },
-  }
+  } satisfies CrossSectionDeclaration
   const assets = Array.from({ length: 16 }, (_, index) => `A${String(index + 1).padStart(2, '0')}`)
   const barColumns = ['timestamp', 'split', 'observed', 'notMember', 'suspended', 'specialTreatment', 'limitLocked', 'newlyListed', 'onePriceBar', 'candidateMissing', 'unlabelled', 'smallGroup', 'belowMinimum', 'evaluated', 'paired', 'tableMembers', 'coveredMembers', 'clippedLow', 'clippedHigh', 'tied', 'tieCut', 'zeroed', 'exitBarFlagged']
   // The last date of each split is purged at horizon one. An off-panel member joins on March 13.
