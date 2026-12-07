@@ -41,6 +41,7 @@ class RunHistoryTests(unittest.TestCase):
     def test_history_has_exact_provenance_validation_and_core_verdict(self):
         row = history_row(example_run())
         self.assertEqual(row["primaryValue"], 0.2)
+        self.assertIsNone(row["declaredProtocol"])
         self.assertEqual(row["sourceHash"], "source")
         self.assertEqual(row["datasetId"], "dataset")
         self.assertTrue(row["testAuditVisible"])

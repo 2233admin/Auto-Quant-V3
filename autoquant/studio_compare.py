@@ -2,6 +2,7 @@
 
 from urllib.parse import parse_qs, urlsplit
 
+from .protocol_diff import protocol_differences
 from .run_compare import check_set_size, compare_protocols
 from .run_history import history_page
 from .run_set_compare import gated_factor as _gated_factor
@@ -39,6 +40,9 @@ def comparison_payload(snapshot, query, directory, project_id):
             ],
         }
     payload = {"kind": "autoquant-run-comparison", **decision, "a": a, "b": b}
+    payload["protocolDifferences"] = protocol_differences(
+        a["declaredProtocol"], b["declaredProtocol"]
+    )
     if decision["status"] == "comparable" and a["lane"] == "Factor":
         from .studio import build_run_diagnostics
 

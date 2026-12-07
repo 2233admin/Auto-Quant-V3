@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+from .protocol_diff import declared_protocol
 from .run_compare import cost_model_id, protocol_of
 
 
@@ -92,6 +93,7 @@ def history_row(run):
         "costModelId": cost_model_id(protocol),
         "testAuditVisible": test_audit_visible(result["metrics"]),
         "protocol": protocol,
+        "declaredProtocol": declared_protocol(run),
     }
 
 

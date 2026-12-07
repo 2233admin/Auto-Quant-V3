@@ -78,8 +78,36 @@ and Experiment verdicts ([[docs/design/research-selection-integrity]]).
 distinct desk family among the compared Runs, `family_state` supplies
 `deskTrialCount` and the Runs it covers; Runs outside a Workspace or without a
 question fingerprint are `unresolvedRuns`
-([[docs/design/desk-trial-families]]). The two-Run `?a=&b=` payload and the
-Python `compare_protocols`/`compare_runs` output are unchanged.
+([[docs/design/desk-trial-families]]). The Python `compare_protocols` and
+`compare_runs` decisions are unchanged.
+
+## Frozen parameters and split overlap
+
+History reads `declaredProtocol` from the Run's `inputs/study.json` and the
+published `research_horizon.primaryForwardBars`. It includes the window,
+declared quantiles, periods per year and each leaf of `judge.cross_section`.
+It never substitutes the current Study for an unreadable frozen copy.
+The pair endpoint returns `protocolDifferences` as `{path, a, b}` rows. The
+set endpoint returns one list per later Run, in request order, against the
+first Run. An empty list means the recorded parameters match; `null` means
+one of the frozen Studies could not be read. These rows explain differences
+even for refused comparisons. They never establish comparability.
+
+`split_overlap` orders terminal Run manifests by start time across the owning
+Workspace. It reads at most the newest 200 strictly earlier results through
+the verified Run reader; `truncated` means older results were not examined.
+For each other Factor Study with a shared dataset symbol and published split
+ranges, it checks two inclusive intersections independently: this Run's train
+or validation range against the earlier test, and this Run's test against the
+earlier train or validation. Either flag can be true for any scanned Run in
+the group. The window and asset counts describe the newest matching Run in
+that Project and Study. Family identity labels entries; it does not filter
+them. The comparison cannot detect symbol aliases, Runs outside the Workspace
+or actual use of visible evidence. A standalone Project returns `unavailable`.
+Overlap changes neither verdicts nor trial budgets
+([[docs/design/declared-factor-cross-section]]).
+
+## Metric and protocol presentation
 
 History's numeric headline is an explicitly validation-scoped objective; unknown
 scope and non-finite values are unavailable. Factor comparison allow-lists only
