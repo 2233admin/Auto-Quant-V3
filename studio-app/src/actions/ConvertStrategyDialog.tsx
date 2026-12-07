@@ -6,7 +6,7 @@ import { actionCall } from './client'
 import { CopyButton } from './CopyButton'
 import { previewAction, launchPreviewed } from './candidateApi'
 import { MandateSummary } from './MandateSummary'
-import { ANCHORS, MANDATE_BOUNDS, POLICY_FIELDS, ROLES, SCHEDULE_KINDS, canPreview, directionFor, formDefaults, mandateFrom, maxAbsWeightLimit, parseNumber, rangeText, validateMandate, type Anchor, type Benchmark, type Bi, type MandateExtras, type Policy, type PolicyKey, type Role, type ScheduleKind } from './strategyMandate'
+import { ANCHORS, MANDATE_BOUNDS, POLICY_FIELDS, ROLES, SCHEDULE_KINDS, assetText, canPreview, directionFor, formDefaults, mandateFrom, maxAbsWeightLimit, parseNumber, rangeText, validateMandate, type Anchor, type Benchmark, type Bi, type MandateExtras, type Policy, type PolicyKey, type Role, type ScheduleKind } from './strategyMandate'
 import type { ActionsBootstrap, Job, Preview } from './types'
 import { isTerminal } from './types'
 import './convert-strategy.css'
@@ -36,11 +36,10 @@ const ANCHOR_COPY: Record<Anchor, { label: Bi; help: Bi }> = {
   'dataset-start': { label: { en: 'Dataset start', zh: '数据集起点' }, help: { en: 'Bars are counted from the first bar of the dataset.', zh: '从数据集第一根 K 线起算。' } },
   'session-start': { label: { en: 'Session start (intraday)', zh: '交易时段开盘（日内）' }, help: { en: 'session-start requires a V3 intraday XNYS regular-session package; Core checks the source data when you preview.', zh: 'session-start 需要 V3 日内 XNYS 常规交易时段数据包；预览时由 Core 检查源数据。' } },
 }
-const slug = (key: string) => key.replace(/[^A-Za-z0-9_-]/g, '_')
-const fieldId = (key: string) => `convert-field-${slug(key)}`
-const unitId = (key: string) => `convert-unit-${slug(key)}`
-const helpId = (key: string) => `convert-help-${slug(key)}`
-const errorId = (key: string) => `convert-err-${slug(key)}`
+const fieldId = (key: string) => `convert-field-${key}`
+const unitId = (key: string) => `convert-unit-${key}`
+const helpId = (key: string) => `convert-help-${key}`
+const errorId = (key: string) => `convert-err-${encodeURIComponent(key)}`
 
 /** The confirm step: the exact command, the mandate exactly as sent with its SHA-256, then the second confirmation. */
 export function ConversionReview({ preview, second, onSecond }: { preview: ConversionPreview; second: boolean; onSecond: (checked: boolean) => void }) {
@@ -126,7 +125,7 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, onClos
     const max = key === 'maxAbsWeight' ? maxAbsWeightLimit(policy, roles) ?? bound.max : bound.max
     return <div key={key} className="convert-field"><label htmlFor={fieldId(key)}>{t(meta.label)}</label>
       <span className="convert-input"><input id={fieldId(key)} className="mono" inputMode={key === 'bars' ? 'numeric' : 'decimal'} value={policy[key]} disabled={!!preview} {...describe([unitId(key), helpId(key)], key)} onChange={e => { setPolicy({ ...policy, [key]: e.target.value }); touch() }} /><span className="convert-unit" id={unitId(key)}>{t(meta.unit)}</span></span>
-      <span className="convert-help" id={helpId(key)}>{t(meta.help)} {tr('Core bound:', 'Core 范围：')} <span className="mono" translate="no">{rangeText(bound, max)}</span></span>
+      <span className="convert-help" id={helpId(key)}>{typeof meta.help === 'string' ? uiText(meta.help) : t(meta.help)} {tr('Core bound:', 'Core 范围：')} <span className="mono" translate="no">{rangeText(bound, max)}</span></span>
       {problem(key)}</div>
   }
   return <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy from this Factor')}</h2>
@@ -151,8 +150,8 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, onClos
             {conversion.assets.map(symbol => <tr key={symbol}><th scope="row" className="mono" translate="no">{symbol}</th><td>
               <select aria-label={symbol} value={roles[symbol]} {...describe([], 'direction')} onChange={e => { setRoles({ ...roles, [symbol]: e.target.value as Role }); touch() }}>
                 {ROLES.map(role => <option key={role} value={role}>{uiText(role)}</option>)}</select></td>
-              <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('position cap', '持仓上限')}`} placeholder={policy.maxAbsWeight} value={extras.assetCaps[symbol] ?? ''} {...describe([helpId('assetCaps')], `cap:${symbol}`)} onChange={e => setExtra({ assetCaps: { ...extras.assetCaps, [symbol]: e.target.value } })} />{problem(`cap:${symbol}`)}</td>
-              {benchmark === 'fixed-weights' && <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('benchmark weight', '基准权重')}`} value={extras.benchmarkWeights[symbol] ?? ''} {...describe([helpId('benchmark')], `weight:${symbol}`, 'benchmarkWeights')} onChange={e => setExtra({ benchmarkWeights: { ...extras.benchmarkWeights, [symbol]: e.target.value } })} />{problem(`weight:${symbol}`)}</td>}
+              <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('position cap', '持仓上限')}`} placeholder={policy.maxAbsWeight} value={assetText(extras.assetCaps, symbol)} {...describe([helpId('assetCaps')], `cap:${symbol}`)} onChange={e => setExtra({ assetCaps: { ...extras.assetCaps, [symbol]: e.target.value } })} />{problem(`cap:${symbol}`)}</td>
+              {benchmark === 'fixed-weights' && <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('benchmark weight', '基准权重')}`} value={assetText(extras.benchmarkWeights, symbol)} {...describe([helpId('benchmark')], `weight:${symbol}`, 'benchmarkWeights')} onChange={e => setExtra({ benchmarkWeights: { ...extras.benchmarkWeights, [symbol]: e.target.value } })} />{problem(`weight:${symbol}`)}</td>}
             </tr>)}
           </tbody></table>
         <p className="small muted" id={helpId('assetCaps')}>{tr('Position cap: an optional tighter cap for one tradable asset, as a fraction of NAV; blank means the maximum weight per asset applies. Core bound:', '持仓上限：可选，为单个可交易资产设置更严格的上限（占净值比例）；留空表示使用单资产最大权重。Core 范围：')} <span className="mono" translate="no">{rangeText(MANDATE_BOUNDS.assetCap, capLimit)}</span></p>

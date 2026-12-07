@@ -2729,6 +2729,7 @@
   "Risk ceiling": "风险上限",
   "Cost / band / NAV": "成本 / 带宽 / 净值",
   "Decision cadence": "决策节奏",
+  "Ordinary rebalances may trade every N bars, counted from the anchor. Risk or constraint repairs may trade between scheduled decisions.": "从锚点起，每隔 N 根 K 线可进行常规调仓。若需降低风险或修正违反约束的持仓，也可能在两次计划决策之间交易。",
   "Active dates": "活跃日期",
   "Forecast coverage": "预测覆盖率",
   "Executed breach dates": "执行层突破日期",
