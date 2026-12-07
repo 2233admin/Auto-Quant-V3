@@ -21,6 +21,7 @@ from autoquant.factor_tearsheet import (
     group_path,
     published_cost_model,
     quantile_count,
+    summary_of,
 )
 from autoquant.factor_tearsheet_reader import load_tearsheet
 from autoquant.factor_explorer import (
@@ -33,17 +34,51 @@ from autoquant.workspace import AutoQuantValidationError
 from tests.test_factor_explorer import make_lab, rehash_run
 
 
-def panel():
+def panel(rows=120, width=20):
     rng = np.random.default_rng(9083)
-    index = pd.date_range("2020-01-01", periods=120)
-    assets = [f"A{i:02}" for i in range(20)]
-    factors = pd.DataFrame(rng.normal(size=(120, 20)), index=index, columns=assets)
+    index = pd.date_range("2020-01-01", periods=rows)
+    assets = [f"A{i:02}" for i in range(width)]
+    factors = pd.DataFrame(rng.normal(size=(rows, width)), index=index, columns=assets)
     closes = pd.DataFrame(
-        100 * np.exp(np.cumsum(rng.normal(0, 0.01, size=(120, 20)), axis=0)),
+        100 * np.exp(np.cumsum(rng.normal(0, 0.01, size=(rows, width)), axis=0)),
         index=index,
         columns=assets,
     )
     return factors, closes
+
+
+SPLIT_ROWS = [("train", 0, 72), ("validation", 72, 96), ("test", 96, 120)]
+
+
+def tear(factors, closes, count=3, primary=1, maximum=5, mode="cross-sectional"):
+    return compute_tearsheet(
+        {"judge": {"quantiles": count}},
+        factors,
+        closes,
+        {"primaryForwardBars": primary, "diagnosticForwardBars": [primary, maximum]},
+        "forward-return",
+        mode,
+    )
+
+
+def reference_cross_section(row, count):
+    """Stable ascending order (ties by column), explicit leading-larger sizes."""
+    columns = list(row.index)
+    row = row.dropna()
+    ordered = sorted(row.index, key=lambda a: (row[a], columns.index(a)))
+    n = len(ordered)
+    group = dict.fromkeys(ordered)
+    if n >= count and row.nunique() >= count:
+        position = 0
+        for g in range(count):
+            size = n // count + (1 if g < n % count else 0)
+            for asset in ordered[position : position + size]:
+                group[asset] = g + 1
+            position += size
+    return [
+        {"asset": a, "factor": float(row[a]), "rank": n - p, "group": group[a]}
+        for p, a in enumerate(ordered)
+    ][::-1]
 
 
 class TearSheetFormulaTests(unittest.TestCase):
@@ -246,6 +281,120 @@ class TearSheetFormulaTests(unittest.TestCase):
         self.assertEqual(rows[0]["groupSizes"], [3, 2, 2])
 
 
+class SignalDelayAndCrossSectionTests(unittest.TestCase):
+    def test_signal_delay_reference_parity_and_delay_zero_identity(self):
+        factors, closes = panel()
+        for count in (3, 5, 10):
+            for primary, maximum in ((1, 5), (2, 6)):
+                evidence = tear(factors, closes, count, primary, maximum)
+                self.assertEqual(evidence["schemaVersion"], 2)
+                for split, start, stop in SPLIT_ROWS:
+                    data = evidence["splits"][split]
+                    delays = data["signalDelay"]
+                    self.assertEqual(
+                        [d["delay"] for d in delays], list(range(maximum + 1))
+                    )
+                    for k, entry in enumerate(delays):
+                        # Factor k rows earlier vs the primary outcome now;
+                        # both bars inside the split's primary-purged window.
+                        reference = [
+                            factors.iloc[i - k]
+                            .rank()
+                            .corr(
+                                (closes.iloc[i + primary] / closes.iloc[i] - 1).rank()
+                            )
+                            for i in range(start + k, stop - primary)
+                        ]
+                        self.assertEqual(entry["observations"], len(reference))
+                        self.assertEqual(len(reference), stop - start - primary - k)
+                        self.assertAlmostEqual(
+                            entry["value"], np.mean(reference), delta=1e-9
+                        )
+                    same = data["icDecay"][primary - 1]
+                    self.assertEqual(same["horizon"], primary)
+                    self.assertEqual(
+                        {k: v for k, v in delays[0].items() if k != "delay"},
+                        {k: v for k, v in same.items() if k != "horizon"},
+                    )
+
+    def test_signal_delay_never_reads_another_split(self):
+        factors, closes = panel()
+        rng = np.random.default_rng(17)
+        before = tear(factors, closes)["splits"]
+        for rows, untouched, touched in (
+            (slice(64, 72), ("validation", "test"), "train"),
+            (slice(88, 96), ("test",), "validation"),
+        ):
+            changed = factors.copy()
+            changed.iloc[rows] = rng.normal(size=changed.iloc[rows].shape)
+            after = tear(changed, closes)["splits"]
+            for split in untouched:
+                self.assertEqual(
+                    after[split]["signalDelay"], before[split]["signalDelay"]
+                )
+            self.assertNotEqual(
+                after[touched]["signalDelay"], before[touched]["signalDelay"]
+            )
+
+    def test_latest_cross_section_ranks_groups_and_ties(self):
+        factors, closes = panel()
+        factors.iloc[-3:] = np.nan
+        factors.iloc[116, :2] = np.nan
+        factors.iloc[116, [3, 7, 12]] = 0.25
+        factors.iloc[116, [5, 9]] = -0.5
+        outcome = pd.DataFrame(
+            [np.arange(20, dtype=float)],
+            index=factors.index[[116]],
+            columns=factors.columns,
+        )
+        for count in (3, 5, 10):
+            cross = tear(factors, closes, count)["latestCrossSection"]
+            self.assertEqual(cross["timestamp"], factors.index[116].isoformat())
+            self.assertEqual(cross["split"], "test")
+            self.assertEqual((cross["quantiles"], cross["total"]), (count, 18))
+            self.assertEqual(
+                cross["assets"], reference_cross_section(factors.iloc[116], count)
+            )
+            self.assertEqual(
+                [r["asset"] for r in cross["assets"] if r["factor"] == 0.25],
+                ["A12", "A07", "A03"],
+            )
+            self.assertNotIn("outcome", json.dumps(cross))
+            # Same members as group_path would form on that bar.
+            rows, refused = group_path(factors.iloc[[116]], outcome, count)
+            self.assertEqual(refused, 0)
+            members = [
+                [int(r["asset"][1:]) for r in cross["assets"] if r["group"] == g]
+                for g in range(1, count + 1)
+            ]
+            self.assertEqual(rows[0]["groupSizes"], [len(m) for m in members])
+            self.assertEqual(
+                rows[0]["groupReturns"], [float(np.mean(m)) for m in members]
+            )
+
+    def test_latest_cross_section_refused_cap_and_unavailable(self):
+        factors, closes = panel()
+        factors.iloc[119] = [1.0] * 10 + [2.0] * 10
+        cross = tear(factors, closes, 3)["latestCrossSection"]
+        self.assertIsNone(cross["split"])  # the last bar is purged
+        self.assertEqual([r["rank"] for r in cross["assets"]], list(range(1, 21)))
+        self.assertEqual({r["group"] for r in cross["assets"]}, {None})
+        self.assertEqual(cross["assets"], reference_cross_section(factors.iloc[119], 3))
+        factors.iloc[119, 2:] = np.nan
+        cross = tear(factors, closes, 3)["latestCrossSection"]
+        self.assertEqual(cross["total"], 2)
+        self.assertEqual([r["group"] for r in cross["assets"]], [None, None])
+        unavailable = tear(factors, closes, mode="single-asset-temporal")
+        self.assertIsNone(unavailable["latestCrossSection"])
+        with self.assertRaisesRegex(ValueError, "no finite value"):
+            tear(factors * np.nan, closes)
+        wide, wide_closes = panel(rows=30, width=300)
+        cross = tear(wide, wide_closes, 10, maximum=2)["latestCrossSection"]
+        full = reference_cross_section(wide.iloc[-1], 10)
+        self.assertEqual(cross["total"], 256)
+        self.assertEqual(cross["assets"], full[:256])
+
+
 class TearSheetRunTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -317,6 +466,154 @@ class TearSheetRunTests(unittest.TestCase):
                 AutoQuantValidationError, "Cumulative path mismatch"
             ):
                 load_tearsheet(run)
+
+    def tampered(self, mutate):
+        """Copy the Run, mutate its artifact, re-reconcile the metric, rehash."""
+        import shutil
+        from dataclasses import replace
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        target = Path(directory.name) / "run"
+        shutil.copytree(self.run_context.root_dir, target)
+        artifact = target / "artifacts/factor-tear-sheet.json"
+        payload = json.loads(artifact.read_text())
+        mutate(payload, payload["evidence"])
+        artifact.write_text(json.dumps(payload))
+        result = json.loads((target / "result.json").read_text())
+        result["metrics"]["factor_tear_sheet"] = summary_of(payload["evidence"])
+        (target / "result.json").write_text(json.dumps(result))
+        rehash_run(target)
+        manifest = json.loads((target / "manifest.json").read_text())
+        return replace(
+            self.run_context, root_dir=target, result=result, manifest=manifest
+        )
+
+    def test_new_run_publishes_version_two_signal_delay_and_cross_section(self):
+        payload = json.loads(
+            (self.run_context.root_dir / "artifacts/factor-tear-sheet.json").read_text()
+        )
+        self.assertEqual(payload["schemaVersion"], 2)
+        self.assertEqual(payload["evidence"]["schemaVersion"], 2)
+        summary = self.run_context.result["metrics"]["factor_tear_sheet"]
+        self.assertEqual(summary["schemaVersion"], 2)
+        self.assertNotIn("assets", summary["latestCrossSection"])
+        self.assertIn("signalDelay", summary["splits"]["validation"])
+        evidence = load_tearsheet(load_run(self.project, self.run_context.result["id"]))
+        primary, maximum = evidence["primaryHorizon"], evidence["maximumLag"]
+        universe = self.run_context.result["metrics"]["prediction_universe"]
+        for data in evidence["splits"].values():
+            self.assertEqual(len(data["signalDelay"]), maximum + 1)
+            self.assertEqual(
+                data["signalDelay"][0]["value"], data["icDecay"][primary - 1]["value"]
+            )
+        cross = evidence["latestCrossSection"]
+        self.assertEqual(cross["quantiles"], 3)
+        self.assertLessEqual(
+            {r["asset"] for r in cross["assets"]}, set(universe["prediction_assets"])
+        )
+        self.assertNotIn(None, [r["group"] for r in cross["assets"]])
+
+    def test_version_one_artifact_reads_with_null_new_fields(self):
+        def downgrade(payload, evidence):
+            payload["schemaVersion"] = evidence["schemaVersion"] = 1
+            del evidence["latestCrossSection"]
+            for data in evidence["splits"].values():
+                del data["signalDelay"]
+
+        old = load_tearsheet(self.tampered(downgrade))
+        new = load_tearsheet(self.run_context)
+        self.assertEqual(old["schemaVersion"], 1)
+        self.assertIsNone(old["latestCrossSection"])
+        self.assertEqual(
+            {s: d["signalDelay"] for s, d in old["splits"].items()},
+            dict.fromkeys(("train", "validation", "test")),
+        )
+        drop = ("schemaVersion", "latestCrossSection", "artifact")
+        for read in (old, new):
+            for key in drop:
+                read.pop(key)
+            for data in read["splits"].values():
+                data.pop("signalDelay")
+        self.assertEqual(old, new)
+
+    def test_tampered_version_two_evidence_rejected(self):
+        def at(split, key):
+            return lambda p, e: e["splits"][split][key]
+
+        def cross(e):
+            return e["latestCrossSection"]
+
+        rows = cross(
+            json.loads(
+                (
+                    self.run_context.root_dir / "artifacts/factor-tear-sheet.json"
+                ).read_text()
+            )["evidence"]
+        )["assets"]
+        self.assertNotIn(None, [r["group"] for r in rows])
+        self.assertGreater(rows[0]["factor"], rows[1]["factor"])
+
+        def swap_ranks(p, e):
+            first, second = cross(e)["assets"][:2]
+            first["rank"], second["rank"] = 2, 1
+
+        def swap_factors(p, e):
+            first, second = cross(e)["assets"][:2]
+            first["factor"], second["factor"] = second["factor"], first["factor"]
+
+        def flip_delay_zero(p, e):
+            entry = e["splits"]["validation"]["signalDelay"][0]
+            entry["value"] = -entry["value"] if entry["value"] else 0.5
+
+        cases = {
+            "Incomplete signal-delay axis": [
+                lambda p, e: at("validation", "signalDelay")(p, e).pop(),
+                lambda p, e: at("test", "signalDelay")(p, e).pop(0),
+            ],
+            "Signal delay 0 differs from primary-horizon IC": [flip_delay_zero],
+            "Correlation out of bounds": [
+                lambda p, e: at("train", "signalDelay")(p, e)[1].update(value=1.5)
+            ],
+            "Cross-section rank order mismatch": [swap_ranks, swap_factors],
+            "Foreign or duplicate cross-section asset": [
+                lambda p, e: cross(e)["assets"][0].update(asset="ZZZ"),
+                lambda p, e: cross(e)["assets"][1].update(
+                    asset=cross(e)["assets"][0]["asset"]
+                ),
+            ],
+            "Invalid cross-section groups": [
+                lambda p, e: cross(e)["assets"][0].update(group=4),
+                lambda p, e: cross(e)["assets"][-1].update(group=0),
+                lambda p, e: cross(e)["assets"][0].update(group=None),
+            ],
+            "Invalid cross-section size": [
+                lambda p, e: cross(e).update(total=cross(e)["total"] + 1)
+            ],
+            "Cross-section quantiles differ": [
+                lambda p, e: cross(e).update(quantiles=5)
+            ],
+            "Cross-section split mismatch": [
+                lambda p, e: cross(e).update(
+                    split="train" if cross(e)["split"] != "train" else "test"
+                )
+            ],
+            "Artifact input/version mismatch": [
+                lambda p, e: e.update(schemaVersion=1),
+                lambda p, e: (p.update(schemaVersion=3), e.update(schemaVersion=3)),
+                lambda p, e: (p.update(schemaVersion=True), e.update(schemaVersion=1)),
+            ],
+            "Version/keys mismatch": [
+                lambda p, e: e.pop("latestCrossSection"),
+                lambda p, e: e["splits"]["train"].pop("signalDelay"),
+                lambda p, e: (p.update(schemaVersion=1), e.update(schemaVersion=1)),
+            ],
+        }
+        for message, mutations in cases.items():
+            for mutate in mutations:
+                with self.subTest(message=message):
+                    with self.assertRaisesRegex(AutoQuantValidationError, message):
+                        load_tearsheet(self.tampered(mutate))
 
     def test_sample_existing_studies_keep_absent_serialization(self):
         root = Path(__file__).resolve().parents[1]
