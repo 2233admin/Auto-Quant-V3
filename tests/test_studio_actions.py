@@ -2225,11 +2225,16 @@ class StudioActionsTests(unittest.TestCase):
             server.actions.runner.get(launched["data"]["jobId"]).done.wait(5)
             self.assertEqual(spawn.calls[0][0], five["data"]["argv"])
             # Run the exact previewed command; the frozen Study must carry the count `study create --quantiles` writes.
-            # The Studio job lease leaves .autoquant/studio-research.lock in the Project and Core's pristine-scaffold
-            # check counts it as work, so remove it to isolate the previewed argv (see plans/studio-readonly-gaps.md).
-            (
-                workspace.root_dir / "projects/new-idea/.autoquant/studio-research.lock"
-            ).unlink()
+            # The Studio job lease lives in the Workspace, so the Project stays a pristine scaffold that
+            # Core intake accepts, and Windows can replace the directory.
+            self.assertEqual(
+                list((workspace.root_dir / "projects/new-idea").rglob("*.lock")), []
+            )
+            self.assertTrue(
+                (
+                    workspace.root_dir / ".autoquant/project-leases/new-idea.lock"
+                ).is_file()
+            )
             done = subprocess.run(
                 argv,
                 cwd=workspace.root_dir,

@@ -1287,11 +1287,15 @@ class ActionService:
     def _project_lease(self, identity: str):
         from .project_leases import LeaseBusy, acquire_file_lease
 
-        project = self._load_projects().get(identity)
-        root = project.root_dir if project is not None else self.root
+        # The lease stays outside the Project: Core's pristine-scaffold check
+        # counts any extra Project file as work, and Windows cannot read or
+        # swap a directory holding a locked file, so a lock inside the Project
+        # made `aq project intake` refuse every Project Studio had created.
+        name = identity if identity in self._load_projects() else "workspace"
         try:
             return acquire_file_lease(
-                root / ".autoquant" / "studio-research.lock", root
+                self.root / ".autoquant" / "project-leases" / f"{name}.lock",
+                self.root,
             )
         except LeaseBusy:
             raise ActionError(
