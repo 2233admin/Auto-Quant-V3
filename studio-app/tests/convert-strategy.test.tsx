@@ -4,10 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { StrategyMandate, StrategyRoute } from '../src/api'
 import { setLanguage } from '../src/i18n'
 import { BuildStrategyAction } from '../src/actions/BuildStrategyAction'
-import { ConvertStrategyDialog, sentMandate, type ConversionPreview } from '../src/actions/ConvertStrategyDialog'
+import { ConversionReview, ConvertStrategyDialog, sentMandate, type ConversionPreview } from '../src/actions/ConvertStrategyDialog'
 import { MandateSummary } from '../src/actions/MandateSummary'
 import { ActionsProvider } from '../src/actions/ActionsContext'
-import { MANDATE_BOUNDS, NO_EXTRAS, formDefaults, mandateFrom, validateMandate, type MandateForm, type Policy } from '../src/actions/strategyMandate'
+import { MANDATE_BOUNDS, NO_EXTRAS, POLICY_FIELDS, canPreview, formDefaults, mandateFrom, validateMandate, type MandateForm, type Policy, type PolicyKey } from '../src/actions/strategyMandate'
 import type { WorkspaceSummary } from '../src/api'
 
 const ASSETS = ['AAPL', 'MSFT', 'SPY']
@@ -27,6 +27,13 @@ const dialog = (mandate?: StrategyMandate) => renderToStaticMarkup(<ConvertStrat
 const policy: Policy = { grossLimit: '1', maxAbsWeight: '0.3', annualizedVolatilityCeiling: '0.15', baseCostBps: '10', noTradeOneWay: '0.05', referenceNav: '1000000', bars: '1' }
 const form = (over: Partial<MandateForm> = {}): MandateForm => ({ newId: 'source-strategy', question: 'Does it survive costs?', roles: { AAPL: 'long-only', MSFT: 'long-only', SPY: 'long-only' }, benchmark: 'equal-weight', policy, extras: NO_EXTRAS, ...over })
 const only = (over: Partial<MandateForm>) => validateMandate(form(over))
+/** The opening tag of the control with this id. */
+const control = (html: string, id: string) => html.match(new RegExp(`<(?:input|select|textarea)\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? ''
+const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1]
+const plain = (markup: string) => markup.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+/** Every dt of a rendered definition list mapped to the plain text of its dd. */
+const rows = (html: string) => Object.fromEntries([...html.matchAll(/<dt>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)].map(([, dt, dd]) => [plain(dt), plain(dd)]))
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;')
 
 test('Core displayed starting values round-trip unchanged into the payload', () => {
   const start = formDefaults(defaults, ASSETS)
@@ -94,13 +101,45 @@ test('caps, benchmark weights, question, id and roles are refused with Core word
   assert.match(only({ question: 'Too few' }).question.en, /^question must be 8 to 500 plain characters\. It has 7\./)
   assert.match(only({ question: 'q'.repeat(501) }).question.en, /It has 501/)
   assert.match(only({ question: 'Line one is\nline two' }).question.en, /Remove line breaks/)
+  // Core refuses a character Python's strip() removes at either end; trim() leaves U+0085 (NEL) and U+001C to U+001F there.
+  for (const edge of ['\u0085', '\u001c', '\u001f']) {
+    const code = `U+${edge.codePointAt(0)!.toString(16).padStart(4, '0')}`
+    assert.match(only({ question: `Does it survive costs?${edge}` }).question?.en ?? '', /Remove line breaks and control characters/, `trailing ${code}`)
+    assert.match(only({ question: ` ${edge}Does it survive costs?` }).question?.en ?? '', /Remove line breaks and control characters/, `leading ${code}`)
+  }
+  assert.equal(only({ question: 'Does it\u0085survive costs?' }).question, undefined, 'Core accepts an interior U+0085')
+  assert.equal(only({ question: 'Does it\u0080survive\u009fcosts?' }).question, undefined, 'Core accepts other C1 characters')
+  assert.equal(only({ question: '\ufeffDoes it survive costs?\u3000' }).question, undefined, 'trim() removes them before sending')
   assert.equal(only({ question: '  12345678  ' }).question, undefined, 'the payload trims the question first')
   assert.match(only({ newId: 'Bad_Id' }).newProject.en, /^newProject must contain lowercase letters, digits and dashes/)
   assert.ok(only({ newId: 'a'.repeat(65) }).newProject)
   assert.equal(only({ roles: { AAPL: 'context-only', MSFT: 'context-only', SPY: 'context-only' } }).direction.en, 'At least one asset must be tradable.')
 })
 
-test('the dialog shows every field with unit, Core bound and help, and blocks preview on any refusal', () => {
+test('the question check refuses exactly what Core refuses of the trimmed text it sends', () => {
+  // tests/test_strategy_mandate_bounds.py proves these two lists are Core's rule for every code point.
+  const { controlCodePoints, strippedCodePoints } = MANDATE_BOUNDS.question
+  const isControl = (code: number) => controlCodePoints.some(([low, high]) => code >= low && code <= high)
+  const refused = (question: string) => !!only({ question }).question
+  for (const code of [...Array.from({ length: 0x3001 }, (_, code) => code), 0xfeff, 0x10000, 0x10ffff]) {
+    const char = String.fromCodePoint(code)
+    // At either end, trim() drops a character before sending; one it keeps is refused if Core strips or refuses it.
+    const edge = char.trim() !== '' && (isControl(code) || strippedCodePoints.includes(code))
+    assert.equal(refused(`Plain ${char} question`), isControl(code), `inside U+${code.toString(16)}`)
+    assert.equal(refused(`${char}Plain question`), edge, `start U+${code.toString(16)}`)
+    assert.equal(refused(`Plain question${char}`), edge, `end U+${code.toString(16)}`)
+  }
+})
+
+test('preview is allowed only after the confirmation and with no refusal left', () => {
+  assert.equal(canPreview(true, validateMandate(form())), true)
+  assert.equal(canPreview(false, validateMandate(form())), false)
+  assert.equal(canPreview(true, validateMandate(form({ policy: { ...policy, grossLimit: '' } }))), false)
+  assert.equal(canPreview(true, validateMandate(form({ question: 'Does it survive costs?\u0085' }))), false)
+  assert.equal(canPreview(true, validateMandate(form({ benchmark: 'fixed-weights', extras: { ...NO_EXTRAS, benchmarkWeights: { AAPL: '0.5', SPY: '0.4' } } }))), false)
+})
+
+test('the dialog shows every field with unit, Core bound and help, and starts with the preview disabled', () => {
   for (const language of ['en', 'zh'] as const) {
     setLanguage(language)
     const html = dialog()
@@ -109,39 +148,134 @@ test('the dialog shows every field with unit, Core bound and help, and blocks pr
       : [/决策时间表/, /频率锚点/, /持仓上限/, /自定义固定权重/, /容量证据的参考净值/, /Core 范围：/, /没有前 N 名选股、加权方式、最短持有期或止损规则/]) assert.match(html, text)
     assert.doesNotMatch(html, /aria-invalid/)
     assert.match(html, /disabled="">(Preview command|预览命令)/)
-    // The quality-gate facts stay in front of the form.
+    // The quality-gate facts stay in front of the form; the source may be intraday, so no bar frequency is claimed.
     assert.ok(html.indexOf('run-anchor') < html.indexOf('<fieldset'))
+    assert.match(html, language === 'en' ? /260 bars, proven identical by hash/ : /260 根 K 线，哈希证明完全相同/)
+    assert.doesNotMatch(html, /daily bars|根日线/)
+    assert.match(html, language === 'en' ? /reaches this value; below it the drifted book is kept, though risk and constraint repairs can still trade/ : /低于该值时保留漂移后的持仓，但风险与约束修复仍可能交易/)
     const bad = dialog({ ...defaults, portfolioPolicy: { ...defaults.portfolioPolicy, baseCostBps: 1001, assetMaxAbsWeights: { AAPL: 0.4 } } })
     assert.equal(bad.match(/aria-invalid="true"/g)?.length, 2)
     assert.match(bad, language === 'en' ? /baseCostBps is outside its supported bound \(0 ≤ x ≤ 1,000\)/ : /baseCostBps 超出支持范围（0 ≤ x ≤ 1,000）/)
     assert.match(bad, language === 'en' ? /Per-asset caps must be positive and no greater than maxAbsWeight/ : /单资产上限必须为正且不超过 maxAbsWeight/)
     assert.match(bad, language === 'en' ? /2 field\(s\) must be corrected before the preview/ : /还有 2 处需要修正才能预览/)
-    const custom = dialog({ ...defaults, benchmarkPolicy: { kind: 'fixed-weights', weights: { SPY: 1 } }, portfolioPolicy: { ...defaults.portfolioPolicy, decisionSchedule: { kind: 'calendar-month-end' } } })
+    const custom = dialog({ ...defaults, benchmarkPolicy: { kind: 'fixed-weights', weights: { SPY: 0.6, AAPL: 0.4 } }, portfolioPolicy: { ...defaults.portfolioPolicy, decisionSchedule: { kind: 'calendar-month-end' } } })
     assert.match(custom, /<option value="fixed-weights" selected="">/)
     assert.match(custom, language === 'en' ? /Benchmark weight/ : /基准权重/)
-    assert.match(custom, /value="1"/)
+    // Core's displayed starting weights prefill the matching weight inputs.
+    const weight = (symbol: string) => custom.match(new RegExp(`<input[^>]*aria-label="${symbol} ${language === 'en' ? 'benchmark weight' : '基准权重'}"[^>]*>`))?.[0] ?? ''
+    assert.equal(attr(weight('SPY'), 'value'), '0.6')
+    assert.equal(attr(weight('AAPL'), 'value'), '0.4')
+    assert.equal(attr(weight('MSFT'), 'value'), '')
     assert.match(custom, language === 'en' ? /calendar-month-end requires a V1 daily XNYS regular-session package/ : /calendar-month-end 需要 V1 日线 XNYS/)
     assert.doesNotMatch(custom, language === 'en' ? /Cadence anchor/ : /频率锚点/)
   }
   setLanguage('en')
 })
 
+test('a label names its control by the caption alone; unit, help, bound and refusal describe it', () => {
+  const html = dialog({ ...defaults, portfolioPolicy: { ...defaults.portfolioPolicy, baseCostBps: 1001 } })
+  for (const [, attributes, inner] of html.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)) {
+    assert.doesNotMatch(inner, /convert-(help|unit|invalid)|Core bound/, `label ${plain(inner)}`)
+    if (/\bfor="/.test(attributes)) assert.doesNotMatch(inner, /</, `label ${plain(inner)} holds only its caption`)
+  }
+  const captions: Record<string, string> = { newProject: 'New research desk id', question: 'Strategy question', benchmark: 'Benchmark', scheduleKind: 'Decision schedule', anchor: 'Cadence anchor' }
+  for (const key of Object.keys(POLICY_FIELDS) as PolicyKey[]) captions[key] = POLICY_FIELDS[key].label.en
+  for (const [key, caption] of Object.entries(captions)) {
+    assert.ok(html.includes(`<label for="convert-field-${key}">${escapeHtml(caption)}</label>`), `${key} label`)
+    assert.ok(control(html, `convert-field-${key}`), `${key} control`)
+  }
+  for (const key of Object.keys(POLICY_FIELDS) as PolicyKey[]) {
+    const described = (attr(control(html, `convert-field-${key}`), 'aria-describedby') ?? '').split(' ')
+    assert.deepEqual(described, [`convert-unit-${key}`, `convert-help-${key}`, ...(key === 'baseCostBps' ? ['convert-err-baseCostBps'] : [])], key)
+    assert.ok(html.includes(`<span class="convert-unit" id="convert-unit-${key}">${escapeHtml(POLICY_FIELDS[key].unit.en)}</span>`), `${key} unit`)
+    assert.match(html, new RegExp(`<span class="convert-help" id="convert-help-${key}">[^<]*Core bound:`), `${key} help and bound`)
+  }
+  assert.equal(attr(control(html, 'convert-field-baseCostBps'), 'aria-invalid'), 'true')
+  assert.match(html, /<span class="convert-invalid" id="convert-err-baseCostBps">baseCostBps is outside its supported bound/)
+  assert.equal(attr(control(html, 'convert-field-question'), 'aria-describedby'), 'convert-help-question')
+  for (const key of ['scheduleKind', 'anchor']) assert.equal(attr(control(html, `convert-field-${key}`), 'aria-describedby'), `convert-help-${key}`)
+  for (const symbol of ASSETS) assert.equal(attr(html.match(new RegExp(`<input[^>]*aria-label="${symbol} position cap"[^>]*>`))?.[0] ?? '', 'aria-describedby'), 'convert-help-assetCaps')
+  assert.match(html, /<p class="small muted" id="convert-help-assetCaps">Position cap:/)
+})
+
+test('direction and benchmark-sum refusals mark and describe the controls they concern', () => {
+  for (const language of ['en', 'zh'] as const) {
+    setLanguage(language)
+    const untradable = dialog({ ...defaults, positionRoles: { AAPL: 'context-only', MSFT: 'context-only', SPY: 'context-only' } })
+    for (const symbol of ASSETS) {
+      const role = untradable.match(new RegExp(`<select aria-label="${symbol}"[^>]*>`))?.[0] ?? ''
+      assert.equal(attr(role, 'aria-invalid'), 'true', `${symbol} role`)
+      assert.equal(attr(role, 'aria-describedby'), 'convert-err-direction', `${symbol} role`)
+    }
+    assert.match(untradable, language === 'en' ? /id="convert-err-direction">At least one asset must be tradable\./ : /id="convert-err-direction">至少需要一个可交易资产。/)
+
+    const short = dialog({ ...defaults, benchmarkPolicy: { kind: 'fixed-weights', weights: { AAPL: 0.5, SPY: 0.4 } } })
+    assert.match(short, language === 'en' ? /id="convert-err-benchmarkWeights">Fixed-weight benchmark weights must sum to 1\. They sum to 0\.9\./ : /id="convert-err-benchmarkWeights">固定权重基准的权重之和必须为 1，当前为 0\.9。/)
+    const benchmark = control(short, 'convert-field-benchmark')
+    assert.equal(attr(benchmark, 'aria-invalid'), 'true')
+    assert.equal(attr(benchmark, 'aria-describedby'), 'convert-help-benchmark convert-err-benchmarkWeights')
+    for (const symbol of ASSETS) {
+      const weight = short.match(new RegExp(`<input[^>]*aria-label="${symbol} ${language === 'en' ? 'benchmark weight' : '基准权重'}"[^>]*>`))?.[0] ?? ''
+      assert.equal(attr(weight, 'aria-invalid'), 'true', `${symbol} weight`)
+      assert.equal(attr(weight, 'aria-describedby'), 'convert-help-benchmark convert-err-benchmarkWeights', `${symbol} weight`)
+    }
+    assert.equal(short.match(/aria-invalid="true"/g)?.length, ASSETS.length + 1)
+    assert.match(short, language === 'en' ? /1 field\(s\) must be corrected before the preview/ : /还有 1 处需要修正才能预览/)
+  }
+  setLanguage('en')
+})
+
+const sent = mandateFrom('Does the pair survive costs?', { AAPL: 'two-sided', MSFT: 'short-only', SPY: 'context-only' }, 'fixed-weights', 'SPY',
+  { grossLimit: '1.5', maxAbsWeight: '0.7', annualizedVolatilityCeiling: '0.2', baseCostBps: '12.5', noTradeOneWay: '0.03', referenceNav: '250000', bars: '21' }, true,
+  { scheduleKind: 'every-bars', anchor: 'session-start', assetCaps: { AAPL: '0.5' }, benchmarkWeights: { AAPL: '0.25', SPY: '0.75' } })
+const preview: ConversionPreview = {
+  actionId: 'strategy.build', project: 'source', params: { newProject: 'desk', mandate: sent },
+  argv: ['aq', 'project', 'from-factor', 'ws', 'source', 'desk'], display: 'aq project from-factor ws source desk --mandate .autoquant/mandates/desk.json --json',
+  commandHash: 'c'.repeat(64), writes: 'Creates the research desk.', trial: { n: 4, m: 4, inheritedSourceTrials: 3 }, requiresSecondConfirm: true, timeoutSeconds: 600,
+  mandate: { ...sent, question: 'not the sent copy' }, mandateSha256: 'f'.repeat(64),
+  conversion: { newProject: 'desk', sourceRunId: 'run-anchor', sourceHash: 'a'.repeat(64), datasetPackage: 'staging/pkg/dataset.json', observations: 260, rlLaneSufficient: true, callerProvidedFields: ['question'] },
+}
+
 test('the confirm step shows the complete mandate exactly as Core echoed the sent params', () => {
-  const sent = mandateFrom('Does the pair survive costs?', { AAPL: 'two-sided', MSFT: 'short-only', SPY: 'context-only' }, 'fixed-weights', 'SPY',
-    { grossLimit: '1.5', maxAbsWeight: '0.7', annualizedVolatilityCeiling: '0.2', baseCostBps: '12.5', noTradeOneWay: '0.03', referenceNav: '250000', bars: '21' }, true,
-    { scheduleKind: 'every-bars', anchor: 'session-start', assetCaps: { AAPL: '0.5' }, benchmarkWeights: { AAPL: '0.25', SPY: '0.75' } })
-  const preview = { params: { newProject: 'desk', mandate: sent }, mandate: { ...sent, question: 'not the sent copy' } } as unknown as ConversionPreview
   assert.equal(sentMandate(preview), sent)
+  const scalars: Partial<Record<PolicyKey, string>> = { baseCostBps: '12.5', noTradeOneWay: '0.03', grossLimit: '1.5', maxAbsWeight: '0.7', annualizedVolatilityCeiling: '0.2', referenceNav: '250000' }
   for (const language of ['en', 'zh'] as const) {
     setLanguage(language)
     const html = renderToStaticMarkup(<MandateSummary mandate={sentMandate(preview)} />)
-    for (const value of ['Does the pair survive costs?', 'long-short', 'AAPL two-sided · MSFT short-only · SPY context-only', 'fixed-weights', 'AAPL 0.25 · SPY 0.75', 'every-bars · bars 21 · anchor session-start', '12.5', '0.03', '1.5', '0.7', '0.2', '250000', 'AAPL 0.5', 'true']) assert.ok(html.includes(value), value)
+    const label = (en: string, zh: string) => language === 'en' ? en : zh
+    // Every row, each value under its own label: a missing, extra or mislabelled row fails.
+    assert.deepEqual(rows(html), {
+      [label('Strategy question', '策略问题')]: 'Does the pair survive costs?',
+      [label('Direction', '方向')]: 'long-short',
+      [label('Position roles', '持仓角色')]: 'AAPL two-sided · MSFT short-only · SPY context-only',
+      [label('Benchmark', '基准')]: 'fixed-weights · AAPL 0.25 · SPY 0.75',
+      [label('Decision schedule', '决策时间表')]: 'every-bars · bars 21 · anchor session-start',
+      ...Object.fromEntries((Object.keys(scalars) as PolicyKey[]).map(key => [POLICY_FIELDS[key].label[language], `${scalars[key]} ${POLICY_FIELDS[key].unit[language]}`])),
+      [label('Per-asset position caps', '单资产持仓上限')]: 'AAPL 0.5',
+      [label('Caller confirmed', '调用方已确认')]: 'true',
+    })
     assert.match(html, language === 'en' ? /Reference NAV for capacity evidence/ : /容量证据的参考净值/)
   }
   setLanguage('en')
   const none = renderToStaticMarkup(<MandateSummary mandate={{ ...sent, portfolioPolicy: { ...sent.portfolioPolicy, assetMaxAbsWeights: {}, decisionSchedule: { kind: 'calendar-month-end' } } }} />)
   assert.match(none, /None: every tradable asset uses the maximum weight per asset/)
   assert.match(none, />calendar-month-end</)
+})
+
+test('the confirm step renders the sent mandate, its JSON and the SHA-256 Core records, then asks again', () => {
+  for (const language of ['en', 'zh'] as const) {
+    setLanguage(language)
+    const html = renderToStaticMarkup(<ConversionReview preview={preview} second={false} onSecond={() => {}} />)
+    assert.ok(html.includes(renderToStaticMarkup(<MandateSummary mandate={sent} />)), 'the summary of the sent mandate')
+    assert.ok(html.includes(`<pre class="cmd mono" translate="no">${escapeHtml(JSON.stringify(sent, null, 2))}</pre>`), 'the sent mandate as JSON')
+    assert.doesNotMatch(html, /not the sent copy/)
+    assert.match(html, new RegExp(`${language === 'en' ? 'records its SHA-256:' : '并记录其 SHA-256：'}(<!-- -->)? <span class="mono" translate="no">${'f'.repeat(64)}</span>`))
+    assert.ok(html.includes(`<pre class="cmd mono" translate="no">${escapeHtml(preview.display)}</pre>`), 'the exact command')
+    assert.ok(html.includes('c'.repeat(64)), 'the command hash')
+    assert.match(html, language === 'en' ? /continues 3 counted source trials; its first Portfolio evaluation will be trial 4\./ : /延续 3 次已计数的源码试验；其首次组合评估将是第 4 次试验/)
+    assert.match(html, /<input type="checkbox"\/>/)
+  }
+  setLanguage('en')
 })
 
 test('read-only Studio explains the action is unavailable and opens no mandate form', () => {

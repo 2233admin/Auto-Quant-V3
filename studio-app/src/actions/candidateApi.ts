@@ -49,12 +49,13 @@ export async function saveCandidate(
   return actionCall<SaveResult>(bootstrap, 'POST', '/api/v1/actions', { actionId: SAVE_ID, project, params, confirm: true })
 }
 
-/** Preview an action; the preview carries the exact command, its hash and, where it applies, the trial number. */
-export function previewAction(bootstrap: ActionsBootstrap, actionId: string, project: string, params: Record<string, unknown>, signal?: AbortSignal) {
-  return actionCall<Preview>(bootstrap, 'POST', '/api/v1/actions/preview', { actionId, project, params }, signal)
+/** Preview an action; the preview carries the exact command, its hash and, where it applies, the trial number. An action with its own preview shape names it as T. */
+export function previewAction<T = Preview>(bootstrap: ActionsBootstrap, actionId: string, project: string, params: Record<string, unknown>, signal?: AbortSignal) {
+  return actionCall<T>(bootstrap, 'POST', '/api/v1/actions/preview', { actionId, project, params }, signal)
 }
 
-export function launchPreviewed(bootstrap: ActionsBootstrap, preview: Preview, second: boolean) {
+/** Launch sends back exactly the params Core echoed in the preview, whatever their shape. */
+export function launchPreviewed(bootstrap: ActionsBootstrap, preview: Pick<Preview, 'actionId' | 'project' | 'commandHash'> & { params: Record<string, unknown> }, second: boolean) {
   return actionCall<{ jobId: string }>(bootstrap, 'POST', '/api/v1/actions', {
     actionId: preview.actionId,
     project: preview.project,
