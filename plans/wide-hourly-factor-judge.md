@@ -19,9 +19,9 @@ Optimize the validated library loader and measured cross-sectional diagnostics; 
 ## Acceptance and work
 
 - [x] Profile a byte copy, distinguishing nested phase timers from process wall time.
-- [ ] Match the reference on real and generated panels; retain oracles for ties, missing data and reductions.
-- [ ] Declare any size-derived time budgets at intake only and test the wide shape.
-- [ ] Verify an actual Session and inspect the baseline Run, hashes and any change in Judge identity.
+- [x] Match the reference on real and generated panels; retain oracles for ties, missing data and reductions.
+- [x] Declare any size-derived time budgets at intake only and test the wide shape.
+- [x] Verify an actual Session and inspect the baseline Run, hashes and any change in Judge identity.
 
 ## Findings and decisions
 
@@ -31,4 +31,37 @@ Optimize the validated library loader and measured cross-sectional diagnostics; 
 
 ## Verification
 
-Pending execution and identity receipts.
+On a verified copy of `xs-momentum-binance-top30-1h`, only the two fixed Judge
+sources were migrated before its first Session. The 974,460 asset-bars, four
+components, five groups, five declared horizons and full 48-lag paths were
+unchanged. The fresh preflight passed in 2.655 s. Run
+`run-20261207T202650938836Z-aa0e94d88dc1` **succeeded** in 40.671 s at the
+unchanged 60 s deadline. Its four-hour validation mean rank IC was
+`-0.0381237806116026` (6,492 validation timestamps). No Experiment or holdout
+was run; the verdict concerns execution, not promotion or trading.
+
+| Inclusive phase, one real-panel diagnostic replay | Original (s) | Migrated (s) |
+| --- | ---: | ---: |
+| Load calls across 30 assets | 15.882 | 10.454 |
+| Build panel | 0.673 | 0.783 |
+| Candidate + repeat and prefix audits | 9.621 | 7.929 |
+| Component evidence | 1848.160 | 5.095 |
+| Qualification | 423.151 | 0.771 |
+| Legacy tertiles (five passes) | 108.521 | 0.343 |
+| Compute and publish tear sheet | 46.185 | 6.417 |
+| Collect validation pairs | 1.934 | 0.118 |
+| Whole instrumented replay | 2748.922 | 68.395 |
+
+The diagnostic replay bypassed only the external deadline, not any scientific
+work. The original made 104 per-date rank passes (2,255.400 s inclusive,
+overlapping component and qualification time). The migrated trace spent
+26.908 s in CSV publication under load; this is not the governed Run timing.
+With the same diagnostic input hash and `PYTHONHASHSEED=0`, the output JSON
+and all eight artifacts matched the original byte for byte. Output JSON
+SHA-256: `9b601a5c49fcd174a59c5ebedef9ef0447964883dcca1d259f6e75ac26388b26`.
+
+The generated 30 × 32,000-hour end-to-end regression passed at its 60 s
+subprocess bound. Focused pytest: 113 passed, 433 subtests passed. Real-panel
+fresh-process timings with the original reference replay still active were
+34.297–64.828 s (five runs, median 38.016 s). These do not measure the
+30 s quiet-machine target.
