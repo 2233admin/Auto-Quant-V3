@@ -65,12 +65,8 @@ const tr = (en: string, zh: string) => translate(getLanguage(), en, zh)
  */
 export const rowBasisNote = (gaps: BasisGap[]) => (gaps.length ? tr('Not on A’s evaluation baseline: {0}', '与 A 的评估基线不一致或缺失：{0}').replace('{0}', gapText(gaps)) : undefined)
 
-/**
- * The early explanation for a selection, in reference order: empty when the published protocols establish a common
- * baseline. One selected Run names itself as the reference so the row marks have a meaning.
- */
+/** The early explanation for a selection, in reference order: empty when the published protocols establish a common baseline. */
 export function basisHint(runs: HistoryRun[]): string {
-  if (runs.length === 1) return tr('A is the reference Run. ≠ marks Runs that do not share A’s published evaluation baseline.', 'A 是参考运行。≠ 标出未与 A 共享已发布评估基线的运行。')
   const parts = runs.slice(1).flatMap((run, i) => {
     const gaps = basisGaps(runs[0], run)
     return gaps.length ? [`${RUN_LETTERS[i + 1]} — ${gapText(gaps)}`] : []

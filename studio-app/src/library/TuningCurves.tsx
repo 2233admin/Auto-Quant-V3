@@ -30,13 +30,13 @@ export function OverlaidCurves({ projectId, attempts, picks, family }: { project
   const url = drawn.length >= 2 ? compareUrl(drawn.map((a) => ({ project: projectId, run: a.runId }))) : undefined
   const state = useRead<Comparison>(url)
   if (family === null) {
-    return <p className="muted small tn-note">{tr('Core publishes no metric family for this Session, so no per-attempt curve is overlaid. The run chart below draws the published values in order.', 'Core 没有发布此会话的指标族，因此不叠加逐次曲线。下方的序列图按顺序绘制已发布的数值。')}</p>
+    return <p className="muted small tn-note">{tr('Core publishes no metric family for this Session.', 'Core 没有发布此会话的指标族。')}</p>
   }
   if (!factorLane) {
-    return <p className="muted small tn-note">{tr('This Session’s lane publishes one objective value per attempt and no per-attempt curve, so no curves are overlaid. The run chart below draws the published values in order.', '此会话所属方向每次尝试只发布一个目标值，没有逐次曲线，因此不叠加曲线。下方的序列图按顺序绘制已发布的数值。')}</p>
+    return <p className="muted small tn-note">{tr('This lane publishes no per-attempt curve.', '此方向没有逐次曲线。')}</p>
   }
   if (drawn.length < 2) {
-    return <p className="muted small tn-note">{tr('Pick two to four finished attempts in the matrix to overlay their curves. Crashed attempts have no curve.', '在矩阵中选择二到四次已完成的尝试即可叠加曲线。崩溃的尝试没有曲线。')}</p>
+    return <p className="muted small tn-note">{tr('Pick two to four finished attempts in the matrix.', '在矩阵中选择二到四次已完成的尝试。')}</p>
   }
   if (!state) return <p className="muted small tn-note" role="status">{tr('Loading the published curves…', '正在加载已发布的曲线……')}</p>
   if (state.error || !state.data) return <p className="muted small tn-note" role="alert">{tr('Core could not compare these Runs: ', 'Core 无法比较这些运行：')}<span className="mono">{state.error}</span></p>
@@ -48,7 +48,7 @@ export function CurveFigure({ comparison: c, drawn, projectId, tr }: { compariso
   const link = <a href={compareHref}>{tr('Open these Runs in the Run comparison', '在运行对比中打开这些运行')}</a>
   if (c.status !== 'comparable') {
     const fields = c.differences.map((d) => d.field).join(', ')
-    return <p className="muted small tn-note">{tr(`Core marks these Runs not comparable (${fields || 'no field named'}), so no curve is overlaid. `, `Core 判定这些运行不可比较（${fields || '未注明字段'}），因此不叠加曲线。`)}{link}</p>
+    return <p className="muted small tn-note">{tr(`Core marks these Runs not comparable (${fields || 'no field named'}). `, `Core 判定这些运行不可比较（${fields || '未注明字段'}）。`)}{link}</p>
   }
   if (!c.factors || c.factors.length !== drawn.length) {
     return <p className="muted small tn-note">{tr('Core published no curve for these Runs. ', 'Core 没有为这些运行发布曲线。')}{link}</p>

@@ -39,7 +39,7 @@ export function Chart({
   title: string
   /** Full explanation: read by screen readers and shown in the info disclosure. */
   desc: string
-  /** One visible line under the title; the full `desc` and `note` move behind the "?" disclosure. */
+  /** One-line summary, first in the "?" disclosure; no reading help is visible under the title. */
   short?: string
   controls?: ReactNode
   legend?: ReactNode
@@ -56,25 +56,15 @@ export function Chart({
       <figcaption>
         <div className="chart-title">
           <h3 id={`${id}-t`}>{title}</h3>
-          {short && (
-            <Info label={uiTemplate("About {0}", [title])}>
-              <p>{uiValue(desc)}</p>
-              {note && <p>{uiValue(note)}</p>}
-            </Info>
-          )}
+          <Info label={uiTemplate("About {0}", [title])}>
+            {short && <p>{uiValue(short)}</p>}
+            <p>{uiValue(desc)}</p>
+            {note && <p>{uiValue(note)}</p>}
+          </Info>
         </div>
-        {short ? (
-          <>
-            <p className="muted small chart-cap">{uiValue(short)}</p>
-            <p className="sr-only" id={`${id}-d`}>
-              {uiValue(desc)}
-            </p>
-          </>
-        ) : (
-          <p className="muted small" id={`${id}-d`}>
-            {uiValue(desc)}
-          </p>
-        )}
+        <p className="sr-only" id={`${id}-d`}>
+          {uiValue(desc)}
+        </p>
       </figcaption>
       {(controls || legend) && (
         <div className="chart-bar">
@@ -85,7 +75,6 @@ export function Chart({
       <div className="plot-wrap" ref={plotRef}>
         {children({ labelledBy: `${id}-t ${id}-d` })}
       </div>
-      {note && !short && <p className="muted small chart-note">{uiValue(note)}</p>}
       <details className="datatable">
         <summary>{uiText("Data table")}</summary>
         <div className="tablewrap">{table}</div>
@@ -320,13 +309,14 @@ export function IcByHorizonPlot({ study, width: W, height: H, labelledBy, label 
 export function IcByHorizonCard({
   study,
   toggle,
-  legendExtra,
+  infoExtra,
   table = true,
   minHeight = 260,
 }: {
   study: FactorDiagnostics
   toggle?: ReactNode
-  legendExtra?: ReactNode
+  /** Page-specific reading help, appended to the card's "?" popover. */
+  infoExtra?: ReactNode
   table?: boolean
   minHeight?: number
 }) {
@@ -339,15 +329,11 @@ export function IcByHorizonCard({
           <p>
             <IcByHorizonNote study={study} />
           </p>
+          {infoExtra}
         </>
       }
       toggle={toggle}
-      legend={
-        <>
-          <IcByHorizonLegend study={study} />
-          {legendExtra}
-        </>
-      }
+      legend={<IcByHorizonLegend study={study} />}
       table={table ? <IcByHorizonTable study={study} /> : undefined}
       minHeight={minHeight}
     >

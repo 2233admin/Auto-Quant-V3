@@ -78,5 +78,5 @@ export function CoverageTable({ study }: { study: FactorDiagnostics }) {
       </div>
     )
   }
-  return <Empty title={uiText("Coverage not published")}><p>{uiText("This Run did not publish per-asset input or factor coverage, so none is shown.")}</p></Empty>
+  return <Empty title={uiText("Coverage not published")} />
 }

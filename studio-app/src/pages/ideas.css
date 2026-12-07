@@ -182,3 +182,11 @@
 .idea-reading > summary { color: var(--muted); font: var(--type-small); cursor: pointer; }
 .idea-reading > .reading-order { margin-top: var(--space-2); max-width: 72ch; }
 .idea-reading[open] { margin-bottom: var(--space-3); }
+
+/* The frozen question sits under the editor, folded: parameters and code come first. */
+.idea-question-fold { flex: none; border-top: 1px solid var(--line); padding-top: var(--space-2); }
+.idea-question-fold > summary { display: flex; align-items: center; gap: var(--space-1); cursor: pointer; font: var(--type-small); color: var(--muted); }
+.idea-question-fold > summary .icon { width: 12px; height: 12px; }
+.idea-question-fold[open] > summary { margin-bottom: var(--space-2); }
+.idea-question-full { font: var(--type-small); color: var(--text); }
+.idea-workbench .wb-title-copy p { max-width: 72ch; }

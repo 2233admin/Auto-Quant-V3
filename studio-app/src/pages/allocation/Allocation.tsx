@@ -184,10 +184,10 @@ export function AllocationPage({ project }: { project: ProjectSnapshot }) {
       <div className="pg al">
         <header className="pg-head">
           <h1>{uiText("Strategic allocation")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a>{uiText(". Research diagnostics of a mechanical allocation; no trading authority.")}</p>
+          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a></p>
         </header>
         <Empty title={uiText("No evidence in this Project")}>
-          <p>{uiText("This Project has no Allocation Run, so there is no equal-risk-contribution comparison, construction-fidelity audit or current book to draw. Nothing is estimated in its place.")}</p>
+          <p>{uiText("This Project has no Allocation Run.")}</p>
           <p className="small"><a href={back}>{uiText("Back to the Project")}</a></p>
         </Empty>
       </div>

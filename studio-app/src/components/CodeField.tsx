@@ -138,7 +138,7 @@ export function CodeField({
           <div className="cf-gutter-in" ref={numbers}>{gutter}</div>
         </div>
       </div>
-      <p id={hint} className="cf-hint small faint">
+      <p id={hint} className={readOnly ? 'cf-hint small faint' : 'sr-only'}>
         {readOnly ? uiText("Read-only.") : uiText("Tab inserts 4 spaces. Press Esc, then Tab, to leave the field.")}
       </p>
     </div>

@@ -29,15 +29,15 @@ export function VerdictBadge({ verdict, none, detail }: { verdict: Verdict | nul
   )
 }
 
-export function PageHead({ title, lede, info, icon = 'runs', micro }: { title: string; lede: ReactNode; info?: ReactNode; icon?: IconName; micro?: string }) {
+export function PageHead({ title, lede, info, icon = 'runs', micro }: { title: string; lede?: ReactNode; info?: ReactNode; icon?: IconName; micro?: string }) {
   return (
     <header className="pg-head sec-bar">
       <Icon name={icon} />
       <h1>{title}</h1>
-      <p className="muted small">
-        {uiValue(lede)}
+      {(lede || info) && <p className="muted small">
+        {lede && uiValue(lede)}
         {info && <Info label={uiTemplate("About {0}", [title])}>{info}</Info>}
-      </p>
+      </p>}
       {micro && <PageMark kind="ruler" micro={micro} />}
     </header>
   )

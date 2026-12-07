@@ -53,7 +53,6 @@ export function TrialSpend({ session, shown }: { session: SessionSnapshot; shown
           ? tr('Core publishes no attempt count for this Session', 'Core 没有发布此会话的尝试次数')
           : uiTemplate('Session candidate attempts (excluding baseline): {0}', [spent])}
         {typeof family === 'number' && uiTemplate('; family Run executions (including baseline and repeats): {0}', [family])}
-        {tr('. The more attempts, the weaker the best of them is as evidence.', '。尝试越多，其中最好的结果作为证据就越弱。')}
       </span>
       {spent !== null && shown < spent + 1 && <span className="faint small">{tr(`${shown} cells shown.`, `显示 ${shown} 格。`)}</span>}
     </p>

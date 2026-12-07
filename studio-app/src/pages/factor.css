@@ -5,7 +5,6 @@
 .chart figcaption p { margin: 0; max-width: 90ch; }
 .chart-title { display: flex; align-items: center; gap: var(--space-2); }
 .chart-title h3 { margin: 0; }
-.chart-cap { overflow-wrap: anywhere; }
 .chart-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
 .chart-note { margin: 0; max-width: 80ch; }
 .plot { width: 100%; height: auto; display: block; border: 0; background: transparent; }

@@ -111,6 +111,7 @@ export function LaneChart({
         <h3 id={`${id}-t`}>{title}</h3>
         <Info label={uiTemplate("About: {0}", [title])}>
           <p>{uiValue(desc)}{uiText(" Hover the chart, or focus it and use the arrow keys, to read a point.")}</p>
+          {note && <p>{uiValue(note)}</p>}
         </Info>
         <p className="sr-only" id={`${id}-d`}>{uiValue(desc)}{uiText(" Hover the chart, or focus it and use the arrow keys, to read a point.")}</p>
       </figcaption>
@@ -184,10 +185,9 @@ export function LaneChart({
             {series.map((s) => ` · ${series.length > 1 ? `${s.label} ` : ''}${fy(at(s, hx))}`).join('')}
           </>
         ) : (
-          <span className="faint">{uiText("Hover the chart to read a point.")}</span>
+          <span className="faint">{'\u00a0'}</span>
         )}
       </p>
-      {note && <p className="muted small chart-note">{uiValue(note)}</p>}
       <details className="datatable">
         <summary>{uiText("Data table")}</summary>
         <div className="tablewrap tablewrap--tall">

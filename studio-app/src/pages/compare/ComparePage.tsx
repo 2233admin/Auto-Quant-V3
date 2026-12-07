@@ -20,7 +20,7 @@ export function ComparePage({ project, go, ...picks }: Picks & { project: Projec
   const visible = slots.slice(0, Math.min(MAX_COMPARE, Math.max(MIN_COMPARE, chosen.length + 1)))
   return <div className="pg">
     <header className="pg-head cmp-head"><h1>{uiText('Compare Runs')}</h1>
-      <p className="small muted">{uiText('Read-only development evidence for two to four Runs. A difference is not independent confirmation or promotion authority.')}</p>
+      <p className="small muted">{uiText('Read-only development evidence.')}</p>
       <div className="cmp-pick">
         {visible.map((s, i) => s.project !== project.id
           ? <p key={i} className="mono small">{runLabel(i)}: {s.project} / {s.run}</p>

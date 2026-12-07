@@ -63,11 +63,9 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
       {allowed.map(s => <option key={s} value={s}>{splitName(s)}</option>)}
     </select></label>
     {!studyTestVisible(study) && <p className="muted small">{TEST_HIDDEN_NOTE}</p>}
-    <p className="small muted">{tr('Diagnostic only; no selection or trading authority. Minimum one name per group; singleton groups can be noisy.', '仅供诊断，无选择或交易权限。每组最低一个标的；单成员分组可能噪声较大。')}</p>
     {warning && <p role="status">{tr('Short sample: one or more statistics have fewer than', '短样本：至少一项统计的有效观测少于')} {sheet.minimumSampleBars} {tr('bars.', '根 K 线。')} <MetricInfo id="tearSample" /></p>}
     {!!data.refusedBars && <p>{tr('Bars refused for insufficient breadth or distinct scores:', '因标的或不同因子值不足而拒绝分组的 K 线数：')} {data.refusedBars}</p>}
     {risk ? <p>{tr('Risk outcome: group levels are forward realized volatility; return curves and long-short returns do not apply.', '风险结果：分组水平是前瞻已实现波动率；收益曲线与多空收益不适用。')}</p> : <p className="small muted">{sheet.costModel ? `${tr('Linear target-change cost, bps:', '线性目标变动成本，基点：')} ${sheet.costModel.baseCostBps}` : noCost}</p>}
-    <p className="small muted">{tr('Multi-bar outcomes overlap. Compounded curves are descriptive indices, not investable wealth; each split starts at one. Curves are sampled only after full-history calculation.', '多期结果存在重叠。复利曲线为描述性指数，不代表可投资净值；各划分从一开始。完整历史计算后才对曲线采样。')}</p>
     {figure('tearQuantileMean', tr('Mean outcome by quantile', '各分组平均前瞻结果'), `${tr('Top / bottom mean:', '最高 / 最低分组均值：')} ${pct(data.quantileMeans.at(-1)?.value)} / ${pct(data.quantileMeans[0]?.value)}.`, names, [{ name: tr('Mean outcome', '平均结果'), values: data.quantileMeans.map(q => q.value) }], true, true)}
     {derived && <TearGroupStats derived={derived} scope={scope} />}
     {!risk && figure('tearGroupGrowth', tr('Cumulative group returns', '各分组累计收益'), `${tr('Top / bottom ending index:', '最高 / 最低分组期末指数：')} ${value(data.path.at(-1)?.groupCumulative.at(-1))} / ${value(data.path.at(-1)?.groupCumulative[0])}.`, dates, names.map((name, q) => ({ name, values: data.path.map(p => p.groupCumulative[q]) })))}

@@ -1,6 +1,5 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
-import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { EndOfList } from '../components/States'
+import { uiTemplate, uiValue } from '../i18n'
+import { Fragment, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useSlidingHighlight } from '../components/motion/useSlidingHighlight'
 import '../components/motion/motion.css'
 
@@ -56,19 +55,7 @@ export function DataTable<T>({
 }) {
   const [sort, setSort] = useState<SortState | null>(initial ?? null)
   const wrap = useRef<HTMLDivElement>(null)
-  const [overflow, setOverflow] = useState(false)
   useSlidingHighlight(wrap, { items: 'tbody tr', hover: slideHover })
-  useEffect(() => {
-    const el = wrap.current
-    if (!el) return
-    const measure = () => setOverflow(el.scrollWidth > el.clientWidth + 1)
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    const table = el.querySelector('table')
-    if (table) ro.observe(table)
-    return () => ro.disconnect()
-  }, [rows, cols])
   const sorted = useMemo(() => {
     const col = sort ? cols.find((c) => c.id === sort.id) : undefined
     if (!sort || !col?.sort) return rows
@@ -93,8 +80,6 @@ export function DataTable<T>({
 
   return (
     <>
-      {/* Always in the flow, shown only when the table overflows, so the table does not jump when the measurement lands. */}
-      <p className={`faint small lib-scrollhint${overflow ? '' : ' is-idle'}`} aria-hidden="true">{uiText("Scroll sideways for more columns →")}</p>
       <div className={`tablewrap lib-scroll${slideHover ? ' mo-hl mo-hl--overlay' : ''}`} ref={wrap} tabIndex={0} role="region" aria-label={uiTemplate("{0}, scrollable", [caption])}>
       <table className={`tbl lib-tbl${className ? ` ${className}` : ''}`}>
         <caption className="sr">{uiValue(caption)}</caption>
@@ -136,7 +121,6 @@ export function DataTable<T>({
         </tbody>
       </table>
       </div>
-      <EndOfList label={rows.length === 1 ? uiText("End of list · 1 row") : uiTemplate("End of list · {0} rows", [rows.length])} />
     </>
   )
 }

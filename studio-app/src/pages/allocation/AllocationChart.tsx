@@ -203,7 +203,7 @@ export function AllocationChart({
             <b>{hp.timestamp.slice(0, 10)}</b>{uiText(" · candidate ")}{sp(hp.candidateNetReturn, 2)}{uiText(" · reference ")}{sp(hp.referenceNetReturn, 2)}{uiText(" · forecast vol ")}{up(hp.candidateForecastVolatility, 1)}{uiText(" · gross exposure ")}{up(hp.candidateGrossExposure, 0)}
           </>
         ) : (
-          <span className="faint">{uiText("Hover the chart to read a date.")}</span>
+          <span className="faint">{'\u00a0'}</span>
         )}
       </p>
       <details className="datatable">

@@ -53,7 +53,6 @@ export function IcDistribution({ study }: { study: FactorDiagnostics }) {
         options={[{ id: 'rank', label: kinds[0].name }, { id: 'pearson', label: kinds[1].name }]} />
     </div>
     {!studyTestVisible(study) && <p className="muted small">{TEST_HIDDEN_NOTE}</p>}
-    <p className="small muted">{tr('Diagnostic only; these numbers do not change the verdict. Per bar, not annualized.', '仅供诊断，这些数字不改变判决。按 K 线计，不年化。')}</p>
     {warning && <p role="status">{tr('Short sample: one or more statistics of this split have fewer than', '短样本：该数据划分至少一项统计的有效观测少于')} {dist.minimumSampleBars} {tr('bars or pairs.', '根 K 线或配对。')} <MetricInfo id="tearSample" /></p>}
     <div className="hm">
       {kinds.map(k => <div className="hm-split" key={k.id}>

@@ -31,7 +31,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
       <dt>{uiText('Source Factor Run')}</dt><dd className="mono" translate="no">{lineage.sourceRunId}</dd>
       <dt>{uiText('Candidate source hash')}</dt><dd className="mono" translate="no">{lineage.sourceHash?.slice(0, 16)}</dd>
       <dt>{uiText('Source evidence')}</dt><dd>{uiValue(lineage.sourceQualificationStage ?? 'not reconstructed')} · {uiText('selection adjustment')} {lineage.sourceSelectionAdjustment?.passes === true ? uiText('passes') : lineage.sourceSelectionAdjustment?.passes === false ? uiText('fails') : uiText('not available')}</dd>
-      <dt>{uiText('Inherited counted trials')}</dt><dd>{uiTemplate('{0} distinct Factor sources from {1} source Runs; selection adjustment here counts them.', [lineage.inheritedSourceTrials ?? 0, lineage.sourceRunCount ?? 0])}</dd>
+      <dt>{uiText('Inherited counted trials')}</dt><dd>{uiTemplate('{0} distinct Factor sources from {1} source Runs', [lineage.inheritedSourceTrials ?? 0, lineage.sourceRunCount ?? 0])}</dd>
       <dt>{uiText('Market data')}</dt><dd>{lineage.sameMarketData ? uiTemplate('Same market data as the source, proven by hash · {0} daily bars', [lineage.observations ?? 0]) : uiText('Not proven identical')}</dd>
       <dt>{uiText('Caller-provided mandate')}</dt><dd>{uiTemplate('Direction {0} · benchmark {1} · {2} · cost {3} bps · volatility ceiling {4} · gross {5} · max weight {6}', [m?.direction ?? '—', benchmark, cadence, p?.baseCostBps ?? '—', pct(p?.annualizedVolatilityCeiling), p?.grossLimit ?? '—', pct(p?.maxAbsWeight)])}</dd>
       <dt>{uiText('Position roles')}</dt><dd translate="no">{Object.entries(m?.positionRoles ?? {}).map(([s, r]) => `${s}=${r}`).join(', ')}</dd>
@@ -39,8 +39,8 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
     {lineage.factorGate && <p className="small muted">{uiText('This desk\'s own Factor-to-Portfolio gate (Core):')} <b>{uiValue(lineage.factorGate.status)}</b> · {uiValue(lineage.factorGate.explanation)}</p>}
     {!lineage.rlLaneSufficient && <p className="small muted">{uiTemplate('Governed RL needs {0} daily bars; this data has {1}, so the RL lane cannot run here.', [lineage.rlRequiredObservations ?? 240, lineage.observations ?? 0])}</p>}
     {firstRun && <div className="strategy-build">
-      <button type="button" className="abtn abtn--primary" disabled={!bootstrap} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
-      <p className="small muted">{bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : uiText('Read-only session: actions are off.')}</p>
+      <button type="button" className="abtn abtn--primary" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
+      {!bootstrap && <p className="small muted">{uiText('Read-only session: actions are off.')}</p>}
     </div>}
     <Modal open={open} onClose={() => setOpen(false)} label={uiText('Confirm Start session')} className="adialog">
       {open && bootstrap && strategy?.studyId && <StartSessionDialog project={project} bootstrap={bootstrap} studyId={strategy.studyId}

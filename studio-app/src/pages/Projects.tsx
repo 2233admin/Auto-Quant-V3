@@ -108,10 +108,9 @@ export function Projects({ workspace, freshness, error, go }: { workspace: Works
         </p>
         <button type="button" className="abtn abtn--primary idea-new" aria-haspopup="dialog" onClick={() => setCreating(true)}>{uiText("New idea")}</button>
       </header>
-      <p className="muted">{uiText("Bring a factor idea. Test it on staged data. Keep an honest answer, including an inconclusive one.")}</p>
       {error && <Notice kind="error" label={uiText("Error")} title={uiText("Could not refresh.")} subtitle={error} />}
       {projects.length === 0 ? (
-        <Empty kind="message" title={uiText("What would you like to test?")}>{uiText("Choose New idea to write your first question. No analysis runs until you confirm a trial.")}</Empty>
+        <Empty kind="message" title={uiText("What would you like to test?")}>{uiText("Choose New idea to write your first question.")}</Empty>
       ) : (
         <div className="idea-table">
         <DataTable

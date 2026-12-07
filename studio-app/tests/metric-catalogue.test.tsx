@@ -226,13 +226,17 @@ test('answer card reading order is fixed, quiet, bilingual and test-blind', () =
   assert.notEqual(readingOrder({ range: null, horizon: 1, executions: 1, sources: 1, adjustment: 'fails' })[3], readingOrder({ range: null, horizon: 1, executions: 1, sources: 1, adjustment: 'none' })[3])
   assert.match(readingOrder({ range: null, horizon: 1, executions: 1, sources: 1, adjustment: 'none' })[1], /no validated range/)
   const html = pages()['Factor answer card']
-  assert.match(html, /<details class="idea-reading" data-measure="reading"><summary>How to read this answer<\/summary><ol class="reading-order">(<li>[^<]+<\/li>){5}<\/ol><\/details>/)
-  assert.ok(html.indexOf('idea-reading') > html.indexOf('wb-verdict') && html.indexOf('idea-reading') < html.indexOf('wb-chart'))
+  // The reading steps sit behind the verdict's More, not as a visible fold of their own.
+  const more = html.slice(html.indexOf('wb-verdict-more'), html.indexOf('wb-chart'))
+  assert.equal((more.match(/<li>/g) ?? []).length, 5)
+  assert.ok(more.includes('The verdict word'))
+  assert.doesNotMatch(html, /idea-reading|How to read this answer/)
   assert.doesNotMatch(html, HIDDEN)
   setLanguage('zh')
   try {
     const zh = readingOrder({ range: '2024-02-01 – 2024-02-28', horizon: 1, executions: 3, sources: 2, adjustment: 'passes' })
     assert.ok(zh.every((step) => CJK.test(step)))
-    assert.match(pages()['Factor answer card'], /<summary>如何阅读这个结论<\/summary>/)
+    const zhHtml = pages()['Factor answer card']
+    assert.ok(zhHtml.slice(zhHtml.indexOf('wb-verdict-more'), zhHtml.indexOf('wb-chart')).includes(zh[0].slice(0, 6)))
   } finally { setLanguage('en') }
 })

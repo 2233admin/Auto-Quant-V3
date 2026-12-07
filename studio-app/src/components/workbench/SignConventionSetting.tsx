@@ -13,8 +13,6 @@ export function SignConventionSetting({ readOnly = false }: { readOnly?: boolean
       options={[{ id: 'red-up', label: 'Red up, green down' }, { id: 'green-up', label: 'Green up, red down' }]}
       disabledReason={readOnly ? STATE_COPY.readOnlyReason : undefined}
       onChange={next => { applySignConvention(next); setValue(next) }} /></div>
-    <p className="small muted">{uiText("Changes colours only. Numbers, signs and exports stay the same.")}</p>
     <MotionSettingRow />
-    <p className="small muted">{uiText("System follows the operating system's reduced-motion preference; On plays every effect even when it asks for less.")}</p>
   </section>
 }

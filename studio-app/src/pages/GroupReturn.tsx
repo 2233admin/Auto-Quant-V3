@@ -295,9 +295,9 @@ export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostic
       study={study}
       minHeight={minHeight}
       toggle={toggle}
-      legendExtra={
+      infoExtra={
         !quantiles ? (
-          <span className="small">{uiText("Group return curves do not exist for this Run: it is scored through time on ")}{assets === 1 ? uiText("a single asset") : uiTemplate("{0} assets", [assets || 'its'])}{uiText(", so there is no cross-section to split into groups.")}</span>
+          <p>{uiText("Group return curves do not exist for this Run: it is scored through time on ")}{assets === 1 ? uiText("a single asset") : uiTemplate("{0} assets", [assets || 'its'])}{uiText(", so there is no cross-section to split into groups.")}</p>
         ) : undefined
       }
     />

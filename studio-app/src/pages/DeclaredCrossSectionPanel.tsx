@@ -112,7 +112,7 @@ export function OverlapReport({ report }: { report?: SplitOverlap }) {
       {e.familyId && <span> {uiTemplate('Trial family: {0}', [e.familyId])}</span>}
       {e.testOverlapsEarlierSelection && <p>{uiText('This test period includes dates previously available for selection; it is not independent confirmation.')}</p>}</li>)}</ul>
     : <p>{uiText('No overlapping Study was found in the Runs inspected.')}</p>}
-    <p className="small muted">{uiTemplate('Core inspected {0} earlier Runs in this Workspace using exact asset symbols. Other desks and aliases are not covered.', [report.scannedRuns])} {report.truncated && uiTemplate('The scan stopped at its limit of {0} Runs.', [report.scanLimit])}</p></div>
+    <p className="small muted">{uiTemplate('Core inspected {0} earlier Runs in this Workspace.', [report.scannedRuns])} {report.truncated && uiTemplate('The scan stopped at its limit of {0} Runs.', [report.scanLimit])}</p></div>
 }
 
 export function DeclaredCrossSectionPanel({ study }: { study: FactorDiagnostics }) {

@@ -31,7 +31,7 @@ export function ResearchLibrary({ workspace, go }: { workspace: WorkspaceSummary
   const rows = workspace.projects.filter((p) => p.research && p.research.state !== 'none')
   return (
     <div className="pg object-library rs-library">
-      <header className="library-title sec-bar"><Icon name="doc" /><h1>{uiText("Research directions")}</h1><p>{uiText("Hypothesis-driven research: every Project here owns its hypotheses, trials, verdicts and lockbox.")}</p><PageMark kind="barcode" micro={`RESEARCH / ${String(rows.length).padStart(2, '0')}`} /></header>
+      <header className="library-title sec-bar"><Icon name="doc" /><h1>{uiText("Research directions")}</h1><p>{uiText("Hypotheses, trials and verdicts")}</p><PageMark kind="barcode" micro={`RESEARCH / ${String(rows.length).padStart(2, '0')}`} /></header>
       <RdAgentCandidates />
       {rows.length === 0 ? (
         <p className="muted">{uiText("No Project has a research direction yet. Attach one with aq shinka init <workspace> --project ID --direction TEXT.")}</p>

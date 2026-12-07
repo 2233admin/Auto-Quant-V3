@@ -26,7 +26,8 @@ export type ActionButton = {
 
 /**
  * One `primary` button (a single object, so a second one cannot be passed), quiet `secondary` buttons and a trailing `chip`.
- * Every disabled button carries its reason as tooltip, accessible text and a visible wrapping sentence below the row.
+ * Every disabled button carries its reason as tooltip, accessible description and a visible wrapping sentence below the
+ * row; `quietReason` keeps the sentence for assistive technology only, when the page already shows the same condition.
  * Disabled buttons stay focusable (aria-disabled) so keyboard users reach the reason.
  */
 export function ActionRow({
@@ -34,6 +35,7 @@ export function ActionRow({
   secondary = [],
   chip,
   align = 'end',
+  quietReason = false,
 }: {
   /** Optional: a result row that has no primary action (the Factor result card keeps its one primary in the editor card). */
   primary?: ActionButton
@@ -41,6 +43,8 @@ export function ActionRow({
   chip?: ReactNode
   /** `start` left-aligns the buttons (a row under a selector); default `end` sits them at the right of a pane header. */
   align?: 'start' | 'end'
+  /** The page states the blocking condition beside its fix; the reason stays as tooltip and accessible description. */
+  quietReason?: boolean
 }) {
   const reasonId = useId()
   const disabled = [primary, ...secondary].filter((b): b is ActionButton => !!b?.disabled)
@@ -64,7 +68,6 @@ export function ActionRow({
       onClick={b.disabled ? undefined : b.onClick}
     >
       {uiValue(b.label)}
-      {b.disabled && b !== shown && !b.ariaLabel && <span className="sr-only"> ({uiValue(b.disabledReason)})</span>}
     </button>
     )
   return (
@@ -75,7 +78,7 @@ export function ActionRow({
         {chip && <span className="wb-actions-chip">{chip}</span>}
       </div>
       {reason && (
-        <p id={reasonId} className="wb-actions-reason" title={shown?.disabled ? shown.reasonTitle ?? reason : reason}>
+        <p id={reasonId} className={quietReason ? 'sr-only' : 'wb-actions-reason'} title={shown?.disabled ? shown.reasonTitle ?? reason : reason}>
           {uiValue(reason)}
         </p>
       )}

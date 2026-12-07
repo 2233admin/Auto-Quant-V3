@@ -126,8 +126,8 @@ test('the matrix shows decision glyph, word, objective value and leader per cell
   // The ranked table highlights the picks it lists.
   assert.equal(count(html, /<tr class="is-open is-picked"/g), 3)
   assert.match(html, /Picked for the curves and table: 3 of at most 4<\/span>/)
-  // The declared selection split is named in the run chart and the ranked table captions.
-  assert.equal(count(html, /Values are in-sample on the validation split, the selection split Core declares for this Study\./g), 2)
+  // The declared selection split is named in the run chart's help.
+  assert.equal(count(html, /Values are in-sample on the validation split, the selection split Core declares for this Study\./g), 1)
   // Factor lane with picks: the curves are requested from the read-only comparison (no fetch in a server render).
   assert.match(html, /Loading the published curves/)
   assert.doesNotMatch(html, HIDDEN)
@@ -139,14 +139,14 @@ test('the matrix shows decision glyph, word, objective value and leader per cell
 test('an undeclared selection split is never named, in either language', () => {
   for (const s of [session({ selectionIntegrity: { selectionSplit: 'unspecified', candidateTrials: 5 } }, 'generic'), session({ selectionIntegrity: undefined }, 'generic')]) {
     const html = view(s)
-    assert.equal(count(html, /Core declares no selection split for this Study\./g), 2)
+    assert.equal(count(html, /Core declares no selection split for this Study\./g), 1)
     assert.doesNotMatch(html, /in-sample|selection split[^.]*declares for|validation split/)
     const chinese = inChinese(() => view(s))
-    assert.equal(count(chinese, /Core 未为此研究声明选择数据段。/g), 2)
+    assert.equal(count(chinese, /Core 未为此研究声明选择数据段。/g), 1)
     assert.doesNotMatch(chinese, /样本内|验证集/)
   }
   const declared = inChinese(() => view(session()))
-  assert.equal(count(declared, /数值为 Core 为此研究声明的选择数据段（验证集）上的样本内结果。/g), 2)
+  assert.equal(count(declared, /数值为 Core 为此研究声明的选择数据段（验证集）上的样本内结果。/g), 1)
   assert.doesNotMatch(declared, /validation 数据段/)
   assert.match(renderToStaticMarkup(<AttemptRunChart attempts={attemptsOf(session())} metric="primary_eligible_event_count" split={null} />), /Core declares no selection split for this Study\./)
 })
@@ -170,8 +170,8 @@ test('a Session whose decision matrix Core could not publish still shows its att
   assert.match(html, /5 cells shown\./)
   // Counters and the ranked table read matrix rows, so they say there are none instead of showing zeros.
   assert.doesNotMatch(html, /id="tn-counters"/)
-  assert.match(html, /Core published no decision matrix rows for this Session, so there is no ranked table\./)
-  assert.match(html, /Core publishes no metric family for this Session, so no per-attempt curve is overlaid\./)
+  assert.match(html, /No decision matrix rows for this Session\./)
+  assert.match(html, /Core publishes no metric family for this Session\./)
   assert.match(view(session({ experiments: [], decisionMatrix: null })), /This Session has no recorded trials yet\./)
 })
 
@@ -180,10 +180,10 @@ test('the trial spend line reads Core counts in order and stays one well-formed 
   assert.match(html, /会话候选尝试（不含基线）：5；研究族运行次数（含基线及重复执行）：9/)
   for (const word of ['基线', '保留', '还原', '崩溃', '最佳']) assert.ok(html.includes(word), word)
   const none = renderToStaticMarkup(<TrialSpend session={{}} shown={0} />)
-  assert.match(none, /Core publishes no attempt count for this Session\. The more attempts, the weaker the best of them is as evidence\./)
+  assert.match(none, /<span>Core publishes no attempt count for this Session<\/span>/)
   assert.doesNotMatch(none, /\.\./)
   const noneZh = inChinese(() => renderToStaticMarkup(<TrialSpend session={{}} shown={0} />))
-  assert.match(noneZh, /Core 没有发布此会话的尝试次数。尝试越多/)
+  assert.match(noneZh, /<span>Core 没有发布此会话的尝试次数<\/span>/)
   assert.doesNotMatch(noneZh, /。。/)
   const familyOnly = { selectionIntegrity: { researchFamily: { id: 'fam', uniqueSourceTrials: 6, totalExecutions: 9, trialCountAssumption: 'distinct-source', reproducible: true } } }
   assert.match(renderToStaticMarkup(<TrialSpend session={familyOnly} shown={0} />), /Core publishes no attempt count for this Session; family Run executions \(including baseline and repeats\): 9/)
@@ -235,7 +235,7 @@ test('overlaid curves draw the full published curve of each pick, test only past
   assert.equal(count(chinese, /<td>训练集、验证集<\/td>/g), 3)
   assert.doesNotMatch(chinese, /validation|train/)
   const refused = renderToStaticMarkup(<CurveFigure comparison={{ ...comparison, status: 'not-comparable', differences: [{ field: 'datasetId', reason: 'differs', values: [], runs: [1] }] }} drawn={drawn} projectId="proj" tr={en} />)
-  assert.match(refused, /Core marks these Runs not comparable \(datasetId\), so no curve is overlaid\./)
+  assert.match(refused, /Core marks these Runs not comparable \(datasetId\)\./)
   assert.doesNotMatch(refused, /<svg/)
 })
 
@@ -243,9 +243,9 @@ test('without per-attempt curves the page says so and keeps the run chart', () =
   const s = session({}, 'portfolio')
   const attempts = attemptsOf(s)
   const html = renderToStaticMarkup(<OverlaidCurves projectId="proj" attempts={attempts} picks={defaultPicks(attempts)} family="portfolio" />)
-  assert.match(html, /publishes one objective value per attempt and no per-attempt curve/)
+  assert.match(html, /This lane publishes no per-attempt curve\./)
   const unknown = renderToStaticMarkup(<OverlaidCurves projectId="proj" attempts={attempts} picks={defaultPicks(attempts)} family={null} />)
-  assert.match(unknown, /Core publishes no metric family for this Session, so no per-attempt curve is overlaid\./)
+  assert.match(unknown, /Core publishes no metric family for this Session\./)
   const few = renderToStaticMarkup(<OverlaidCurves projectId="proj" attempts={attempts} picks={['run-4', 'run-3']} family="factor" />)
   assert.match(few, /Pick two to four finished attempts/)
   const table = renderToStaticMarkup(<AttemptRunChart attempts={attempts} metric="validationMeanNetSharpe" split="validation" />)

@@ -200,7 +200,6 @@ export function RunChartPage({ project, runId, b, asset, at, to, go }: { project
     <div className="pg pc-page">
       <header className="pg-head">
         <h1>{uiText('Price and signal')}</h1>
-        <p className="small muted">{uiText('Frozen dataset bars with the signal, positions and equity this Run published. Read-only; nothing is recomputed in the browser.')}</p>
         <div className="pc-controls">
           <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => set({ run: id })} />
           <RunSelect bar allowEmpty label={uiText('Side by side with')} runs={project.runs} value={b} onChange={(id) => set({ b: id || undefined })} />

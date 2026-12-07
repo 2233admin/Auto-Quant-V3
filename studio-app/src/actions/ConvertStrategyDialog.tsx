@@ -4,6 +4,7 @@ import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { routeHref } from '../route'
 import { actionCall } from './client'
 import { CopyButton } from './CopyButton'
+import { Info } from '../components/Info'
 import { previewAction, launchPreviewed } from './candidateApi'
 import { MandateSummary } from './MandateSummary'
 import { ANCHORS, MANDATE_BOUNDS, POLICY_FIELDS, ROLES, SCHEDULE_KINDS, assetText, canPreview, directionFor, formDefaults, mandateFrom, maxAbsWeightLimit, parseNumber, rangeText, validateMandate, type Anchor, type Benchmark, type Bi, type MandateExtras, type Policy, type PolicyKey, type Role, type ScheduleKind } from './strategyMandate'
@@ -47,7 +48,6 @@ export function ConversionReview({ preview, second, onSecond }: { preview: Conve
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const mandate = sentMandate(preview)
   return <div className="convert-preview">
-    <p>{uiText('Review the exact command before confirming. Nothing has run yet.')}</p>
     <pre className="cmd mono" translate="no">{preview.display}</pre><CopyButton text={preview.display} label={uiText('Copy command')} />
     <h3 className="convert-subhead">{tr('Mandate to be frozen, exactly as sent', '将冻结的授权（与发送内容完全一致）')}</h3>
     <MandateSummary mandate={mandate} />
@@ -128,8 +128,7 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, onClos
       <span className="convert-help" id={helpId(key)}>{typeof meta.help === 'string' ? uiText(meta.help) : t(meta.help)} {tr('Core bound:', 'Core 范围：')} <span className="mono" translate="no">{rangeText(bound, max)}</span></span>
       {problem(key)}</div>
   }
-  return <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy from this Factor')}</h2>
-    <p>{uiText('Creates a new research desk that reuses this Factor\'s exact source and market data by reference. The source Project is not changed.')}</p></header>
+  return <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy from this Factor')}</h2></header>
     <div className="adialog-scroll">
       <dl className="convert-facts">
         <dt>{uiText('Source Factor Run')}</dt><dd className="mono" translate="no">{conversion.sourceRunId}</dd>
@@ -139,8 +138,7 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, onClos
       </dl>
       {!conversion.rlLaneSufficient && <p className="small muted">{uiText('The optional governed RL lane needs 240 bars; this data is shorter, so only Factor and Portfolio can run. RL would fail its fixed Judge and is not offered.')}</p>}
       {!preview && <fieldset className="convert-form">
-        <legend>{uiText('Caller-owned Portfolio facts')}</legend>
-        <p className="small muted">{uiText('Displayed starting values only. Nothing is recorded until you confirm every Portfolio fact.')}</p>
+        <legend>{uiText('Caller-owned Portfolio facts')}<Info label={uiText('About signal construction')}>{tr('Signal construction (ranking, thresholds, sizing) is fixed Harness authority and is not a caller choice: this mandate has no top-N selection, weighting scheme, minimum holding period or stop rule.', '信号构建（排序、阈值、仓位）由固定 Harness 决定，不由调用方选择：此授权没有前 N 名选股、加权方式、最短持有期或止损规则。')}</Info></legend>
         <div className="convert-field"><label htmlFor={fieldId('newProject')}>{uiText('New research desk id')}</label><input id={fieldId('newProject')} className="mono" value={newId} {...describe([], 'newProject')} onChange={e => setNewId(e.target.value)} />{problem('newProject')}</div>
         <div className="convert-field convert-wide"><label htmlFor={fieldId('question')}>{uiText('Strategy question')}</label><textarea id={fieldId('question')} rows={2} value={question} {...describe([helpId('question')], 'question')} onChange={e => { setQuestion(e.target.value); touch() }} />
           <span className="convert-help" id={helpId('question')}>{tr(`${MANDATE_BOUNDS.question.minLength} to ${MANDATE_BOUNDS.question.maxLength} plain characters on one line.`, `${MANDATE_BOUNDS.question.minLength} 到 ${MANDATE_BOUNDS.question.maxLength} 个纯文本字符，单行。`)}</span>{problem('question')}</div>
@@ -170,7 +168,6 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, onClos
           {ANCHORS.map(anchor => <option key={anchor} value={anchor}>{t(ANCHOR_COPY[anchor].label)}</option>)}</select>
           <span className="convert-help" id={helpId('anchor')}>{t(ANCHOR_COPY[extras.anchor].help)}</span></div>}
         {[...COST, ...RISK].map(field)}
-        <p className="small muted">{tr('Signal construction (ranking, thresholds, sizing) is fixed Harness authority and is not a caller choice: this mandate has no top-N selection, weighting scheme, minimum holding period or stop rule.', '信号构建（排序、阈值、仓位）由固定 Harness 决定，不由调用方选择：此授权没有前 N 名选股、加权方式、最短持有期或止损规则。')}</p>
         <label className="convert-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> {uiText('I confirm these Portfolio facts as my own; they will be recorded as caller-provided.')}</label>
         {problems > 0 && <p className="small sig" role="status">{tr(`${problems} field(s) must be corrected before the preview.`, `还有 ${problems} 处需要修正才能预览。`)}</p>}
       </fieldset>}

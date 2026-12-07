@@ -65,7 +65,7 @@ function Body({ id, d, h, synthetic, go }: { id: string; d: Direction; h: Resear
       <Section title={uiText("Research results")} id="rs-results" icon={<Icon name="runs" />} micro="RESEARCH RESULTS">
         <ResearchResults key={id} id={id} direction={d} synthetic={synthetic} />
       </Section>
-      <Section title={uiText("Hypotheses")} id="rs-hyp" icon={<Icon name="doc" />} micro="HYPOTHESES" caption={uiText("Select a row to read its claim, ledger and verdict.")}>
+      <Section title={uiText("Hypotheses")} id="rs-hyp" icon={<Icon name="doc" />} micro="HYPOTHESES">
         <DataTable rows={d.hypotheses} cols={hypothesisCols(d)} rowKey={(row) => row.id} href={hrefOf} go={go} caption={uiText("Hypotheses of this direction")} selected={(row) => row.id === h.id} />
       </Section>
       <Section title={uiText("Trials and noise frontier")} id="rs-trials" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
@@ -85,7 +85,7 @@ function Body({ id, d, h, synthetic, go }: { id: string; d: Direction; h: Resear
           </div>
         </Section>
       </div>
-      <Section title={uiTemplate("Check ledger · {0}", [h.id])} id="rs-ledger" icon={<Icon name="analysis" />} micro="LEDGER" caption={uiText("Computed on the server. Validation figures appear only after a verdict; a missing PBO is not computed, never a pass.")}>
+      <Section title={uiTemplate("Check ledger · {0}", [h.id])} id="rs-ledger" icon={<Icon name="analysis" />} micro="LEDGER">
         <Ledger rows={h.ledger} />
       </Section>
       <Section title={uiText("Experiments")} id="rs-exp" icon={<Icon name="runs" />} micro="EXPERIMENTS">

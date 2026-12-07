@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { uiTemplate, uiText } from '../../i18n'
+import { Info } from '../../components/Info'
 import { ANALOG_DISTANCES, type AnalogParams, type AnalogSearch, type Brush } from './analogs'
 import { finite, formatTime, indexAtOrBefore, type RunChart } from './chartModel'
 
@@ -74,10 +75,11 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
   }, [search])
   return (
     <aside className="an-panel" aria-label={uiText('Similar earlier windows')}>
-      <h2>{uiText('Similar earlier windows')}</h2>
-      <p className="small an-frame" data-copy="history-not-forecast">
-        {uiText('Earlier stretches of this asset whose closing-price shape resembled the selected range, and what happened after them. This is history, not a forecast: Core gives it no forecast, selection or trading authority.')}
-      </p>
+      <h2>{uiText('Similar earlier windows')}<Info label={uiText('About similar windows')}>
+        <p>{uiText('Earlier stretches of this asset whose closing-price shape resembled the selected range, and what happened after them. This is history, not a forecast: Core gives it no forecast, selection or trading authority.')}</p>
+        <p>{uiText('Shift-drag across the price chart, focus the chart and press [ then ] at two bars, or enter a start and end above.')}</p>
+        <p>{uiText('Lower distance means a closer shape. Click a match to show it on the chart.')}</p>
+      </Info></h2>
       <form className="an-form" onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
         <label className="an-wide">{uiText('Start (UTC)')}<input type={inputType} value={value(brush?.i0)} max={value(last)} onChange={(event) => setBound('i0', event.target.value)} /></label>
         <label className="an-wide">{uiText('End (UTC)')}<input type={inputType} value={value(brush?.i1)} max={value(last)} onChange={(event) => setBound('i1', event.target.value)} /></label>
@@ -89,7 +91,6 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
           {brush && <button type="button" className="abtn" onClick={onClear}>{uiText('Clear')}</button>}
         </div>
       </form>
-      {!brush && <p className="small muted">{uiText('Shift-drag across the price chart, focus the chart and press [ then ] at two bars, or enter a start and end above.')}</p>}
       {brush && <p className="small muted" translate="no">{uiTemplate('{0} to {1} · {2} bars', [formatTime(times[brush.i0], basis), formatTime(times[brush.i1], basis), brush.i1 - brush.i0 + 1])}</p>}
       {load.state === 'loading' && <p className="small muted" aria-live="polite">{uiText('Searching earlier bars…')}</p>}
       {load.state === 'error' && <p className="small an-error" role="alert">{load.message}</p>}
@@ -118,7 +119,6 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
               </li>
             ))}
           </ol>
-          <p className="small muted">{uiText('Lower distance means a closer shape. Click a match to show it on the chart.')}</p>
         </div>
       )}
     </aside>

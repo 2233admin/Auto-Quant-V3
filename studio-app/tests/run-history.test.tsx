@@ -218,7 +218,7 @@ test('at four picks the limit is visible text that every blocked checkbox points
 test('the selection hint names the Run letter and fields before Core answers; Core\'s decision then shows unchanged', () => {
   setLanguage('en')
   assert.equal(basisHint([]), '')
-  assert.match(basisHint([run('a')]), /^A is the reference Run\./)
+  assert.equal(basisHint([run('a')]), '')
   const three = [run('a'), run('b'), run('c', {}, { datasetHash: 'sha256:e', horizon: { primaryForwardBars: 0 } })]
   const hint = basisHint(three)
   assert.equal(hint, 'Published protocols do not establish a common evaluation baseline: C — Dataset hash (Different), Research horizon (Missing). Core’s check has the final say.')
@@ -237,9 +237,7 @@ test('the selection hint names the Run letter and fields before Core answers; Co
   assert.match(html(<CompareSelection count={2} error="offline" hint="preview" onCompare={noop} />), /Could not verify comparison: offline <span class="run-basis-hint">preview<\/span>/)
   setLanguage('zh')
   assert.ok(basisHint(three).startsWith('已发布协议无法确立共同评估基线：C — '))
-  assert.ok(basisHint([run('a')]).startsWith('A 是参考运行。≠ 标出未与 A 共享已发布评估基线的运行。'))
   setLanguage('en')
-  assert.equal(basisHint([run('a')]), 'A is the reference Run. ≠ marks Runs that do not share A’s published evaluation baseline.')
 })
 
 test('two Runs with the same unknown cost model are not called different: the baseline is missing, not differing', () => {

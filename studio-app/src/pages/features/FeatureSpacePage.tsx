@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { Notice } from '../../Notice'
+import { Info } from '../../components/Info'
 import { routeHref } from '../../route'
 import { useMotionPlays } from '../chart/RunChartPage'
 import { RunSelect } from '../run/RunSelect'
@@ -65,8 +66,7 @@ export function FeatureSpacePage({ project, runId, bar, go }: { project: Project
   return (
     <div className="pg fs-page">
       <header className="pg-head">
-        <h1>{uiText('Feature space')}</h1>
-        <p className="small muted">{uiText('Each point is one bar placed by its feature vector and coloured by the label that followed it. The highlighted points are the neighbours Core chose for the selected bar.')}</p>
+        <h1>{uiText('Feature space')}<Info label={uiText('About the feature space')}>{uiText('Each point is one bar placed by its feature vector and coloured by the label that followed it. The highlighted points are the neighbours Core chose for the selected bar.')}</Info></h1>
         <div className="pc-controls">
           <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'features', id: project.id, run: id }))} />
           <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
@@ -101,7 +101,6 @@ export function FeatureSpacePage({ project, runId, bar, go }: { project: Project
             ) : <p className="fs-wait">{uiText('WebGL is not available here. The neighbour list below carries the same ids.')}</p>}
             {hovered && <Readout space={space} hovered={hovered} />}
           </div>
-          <p className="small muted">{uiText('Drag to orbit, scroll to zoom, click a point to ask Core for its neighbours.')}</p>
           <NeighbourList space={space} />
         </>
       )}

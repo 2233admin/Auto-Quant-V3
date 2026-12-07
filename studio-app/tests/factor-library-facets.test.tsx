@@ -239,30 +239,32 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
   // Same curves, drawn from the same permitted points, in both views.
   assert.ok(curves(list).length >= 2)
   assert.deepEqual(curves(cards), curves(list))
-  const byName = (name: string) => cardsOf(cards).find(card => card.includes(`>${name}</h3>`)) ?? ''
+  const byName = (name: string) => cardsOf(cards).find(card => card.includes(`>${name}</a></h3>`)) ?? ''
   const card = byName(rows[0].name)
   assert.match(card, /<svg class="library-spark"[^>]*aria-label="Latest Run long-short cumulative curve, permitted splits only"/)
   assert.match(card, /class="factor-card-kind">Equity</)
-  assert.match(card, /Latest Run · validation, per bar/)
-  assert.match(card, /Rank IC IR 0\.412 · Hit rate 0\.583/)
-  assert.match(card, /data-metric="rankIcir"/)
-  assert.match(card, /data-metric="rankHitRate"/)
+  // One metric line: the headline figure, its t statistic and the trial count, each with its definition.
+  assert.match(card, /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
+  assert.match(card, /HAC t <span class="mono">2\.3<\/span> · Trials <span class="mono">/)
+  for (const id of ['meanRankIc', 'hacT', 'trialsCounted']) assert.match(card, new RegExp(`data-metric="${id}"`))
+  assert.doesNotMatch(card, /factor-card-metrics|Hit rate/)
+  // The whole card opens the Factor; the footer names the source kind.
+  assert.match(card, /<a class="factor-card-link" href="[^"]*view=factor[^"]*" aria-label="Factor analysis · /)
+  assert.match(card, /class="factor-card-source">(Python|Expression)</)
   assert.match(card, /Last updated · 2026-10-05 03:00/)
   assert.doesNotMatch(card, /annuali[sz]ed|年化/i)
   // Untested and untestable factors draw no curve and no latest-Run line; hidden values never render.
   for (const name of [rows[2].name, rows[3].name]) {
     const other = byName(name)
-    assert.match(other, /No curve/)
-    assert.doesNotMatch(other, /Latest Run · validation|<svg class="library-spark"/)
+    assert.doesNotMatch(other, /No curve|<svg class="library-spark"/)
   }
   assert.doesNotMatch(cards, /9\.876|98\.7|0\.988/)
   // A factor without a declared class carries no asset-class tag.
   assert.doesNotMatch(byName(rows[4].name), /factor-card-kind/)
   setLanguage('zh')
   try {
-    const zh = cardsOf(library(workspace, 'cards')).find(c => c.includes(`>${rows[0].name}</h3>`)) ?? ''
-    assert.match(zh, /最新运行 · 验证集，按K线/)
-    assert.match(zh, /秩 IC IR 0\.412 · 命中率 0\.583/)
+    const zh = cardsOf(library(workspace, 'cards')).find(c => c.includes(`>${rows[0].name}</a></h3>`)) ?? ''
+    assert.match(zh, /<p class="factor-card-line"><span>验证集秩 IC<\/span>/)
     assert.match(zh, /class="factor-card-kind">股票</)
   } finally { setLanguage('en') }
 })
@@ -281,13 +283,12 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   blocked.dataset = { id: 'crypto-hourly', version: 'v1', frequency: '1h' }
   blocked.validationSpread = { meanPerBar: 0.0987, sharpePerBar: 9.87, observations: 99 }
   const workspace = syntheticWorkspace(rows)
-  const card = (html: string, name: string) => cardsOf(html).find(c => c.includes(`>${name}</h3>`)) ?? ''
+  const card = (html: string, name: string) => cardsOf(html).find(c => c.includes(`>${name}</a></h3>`)) ?? ''
   const cards = library(workspace, 'cards')
   const first = card(cards, rows[0].name)
   assert.match(first, /class="factor-card-kind">Equity<\/span><span class="factor-card-kind" data-tag="frequency" title="Bar frequency of the latest Run dataset · us-equity-daily@v3" translate="no">1d<\/span>/)
-  assert.match(first, /Long-short mean per bar \+0\.041%/)
+  assert.match(first, /Long-short mean per bar <span class="mono">\+0\.041%<\/span>/)
   assert.match(first, /data-metric="spreadMeanPerBar"/)
-  assert.match(first, /aria-label="Long-short mean per bar: definition"/)
   // Per bar only: the Sharpe and observation count are not shown and nothing is annualised.
   assert.doesNotMatch(first, /0\.0871|0\.087|annuali[sz]ed|年化/i)
   const second = card(cards, rows[1].name)
@@ -308,6 +309,6 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   try {
     const zh = card(library(workspace, 'cards'), rows[0].name)
     assert.match(zh, /title="最新运行数据集的K线周期 · us-equity-daily@v3"/)
-    assert.match(zh, /多空每K线均值 \+0\.041%/)
+    assert.match(zh, /多空每K线均值 <span class="mono">\+0\.041%<\/span>/)
   } finally { setLanguage('en') }
 })

@@ -383,7 +383,7 @@ export function PortfolioChart({
             {hasExpo ? uiTemplate("· gross exp {0} · net exp {1}", [g3(hp.grossExposure), g3(hp.netExposure)]) : ''}
           </>
         ) : (
-          <span className="faint">{uiText("Hover the chart to read a date.")}</span>
+          <span className="faint">{'\u00a0'}</span>
         )}
       </p>
     </div>

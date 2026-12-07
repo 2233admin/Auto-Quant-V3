@@ -61,7 +61,7 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
   }
   return <div className="strategy-build">
     <div>{open ? <a className="abtn" href={routeHref({ view: 'strategy', id: projectId })}>{uiText('Open strategy')}</a>
-      : <button type="button" className="abtn" disabled={!!reason || busy} onClick={() => void prepare()}>{uiText('Build strategy')}</button>}</div>
+      : <button type="button" className="abtn" disabled={!!reason || busy} onClick={() => void prepare()} title={route?.mode === 'convert' && route.conversion ? uiText('Creates a new research desk from this exact Factor by reference; you confirm every Portfolio fact first.') : undefined}>{uiText('Build strategy')}</button>}</div>
     {reason && <p className="small muted strategy-reason" role="status">{reason}</p>}
     {route?.mode === 'blocked' && route.reason !== REASONS[route.reasonCode] && <details className="small muted"><summary>{uiText('Exact Core gate reason')}</summary><p translate="no">{route.reason}</p></details>}
     {route && !open && <details className="small muted"><summary>{uiText('Agent CLI path')}</summary>
@@ -69,16 +69,14 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
       <pre className="cmd mono" translate="no">{route.display}</pre><CopyButton text={route.display} label={uiText('Copy command')} />
     </details>}
     {error && <p role="alert">{uiText('Could not build strategy. Preview again after inspecting the refusal.')} {error}</p>}
-    {route?.mode === 'convert' && route.conversion && <p className="small muted strategy-reason">{uiText('Creates a new research desk from this exact Factor by reference; you confirm every Portfolio fact first.')}</p>}
     <Modal open={converting} onClose={() => setConverting(false)} label={uiText('Build strategy from this Factor')} className="adialog">
       {converting && bootstrap && route?.conversion && <ConvertStrategyDialog bootstrap={bootstrap} projectId={projectId} conversion={route.conversion}
         onClose={() => setConverting(false)} onDone={(href) => { setConverting(false); actions?.go(href) }} />}
     </Modal>
     <Modal open={!!preview} onClose={() => { if (!busy) setPreview(null) }} label={uiText('Build strategy')} className="adialog">
-      {preview && <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy')}</h2><p>{uiText('Review the exact command before confirming. Nothing has run yet.')}</p></header>
+      {preview && <div className="adialog-body"><header className="adialog-head"><h2>{uiText('Build strategy')}</h2></header>
         <div className="adialog-scroll">
           <pre className="cmd mono" translate="no">{preview.display}</pre><CopyButton text={preview.display} label={uiText('Copy command')} />
-          <p>{uiText('Starts the existing research-desk Portfolio Study in a governed Session; a new baseline counts unless reused. No Project conversion or new Study.')}</p>
           <p className="small mono" translate="no">{route?.factorRunId ?? '—'}</p>
           <p>{uiValue(preview.trial?.notice ?? '')}</p>
           <p className="small mono" translate="no">{preview.commandHash}</p>

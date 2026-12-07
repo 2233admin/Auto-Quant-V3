@@ -69,7 +69,6 @@ function Compare({ rows, direction }: { rows: Result[]; direction: Direction }) 
       <label>{t('Baseline experiment', '基准实验')} <select value={left} onChange={event => setLeft(event.target.value)}><option value="">{t('Choose an experiment', '选择实验')}</option>{options}</select></label>
       <label>{t('Candidate experiment', '候选实验')} <select value={right} onChange={event => setRight(event.target.value)}><option value="">{t('Choose an experiment', '选择实验')}</option>{options}</select></label>
     </div>
-    <p className="small muted">{t('Compare only in-sample selection scores with the same frozen evaluator and data. More trials can raise the best score by chance.', '只对比同一冻结评价程序、同一数据的样本内选优分数。尝试次数越多，最高分越可能受运气影响。')}</p>
     {gaps.length > 0 && <ul role="status">{gaps.map(gap => <li key={gap}>{reasons[gap]}</li>)}</ul>}
     {baseline && candidate && baselineScore != null && candidateScore != null && gaps.length === 0 && <>
       <dl className="rs-kv" aria-label={t('In-sample comparison', '样本内比较')}>

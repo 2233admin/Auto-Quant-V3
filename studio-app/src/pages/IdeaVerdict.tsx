@@ -3,6 +3,7 @@ import { DeclaredCrossSectionPanel, OverlapReport, RunBuildStrategy } from './De
 import { measuredStageText, StagePipeline } from '../actions/StagePipeline'
 import { lockedFacts, VariantAction } from './FactorEditor'
 import { useState, type ReactNode } from 'react'
+import { printAction } from '../components/PrintAction'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
 import { jobError, type Idea, type IdeaBinding } from '../actions/ideaApi'
 import { isTerminal, type Job } from '../actions/types'
@@ -70,12 +71,11 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   const measuredDone = job?.stageMode === 'measured' && !liveMeasured
   const stageText = job?.stageMode === 'measured' ? measuredStageText(job)
     : job?.stageMode === 'whole-action' ? uiText('Command-level progress')
-    : job ? uiText('No stage timings were retained for this job.')
-    : uiText('This Studio session did not start this Run. No stage timings are available.')
+    : null
   const statusText = loading ? uiText('Loading this Run’s evidence…')
-    : pending ? (liveMeasured ? stageText : uiText(busy) || uiText('Analysis in progress'))
-    : !hasAttempt ? uiText('Not tested · author a candidate to begin')
-    : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`
+    : pending ? (liveMeasured ? stageText ?? '' : uiText(busy) || uiText('Analysis in progress'))
+    : !hasAttempt ? uiText('Not tested')
+    : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')}${stageText ? ` · ${stageText}` : ''}`
   const duration = run?.durationMs != null ? `${(run.durationMs / 1000).toFixed(1)}s` : job?.startedAt && job.endedAt ? `${((Date.parse(job.endedAt) - Date.parse(job.startedAt)) / 1000).toFixed(1)}s` : uiText('Duration not recorded')
   const exportJson = () => {
     // Export exactly the evidence already allowed on this page, never hidden test payloads.
@@ -100,8 +100,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         {!answered && runFacts}
         <div className="idea-action-chips" data-measure="chips"><ActionRow secondary={[
         { label: uiText("Parameters"), onClick: () => setParameters(true) },
-        ...(diagnostics ? [diagnostics] : []),
-        ...(run && !pending ? [{ label: uiText("Export JSON"), onClick: exportJson }] : []),
+        ...(sections ? [{ label: uiText("Tuning"), href: routeHref({ view: 'tuning', id: project.id }) }, { label: uiText("Versions"), href: '#versions' }] : diagnostics ? [diagnostics] : []),
+        ...(run && !pending ? [{ ...printAction(), label: uiText("Export PDF") }, { label: uiText("Export JSON"), onClick: exportJson }] : []),
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
       ]} /></div>
       </div>
@@ -109,14 +109,12 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         percent={liveMeasured || (measuredDone && !pending) ? undefined : pending ? null : loading ? undefined : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
         details={job?.stageMode === 'measured' && (liveMeasured || !pending) && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
       {!answered && build}
-      {pending ? <div className="idea-empty"><h2>{uiText("Analysis in progress")}</h2><p>{uiText(busy) || uiText("The fixed Judge is running.")}</p><p className="small muted">{uiText("Preflight → baseline or candidate Run → validation evidence. Trial records are retained even if execution fails.")}</p><p className="small">{uiText("The original question and verdict wording are fixed for this attempt.")}</p></div>
+      {pending ? <div className="idea-empty" aria-busy="true" />
       : loading ? <div className="idea-empty" aria-busy="true"><p className="small muted">{uiText('Loading this Run’s evidence…')}</p></div>
-      : !hasAttempt ? <div className="idea-empty"><h2>{uiText("Not tested")}</h2><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p><p className="small muted">{uiText("You will confirm the exact command and trial count before execution. Inconclusive is a valid stopping point.")}</p></div>
-      : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} detail={sentence}>{status === 'Supported' ? uiText("Development evidence only") : status === 'Inconclusive' ? uiText("Not established, not disproved") : uiText("No scientific conclusion")}</VerdictBar>{runFacts}</div>
-        <details className="idea-reading" data-measure="reading"><summary>{uiText("How to read this answer")}</summary>
-          <ol className="reading-order">{readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map((step, i) => <li key={i}>{step}</li>)}</ol>
-        </details>
-        {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /><p className="small muted idea-conclusion">{uiText(sentence)}</p></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} />{sections && <div className="idea-sections" data-measure="sections">{sections}</div>}</>}
+      : !hasAttempt ? <div className="idea-empty"><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p></div>
+      : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} detail={uiText(sentence)}
+          reasons={readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map(text => ({ tone: 'info' as const, text }))} />{runFacts}</div>
+        {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} />{sections && <div className="idea-sections" data-measure="sections">{sections}</div>}</>}
         {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
         {build}
         {run?.id && <RunTools projectId={project.id} runId={run.id} />}
@@ -129,18 +127,17 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
           <dt>{uiText("Evidence range")}</dt><dd>{failedJob || failedRun ? uiText("No completed evidence for this attempt") : uiTemplate("Validation · {0}", [range])}</dd>
           <dt>{uiText("Trials retained")}</dt><dd>{count} {count === 1 ? uiText("execution") : uiText("executions")} · {family?.uniqueSourceTrials ?? count}{uiText(" distinct sources")}</dd>
           <dt>{uiText("Test audit")}</dt><dd>{study && !failedJob && !failedRun && testVisible(study.protocol, study.summary) ? uiText("Published diagnostic only; never independent confirmation") : uiText(TEST_HIDDEN_NOTE)}</dd>
-          <dt>{uiText("Sealed holdout")}</dt><dd>{uiText("Not opened by this flow. Sealed-tail intake is not implemented.")}</dd>
+          <dt>{uiText("Sealed holdout")}</dt><dd>{uiText("Not opened")}</dd>
         </dl>
         <details className="idea-evidence"><summary>{uiText("Question identity and evidence")}</summary>
           <blockquote className="idea-original">“{binding.hypothesis}”</blockquote>
           {showEvidence && <p className="small">{uiValue(study.factorQualification.diagnosis?.explanation)}</p>}
-          <dl className="set-kv"><dt>{uiText("Hypothesis SHA-256")}</dt><dd className="mono" title={binding.hypothesisSha256}>{binding.hypothesisSha256 ? uiTemplate('SHA-256: {0}', [binding.hypothesisSha256.slice(0, 12)]) : uiText('Not reported')}</dd><dt>{uiText("Wording policy")}</dt><dd>{uiTemplate('Recorded value: {0}', [binding.verdictPolicy])}</dd><dt>{uiText("Authority")}</dt><dd>{uiText("Studio audit binding; not a Core Hypothesis or immutable Verdict Record.")}</dd></dl>
+          <dl className="set-kv"><dt>{uiText("Hypothesis SHA-256")}</dt><dd className="mono" title={binding.hypothesisSha256}>{binding.hypothesisSha256 ? uiTemplate('SHA-256: {0}', [binding.hypothesisSha256.slice(0, 12)]) : uiText('Not reported')}</dd><dt>{uiText("Wording policy")}</dt><dd>{uiTemplate('Recorded value: {0}', [binding.verdictPolicy])}</dd><dt>{uiText("Authority")}</dt><dd>{uiText("Studio audit binding")}</dd></dl>
           {run && <a className="small" href={routeHref({ view: 'run', id: project.id, run: run.id })}>{uiText("Inspect this immutable Run")}</a>}
-          <p className="small muted">{uiText("Support needs Core’s positive decision-signal diagnosis and the trial-family adjustment. Failure to qualify for Portfolio research is not a refutation.")}</p>
         </details>
       </>}
     </div>
-    <FactsDialog open={parameters} onClose={() => setParameters(false)} title={uiText("Study parameters")} facts={parameters && study ? lockedFacts(study) : params} note={uiText("Locked by the Study. Candidate edits cannot change evaluation authority.")} />
+    <FactsDialog open={parameters} onClose={() => setParameters(false)} title={uiText("Study parameters")} facts={parameters && study ? lockedFacts(study) : params} note={uiText("Locked by the Study.")} />
   </PaneCard>
 }
 import { OverlapLine } from './FactorRedundancy'

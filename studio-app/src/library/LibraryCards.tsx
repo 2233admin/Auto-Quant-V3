@@ -44,7 +44,7 @@ export const factorPoints = (s: FactorSummary) => s.points.filter(p => p.split !
 export function LibraryTitle({ strategy = false, count }: { strategy?: boolean; count?: number }) {
   const language = useLanguage()
   const micro = `${strategy ? 'STRATEGY LIBRARY' : 'FACTOR LIBRARY'}${count === undefined ? '' : ` / ${String(count).padStart(2, '0')}`}`
-  return <header className="library-title sec-bar" data-measure="title"><Icon name={strategy ? 'strategies' : 'factors'} /><h1>{strategy ? translate(language, 'Strategies', '策略') : translate(language, 'Factors', '因子')}</h1><p>{strategy ? translate(language, 'Build portfolios from factors and inspect net-of-cost backtests.', '基于因子构建组合，查看扣除成本后的回测。') : translate(language, 'Test factor ideas on staged data; every trial is counted.', '使用准备好的数据检验因子想法；每次试验都会计数。')}</p><PageMark kind="barcode" micro={micro} /></header>
+  return <header className="library-title sec-bar" data-measure="title"><Icon name={strategy ? 'strategies' : 'factors'} /><h1>{strategy ? translate(language, 'Strategies', '策略') : translate(language, 'Factors', '因子')}</h1><p>{strategy ? uiText('Build and backtest portfolios') : uiText('Manage factors and run analyses')}</p><PageMark kind="barcode" micro={micro} /></header>
 }
 
 /**

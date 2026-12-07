@@ -32,7 +32,7 @@ export function LaneEmpty({ title, projectId, projectName, what }: { title: stri
     <div className="pg">
       <LaneHead title={title} projectId={projectId} projectName={projectName} lines={['Research diagnostics; no trading authority.']} />
       <Empty title={uiText("No evidence in this Project")}>
-        <p>{uiText("This Project has no ")}{uiText(what)}{uiText(" Run, so there is nothing to draw. Nothing is estimated in its place.")}</p>
+        <p>{uiText("This Project has no ")}{uiText(what)}{uiText(" Run.")}</p>
         <p className="small">
           <a href={routeHref({ view: 'project', id: projectId })}>{uiText("Back to the Project")}</a>
         </p>

@@ -34,8 +34,3 @@ export function Loading({ label = 'Loading…', minHeight = 120 }: { label?: str
     </div>
   )
 }
-
-/** The caption under a list that has no more rows. */
-export function EndOfList({ label = 'End of list' }: { label?: string }) {
-  return <p className="st-end">{uiValue(label)}</p>
-}

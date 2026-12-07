@@ -249,12 +249,8 @@ export function ProjectPage({ project }: { project: ProjectSnapshot }) {
         <QuestionBlock project={project} />
       </Section>
 
-      <Section title={uiText("Studies")} id="sec-studies">
-        {hasTrials ? studiesTable : <p className="muted small">{uiText("The Studies table is shown at the top of this page, because no trial trajectory exists yet.")}</p>}
-        <p className="muted small">{uiText("Primary values are the selection-split metric.")}<Info label={uiText("About primary values")}>
-            <p>{uiText("Primary values are the Study's selection-split metric. Test and holdout numbers are not drawn here.")}</p>
-          </Info>
-        </p>
+      <Section title={uiText("Studies")} id="sec-studies" caption={<Info label={uiText("About primary values")}>{uiText("Primary values are the Study's selection-split metric. Test and holdout numbers are not drawn here.")}</Info>}>
+        {hasTrials && studiesTable}
       </Section>
 
       <Section title={uiText("Selection-adjusted evidence")} id="sec-selection">
@@ -316,15 +312,11 @@ export function ProjectPage({ project }: { project: ProjectSnapshot }) {
           </Section>
       </div>
 
-      <Section title={uiText("Reports, Reviews, Dossiers and holdout")} id="sec-docs" fold caption={uiText("Session and Run Reports, Reviews, Dossiers and the external holdout.")}>
+      <Section title={uiText("Reports, Reviews, Dossiers and holdout")} id="sec-docs" fold>
         <EvidenceDocsBlock project={project} />
       </Section>
 
-      <Section title={uiText("Other lanes")} id="sec-lanes" fold caption={uiText("Native lane pages for this Project.")}>
-        <p className="muted small">{uiText("Every lane below has a native page here.")}<Info label={uiText("About the lanes")}>
-            <p>{uiText("Lanes with evidence in this Project open their native page. A lane the Studio does not draw natively would open the legacy Studio instead.")}</p>
-          </Info>
-        </p>
+      <Section title={uiText("Other lanes")} id="sec-lanes" fold>
         <ul className="plain">
           {OTHER_LANES.map((lane) => (
             <li key={lane.key} className="lane">

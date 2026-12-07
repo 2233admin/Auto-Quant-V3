@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { ChartCard } from './ChartCard'
-import { uiText, uiValue } from '../../i18n'
+import { uiTemplate, uiText, uiValue } from '../../i18n'
+import { Info } from '../Info'
 
 type FigureProps = {
   title: string
@@ -12,14 +13,15 @@ type FigureProps = {
   exportAction?: { label: string; onClick: () => void }
 }
 
-/** The existing measured chart host plus the complete figure anatomy. */
-export function FigureCard({ subtitle, label, caption, development, exportAction, ...chart }: FigureProps & Omit<ComponentProps<typeof ChartCard>, 'subtitle' | 'footer'>) {
-  return <ChartCard {...chart} subtitle={<>{uiValue(subtitle)}{development && <span className="development-tag">{uiText('development')}</span>}</>}
-    footer={<FigureCaption label={label} caption={caption} exportAction={exportAction} />} />
+/** The existing measured chart host plus the figure label. Subtitle and caption are reading help: they live in the title's "?" popover, never as visible prose. */
+export function FigureCard({ subtitle, label, caption, development, exportAction, info, ...chart }: FigureProps & Omit<ComponentProps<typeof ChartCard>, 'subtitle' | 'footer'>) {
+  return <ChartCard {...chart} info={<><p>{uiValue(subtitle)}</p><p>{uiValue(caption)}</p>{info}</>}
+    subtitle={development ? <span className="development-tag">{uiText('development')}</span> : undefined}
+    footer={<FigureCaption label={label} exportAction={exportAction} />} />
 }
 
-function FigureCaption({ label, caption, exportAction }: Pick<FigureProps, 'label' | 'caption' | 'exportAction'>) {
-  return <figcaption className="figure-caption"><span className="figure-label">{uiValue(label)}</span><span>{uiValue(caption)}</span>
+function FigureCaption({ label, exportAction }: Pick<FigureProps, 'label' | 'exportAction'>) {
+  return <figcaption className="figure-caption"><span className="figure-label">{uiValue(label)}</span>
     {exportAction && <button className="wb-link figure-export" onClick={exportAction.onClick}>{exportAction.label}</button>}
   </figcaption>
 }
@@ -36,8 +38,8 @@ export function ComparisonFigure({ title, subtitle, label, caption, rows, baseli
     <span className="comparison-track">{finite(value) && <span className={subject ? 'comparison-bar is-subject' : 'comparison-bar'} style={{ width: `${Math.abs(value) / max * 100}%` }} />}</span>
     <span className={subject ? 'type-value comparison-value is-subject' : 'type-value comparison-value'}>{finite(value) ? format(value) : uiText('Hidden')}</span>
   </div>
-  return <figure className="comparison-figure"><header><h3>{uiValue(title)}</h3><p>{uiValue(subtitle)}<span className="development-tag">{uiText('development')}</span></p></header>
+  return <figure className="comparison-figure"><header><h3>{uiValue(title)}<Info label={uiTemplate("{0}: how to read it", [uiValue(title)])}><p>{uiValue(caption)}</p></Info></h3><p>{uiValue(subtitle)}<span className="development-tag">{uiText('development')}</span></p></header>
     <div className="comparison-body">{rows.map(r => <div className="comparison-group" key={r.label}><h4>{uiValue(r.label)}</h4>{bar(r.baseline, false)}{bar(r.subject, true)}</div>)}</div>
-    <FigureCaption label={label} caption={caption} />
+    <FigureCaption label={label} />
   </figure>
 }
