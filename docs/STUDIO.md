@@ -1160,3 +1160,15 @@ baseline, then saves the draft **only** to the new Session worktree before it
 releases the Project. It does not evaluate the draft. Poll `createdRefs.sessionId`
 and `runId`, then GET the new candidate. If the save fails after start, the job
 fails but its created refs remain valid; save to that Session rather than restarting.
+
+### Latest prediction values
+
+`GET /api/v1/factor-values?project=P&run=R&offset=0&limit=20` returns
+`{kind:"autoquant-factor-values",projectId,runId,status,timestamp,split,rows,total,offset,limit}`.
+Each row is `{timestamp,asset,factor}`; sorting is descending factor, then
+ascending asset. `offset` is nonnegative; `limit` is 1–200. The anchor is the
+last permitted bar with a finite primary-horizon rank IC or temporal contribution.
+`published` means every prediction asset has a retained value at that bar.
+`not-published` returns no rows (`total:0`), not an earlier validation bar or a
+recomputed score. Without an evaluated bar `timestamp` and `split` are null.
+A page beyond a published population retains `status:"published"` and its true total.

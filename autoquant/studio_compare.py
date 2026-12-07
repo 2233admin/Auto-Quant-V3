@@ -90,11 +90,24 @@ def set_comparison_payload(snapshot, query, directory, project_id):
 
 
 def serve_history(handler, path, directory, project_id, snapshot, head_only):
-    if path not in {"/api/v1/runs", "/api/v1/run-compare"}:
+    if path not in {"/api/v1/runs", "/api/v1/run-compare", "/api/v1/factor-values"}:
         return False
     try:
         query = parse_qs(urlsplit(handler.path).query)
-        if path == "/api/v1/runs":
+        if path == "/api/v1/factor-values":
+            from .factor_values import latest_values
+            from .studio_charts import resolve_studio_project, _int
+
+            project = resolve_studio_project(
+                directory, _one(query, "project"), project_id
+            )
+            payload = latest_values(
+                project,
+                _one(query, "run"),
+                _int(query, "offset", 0),
+                _int(query, "limit", 20),
+            )
+        elif path == "/api/v1/runs":
             payload = history_page(
                 snapshot(),
                 int(query.get("offset", ["0"])[0]),
