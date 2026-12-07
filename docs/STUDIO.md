@@ -1201,6 +1201,10 @@ not its manifest question or immutable Run labels. Preview with
 the inputs, `confirm:true` and `commandHash`. The synchronous response contains
 `{actionId,project,name,description}` and the current `archived` flag if set.
 Both strings are single-line plain text (name 1–120, description 0–500).
+An invalid or unreadable sidecar has no display or archive effect. The Workspace
+returns one diagnostic with `category:"project-metadata:<id>"`, `path:<id>` and
+`code:"studio.invalid-project-metadata"`. Describe or restore replaces corrupt
+JSON atomically. Restore on a healthy, unarchived Factor Project is refused.
 
 ### Session trial evidence
 

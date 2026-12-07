@@ -1911,9 +1911,9 @@ def build_studio_snapshot(
     if workspace is not None:
         from .studio_project_metadata import metadata
 
-        archived = {
-            p.manifest.id for p in projects if metadata(root, p).get("archived")
-        }
+        displays = {p.manifest.id: metadata(root, p) for p in projects}
+        archived = {pid for pid, (data, _) in displays.items() if data.get("archived")}
+        diagnostics.extend(issue for _, issue in displays.values() if issue is not None)
         if project_id is None:
             projects = [p for p in projects if p.manifest.id not in archived]
         if workspace.get("defaultProject") in archived:
@@ -1930,7 +1930,7 @@ def build_studio_snapshot(
             observation["library"] = library_projection(project, observation, root)
             observation["research"] = research_summary(project.root_dir)
             if workspace is not None:
-                display = metadata(root, project)
+                display, _ = displays[project.manifest.id]
                 observation.update(
                     {k: display[k] for k in ("name", "description") if k in display}
                 )

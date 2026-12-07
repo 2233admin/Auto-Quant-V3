@@ -24,16 +24,39 @@ def metadata_path(root, project):
 
 
 def metadata(root, project):
-    path = metadata_path(root, project)
-    if not path.exists():
-        return {}
-    return json.loads(path.read_text(encoding="utf-8"))
+    """Read optional presentation state; never let it hide a verified Project."""
+    try:
+        path = metadata_path(root, project)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.keys() - {
+            "archived",
+            "name",
+            "description",
+        }:
+            raise ValueError
+        if "archived" in data and type(data["archived"]) is not bool:
+            raise ValueError
+        for key, minimum, maximum in (("name", 1, 120), ("description", 0, 500)):
+            if key in data:
+                text_param(data[key], key, minimum, maximum).encode("utf-8")
+        return data, None
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError, RecursionError, ActionError):
+        pid = project.manifest.id
+        return {}, {
+            "category": f"project-metadata:{pid}",
+            "code": "studio.invalid-project-metadata",
+            "path": pid,
+            "message": "Invalid Project display metadata",
+        }
 
 
 def catalog(service, projects):
     if service.scope != "workspace":
         return []
     result = []
+    states = {pid: metadata(service.root, p) for pid, p in projects.items()}
     for action in sorted(ACTIONS):
         targets = [
             {"project": pid, "available": not service.runner.active_job(pid)}
@@ -41,8 +64,10 @@ def catalog(service, projects):
             if (
                 action == EDIT
                 or (
-                    bool(metadata(service.root, p).get("archived"))
-                    == (action == RESTORE)
+                    (
+                        bool(states[pid][0].get("archived")) == (action == RESTORE)
+                        or (action == RESTORE and states[pid][1] is not None)
+                    )
                     and any(s.subject_kind == "factor" for s in list_studies(p))
                 )
             )
@@ -77,7 +102,7 @@ def prepare(service, body, *, held=False):
     action = body["actionId"]
     if not held and service.runner.active_job(pid):
         raise ActionError(409, "studio.busy", "This Project already has a running job")
-    before = metadata(service.root, project)
+    before, diagnostic = metadata(service.root, project)
     if action == EDIT:
         params = _params_object(body.get("params"), {"name", "description"})
         after = {
@@ -92,7 +117,7 @@ def prepare(service, body, *, held=False):
             raise ActionError(409, "studio.blocked", "A Factor Project is required")
         params = _params_object(body.get("params"), set())
         archived = action == ARCHIVE
-        if archived == bool(before.get("archived")):
+        if diagnostic is None and archived == bool(before.get("archived")):
             raise ActionError(
                 409, "studio.stale-preview", "Inputs changed; preview again"
             )
@@ -103,7 +128,8 @@ def prepare(service, body, *, held=False):
         pid,
         [],
         json.dumps(
-            [str(path), before, after, service._fingerprint(project)], sort_keys=True
+            [str(path), before, diagnostic, after, service._fingerprint(project)],
+            sort_keys=True,
         ),
     )
     preview = {
