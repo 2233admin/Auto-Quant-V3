@@ -37,8 +37,10 @@ QUANTILE_CHOICES = (3, 5, 10)
 # The ceiling is one bar per minute of a 365-day year.
 PERIODS_PER_YEAR_MINIMUM = 1
 PERIODS_PER_YEAR_MAXIMUM = 525_600
+# One message for the Study key, the CLI flag and the Studio parameter, which
+# each spell the name differently.
 PERIODS_PER_YEAR_MESSAGE = (
-    "periodsPerYear must be a finite number from "
+    "Bars per year must be a finite number from "
     f"{PERIODS_PER_YEAR_MINIMUM} to {PERIODS_PER_YEAR_MAXIMUM}"
 )
 
@@ -68,7 +70,7 @@ class StudyJudge:
     arguments: list[str]
     timeout_seconds: int
     quantiles: int | None = None
-    # Serialized as `periodsPerYear`; None leaves the Study bytes unchanged.
+    # None leaves the Study bytes unchanged.
     periods_per_year: int | float | None = None
 
 
@@ -136,9 +138,8 @@ class StudyDefinition:
         value = asdict(self)
         if self.judge.quantiles is None:
             value["judge"].pop("quantiles")
-        periods_per_year = value["judge"].pop("periods_per_year")
-        if periods_per_year is not None:
-            value["judge"]["periodsPerYear"] = periods_per_year
+        if self.judge.periods_per_year is None:
+            value["judge"].pop("periods_per_year")
         if self.dataset.paths is None:
             value["dataset"].pop("paths")
         if self.dependencies is None:
@@ -613,7 +614,7 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
                 "timeout_seconds",
             }
             | ({"quantiles"} if "quantiles" in judge_raw else set())
-            | ({"periodsPerYear"} if "periodsPerYear" in judge_raw else set()),
+            | ({"periods_per_year"} if "periods_per_year" in judge_raw else set()),
             path=f"{path}/judge",
         )
     )
@@ -629,11 +630,11 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
                 "Quantiles must be 3, 5 or 10",
             )
         )
-    periods_per_year = judge_raw.get("periodsPerYear")
-    if "periodsPerYear" in judge_raw and not valid_periods_per_year(periods_per_year):
+    periods_per_year = judge_raw.get("periods_per_year")
+    if "periods_per_year" in judge_raw and not valid_periods_per_year(periods_per_year):
         issues.append(
             _issue(
-                f"{path}/judge/periodsPerYear",
+                f"{path}/judge/periods_per_year",
                 "schema.range",
                 PERIODS_PER_YEAR_MESSAGE,
             )
@@ -1867,7 +1868,7 @@ STUDY_JSON_SCHEMA: dict[str, Any] = {
                 },
                 "arguments": {"type": "array", "items": {"type": "string"}},
                 "quantiles": {"type": "integer", "enum": list(QUANTILE_CHOICES)},
-                "periodsPerYear": {
+                "periods_per_year": {
                     "type": "number",
                     "minimum": PERIODS_PER_YEAR_MINIMUM,
                     "maximum": PERIODS_PER_YEAR_MAXIMUM,

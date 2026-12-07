@@ -61,7 +61,7 @@ Optional `judge.quantiles` freezes a Factor diagnostic group count of 3, 5 or
 historical serialization and mean 3. Explicit values enter `studyHash` and
 cannot be edited during candidate work. See [[docs/design/full-factor-tear-sheet]].
 
-Optional `judge.periodsPerYear` freezes caller-declared bars per year, a
+Optional `judge.periods_per_year` freezes caller-declared bars per year, a
 finite number from 1 to 525600; `aq study create --periods-per-year` sets it.
 Core never infers it. Absent, the Study keeps byte-identical serialization and
 `studyHash`, and Factor statistics stay per bar; an explicit value enters

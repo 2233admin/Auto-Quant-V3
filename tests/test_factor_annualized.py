@@ -65,7 +65,7 @@ class StudyPeriodsPerYearTests(unittest.TestCase):
         self.assertTrue(SAMPLE_STUDIES)
         for path in SAMPLE_STUDIES:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            self.assertNotIn("periodsPerYear", raw["judge"])
+            self.assertNotIn("periods_per_year", raw["judge"])
             definition = parse_study_definition(raw, path)
             self.assertIsNone(definition.judge.periods_per_year)
             self.assertEqual(definition.to_dict(), raw)
@@ -77,13 +77,13 @@ class StudyPeriodsPerYearTests(unittest.TestCase):
         hashes = set()
         for value in (1, 1.0, 252, 252.5, 8760, 525600):
             changed = deepcopy(raw)
-            changed["judge"]["periodsPerYear"] = value
+            changed["judge"]["periods_per_year"] = value
             jsonschema.validate(changed, STUDY_JSON_SCHEMA)
             definition = parse_study_definition(changed, Path("study.json"))
             self.assertEqual(definition.judge.periods_per_year, value)
             self.assertIs(type(definition.judge.periods_per_year), type(value))
             self.assertEqual(definition.to_dict(), changed)
-            self.assertNotIn("periods_per_year", definition.to_dict()["judge"])
+            self.assertNotIn("periodsPerYear", definition.to_dict()["judge"])
             hashes.add(hash_json(definition.to_dict()))
         self.assertNotIn(absent, hashes)
         # 1 and 1.0 serialize differently, so every declaration is its own identity.
@@ -93,23 +93,26 @@ class StudyPeriodsPerYearTests(unittest.TestCase):
         raw = _sample_study()
         for invalid in (0, 0.999, 525601, -1, True, False, "252", None, [], {}):
             changed = deepcopy(raw)
-            changed["judge"]["periodsPerYear"] = invalid
+            changed["judge"]["periods_per_year"] = invalid
             with self.assertRaises(AutoQuantValidationError) as caught:
                 parse_study_definition(changed, Path("study.json"))
             issue = caught.exception.issues[0]
-            self.assertTrue(issue.path.endswith("/judge/periodsPerYear"), issue)
+            self.assertTrue(issue.path.endswith("/judge/periods_per_year"), issue)
             self.assertEqual(issue.code, "schema.range")
             with self.assertRaises(jsonschema.ValidationError):
                 jsonschema.validate(changed, STUDY_JSON_SCHEMA)
         for invalid in (math.nan, math.inf, -math.inf):
             changed = deepcopy(raw)
-            changed["judge"]["periodsPerYear"] = invalid
+            changed["judge"]["periods_per_year"] = invalid
             with self.assertRaises(AutoQuantValidationError):
                 parse_study_definition(changed, Path("study.json"))
-        snake = deepcopy(raw)
-        snake["judge"]["periods_per_year"] = 252
+        # Study keys are snake_case; the payload spelling is not a Study key.
+        camel = deepcopy(raw)
+        camel["judge"]["periodsPerYear"] = 252
         with self.assertRaisesRegex(AutoQuantValidationError, "Unknown field"):
-            parse_study_definition(snake, Path("study.json"))
+            parse_study_definition(camel, Path("study.json"))
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(camel, STUDY_JSON_SCHEMA)
 
     def test_study_create_flag_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -152,12 +155,14 @@ class StudyPeriodsPerYearTests(unittest.TestCase):
                 self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
                 study = load_study(project, study_id)
                 manifest = json.loads(study.manifest_path.read_text(encoding="utf-8"))
-                self.assertEqual(manifest["judge"]["periodsPerYear"], expected)
-                self.assertIs(type(manifest["judge"]["periodsPerYear"]), type(expected))
+                self.assertEqual(manifest["judge"]["periods_per_year"], expected)
+                self.assertIs(
+                    type(manifest["judge"]["periods_per_year"]), type(expected)
+                )
                 self.assertEqual(study.definition.judge.periods_per_year, expected)
             plain = load_study(project, "plain")
             self.assertNotIn(
-                "periodsPerYear",
+                "periods_per_year",
                 json.loads(plain.manifest_path.read_text(encoding="utf-8"))["judge"],
             )
             for text in ("0", "525601", "nan", "inf", "-5", "daily"):
@@ -165,9 +170,7 @@ class StudyPeriodsPerYearTests(unittest.TestCase):
                 self.assertEqual(refused.returncode, 2, text)
                 error = json_output(refused)["error"]
                 self.assertEqual(error["code"], "cli.usage")
-                self.assertIn(
-                    "periodsPerYear must be a finite number", error["message"]
-                )
+                self.assertIn("Bars per year must be a finite number", error["message"])
 
     def test_project_intake_flag_is_factor_lab_only_and_frozen(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -210,7 +213,7 @@ class StudyPeriodsPerYearTests(unittest.TestCase):
                     / "study.json"
                 ).read_text(encoding="utf-8")
             )
-            self.assertEqual(study["judge"]["periodsPerYear"], 252)
+            self.assertEqual(study["judge"]["periods_per_year"], 252)
 
 
 class DerivedAnnualizedTests(unittest.TestCase):
@@ -407,14 +410,14 @@ class SpreadSummaryAnnualizedTests(unittest.TestCase):
             self.assertEqual(missing.exception.issues[0].code, "factor.frozen-study")
             (root / "inputs").mkdir()
             study = root / "inputs/study.json"
-            for judge, expected in (({}, None), ({"periodsPerYear": 365}, 365)):
+            for judge, expected in (({}, None), ({"periods_per_year": 365}, 365)):
                 study.write_text(json.dumps({"judge": judge}), encoding="utf-8")
                 self.assertEqual(
                     factor_explorer._frozen_periods_per_year(run), expected
                 )
             for bad in (0, "252", True, 525601):
                 study.write_text(
-                    json.dumps({"judge": {"periodsPerYear": bad}}), encoding="utf-8"
+                    json.dumps({"judge": {"periods_per_year": bad}}), encoding="utf-8"
                 )
                 with self.assertRaises(AutoQuantValidationError) as refused:
                     factor_explorer._frozen_periods_per_year(run)
@@ -464,10 +467,10 @@ class DeclaredRunTests(unittest.TestCase):
         declared_study = json.loads(
             (declared.root_dir / "inputs/study.json").read_text(encoding="utf-8")
         )
-        self.assertNotIn("periodsPerYear", plain_study["judge"])
-        self.assertEqual(declared_study["judge"]["periodsPerYear"], 252)
+        self.assertNotIn("periods_per_year", plain_study["judge"])
+        self.assertEqual(declared_study["judge"]["periods_per_year"], 252)
         self.assertEqual(
-            {**plain_study["judge"], "periodsPerYear": 252}, declared_study["judge"]
+            {**plain_study["judge"], "periods_per_year": 252}, declared_study["judge"]
         )
         self.assertNotEqual(
             plain.result["study"]["hash"], declared.result["study"]["hash"]

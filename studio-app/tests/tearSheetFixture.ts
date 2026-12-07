@@ -41,7 +41,7 @@ export const crossSection = (total = 25): TearCrossSection => ({
 })
 
 /**
- * The same tear sheet when the Study declares `periodsPerYear`: every derived block carries Core's annualized figures.
+ * The same tear sheet when the Study declares `judge.periods_per_year`: every derived block carries Core's annualized figures.
  * The values are fixed literals (Studio scales nothing); excess blocks keep their published nulls where the per-bar ratio is null.
  */
 export function declareBarsPerYear(study: FactorDiagnostics, periodsPerYear = 8760): FactorDiagnostics {

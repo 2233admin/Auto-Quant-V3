@@ -1,6 +1,6 @@
 import { uiText } from '../i18n'
 
-/** The bounds Core and the Studio server apply to a Study's declared bars per year (`judge.periodsPerYear`). */
+/** The bounds Core and the Studio server apply to a Study's declared bars per year (`judge.periods_per_year`). */
 export const PERIODS_PER_YEAR_MINIMUM = 1
 export const PERIODS_PER_YEAR_MAXIMUM = 525600
 

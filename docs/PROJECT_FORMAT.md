@@ -642,7 +642,7 @@ surface and therefore rejects Session creation. Generic construction expresses
 that intent explicitly with `aq study create ... --no-editable`; do not pass an
 empty string through `--editable` or invent a placeholder candidate closure.
 
-The judge may also carry optional `periodsPerYear`: caller-declared bars per
+The judge may also carry optional `periods_per_year`: caller-declared bars per
 year, a finite number from 1 to 525600 (for example 8760 for a 24/7 hourly
 series, 365 for a 24/7 daily series, roughly 240 to 252 for an exchange daily
 series). Core never infers it. When present it enters `studyHash` and Factor

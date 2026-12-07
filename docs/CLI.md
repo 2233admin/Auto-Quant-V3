@@ -374,7 +374,7 @@ or, for a cross-sectional population, larger than the prediction population.
 Leaving it out leaves the Study bytes unchanged and means 3 groups.
 `--periods-per-year P` is also accepted only with `ohlcv-factor-lab`. It
 freezes the caller-declared bars per year (a finite number from 1 to 525600,
-integer or decimal) as `judge.periodsPerYear`, exactly as `aq study create
+integer or decimal) as `judge.periods_per_year`, exactly as `aq study create
 --periods-per-year` does. Factor statistics then also publish diagnostic
 annualized values beside the per-bar ones (see `run factor` below). Core never
 infers the number from data, interval names or calendars: a 24/7 hourly series
@@ -649,7 +649,7 @@ evidence to the Judge at `AUTOQUANT_UPSTREAM_EVIDENCE_ROOT`. The CLI never
 selects a latest Run implicitly and does not accept multiple upstream Runs.
 
 `study create --periods-per-year P` freezes caller-declared bars per year
-(1..525600) as `judge.periodsPerYear`; an explicit value enters `studyHash`,
+(1..525600) as `judge.periods_per_year`; an explicit value enters `studyHash`,
 and an absent one keeps the historical bytes. It only adds diagnostic
 annualized Factor statistics and never enters an objective, gate or verdict.
 
@@ -854,7 +854,7 @@ deviation, tail shares beyond 0.02, histogram and autocorrelation) and, inside
 a published `tearSheet`, a `derived` block per split with per-bar statistics
 for every group, the universe and the gross and net spread. None of these
 enters a verdict. They are per bar; only when the frozen Study declares
-`judge.periodsPerYear` P does every return series also carry an `annualized`
+`judge.periods_per_year` P does every return series also carry an `annualized`
 block (return = mean per bar x P / h, volatility = volatility per bar x
 sqrt(P / h), Sharpe or information ratio = their quotient, with h the primary
 horizon), `spreadSummary` splits carry `annualizedReturn`,

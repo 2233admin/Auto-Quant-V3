@@ -6,7 +6,7 @@ already verified: the per-bar IC rows and the full tear-sheet group path. The
 numbers are diagnostic only and never enter an objective or a verdict.
 
 All statistics are per bar. Only when the frozen Study declares bars per year
-(`judge.periodsPerYear`, owned by the caller and never inferred here) does each
+(`judge.periods_per_year`, owned by the caller and never inferred here) does each
 return series also carry an `annualized` mean, volatility and ratio beside the
 per-bar ones; drawdowns, hit rates, HAC t and IC statistics are never
 annualized. For a primary horizon above one the per-bar outcomes overlap, so

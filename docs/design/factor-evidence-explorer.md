@@ -70,7 +70,7 @@ split roles:
 - test — visible audit evidence that never enters selection.
 
 `protocol.periodsPerYear` echoes the bars per year the Run's frozen Study
-declares in `judge.periodsPerYear`, read from `inputs/study.json` exactly as
+declares in `judge.periods_per_year`, read from `inputs/study.json` exactly as
 the tear-sheet reader reads the group count; it is null when the Study
 declares none. Core never infers it.
 
@@ -300,7 +300,7 @@ timestamps, interval names or exchange calendars would have put an unverified
 number into published evidence.
 
 Current rule: the caller declares bars per year in the Study
-(`judge.periodsPerYear`, a finite number from 1 to 525600, set by `aq study
+(`judge.periods_per_year`, a finite number from 1 to 525600, set by `aq study
 create --periods-per-year` or `aq project intake --periods-per-year`). The
 number is frozen with the Study and enters `studyHash`, so it is evidence the
 caller owns, not an inference. Core then publishes annualized mean, volatility

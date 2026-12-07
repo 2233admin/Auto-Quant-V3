@@ -3687,7 +3687,7 @@ def _frozen_periods_per_year(run: RunContext) -> int | float | None:
         _fail(path, "factor.frozen-study", "Run must carry its frozen Study judge")
     if not isinstance(judge, dict):
         _fail(path, "factor.frozen-study", "Run must carry its frozen Study judge")
-    value = judge.get("periodsPerYear")
+    value = judge.get("periods_per_year")
     if value is not None and not valid_periods_per_year(value):
         _fail(path, "factor.periods-per-year", PERIODS_PER_YEAR_MESSAGE)
     return value

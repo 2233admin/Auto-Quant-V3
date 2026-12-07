@@ -1815,11 +1815,11 @@ def periods_per_year_intake_issues(
     """
 
     if not valid_periods_per_year(periods_per_year):
-        return [_issue("periodsPerYear", "schema.range", PERIODS_PER_YEAR_MESSAGE)]
+        return [_issue("periods_per_year", "schema.range", PERIODS_PER_YEAR_MESSAGE)]
     if template != "ohlcv-factor-lab":
         return [
             _issue(
-                "periodsPerYear",
+                "periods_per_year",
                 "intake.periods-per-year-template",
                 "--periods-per-year is consumed only by ohlcv-factor-lab",
             )
