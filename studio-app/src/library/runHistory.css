@@ -17,8 +17,9 @@
 .run-pick-limit { margin: 0; }
 .run-same-basis { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); }
 
-/* Run cells clip to one line; the pick cell must not, or the ≠ note it opens is cut off at the row edge. */
-.lib-tbl--runs tbody td.run-pick-cell { overflow: visible; }
+/* Run cells clip to one line; the cells that hold an Info popover must not, or the popover is cut off at the row edge:
+   the pick cell's ≠ note and the metric cell's "?" definition. */
+.lib-tbl--runs tbody td.run-pick-cell, .lib-tbl--runs tbody td.run-metric-cell { overflow: visible; }
 .lib-tbl--runs .run-pick { display: inline-flex; align-items: center; gap: var(--space-1); }
 .lib-tbl--runs .run-pick-letter { font: var(--type-label-mono); color: var(--text); }
 .lib-tbl--runs .run-basis .info-btn { color: var(--muted); }
