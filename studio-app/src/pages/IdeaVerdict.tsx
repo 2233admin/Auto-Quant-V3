@@ -66,7 +66,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   const stageText = job?.stageMode === 'measured' ? measuredStageText(job)
     : job?.stageMode === 'whole-action' ? uiText('Command-level progress')
     : job ? uiText('No stage timings were retained for this job.')
-    : uiText('This Run has no recorded Studio launch and no stage timings.')
+    : uiText('This Studio session did not start this Run. No stage timings are available.')
   const statusText = pending ? (job?.stageMode === 'measured' ? stageText : busy || uiText('Analysis in progress'))
     : !hasAttempt ? uiText('Not tested · author a candidate to begin')
     : `${failedJob || failedRun ? uiText('Analysis failed') : uiText('Analysis complete')} · ${stageText}`

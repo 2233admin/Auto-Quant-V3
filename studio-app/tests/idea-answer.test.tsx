@@ -291,11 +291,11 @@ test('result order is selector, actions, status, one-line verdict, chart, metric
   assert.ok(positions.every((n, i) => n >= 0 && (!i || n > positions[i - 1])))
   assert.match(html, /Analysis Run/)
   assert.match(html, /Supported · Trial 1/)
-  assert.match(html, /This Run has no recorded Studio launch and no stage timings/)
+  assert.match(html, /This Studio session did not start this Run\. No stage timings are available/)
   assert.match(answer({ job: { status: 'succeeded', stages: [] } }), /No stage timings were retained for this job/)
   try {
     setLanguage('zh')
-    assert.match(answer(), /这次运行没有 Studio 启动记录，也没有各阶段用时/)
+    assert.match(answer(), /这次运行不是从当前 Studio 启动的，没有各阶段用时/)
   } finally { setLanguage('en') }
   assert.doesNotMatch(html, /<h2 class="idea-conclusion"/)
 })
