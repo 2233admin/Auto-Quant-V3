@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Iterator
 
 import exchange_calendars
 import numpy as np
@@ -21,7 +22,7 @@ HISTORY_ROWS = 30_001
 SESSION_BASES = ("1m", "5m", "15m", "30m", "1h")
 
 
-def feature_intervals(base: str, *, session: bool = False):
+def feature_intervals(base: str, *, session: bool = False) -> Iterator[str]:
     for feature, minutes in legacy.MINUTES.items():
         if session and feature == "12h":
             continue
@@ -120,7 +121,9 @@ class IntervalAggregationTests(unittest.TestCase):
             "XNYS", start="2006-10-25", end="2025-12-31"
         )
         for i, base in enumerate(SESSION_BASES):
-            times, schedule = legacy.session_history(calendar.schedule, base, HISTORY_ROWS)
+            times, schedule = legacy.session_history(
+                calendar.schedule, base, HISTORY_ROWS
+            )
             bars = market_bars(times.as_unit(("ns", "us")[i % 2]), seed=813 + i)
             self.assertGreaterEqual(len(bars), HISTORY_ROWS)
             for feature in feature_intervals(base, session=True):
@@ -129,3 +132,118 @@ class IntervalAggregationTests(unittest.TestCase):
                     self.assertFalse(expected.empty)
                     actual = aggregate_xnys_session_ohlcv(bars, base, feature)
                     self.assert_exact_bars(actual, expected)
+
+    def test_sum_in_source_dtype_before_casting_to_float(self) -> None:
+        # Black Friday has three hourly rows plus one short terminal row.
+        # Give continuous the same volumes: its fourth row is *not* a bar.
+        schedule = exchange_calendars.get_calendar(
+            "XNYS", start="2024-11-29", end="2024-12-02"
+        ).schedule.iloc[:1]
+        session, _ = legacy.session_history(schedule, "1h", min_rows=4)
+        utc = pd.date_range("2024-11-29T01:00Z", periods=4, freq="h")
+        cases = (
+            ("float64", [2**53, 1, 1, 7], 2**53),
+            ("float32", [2**24, 1, 1, 7], 2**24),
+            ("uint64", [2**63, 2**63, 1, 7], 1),  # wraps modulo 2**64
+            ("int64", [2**53 + 1, 1, 1, 7], 2**53 + 4),
+            ("Int64", [2**53 + 1, 1, 1, 7], 2**53 + 4),
+            ("Float32", [2**24, 1, 1, 7], 2**24),
+        )
+        for i, (dtype, volumes, first_sum) in enumerate(cases):
+            unit = ("us", "ns", "s", "ms")[i % 4]
+            for clock, times in (("continuous", utc), ("xnys", session)):
+                with self.subTest(clock=clock, dtype=dtype, unit=unit):
+                    bars = market_bars(times.as_unit(unit), seed=119)
+                    for col in ("open", "high", "low", "close"):
+                        bars[col] = bars[col].round().astype(dtype)
+                    bars["volume"] = pd.Series(volumes, dtype=dtype)
+                    if clock == "continuous":
+                        expected = legacy.continuous(bars, "1h", "3h")
+                        actual = aggregate_continuous_ohlcv(bars, "1h", "3h")
+                    else:
+                        expected = legacy.xnys(bars, schedule, "3h")
+                        actual = aggregate_xnys_session_ohlcv(bars, "1h", "3h")
+                    self.assertEqual(expected["volume"].iloc[0], float(first_sum))
+                    self.assert_exact_bars(actual, expected)
+
+    def test_continuous_no_complete_bucket_has_object_columns(self) -> None:
+        times = pd.date_range("2024-11-29T02:00Z", periods=3, freq="h")
+        bars = market_bars(times, seed=32)
+        # Even three consecutive rows cannot produce a 3h bar across the
+        # 03:00 boundary. Do not leak typed empty arrays into the result.
+        expected = pd.DataFrame([], columns=legacy.COLUMNS, dtype=object)
+        for length in (0, 1, 3):
+            with self.subTest(length=length):
+                actual = aggregate_continuous_ohlcv(bars.iloc[:length], "1h", "3h")
+                self.assert_exact_bars(actual, expected)
+
+    def test_continuous_rejects_gaps_duplicates_and_shifted_grid(self) -> None:
+        times = pd.date_range("2024-11-29T01:00Z", periods=8, freq="h", unit="ns")
+        bars = market_bars(times, seed=711)
+        for code, bad in (
+            ("interval.gap", bars.drop(index=2)),
+            ("interval.order", bars.iloc[[0, 1, 1, 2]]),
+            ("interval.boundary", bars.assign(timestamp=times + pd.Timedelta("1ns"))),
+        ):
+            with self.subTest(code=code):
+                with self.assertRaises(IntervalContractError) as caught:
+                    aggregate_continuous_ohlcv(bad, "1h", "3h")
+                self.assertEqual(caught.exception.code, code)
+
+    def test_xnys_accepts_only_exact_complete_sessions(self) -> None:
+        schedule = exchange_calendars.get_calendar(
+            "XNYS", start="2024-11-27", end="2024-12-02"
+        ).schedule
+        # Normal Wednesday, Friday early close, normal Monday. Thursday
+        # (Thanksgiving) and the weekend require no rows.
+        times, _ = legacy.session_history(schedule, "1h", min_rows=7 + 4 + 7)
+        for unit in ("us", "ns"):
+            with self.subTest(unit=unit):
+                bars = market_bars(times.as_unit(unit), seed=88)
+                valid = validate_xnys_session_ohlcv(bars, "1h")
+                self.assert_exact_bars(valid, bars)
+
+        bars = market_bars(times.as_unit("ns"), seed=88)
+        shifted = bars.copy()
+        shifted.loc[2, "timestamp"] += pd.Timedelta("1ns")
+        at_open = bars.copy()
+        at_open.loc[0, "timestamp"] = schedule["open"].iloc[0]
+        after_hours = bars.copy()
+        after_hours.loc[10, "timestamp"] += pd.Timedelta("1ns")
+        cases = (
+            ("no sessions", bars.iloc[:0], "interval.empty-data"),
+            ("first truncated", bars.iloc[1:], "interval.session-panel"),
+            ("last truncated", bars.iloc[:-1], "interval.session-panel"),
+            ("gap", bars.drop(index=2), "interval.session-panel"),
+            (
+                "whole session absent",
+                bars.drop(index=range(7, 11)),
+                "interval.session-panel",
+            ),
+            ("duplicate", bars.iloc[[0, 0, *range(1, len(bars))]], "interval.order"),
+            ("in session off grid", shifted, "interval.session-panel"),
+            ("at open", at_open, "interval.off-session"),
+            ("after early close", after_hours, "interval.off-session"),
+        )
+        for label, bad, code in cases:
+            with self.subTest(case=label):
+                with self.assertRaises(IntervalContractError) as caught:
+                    validate_xnys_session_ohlcv(bad, "1h")
+                self.assertEqual(caught.exception.code, code)
+                with self.assertRaises(IntervalContractError) as caught:
+                    aggregate_xnys_session_ohlcv(bad, "1h", "3h")
+                self.assertEqual(caught.exception.code, code)
+
+    def test_unsupported_pairs_are_not_aggregated(self) -> None:
+        times = pd.date_range("2024-11-29T01:00Z", periods=6, freq="h")
+        bars = market_bars(times, seed=81)
+        for aggregate, base, feature, code in (
+            (aggregate_continuous_ohlcv, "1h", "1h", "interval.order"),
+            (aggregate_continuous_ohlcv, "3h", "4h", "interval.non-divisible"),
+            (aggregate_xnys_session_ohlcv, "1h", "12h", "interval.session-feature"),
+            (aggregate_xnys_session_ohlcv, "3h", "6h", "interval.session-base"),
+        ):
+            with self.subTest(aggregate=aggregate.__name__, base=base, feature=feature):
+                with self.assertRaises(IntervalContractError) as caught:
+                    aggregate(bars, base, feature)
+                self.assertEqual(caught.exception.code, code)
