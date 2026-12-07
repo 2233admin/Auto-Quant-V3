@@ -207,7 +207,7 @@ export type ProjectSnapshot = {
   name: string
   description: string
   valid: boolean
-  diagnostics: { message?: string }[]
+  diagnostics: { category?: string; code?: string; message?: string }[]
   counts: Record<string, number | Record<string, number>>
   studies: StudyRow[]
   runs: RunRow[]
@@ -453,7 +453,48 @@ export type FactorIcDistribution = {
   splits: { split: FactorSplit; role: string; rank: FactorIcKind; pearson: FactorIcKind }[]
 }
 
+type CoverageWindow = { start: string; end: string }
+export type CrossSectionDeclaration = {
+  method: 'declared-cross-section-v1'
+  table?: { path: string; sha256: string }
+  universe?: { name: string; coverage: 'complete' | 'partial'; membership: 'constant-in-window' | 'changes-in-window' }
+  exclude?: ('suspended' | 'special-treatment' | 'limit-locked' | 'newly-listed' | 'one-price-bar')[]
+  min_listed_days?: number
+  winsorize_tail_bps?: 100 | 250 | 500
+  neutralize?: { groups: string }
+}
+type SectionCoverage = { name: string; coverage: CoverageWindow; changesInWindow: number }
+type CrossSectionTable = {
+  name: string; sha256: string; path: string; authenticated: false; coverage: CoverageWindow
+  source: { name: string; retrievedAt: string | null; sourceUri: string | null; terms: string }
+  universe?: SectionCoverage & { snapshotDates?: string[] }
+  groups?: SectionCoverage & { asOf?: string }
+  status?: Record<string, { coverage: CoverageWindow }>
+}
+export type CrossSectionSplit = {
+  observedCells: number
+  removed: Record<'notMember' | 'suspended' | 'specialTreatment' | 'limitLocked' | 'newlyListed' | 'onePriceBar' | 'candidateMissing' | 'unlabelled' | 'smallGroup' | 'belowMinimum', number>
+  bars: number; barsEvaluated: number; barsBelowMinimum: number; evaluatedCells: number; pairedCells: number
+  lossShare: number | null
+  membership: { tableMemberCells: number; coveredMemberCells: number; coverage: number | null }
+  clippedLow: number; clippedHigh: number; tied: number; tieCutBars: number; zeroed: number; exitBarFlagged: number
+}
+export type CrossSection =
+  | { status: 'not-declared' }
+  | { status: 'error' | 'unavailable'; reason: string }
+  | { status: 'available'; declared: CrossSectionDeclaration; limits: string[]; table: CrossSectionTable | null; splits: Record<FactorSplit, CrossSectionSplit> }
+export type PortfolioHandoff = { blocked: false } | { blocked: true; reason: string }
+export type SplitOverlap =
+  | { status: 'unavailable'; reason?: string }
+  | { status: 'available'; truncated: boolean; scannedRuns: number; scanLimit: number; entries: {
+      projectId: string; studyId: string; window: CoverageWindow; sharedAssetCount: number; totalAssetCount: number
+      sameFamily: boolean | null; familyId: string | null; selectionOverlapsEarlierTest: boolean; testOverlapsEarlierSelection: boolean
+    }[] }
+
 export type FactorDiagnostics = {
+  crossSection?: CrossSection
+  portfolioHandoff?: PortfolioHandoff
+  splitOverlap?: SplitOverlap
   tearSheet?: FactorTearSheet
   redundancy?: FactorRedundancy
   run: { id: string; studyId: string; startedAt: string; completedAt: string; inputHash?: string; studyHash?: string; sourceHash?: string }

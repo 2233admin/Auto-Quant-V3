@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import progress
 from .project_templates.ohlcv_factor_lab.factor_diagnostics import (
     factor_outcome_panels,
     purged_split_masks,
@@ -345,4 +346,6 @@ def publish_tearsheet(
     (Path(artifacts) / "factor-tear-sheet.json").write_text(
         json.dumps(payload, allow_nan=False) + "\n", encoding="utf-8"
     )
-    return summary_of(evidence)
+    summary = summary_of(evidence)
+    progress.mark("tear-sheet-published")
+    return summary

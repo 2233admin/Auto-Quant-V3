@@ -7,6 +7,7 @@ aggregate score, and selection stays validation-only through the fixed Judge.
 
 from __future__ import annotations
 
+from .protocol_diff import protocol_differences
 from .run_compare import compare_protocol_set
 from .run_history import audit_visible, finite
 
@@ -159,6 +160,10 @@ def run_set_comparison(rows, *, factor_loader=None, family_of=None):
         "runs": rows,
         "differences": decision["differences"],
         "runDifferences": decision["runDifferences"],
+        "protocolDifferences": [
+            protocol_differences(rows[0]["declaredProtocol"], row["declaredProtocol"])
+            for row in rows[1:]
+        ],
         "markAuthority": "display-only",
         "metrics": [],
         "trialFamilies": trial_families(rows, family_of) if family_of else None,

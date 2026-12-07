@@ -149,12 +149,13 @@ def _run_verdict(
         entry["reasons"] = [f"no-core-verdict-policy-for-objective-{metric}"]
         return entry
     qualification = None
+    declared = False
     if run.result["status"] == "succeeded":
         from .factor_explorer import load_factor_diagnostics
 
-        qualification = load_factor_diagnostics(
-            project, run.result["id"], point_limit=40
-        )["factorQualification"]
+        diagnostics = load_factor_diagnostics(project, run.result["id"], point_limit=40)
+        qualification = diagnostics["factorQualification"]
+        declared = diagnostics["crossSection"]["status"] == "available"
     verdict = factor_development_verdict(
         tested=True,
         exact=True,
@@ -168,6 +169,8 @@ def _run_verdict(
         reasons=verdict["reasons"],
         qualificationStage=((qualification or {}).get("diagnosis") or {}).get("stage"),
     )
+    if declared:
+        entry["reasons"].append("evaluated-under-declared-cross-section")
     return entry
 
 

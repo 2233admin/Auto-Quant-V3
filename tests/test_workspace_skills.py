@@ -1170,6 +1170,7 @@ class WorkspaceSkillTests(unittest.TestCase):
             "fetch-twse-ohlcv",
             "fetch-vndirect-ohlcv",
             "fetch-yahoo-ohlcv",
+            "package-autoquant-cross-section-table",
             "package-autoquant-ohlcv",
         }
         self.assertEqual(
@@ -1814,7 +1815,7 @@ def compute_factor(panel: pd.DataFrame) -> pd.Series:
             workspace = initialize_workspace(Path(directory) / "new")
             verified = verify_materialized_workspace_skills(workspace.root_dir)
             self.assertTrue((workspace.root_dir / WORKSPACE_SKILLS_MANIFEST).is_file())
-            self.assertEqual(len(verified["skills"]), 19)
+            self.assertEqual(len(verified["skills"]), 20)
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "adopted"

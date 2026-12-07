@@ -90,6 +90,21 @@ optional snapshot `host` marker under managed launch. See
 [[docs/design/openalice-hosting]]. The upstream `0.9.34` milestone text below
 remains accurate for the merged host contract.
 
+## Declared daily Factor cross-sections (unreleased)
+
+`aq project intake --cross-section-table FILE --exclude suspended` freezes
+caller-supplied suspension intervals in a new `ohlcv-factor-lab` Study. The
+Judge excludes a suspended name at the signal close; its price remains available
+as the outcome of an earlier signal. The schema-2 tear sheet and Factor explorer
+read the declared Run, and the accounting reader reconciles the primary-horizon
+pair count to the availability CSV on every date.
+
+The end-to-end check covers 256 synthetic prediction assets over 210 aligned
+daily bars under the template's 60-second Judge timeout. It does not establish
+historical suspension facts or a runtime bound for longer panels. Core does not
+infer status from missing quotes. The counts are diagnostic, and the declared
+population does not transfer to Portfolio. See [[docs/design/declared-factor-cross-section]].
+
 ## Upstream 0.9.34 milestone
 
 The `0.9.34` release fixes the prepared source-Workspace launch boundary found

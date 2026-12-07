@@ -70,6 +70,10 @@ three refuses with `handoff.validity-required`; nothing is defaulted.
 - Inconclusive round-trips with its reasons (for example
   `diagnosis-raw-statistical-evidence-weak`,
   `selection-adjustment-does-not-pass`).
+- For a verified [[docs/design/declared-factor-cross-section]], the entry
+  appends `evaluated-under-declared-cross-section` to `reasons`. Its verdict
+  word and `qualificationStage` still describe the evaluated Factor, not
+  permission to carry its scores or population into Portfolio.
 - Test metrics never enter the file; only whether a test audit is visible.
 
 ## Plain-text ending

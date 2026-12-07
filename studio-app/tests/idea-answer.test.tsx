@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../src/api'
 import type { Idea } from '../src/actions/ideaApi'
 import type { Job } from '../src/actions/types'
+import { LoopJobProgress } from '../src/actions/LoopProgress'
 import { IdeaVerdict, ideaMetricGroups, ideaVerdict } from '../src/pages/IdeaVerdict'
 import { FactorHero } from '../src/pages/GroupReturn'
 import { IcByHorizonPlot } from '../src/pages/FactorCharts'
@@ -128,6 +129,64 @@ const project = { id: 'idea', sessions: [], runs: [] } as unknown as ProjectSnap
 const run = { id: 'run-one', studyId: 'ohlcv-factor-quality', status: 'succeeded' } as RunRow
 const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'question-digest', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
 const answer = (overrides = {}) => renderToStaticMarkup(<IdeaVerdict project={project} idea={idea} study={study()} run={run} job={null} busy="" {...overrides} />)
+
+const measuredStages = [
+  ['inputs-frozen', 'inputs frozen', '输入已冻结'],
+  ['judge-started', 'judge started', '评估器已启动'],
+  ['panel-built', 'panel built', '数据面板已构建'],
+  ['candidate-evaluated', 'candidate evaluated', '候选方案已评估'],
+  ['cross-section-applied', 'cross section applied', '截面规则已应用'],
+  ['tear-sheet-published', 'tear sheet published', '评估报告已发布'],
+  ['judge-exited', 'judge exited', '评估器已退出'],
+  ['evidence-validated', 'evidence validated', '证据已验证'],
+  ['run-recorded', 'run recorded', '运行已记录'],
+] as const
+
+const measuredJob: Job = {
+  jobId: 'evaluate-one', actionId: 'experiment.evaluate', project: project.id, status: 'succeeded',
+  display: 'aq experiment evaluate', commandHash: 'hash', startedAt: null, endedAt: null,
+  stageMode: 'measured', stages: measuredStages.map(([id]) => ({
+    id, label: 'wire label, not UI copy', state: id === 'inputs-frozen' ? 'unreported' : 'done',
+  })),
+  stdoutTail: '', stderrTail: '', truncated: false, exitCode: 0, result: null, createdRefs: { runId: run.id },
+}
+const loopLine = (job: Job) => renderToStaticMarkup(<LoopJobProgress job={job} now={0} onCancel={() => {}} />)
+
+test('measured stage labels come from IDs; a successful job does not complete an unreported stage', () => {
+  try {
+    for (const language of ['en', 'zh'] as const) {
+      setLanguage(language)
+      const zh = language === 'zh'
+      const count = zh ? '已完成 8/9 个阶段' : '8/9 stages complete'
+      const loop = loopLine(measuredJob)
+      for (const [, en, cn] of measuredStages) assert.ok(loop.includes(`>${zh ? cn : en}<`))
+      assert.ok(loop.includes(`aria-label="${zh ? '实测阶段' : 'Measured stages'}"`))
+      assert.ok(loop.includes(zh ? '本次运行未上报' : 'not reported by this Run'))
+      assert.doesNotMatch(loop, /wire label|waiting|等待中/)
+      for (const html of [loop, loopLine({ ...measuredJob, status: 'running' }), answer({ job: measuredJob, study: null })]) {
+        assert.ok(html.includes(count))
+        assert.doesNotMatch(html, /role="progressbar"|[0-9]+%/)
+      }
+    }
+  } finally { setLanguage('en') }
+})
+
+test('unknown measured IDs stay verbatim; whole-action jobs keep their localized planned labels and no stage count', () => {
+  setLanguage('zh')
+  try {
+    const unknown = loopLine({ ...measuredJob, stages: [{ id: 'new-stage-v2', label: 'wire label, not UI copy', state: 'done' }] })
+    assert.match(unknown, />new-stage-v2</)
+    assert.doesNotMatch(unknown, /wire label/)
+    const whole: Job = { ...measuredJob, stageMode: 'whole-action', stages: [{ id: 'split-frozen', label: 'split frozen', state: 'running' }] }
+    const loop = loopLine({ ...whole, status: 'running' })
+    assert.match(loop, /aria-label="计划阶段"/)
+    assert.match(loop, />划分已冻结</)
+    assert.match(loop, /这些阶段表示计划路径，不是实测进度/)
+    assert.match(loop, /role="progressbar"/)
+    assert.doesNotMatch(loop, /aria-valuenow|已完成 \d+\/\d+ 个阶段/)
+    assert.match(answer({ job: whole, study: null }), /命令级进度/)
+  } finally { setLanguage('en') }
+})
 
 test('support requires exact development diagnosis and passing adjustment', () => {
   assert.equal(ideaVerdict(study(), true), 'Supported')

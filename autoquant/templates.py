@@ -15,6 +15,7 @@ from .allocation_policies import (
     ALLOCATION_POLICY,
     build_allocation_contract,
 )
+from .cross_section_contract import TABLE_PATH
 from .checks import PREFLIGHT_KIND, PREFLIGHT_MANIFEST
 from .factor_claims import (
     FACTOR_CLAIM,
@@ -798,6 +799,8 @@ def _apply_ohlcv_factor_lab(
             intake,
             OHLCV_STUDY_ID,
         )
+    if intake is not None and intake.table_bytes is not None:
+        (project.root_dir / TABLE_PATH).write_bytes(intake.table_bytes)
     _write_research_horizon(project, intake)
     _write_factor_claim(project, intake)
     _write_factor_population(
@@ -843,8 +846,9 @@ def _apply_ohlcv_factor_lab(
             ],
             [],
             60,
-            intake.quantiles if intake is not None else None,
-            intake.periods_per_year if intake is not None else None,
+            quantiles=intake.quantiles if intake is not None else None,
+            periods_per_year=intake.periods_per_year if intake is not None else None,
+            cross_section=intake.cross_section if intake is not None else None,
         ),
         objective=StudyObjective("validation_mean_ic", "maximize", 0.01),
         dataset=StudyDataset(
@@ -860,6 +864,11 @@ def _apply_ohlcv_factor_lab(
                 FACTOR_CLAIM,
                 FACTOR_POPULATION,
                 RESEARCH_HORIZON,
+                *(
+                    [TABLE_PATH]
+                    if intake is not None and intake.table_bytes is not None
+                    else []
+                ),
             ]
         },
     )

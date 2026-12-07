@@ -649,6 +649,16 @@ series). Core never infers it. When present it enters `studyHash` and Factor
 statistics also publish diagnostic annualized values; when absent the field is
 omitted, the bytes are unchanged and statistics stay per bar.
 
+A daily Factor Study with at most 256 dataset assets may set
+`judge.cross_section`. For example,
+`{"method": "declared-cross-section-v1", "winsorize_tail_bps": 250}` needs no
+table. A universe, group labels or a table-backed exclusion requires both
+`judge.cross_section.table` (fixed `path` and lowercase `sha256`) and the exact
+path `strategies/factor-cross-section.json` in `dependencies.paths`. Do not
+list that path for a table-free or undeclared Study. Omit `cross_section`
+rather than writing `null` or `{}` to preserve the undeclared Study bytes and
+hash. See [[docs/design/declared-factor-cross-section]] for all allowed fields.
+
 `dependencies` is optional. Its exact paths or trailing-`/**` closures normally
 use the same confined strategy/factor/model roots, must be non-empty and
 disjoint from the editable closure, and remain fixed for that Study. An exact

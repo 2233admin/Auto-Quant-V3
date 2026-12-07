@@ -71,6 +71,8 @@ def evaluation_basis(run):
     }
     protocol["outcome"] = metrics.get("factor_outcome")
     protocol["purge"] = metrics.get("split_protocol")
+    if "factor_cross_section" in metrics:
+        protocol["crossSection"] = metrics["factor_cross_section"]["declared"]
     return protocol
 
 
@@ -87,6 +89,8 @@ def comparable(a, b, market_identities=(None, None)):
     market, peer_market = market_identities
     if market is not None and market == peer_market:
         left["datasetHash"] = right["datasetHash"] = "market:" + market
+    if left.get("crossSection") != right.get("crossSection"):
+        return False
     if compare_protocols(left, right)["status"] != "comparable":
         return False
     return all(

@@ -22,10 +22,51 @@ export const EXPRESSION_EXAMPLES = [
 export const QUANTILE_CHOICES = [3, 5, 10] as const
 export const DEFAULT_QUANTILES = 3
 
-/**
- * Params of the intake preview. The default count and an undeclared bars per year (`null`) are left out, so the frozen
- * Study keeps its original bytes; a declared bars per year is sent exactly as the caller typed it, never defaulted.
- */
-export function intakeParams(dataset: string, horizon: number, predictionAssets: string[], quantiles: number, periodsPerYear: number | null) {
-  return { dataset, horizon, predictionAssets, ...(quantiles === DEFAULT_QUANTILES ? {} : { quantiles }), ...(periodsPerYear === null ? {} : { periodsPerYear }) }
+export type AnalysisWindow = { start: string; end: string }
+export type Exclusion = 'suspended' | 'special-treatment' | 'limit-locked' | 'newly-listed' | 'one-price-bar'
+export type SectionPreview = {
+  coverage: AnalysisWindow; matchedAssets: string[]; changesInWindow: number; observedCellsRemoved: number
+}
+export type RuleCounts = Partial<Record<Exclusion, number>>
+export type StagedTable = {
+  path: string; name: string; sha256: string; coverage: AnalysisWindow; hasListingDates: boolean
+  universes: Record<string, SectionPreview>; status: Record<string, SectionPreview>; groups: Record<string, SectionPreview>
+  exclusions: RuleCounts
+}
+export type CreationProtocol = {
+  requestedWindow?: Partial<AnalysisWindow> | null; effectiveWindow?: AnalysisWindow
+  table?: Pick<StagedTable, 'name' | 'sha256' | 'coverage'> | null
+  crossSectionPreview?: { tables: StagedTable[]; exclusions?: RuleCounts; unavailable?: { path: string; issues: { code: string; message: string }[] }[] }
+}
+
+export const defaultAnalysis = {
+  horizon: 1, quantiles: DEFAULT_QUANTILES, barsPerYear: '', start: '', end: '', table: '', universe: '',
+  coverage: 'complete' as 'complete' | 'partial', allowStatic: false, exclude: [] as Exclusion[],
+  listedDays: 60, tail: 0, groups: '',
+}
+export type AnalysisDraft = typeof defaultAnalysis
+
+export function withoutTable(draft: AnalysisDraft, table = ''): AnalysisDraft {
+  return { ...draft, table, universe: '', coverage: 'complete', allowStatic: false, groups: '',
+    exclude: draft.exclude.filter(rule => rule === 'one-price-bar') }
+}
+
+/** The table picker selects a source, not a declaration. Never bind an unused dependency. */
+export function analysisParams(draft: AnalysisDraft, periodsPerYear: number | null, inventoryOnly = false) {
+  const { horizon, start, end, quantiles, universe, coverage, allowStatic, exclude, listedDays, tail, groups } = draft
+  const window: Partial<AnalysisWindow> = { ...(start && { start }), ...(end && { end }) }
+  const crossSection = {
+    ...((universe || groups || exclude.some(r => r !== 'one-price-bar')) && { table: draft.table }),
+    ...(universe && { universe, universeCoverage: coverage, ...(allowStatic && { allowStaticUniverse: true }) }),
+    ...(exclude.length > 0 && { exclude: [...exclude].sort() }),
+    ...(exclude.includes('newly-listed') && { minListedDays: listedDays }),
+    ...(tail && { winsorizeTailBps: tail }), ...(groups && { neutralizeGroups: groups }),
+  }
+  return { horizon, ...(start || end ? { window } : {}), ...(quantiles !== DEFAULT_QUANTILES && { quantiles }),
+    ...(periodsPerYear !== null && { periodsPerYear }),
+    ...(!inventoryOnly && Object.keys(crossSection).length > 0 && { crossSection }) }
+}
+
+export function intakeParams(dataset: string, predictionAssets: string[], draft: AnalysisDraft, periodsPerYear: number | null, inventoryOnly = false) {
+  return { dataset, predictionAssets, ...analysisParams(draft, periodsPerYear, inventoryOnly) }
 }

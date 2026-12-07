@@ -21,6 +21,7 @@ from autoquant.factor_runtime import (
 )
 from autoquant.factor_redundancy import validation_pairs
 from autoquant.factor_tearsheet import publish_tearsheet
+from autoquant.factor_cross_section import CROSS_SECTION_ARTIFACT, declare_cross_section, mask_components, publish_cross_section
 from autoquant.factor_claims import (
     FACTOR_CLAIM,
     FORWARD_RETURN_OUTCOME,
@@ -284,7 +285,6 @@ def _temporal_daily(
         result.loc[contribution.dropna().index] = contribution.dropna()
     return result
 
-
 def _preflight_temporal_primary_validation(
     factor_panel: pd.DataFrame,
     outcome_panel: pd.DataFrame,
@@ -334,7 +334,6 @@ def _preflight_temporal_primary_validation(
             f"({context})",
         )
 
-
 def _relative_value_spread_panel(
     panel: pd.DataFrame,
     prediction_assets: list[str],
@@ -353,7 +352,6 @@ def _relative_value_spread_panel(
         },
         index=panel.index,
     )
-
 
 def _temporal_transform_panels(
     candidate: pd.DataFrame,
@@ -394,7 +392,6 @@ def _temporal_transform_panels(
         ) / 2.0
     return residual.astype(float), blend.astype(float)
 
-
 def _temporal_split_metrics(
     values: pd.Series,
     *,
@@ -417,7 +414,6 @@ def _temporal_split_metrics(
         )
     return result
 
-
 def _style_summary(values: pd.Series) -> dict[str, float | int | None]:
     clean = values.dropna().astype(float)
     if len(clean) < 3:
@@ -432,7 +428,6 @@ def _style_summary(values: pd.Series) -> dict[str, float | int | None]:
         "observations": int(len(clean)),
     }
 
-
 def _count_summary(values: pd.Series) -> dict[str, float | int]:
     clean = values.astype(int)
     return {
@@ -440,7 +435,6 @@ def _count_summary(values: pd.Series) -> dict[str, float | int]:
         "median": float(clean.median()),
         "maximum": int(clean.max()),
     }
-
 
 def _equal_rank_component_blend(
     panels: dict[str, pd.DataFrame],
@@ -462,7 +456,6 @@ def _equal_rank_component_blend(
         for panel in panels.values()
     ]
     return (sum(ranks) / float(len(ranks))).where(common_available)
-
 
 def _temporal_equal_rank_component_blend(
     panels: dict[str, pd.DataFrame],
@@ -495,7 +488,6 @@ def _temporal_equal_rank_component_blend(
         blend.loc[selected.index, column] = selected
     return blend.astype(float)
 
-
 def _context_distribution(values: pd.Series) -> dict[str, Any]:
     clean = values.dropna().astype(float)
     if clean.empty:
@@ -521,7 +513,6 @@ def _context_distribution(values: pd.Series) -> dict[str, Any]:
         "quartile_75": float(clean.quantile(0.75)),
         "maximum": float(clean.max()),
     }
-
 
 def _timestamp_context_evidence(
     panel: pd.DataFrame,
@@ -1806,6 +1797,10 @@ def _evaluate() -> tuple[
         )
     factor_panel = research_factor_panel[prediction_assets]
     close_panel = research_close_panel[prediction_assets]
+    try:
+        factor_panel, cross_section = declare_cross_section(study, factor_panel, frames, evaluation_mode, factor_claim, os.environ["AUTOQUANT_PROJECT_ROOT"])
+    except FactorRuntimeError as error:
+        raise JudgeFailure(error.code, str(error)) from error
     timeline = pd.DatetimeIndex(research_factor_panel.index)
     split_masks, split_protocol, base_split_labels = purged_split_masks(
         timeline,
@@ -1942,6 +1937,7 @@ def _evaluate() -> tuple[
         if components is not None
         else {}
     )
+    component_panels = mask_components(component_panels, cross_section)
     component_coverage = (
         {
             name: {
@@ -2250,6 +2246,8 @@ def _evaluate() -> tuple[
         )
     ):
         raise JudgeFailure("judge.non-finite", "Judge produced non-finite metrics")
+    if cross_section is not None:
+        metrics["factor_cross_section"] = publish_cross_section(cross_section, factor_panel, outcome_panels[PRIMARY_HORIZON], split_masks[PRIMARY_HORIZON], PRIMARY_HORIZON, os.environ["AUTOQUANT_INPUT_HASH"], os.environ["AUTOQUANT_ARTIFACTS_DIR"])
     metrics["factor_tear_sheet"] = publish_tearsheet(study, factor_panel, close_panel, research_horizon, outcome_kind, evaluation_mode,
         os.environ["AUTOQUANT_INPUT_HASH"], os.environ["AUTOQUANT_PROJECT_ROOT"], os.environ["AUTOQUANT_ARTIFACTS_DIR"])
     report = {
@@ -2586,6 +2584,8 @@ def main() -> None:
                 ),
             },
         ]
+        if "factor_cross_section" in metrics:
+            output_artifacts.append(CROSS_SECTION_ARTIFACT)
         if component_evidence is not None:
             output_artifacts.append(
                 {
@@ -2613,7 +2613,7 @@ def main() -> None:
                 "errors": [],
             }
         )
-    except JudgeFailure as error:
+    except (JudgeFailure, FactorRuntimeError) as error:
         scientific_limit_codes = {
             "factor.temporal-primary-observations",
             "factor.temporal-primary-candidate-variation",

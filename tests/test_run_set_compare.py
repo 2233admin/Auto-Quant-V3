@@ -373,13 +373,29 @@ class BackwardCompatibilityTests(unittest.TestCase):
         b = deepcopy(a)
         b["id"] = "run-b"
         b["protocol"]["datasetId"] = "other-data"
+        a["declaredProtocol"] = {"judge.quantiles": 5}
+        b["declaredProtocol"] = {"judge.quantiles": 10}
         payload = comparison_payload(
             snapshot([a, b]),
             {"project": ["p"], "a": [a["id"]], "b": [b["id"]]},
             ".",
             None,
         )
-        self.assertEqual(set(payload), {"kind", "status", "differences", "a", "b"})
+        self.assertEqual(
+            set(payload),
+            {"kind", "status", "differences", "protocolDifferences", "a", "b"},
+        )
+        self.assertEqual(
+            payload["protocolDifferences"],
+            [{"path": "judge.quantiles", "a": 5, "b": 10}],
+        )
+        c = deepcopy(b)
+        c["id"] = "run-c"
+        c["declaredProtocol"] = None
+        self.assertEqual(
+            run_set_comparison([a, b, c])["protocolDifferences"],
+            [payload["protocolDifferences"], None],
+        )
         self.assertEqual(payload["kind"], "autoquant-run-comparison")
         self.assertEqual(
             payload["differences"],
@@ -466,7 +482,8 @@ class RunSetSurfaceTests(unittest.TestCase):
             with urlopen(base + f"&a={self.runs[0]}&b={self.runs[1]}") as response:
                 legacy = json.load(response)
             self.assertEqual(legacy["kind"], "autoquant-run-comparison")
-            self.assertEqual(set(legacy), {"kind", "status", "differences", "a", "b"})
+            self.assertEqual(legacy["protocolDifferences"], [])
+            self.assertEqual(cli["protocolDifferences"], [[], []])
             for count in (1, 5):
                 with self.subTest(count=count):
                     with self.assertRaises(HTTPError) as error:

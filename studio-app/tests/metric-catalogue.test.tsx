@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { FactorTearSheet } from '../src/pages/FactorTearSheet'
 import { declareBarsPerYear, icStudy, tearStudy } from './tearSheetFixture'
+import { DeclaredCrossSectionPanel } from '../src/pages/DeclaredCrossSectionPanel'
+import { declaredCrossSectionStudy } from './declaredCrossSectionFixture'
 import { IcDistribution } from '../src/pages/IcDistribution'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -119,6 +121,7 @@ const pages = () => {
   const runRow = { id: 'run-one', studyId: 'ohlcv-factor-quality', status: 'succeeded' } as RunRow
   const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'q', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
   return {
+    'Declared cross-section': renderToStaticMarkup(<DeclaredCrossSectionPanel study={declaredCrossSectionStudy()} />),
     'Full factor tear sheet': renderToStaticMarkup(<FactorTearSheet study={tearStudy()} />),
     'Full factor tear sheet, declared bars per year': renderToStaticMarkup(<FactorTearSheet study={declareBarsPerYear(tearStudy())} />),
     'IC distribution': renderToStaticMarkup(<><IcDistribution study={icStudy()} /><MetricGrid groups={wholeRunGroups(icStudy())} /></>),
@@ -177,6 +180,10 @@ test('every metric rendered on the main pages has a catalogue entry, in English 
     try {
       for (const [page, html] of Object.entries(pages())) {
         assert.deepEqual(missingDefinitions(html), [], `${page} (${language})`)
+        if (page === 'Declared cross-section') {
+          const headers = html.match(/<th\b[^>]*>[\s\S]*?<\/th>/g) ?? []
+          assert.ok(headers.filter((header) => metricIds(header).has('xsClipped')).length >= 2, `${page} (${language}) needs separate lower- and upper-tail column help`)
+        }
         const ids = metricIds(html)
         assert.ok(ids.size > 0, `${page} renders no metric definition`)
         for (const id of ids) {

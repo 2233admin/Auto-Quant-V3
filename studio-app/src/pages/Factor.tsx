@@ -1,5 +1,5 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import { BuildStrategyAction } from '../actions/BuildStrategyAction'
+import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getJson, type FactorDiagnostics, type FactorNoiseFrontier, type ProjectSnapshot, type RankSummary, type RunRow } from '../api'
 import { Glyph, Icon } from '../design/icons'
@@ -16,7 +16,7 @@ import { CoverageTable } from './FactorCoverage'
 import { frontierAbsent, frontierUnavailableReason, NoiseSection } from './NoiseFrontier'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SPLITS } from './factorMath'
-import { FactorVerdict, FoldTable, HorizonTable, ProtocolBox, ProvenanceBox, QualificationBlock, RunErrors, StabilityTables, VerdictReasons } from './FactorEvidence'
+import { FactorVerdict, FoldTable, HorizonTable, QualificationBlock, RunErrors, StabilityTables, VerdictReasons } from './FactorEvidence'
 import { adjustmentOf, coreGroups, wholeRunGroups } from './FactorWorkbench'
 import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatChips, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Stat, type TabDef } from '../components/workbench'
 import { downloadJson } from '../download'
@@ -339,6 +339,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     : { label: uiText("Export JSON"), disabled: true, disabledReason: uiTemplate("{0}: the raw snapshot is exported only when every number in it may be shown.", [uiText(TEST_HIDDEN_NOTE)]) }
   const resultActions: ActionButton[] = [
     { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study") },
+    ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectTab('provenance') }] : []),
     { label: uiText("Compare"), href: routeHref({ view: 'compare', id: project.id, a: study.run.id }) },
     { label: uiText("Open Project"), href: routeHref({ view: 'project', id: project.id }) },
     { label: uiText("Run summary"), href: routeHref({ view: 'run', id: project.id, run: study.run.id }) },
@@ -376,7 +377,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               </div>
               <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />
-              <BuildStrategyAction projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
+              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
               <RunTools projectId={project.id} runId={study.run.id} />
             </div>
           }
@@ -456,6 +457,8 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               provenance: (
                 <>
                   <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />} micro="PROTOCOL" caption={tr('Splits, horizons and the selection rules this Run was fixed under.', '本次运行固定的数据划分、预测周期和选择规则。')}>
+                    <DeclaredCrossSectionPanel study={study} />
+                    {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}
                     <ProtocolBox study={study} />
                   </Section>
                   <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />} micro="PROVENANCE" caption={tr('Hashes, dataset and harness that produced this Run.', '产生本次运行的哈希、数据集和运行环境。')}>
@@ -541,6 +544,7 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
   const explorer = wanted ? fetched?.study ?? null : inline
   const mismatch = explorer && study && explorer.run.studyId !== study
   const pending = !!fetchId && !fetched
+  const protocolError = !wanted && project.diagnostics?.find(issue => issue.code === 'factor.cross-section' && issue.category?.startsWith('factor-explorer:'))
   if (explorer && !mismatch) return <Content study={explorer} project={project} loadingRun={pending} go={navigate} loop={loop} />
   return (
     <div className="pg">
@@ -555,7 +559,9 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
       ) : pending ? (
         <p className="muted">{tr('Loading…', '加载中…')}</p>
       ) : fetched?.error ? (
-        <Notice kind="error" label={uiText("Error")} title={uiTemplate("Could not load Run {0}.", [wanted])} subtitle={fetched.error} />
+        <Notice kind="error" label={uiText("Error")} title={uiTemplate("Could not load Run {0}.", [wanted])}><p>{fetched.error}</p></Notice>
+      ) : protocolError ? (
+        <Notice kind="error" label={uiText('Error')} title={uiText('Cross-section evidence is unavailable.')}><p>{protocolError.message}</p></Notice>
       ) : (
         <Notice
           kind="info"

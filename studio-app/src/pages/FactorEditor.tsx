@@ -1,9 +1,15 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { type FactorDiagnostics, type ProjectSnapshot } from '../api'
-import { useActions } from '../actions/ActionsContext'
+import { useActions, useOptionalActions } from '../actions/ActionsContext'
 import { errorCopy } from '../actions/client'
-import { getCandidate, isConflict, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { getCandidate, isConflict, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { getIdea, jobError, waitJob, type Idea } from '../actions/ideaApi'
+import { AnalysisParameters, analysisError, PreviewWindow, useAnalysisForm } from './AnalysisParameters'
+import { defaultAnalysis, intakeParams, withoutTable, type AnalysisDraft, type StagedTable } from './ideaEditor'
+import { confirmIntake, listSources, type IntakePreview } from './intake/intakeApi'
+import { declarationFacts } from './DeclaredCrossSectionPanel'
+import { routeHref } from '../route'
 import { runCandidateCheck } from './candidateCheck'
 import { CheckBadge, CheckIssue, checkState, verdictLine, type CheckMark } from './CheckBadge'
 import { StudyParams } from './StudyParams'
@@ -11,11 +17,11 @@ import { ConfirmActionDialog, validateHypothesis } from '../actions/ConfirmActio
 import { CopyButton } from '../actions/CopyButton'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
 import { useCatalog, type CatalogLoad } from '../actions/useCatalog'
-import type { CatalogSession } from '../actions/types'
+import type { ActionsBootstrap, CatalogSession } from '../actions/types'
 import { CodeField } from '../components/CodeField'
 import { sessionTrialLabel } from '../components/TrialCounter'
 import { num, when } from '../format'
-import { ActionRow, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
+import { ActionRow, FactChips, PaneCard, TabList, type ActionButton, type Fact } from '../components/workbench'
 import { Modal } from '../shell/Modal'
 import { SPLIT_LABEL, SPLITS } from './factorMath'
 import { gatedSplits } from './testGate'
@@ -40,7 +46,7 @@ const STALE_DISK_BLOCK = /does not differ from the leader/i
 const HYP_MIN = 8
 const HYP_MAX = 500
 
-type Tested = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary'> & Partial<Pick<FactorDiagnostics, 'tearSheet' | 'factorOutcome'>>
+type Tested = Pick<FactorDiagnostics, 'run' | 'dataset' | 'predictionUniverse' | 'protocol' | 'summary' | 'crossSection' | 'tearSheet' | 'factorOutcome'>
 
 /** The Study-locked inputs as read-only facts (shown under one lock and one "?"). */
 export function lockedFacts(study: Tested): Fact[] {
@@ -48,13 +54,198 @@ export function lockedFacts(study: Tested): Fact[] {
   const windows = protocol.splits.splits
   const context = protocol.horizons.filter((h) => h !== protocol.primaryHorizon).sort((a, b) => a - b)
   const range = (a: string | null | undefined, b: string | null | undefined) => `${day(a)} → ${day(b)}`
+  const direction = study.factorOutcome?.scoreDirection
   return [
     { label: uiText("Study"), value: study.run.studyId, mono: true },
     { label: uiText("Horizon"), value: uiTemplate("{0}-bar{1}", [protocol.primaryHorizon, context.length > 0 ? ` (+${context.join(', ')})` : '']) },
-    { label: uiText("Universe"), value: `${(study.predictionUniverse.predictionAssets ?? []).join(', ') || '—'}${study.predictionUniverse.evaluationMode ? ` · ${study.predictionUniverse.evaluationMode}` : ''}`, mono: true },
+    { label: uiText("Prediction assets"), value: (study.predictionUniverse.predictionAssets ?? []).join(', ') || '—', mono: true },
+    { label: uiText("Analysis window"), value: range(study.dataset.timeRange?.start, study.dataset.timeRange?.end) },
+    ...declarationFacts(study.crossSection),
+    { label: uiText('Evaluation step'), value: uiText('Every bar') },
+    { label: uiText('Outcome length'), value: protocol.primaryHorizon === 1 ? uiText('1 bar') : uiTemplate('{0} bars, overlapping', [protocol.primaryHorizon]) },
+    { label: uiText('Direction (fixed)'), value: !direction ? uiText('Not published by this Run') : direction === 'higher-factor-predicts-higher-outcome' ? uiText('Higher value, higher outcome') : direction },
     { label: uiText("Dataset"), value: study.dataset.id, mono: true },
     ...gatedSplits(study, SPLITS).map((sp) => ({ label: SPLIT_LABEL[sp], value: range(windows[sp].start, windows[sp].end) })),
   ]
+}
+
+type VariantQuestion = { text: string; bound: boolean }
+/** The selected Run's audit binding, never another Run's trial note. */
+export function variantQuestion(runId: string, idea: Pick<Idea, 'bindings' | 'hypothesis'>): VariantQuestion {
+  const bound = idea.bindings.find(binding => binding.runId === runId)
+  return { text: bound?.hypothesis ?? idea.hypothesis, bound: !!bound }
+}
+
+export function variantDraft(study: Tested, tables: StagedTable[]) {
+  const declaration = study.crossSection?.status === 'available' ? study.crossSection.declared : undefined
+  const digest = declaration?.table?.sha256
+  const table = digest ? tables.find(candidate => candidate.sha256 === digest) : undefined
+  const value: AnalysisDraft = {
+    ...defaultAnalysis, horizon: study.protocol.primaryHorizon,
+    quantiles: study.tearSheet?.quantiles ?? defaultAnalysis.quantiles,
+    barsPerYear: study.protocol.periodsPerYear == null ? '' : String(study.protocol.periodsPerYear),
+    start: study.dataset.timeRange?.start?.slice(0, 10) ?? '', end: study.dataset.timeRange?.end?.slice(0, 10) ?? '',
+    table: table?.path ?? '', universe: declaration?.universe?.name ?? '',
+    coverage: declaration?.universe?.coverage ?? 'complete', allowStatic: declaration?.universe?.membership === 'constant-in-window',
+    exclude: declaration?.exclude ? [...declaration.exclude] : [], listedDays: declaration?.min_listed_days ?? defaultAnalysis.listedDays,
+    tail: declaration?.winsorize_tail_bps ?? 0, groups: declaration?.neutralize?.groups ?? '',
+  }
+  return { value: digest && !table ? withoutTable(value) : value, missingTable: !!digest && !table }
+}
+
+type VariantInputs = { id: string; source: string; question: string; assets: string[] }
+/** The wizard preview can inspect a new target. It can also bind an existing pristine Project, so
+ * check absence *after* the intake preview; launch rechecks that preview's target fingerprint. */
+export async function previewVariant(b: ActionsBootstrap, study: Tested, inputs: VariantInputs, draft: AnalysisDraft, periods: number | null, discovery: boolean, expectedDigest?: string) {
+  const { id, source, question, assets } = inputs
+  const { dataset, ...params } = intakeParams(source, assets, draft, periods, discovery)
+  if (params.crossSection?.table && !expectedDigest) throw new Error(uiText('Load the Core preview to see staged tables.'))
+  const result = await previewAction<IntakePreview>(b, 'project.intake', id, { source: dataset, options: {}, name: id, question, ...params })
+  const pkg = result.package
+  const population = new Set(pkg.assets.map(a => a.symbol))
+  if (!('id' in pkg) || pkg.id !== study.dataset.id || !('version' in pkg) || pkg.version !== study.dataset.version
+    || ![1, 4].includes(pkg.schemaVersion) || (pkg.frequency ?? pkg.baseInterval) !== '1d'
+    || population.size !== study.dataset.universe.length || !study.dataset.universe.every(a => population.has(a))) {
+    throw new Error(uiText('Select a daily package with the same dataset id, version and assets as the Run.'))
+  }
+  if (!discovery && result.table?.sha256 !== (params.crossSection?.table ? expectedDigest : undefined)) {
+    throw new Error(uiText('The table digest changed. Reload the table preview and review the declaration.'))
+  }
+  await previewAction(b, 'project.create', id, { id, name: id, description: question, template: 'ohlcv-factor-lab' })
+  return result
+}
+
+export async function confirmVariant(b: ActionsBootstrap, preview: IntakePreview) {
+  const { jobId } = await confirmIntake(b, preview)
+  const job = await waitJob(b, jobId)
+  if (job.status !== 'succeeded') throw new Error(jobError(job))
+  return `${routeHref({ view: 'factor', id: preview.project })}&idea=1`
+}
+
+export function VariantAction({ project, study }: { project: ProjectSnapshot; study: Tested }) {
+  const actions = useOptionalActions()
+  const [open, setOpen] = useState(false)
+  const reason = actions?.state.mode !== 'on' ? uiText('Read-only session: actions are off.')
+    : study.crossSection?.status === 'unavailable' || study.crossSection?.status === 'error' ? study.crossSection.reason
+    : !study.predictionUniverse.predictionAssets?.length || !study.dataset.timeRange?.start || !study.dataset.timeRange?.end
+      ? uiText('This Run did not publish its prediction assets or analysis window.') : null
+  const title = uiText('New idea with these parameters')
+  return <><button type="button" className="abtn" disabled={!!reason} onClick={() => setOpen(true)}>{title}</button>
+    {reason && <small className="muted">{reason}</small>}
+    {open && actions?.state.mode === 'on' && <Modal open label={title} className="adialog" onClose={() => setOpen(false)}>
+      <VariantDialog key={study.run.id} project={project} study={study} b={actions.state.bootstrap} close={() => setOpen(false)} />
+    </Modal>}</>
+}
+
+function VariantDialog({ project, study, b, close }: { project: ProjectSnapshot; study: Tested; b: ActionsBootstrap; close: () => void }) {
+  const [data, setData] = useState<{ question: VariantQuestion; sources: string[] } | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let current = true
+    Promise.all([getIdea(b, project.id), listSources(b)]).then(([idea, list]) => {
+      if (current) setData({ question: variantQuestion(study.run.id, idea), sources: list.sources.filter(s => s.kind === 'dataset-package').map(s => s.path) })
+    }).catch(e => { if (current) setError(analysisError(e)) })
+    return () => { current = false }
+  }, [b, project.id, study.run.id])
+  return <div className="adialog-body">
+    <header className="adialog-head"><h2>{uiText('New idea with these parameters')}</h2>
+      <p>{uiText('This creates a new Project and Study. The source Project and Run stay unchanged.')}</p></header>
+    {data ? <VariantForm project={project} study={study} b={b} {...data} close={close} /> : <>
+      <p role={error ? 'alert' : 'status'}>{error || uiText('Loading…')}</p><button className="abtn" onClick={close}>{uiText('Cancel')}</button>
+    </>}
+  </div>
+}
+
+export function VariantForm({ project, study, b, question: initial, sources, close }: {
+  project: ProjectSnapshot; study: Tested; b: ActionsBootstrap; question: VariantQuestion; sources: string[]; close: () => void
+}) {
+  const { go, jobFinished } = useActions()
+  const mounted = useRef(false)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const analysis = useAnalysisForm()
+  const [id, setId] = useState(''), [source, setSource] = useState('')
+  const [question, setQuestion] = useState(initial.text), [assets, setAssets] = useState(study.predictionUniverse.predictionAssets ?? [])
+  const [restored, setRestored] = useState(false), [missingTable, setMissingTable] = useState(false)
+  const [initialPreview, setInitialPreview] = useState<IntakePreview | null>(null)
+  const [tableDigest, setTableDigest] = useState<string>()
+  const [preview, setPreview] = useState<IntakePreview | null>(null), [acknowledged, setAcknowledged] = useState(false)
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  // The shared hook checks exclusions against its current draft. Load inventory only
+  // after the restored settings, rather than checking the hook's empty initial draft.
+  useEffect(() => {
+    if (!initialPreview) return
+    setInitialPreview(null)
+    try { analysis.receive(initialPreview, true) } catch (e) { setError(analysisError(e)) }
+  }, [initialPreview, analysis.receive])
+  const clearPreview = () => { setPreview(null); setAcknowledged(false); setError('') }
+  const reason = busy ? uiText('Working…') : !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || id === project.id ? uiText('Choose a new Project id using lowercase letters, digits and dashes.')
+    : !source ? uiText('Select a staged dataset package.') : !assets.length ? uiText('Select the assets this factor will predict.')
+    : question.length < 8 || question.length > 500 ? uiText('Write the question you want this Factor to test (8–500 characters).')
+    : !analysis.bars.ok ? uiText(analysis.bars.reason) : null
+  const review = async (discovery: boolean) => {
+    if (reason || !analysis.bars.ok) return
+    clearPreview(); setBusy(true)
+    try {
+      const draft = restored ? analysis.value : variantDraft(study, []).value
+      const result = await previewVariant(b, study, { id, source, question, assets }, draft, restored ? analysis.bars.value : study.protocol.periodsPerYear ?? null, discovery, tableDigest)
+      if (!restored) {
+        const seed = variantDraft(study, result.crossSectionPreview?.tables ?? [])
+        setTableDigest(result.crossSectionPreview?.tables.find(t => t.path === seed.value.table)?.sha256)
+        analysis.change(seed.value); setMissingTable(seed.missingTable); setRestored(true)
+        setInitialPreview(result)
+        return
+      } else if (discovery && draft.table && result.crossSectionPreview?.tables.some(t => t.path === draft.table && t.sha256 !== tableDigest)) {
+        analysis.change(withoutTable(draft)); setTableDigest(undefined)
+        throw new Error(uiText('The table digest changed. Reload the table preview and review the declaration.'))
+      }
+      analysis.receive(result, discovery)
+      if (!discovery) setPreview(result)
+    } catch (e) { setError(analysisError(e)) }
+    finally { setBusy(false) }
+  }
+  const confirm = async () => {
+    if (busy || !preview || !acknowledged) return
+    setBusy(true); setError('')
+    try {
+      const href = await confirmVariant(b, preview)
+      jobFinished()
+      if (mounted.current) { close(); go(href) }
+    } catch (e) { clearPreview(); setError(analysisError(e)) }
+    finally { setBusy(false) }
+  }
+  return <><div className="adialog-scroll idea-form"><fieldset disabled={busy}>
+    <p>{uiText('Keeping the question, dataset asset list and prediction assets unchanged shares the trial-family budget. Editing the question or either asset list starts a new family.')}</p>
+    <label className="afield">{uiText('Project id')}<input autoFocus className="fe-input" value={id} maxLength={64} onChange={e => { setId(e.target.value); clearPreview() }} /></label>
+    <label className="afield">{uiText('Original question')}<textarea className="fe-input" value={question} maxLength={500} onChange={e => { setQuestion(e.target.value); clearPreview() }} /></label>
+    <p className="small muted">{initial.bound ? uiText('Question copied from the Studio audit binding for the selected Run.') : uiText('This Run has no Studio question binding. The text is the current Project question, not a verified Run-time copy.')}</p>
+    <label className="afield">{uiText('Staged dataset')}<select className="fe-input" value={source} onChange={e => { setSource(e.target.value); setRestored(false); setMissingTable(false); analysis.reset(); clearPreview() }}>
+      <option value="">{uiText('Select a complete package')}</option>{sources.map(path => <option key={path}>{path}</option>)}</select></label>
+    <p className="small muted">{uiTemplate('Choose dataset {0}, version {1}, with the same assets. Matching metadata does not prove identical source bytes.', [study.dataset.id, study.dataset.version])}</p>
+    <fieldset className="idea-assets"><legend>{uiText('Prediction assets')}</legend>{study.dataset.universe.map(a => <label key={a}><input type="checkbox" value={a} checked={assets.includes(a)} onChange={e => { setAssets(e.target.checked ? [...assets, a] : assets.filter(x => x !== a)); clearPreview() }} /><span translate="no">{a}</span></label>)}</fieldset>
+    {!restored && <><p>{uiText('Review the staged package to load the frozen analysis parameters and find the original table by its digest.')}</p>
+      <FactChips label={uiText('Parameters fixed by the Study')} compact={false} locked facts={[...lockedFacts(study),
+        { label: uiText('Groups'), value: study.tearSheet?.quantiles ?? uiText('Not published by this Run') },
+        { label: uiText('Bars per year'), value: study.protocol.periodsPerYear === undefined ? uiText('Not published by this Run') : study.protocol.periodsPerYear ?? uiText('Not declared') },
+      ]} /></>}
+    {missingTable && <p role="status">{uiText('No staged table matches the frozen digest. Only table-backed choices were cleared; the window, one-price rule and winsorization were retained.')}</p>}
+    {restored && <><AnalysisParameters {...analysis} inspectReason={reason} onInspect={() => void review(true)} onChange={v => {
+      if (v.table !== analysis.value.table) {
+        setTableDigest(analysis.inventory?.tables.find(t => t.path === v.table)?.sha256)
+        setMissingTable(false)
+      }
+      analysis.change(v); clearPreview()
+    }} />
+      {study.tearSheet?.quantiles == null && <p>{uiText('This Run did not publish a group count. Review the form default before confirming.')}</p>}
+      {study.protocol.periodsPerYear === undefined && <p>{uiText('This Run did not publish bars per year. The new form leaves it undeclared.')}</p>}</>}
+    {preview && <section className="apreview"><h3>{uiText('Confirm dataset')}</h3><PreviewWindow result={preview} /><pre className="cmd mono" translate="no">{preview.display}</pre>
+      <p>{uiText(preview.writes)}</p><details><summary>{uiText('Request and dataset package')}</summary><pre className="cmd small">{JSON.stringify({ request: preview.request, package: preview.package }, null, 2)}</pre></details>
+      <label className="asecond"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
+    {error && <p role="alert" className="sig small">{error}</p>}
+  </fieldset></div>
+  <footer className="adialog-foot"><button type="button" className="abtn" onClick={close} disabled={busy}>{uiText('Cancel')}</button>
+    <button type="button" className="abtn abtn--primary" disabled={!!reason || (!!preview && !acknowledged)} onClick={() => preview ? void confirm() : void review(!restored)}>
+      {preview ? uiText('Confirm and bind dataset') : restored ? uiText('Preview intake command') : uiText('Review staged package')}</button>
+    {reason && <small>{reason}</small>}</footer></>
 }
 
 /** "Blocked: Session session-2026... candidate does not differ from the leader" -> "Blocked: candidate does not differ from the leader". The id stays in the tooltip and behind Details. */
@@ -422,12 +613,12 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
                     ) : undefined
                   }
                   footer={
-                    (sessionId ?? loadSession) ? (
+                    <><VariantAction key={study.run.id} project={project} study={study} />{(sessionId ?? loadSession) && (
                       <p className="fe-sid small">
                         <span className="muted">{uiText("Session")}</span> <span className="mono" translate="no">{sessionId ?? loadSession}</span>{' '}
                         <CopyButton text={sessionId ?? loadSession ?? ''} label={uiText("Copy id")} />
                       </p>
-                    ) : undefined
+                    )}</>
                   }
                 />
                 )}

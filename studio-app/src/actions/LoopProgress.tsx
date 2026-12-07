@@ -1,4 +1,4 @@
-import { uiText } from '../i18n'
+import { uiTemplate, uiText } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
 import { Glyph } from '../design/icons'
@@ -34,13 +34,27 @@ export const outcomeOf = (job: Job): LoopOutcome => ({
   display: job.display,
 })
 
-const NOTE_WHOLE = 'Studio reports this command as a whole, so the bar cannot show a percentage. It is not a guess.'
-
-function percent(job: Job): number | null {
-  if (job.status === 'succeeded') return 100
-  if (job.stageMode === 'whole-action' || job.stages.length === 0) return null
-  const done = job.stages.filter((s) => s.state === 'done' || s.state === 'skipped').length
-  return Math.round((done / job.stages.length) * 100)
+/** A measured receipt reports completed marks, not a fraction of the command's work. */
+export function LoopJobProgress({ job, now, onCancel }: { job: Job | null; now: number; onCancel: () => void }) {
+  const measured = job?.stageMode === 'measured'
+  const terminal = job && isTerminal(job.status)
+  const text = measured
+    ? uiTemplate('{0}/{1} stages complete', [job.stages.filter(stage => stage.state === 'done').length, job.stages.length])
+    : job?.status === 'queued' ? uiText("Queued") : uiText("Running")
+  return (
+    <StatusLine
+      state={measured && terminal ? job.status === 'succeeded' ? 'done' : 'failed' : 'running'}
+      text={text}
+      percent={measured ? undefined : job?.status === 'succeeded' ? 100 : null}
+      elapsed={job ? elapsed(job, now) : '—'}
+      onCancel={job && !terminal ? onCancel : undefined}
+      details={job && <>
+        {!measured && job.status !== 'succeeded' && <p className="small faint lp-note">{uiText("Studio reports this command as a whole, so the bar cannot show a percentage. It is not a guess.")}</p>}
+        <StagePipeline job={job} />
+        <pre className="cmd mono" translate="no">{job.display}</pre>
+      </>}
+    />
+  )
 }
 
 /**
@@ -93,7 +107,6 @@ function RunningInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job])
 
-  const pct = job ? percent(job) : null
   const copy = error ? errorCopy(error, 'read the job') : null
   const cancel = () => {
     actionCall<Job>(bootstrap, 'POST', `/api/v1/jobs/${encodeURIComponent(jobId)}/cancel`, {}).catch((reason: unknown) => {
@@ -103,22 +116,7 @@ function RunningInner({
   }
   return (
     <div aria-label={uiText("Analysis progress")}>
-      <StatusLine
-        state="running"
-        text={job?.status === 'queued' ? 'Queued' : 'Running'}
-        percent={pct}
-        elapsed={job ? elapsed(job, now) : '—'}
-        onCancel={job ? cancel : undefined}
-        details={
-          job && (
-            <>
-              {pct === null && <p className="small faint lp-note">{NOTE_WHOLE}</p>}
-              <StagePipeline job={job} />
-              <pre className="cmd mono" translate="no">{job.display}</pre>
-            </>
-          )
-        }
-      />
+      <LoopJobProgress job={job} now={now} onCancel={cancel} />
       {error && copy && <p className="small sig" role="alert">{copy.title} {copy.detail}</p>}
       {cancelNote && <p className="small sig" role="alert">{cancelNote}</p>}
     </div>

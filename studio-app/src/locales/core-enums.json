@@ -49,6 +49,16 @@
   "progress"
  ],
  "jobStage": [
+  "inputs frozen",
+  "judge started",
+  "panel built",
+  "candidate evaluated",
+  "cross section applied",
+  "tear sheet published",
+  "judge exited",
+  "evidence validated",
+  "run recorded",
+  "not reported by this Run",
   "data checked",
   "split frozen",
   "candidate run",

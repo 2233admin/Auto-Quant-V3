@@ -8,6 +8,7 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
+from . import progress
 from .factor_components import (
     FactorComponentError,
     FactorComponents,
@@ -159,6 +160,7 @@ def build_factor_panel(
             "factor.panel-identity",
             "Factor panel contains duplicate asset/timestamp rows",
         )
+    progress.mark("panel-built")
     return panel
 
 
@@ -408,12 +410,14 @@ def evaluate_factor(
                     )
             cuts.append(str(cutoff))
 
-    return FactorEvaluation(
+    evaluation = FactorEvaluation(
         panel=panel,
         values=first,
         components=components,
         causality_cuts=tuple(cuts),
     )
+    progress.mark("candidate-evaluated")
+    return evaluation
 
 
 def values_to_wide(

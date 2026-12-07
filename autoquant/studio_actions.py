@@ -17,6 +17,7 @@ import secrets
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -295,6 +296,61 @@ class ActionAudit:
 # --- jobs -------------------------------------------------------------------
 
 
+CROSS_SECTION_FIELDS = {
+    "table": {"type": "string"},
+    "universe": {"type": "string"},
+    "universeCoverage": {"type": "string"},
+    "allowStaticUniverse": {"type": "boolean"},
+    "exclude": {"type": "array", "items": {"type": "string"}},
+    "minListedDays": {"type": "integer"},
+    "winsorizeTailBps": {"type": "integer"},
+    "neutralizeGroups": {"type": "string"},
+}
+
+
+HARNESS_MARKS = (
+    "inputs-frozen",
+    "judge-started",
+    "judge-exited",
+    "evidence-validated",
+    "run-recorded",
+)
+SHARED_MARKS = {"panel-built", "candidate-evaluated"}
+FACTOR_MARKS = {"cross-section-applied", "tear-sheet-published"}
+PROGRESS_LIMIT = 64 * 1024
+
+
+def _read_marks(stream, factor: bool) -> tuple[str, ...]:
+    try:
+        if os.fstat(stream.fileno()).st_size > PROGRESS_LIMIT:
+            return ()
+        stream.seek(0)
+        raw = stream.read(PROGRESS_LIMIT)
+        if os.fstat(stream.fileno()).st_size > PROGRESS_LIMIT:
+            return ()
+    except OSError:
+        return ()
+    marks = {}
+    for line in raw.split(b"\n")[:-1]:
+        try:
+            record = json.loads(line)
+            stage = record["stage"]
+            at = datetime.fromisoformat(record["at"])
+            if at.utcoffset() != timezone.utc.utcoffset(None) or not isinstance(
+                stage, str
+            ):
+                continue
+        except (KeyError, TypeError, ValueError, RecursionError):
+            continue
+        if stage in HARNESS_MARKS or (
+            "judge-started" in marks
+            and "judge-exited" not in marks
+            and (stage in SHARED_MARKS or factor and stage in FACTOR_MARKS)
+        ):
+            marks.setdefault(stage, None)
+    return tuple(marks)
+
+
 @dataclass
 class Job:
     id: str
@@ -316,8 +372,42 @@ class Job:
     stages: tuple[tuple[str, str], ...] | None = None
     cancel_requested: threading.Event = field(default_factory=threading.Event)
     done: threading.Event = field(default_factory=threading.Event)
+    factor_progress: bool = False
+    progress_stream: Any = None
+    final_marks: tuple[str, ...] = ()
+    progress_lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def measured_stages(self, terminal: bool):
+        if self.action_id != EVALUATE_ID:
+            return []
+        with self.progress_lock:
+            marks = (
+                self.final_marks
+                if self.progress_stream is None
+                else _read_marks(self.progress_stream, self.factor_progress)
+            )
+        if not marks:
+            return []
+        inside = [stage for stage in marks if stage not in HARNESS_MARKS]
+        order = [*HARNESS_MARKS[:2], *inside, *HARNESS_MARKS[2:]]
+        last = max(order.index(stage) for stage in marks)
+        return [
+            {
+                "id": stage,
+                "label": stage.replace("-", " "),
+                "state": "done"
+                if stage in marks
+                else "unreported"
+                if i < last or terminal
+                else "pending",
+            }
+            for i, stage in enumerate(order)
+        ]
 
     def to_dict(self) -> dict[str, Any]:
+        # A terminal status is published after the final marks. Read it before
+        # polling the stream so an in-flight poll cannot pair stale marks with success.
+        status = self.status
         state = {
             "queued": "pending",
             "running": "running",
@@ -325,18 +415,20 @@ class Job:
             "failed": "failed",
             "cancelled": "skipped",
             "timed-out": "skipped",
-        }[self.status]
+        }[status]
+        measured = self.measured_stages(status not in ("queued", "running"))
         return {
             "jobId": self.id,
-            "status": self.status,
+            "status": status,
             "actionId": self.action_id,
             "project": self.project,
             "display": self.display,
             "commandHash": self.command_hash,
             "startedAt": self.started_at,
             "endedAt": self.ended_at,
-            "stageMode": "whole-action",
-            "stages": [
+            "stageMode": "measured" if measured else "whole-action",
+            "stages": measured
+            or [
                 {"id": stage_id, "label": label, "state": state}
                 for stage_id, label in (
                     self.stages or STAGES_BY_ACTION.get(self.action_id, STAGES)
@@ -409,6 +501,7 @@ class JobRunner:
         cwd: str,
         audit_fields: dict[str, Any] | None = None,
         stages: tuple[tuple[str, str], ...] | None = None,
+        factor_progress: bool = False,
     ) -> Job:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         job = Job(
@@ -420,6 +513,7 @@ class JobRunner:
             command_hash=command_hash,
             timeout=timeout,
             stages=stages,
+            factor_progress=factor_progress,
         )
         with self._lock:
             active = self._active.get(project)
@@ -525,7 +619,17 @@ class JobRunner:
     def _run(self, job: Job, cwd: str) -> None:
         status = "failed"
         try:
-            handle = self._spawn(job.argv, self._environment(), cwd)
+            environment = self._environment().copy()
+            environment.pop("AUTOQUANT_PROGRESS_PATH", None)
+            if job.action_id == EVALUATE_ID:
+                try:
+                    job.progress_stream = tempfile.NamedTemporaryFile(
+                        prefix="aq-progress-", delete=False
+                    )
+                    environment["AUTOQUANT_PROGRESS_PATH"] = job.progress_stream.name
+                except OSError:
+                    pass  # Operational telemetry must not prevent evaluation.
+            handle = self._spawn(job.argv, environment, cwd)
             pumps = [
                 threading.Thread(
                     target=self._pump,
@@ -578,6 +682,15 @@ class JobRunner:
             )
             status = "failed"
         finally:
+            with job.progress_lock:
+                if (stream := job.progress_stream) is not None:
+                    job.final_marks = _read_marks(stream, job.factor_progress)
+                    job.progress_stream = None
+                    try:
+                        stream.close()
+                        Path(stream.name).unlink(missing_ok=True)
+                    except OSError:
+                        pass
             job.ended_at = _now()
             try:
                 self._audit.append(
@@ -796,13 +909,15 @@ def validate_session_param(params: dict[str, Any]) -> str:
     return session
 
 
-def _params_object(params: Any, allowed: set[str]) -> dict[str, Any]:
+def _params_object(
+    params: Any, allowed: set[str], path: str = "params"
+) -> dict[str, Any]:
     if not isinstance(params, dict):
-        raise _validation("params", "schema.object", "params must be an object")
+        raise _validation(path, "schema.object", f"{path} must be an object")
     unknown = sorted(set(params) - allowed)
     if unknown:
         raise _validation(
-            f"params/{unknown[0]}",
+            f"{path}/{unknown[0]}",
             "schema.unknown-field",
             f"Unknown parameter: {unknown[0]}",
         )
@@ -1122,6 +1237,7 @@ class Prepared:
     argv: list[str]
     fingerprint: str
     trial: dict[str, Any] | None
+    factor_progress: bool = False
 
 
 class ActionService:
@@ -1171,11 +1287,15 @@ class ActionService:
     def _project_lease(self, identity: str):
         from .project_leases import LeaseBusy, acquire_file_lease
 
-        project = self._load_projects().get(identity)
-        root = project.root_dir if project is not None else self.root
+        # The lease stays outside the Project: Core's pristine-scaffold check
+        # counts any extra Project file as work, and Windows cannot read or
+        # swap a directory holding a locked file, so a lock inside the Project
+        # made `aq project intake` refuse every Project Studio had created.
+        name = identity if identity in self._load_projects() else "workspace"
         try:
             return acquire_file_lease(
-                root / ".autoquant" / "studio-research.lock", root
+                self.root / ".autoquant" / "project-leases" / f"{name}.lock",
+                self.root,
             )
         except LeaseBusy:
             raise ActionError(
@@ -1556,6 +1676,19 @@ class ActionService:
                                 "minimum": PERIODS_PER_YEAR_MINIMUM,
                                 "maximum": PERIODS_PER_YEAR_MAXIMUM,
                             },
+                            "window": {
+                                "type": "object",
+                                "properties": {
+                                    "start": {"type": "string"},
+                                    "end": {"type": "string"},
+                                },
+                                "additionalProperties": False,
+                            },
+                            "crossSection": {
+                                "type": "object",
+                                "properties": CROSS_SECTION_FIELDS,
+                                "additionalProperties": False,
+                            },
                         },
                     },
                     {
@@ -1594,9 +1727,8 @@ class ActionService:
         if action_id == EVALUATE_ID:
             params = validate_evaluate_params(body.get("params"))
             evaluation = self._evaluate(project, params["session"])
-            confirm_trial = _studio_trial_gate(
-                project, load_session(project, params["session"]).manifest["studyId"]
-            )
+            session = load_session(project, params["session"])
+            confirm_trial = _studio_trial_gate(project, session.manifest["studyId"])
             return Prepared(
                 project,
                 action_id,
@@ -1604,6 +1736,8 @@ class ActionService:
                 self._argv(pid, params, confirm_trial),
                 evaluation.fingerprint,
                 evaluation.trial,
+                factor_progress=session.leader_run.result["judge"]["entrypoint"]
+                not in ("judges/ohlcv_portfolio.py", "judges/ohlcv_rl_factor.py"),
             )
         if action_id == DECLARE_ID:
             params = validate_declare_params(body.get("params"))
@@ -1791,6 +1925,7 @@ class ActionService:
             timeout=self._timeouts[action_id],
             cwd=str(self.root),
             audit_fields=binding(self, project, prepared.params.get("hypothesis")),
+            factor_progress=prepared.factor_progress,
         )
         return {"jobId": job.id, "status": job.status, "commandHash": expected}
 

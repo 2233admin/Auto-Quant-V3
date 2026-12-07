@@ -8,16 +8,24 @@ import { comparisonMetrics, type MetricRow } from './comparisonMetrics'
 import { deltaText, differenceText, runLabel } from './comparisonCopy'
 import { ComparisonCharts } from './ComparisonCharts'
 import { highlighted, hiddenTestNote, protocolFactRows, type FactValue } from './protocolFacts'
+import { ProtocolDifferences, type ProtocolComparison } from './ProtocolDifferences'
 import { CopyButton } from '../../actions/CopyButton'
 import { Collapse } from '../../components/motion/Collapse'
 import { useState } from 'react'
 
-export function ComparisonResults({ comparison: c }: { comparison: Comparison }) {
-  if (c.status !== 'comparable') return null
+export function ComparisonResults({ comparison: c }: { comparison: ProtocolComparison }) {
+  return <>
+    <ProtocolDifferences comparison={c} />
+    {c.status !== 'comparable' && <RefusalReasons comparison={c} />}
+    <TrialCount comparison={c} />
+    {c.status === 'comparable' && <ComparableMetrics comparison={c} />}
+  </>
+}
+
+function ComparableMetrics({ comparison: c }: { comparison: Comparison }) {
   const rows = comparisonMetrics(c)
   const audit = rows.filter(r => r.scope === 'test-audit')
   return <>
-    <TrialCount comparison={c} />
     <MetricTable rows={rows.filter(r => r.scope !== 'test-audit')} count={c.runs.length} />
     {c.runs.length > 2 && <p className="small muted">{uiText('Best and worst mark each row by its declared direction for display only. There is no overall winner or combined score; selection stays with the validation Judge.')}</p>}
     <ComparisonCharts comparison={c} />
@@ -83,12 +91,12 @@ export function ProtocolFacts({ comparison: c, initiallyOpen = [] }: { compariso
         : row.label
       const out = [<tr key={row.key} className={hot ? 'cmp-different' : undefined} data-fact={row.key}>
         <th scope="row">{head}</th>
-        {row.values.map((value, i) => <FactCell key={i} value={value} note={row.key === 'splitWindows' ? hiddenTestNote(c, i) : undefined} />)}
+        {row.values.map((value, i) => <FactCell key={i} value={value} identityLabel={row.key === 'study.id' || row.key === 'datasetId' ? row.label : undefined} note={row.key === 'splitWindows' ? hiddenTestNote(c, i) : undefined} />)}
         <td>{uiText(row.state)}</td>
       </tr>]
       if (hot) out.push(<tr key={`${row.key}/full`} className="cmp-different cmp-fact-full"><td colSpan={row.values.length + 2}>
         <Collapse open={expanded} id={id}><dl className="cmp-fact-values">
-          {row.values.flatMap((value, i) => [<dt key={`t${i}`}>{runLabel(i)}</dt>, <dd key={`d${i}`}><pre translate="no">{value.full}</pre></dd>])}
+          {row.values.flatMap((value, i) => [<dt key={`t${i}`}>{runLabel(i)} · {row.label}</dt>, <dd key={`d${i}`}><pre translate="no" title={value.full}>{value.hash ? uiTemplate('SHA-256: {0}', [value.text]) : value.full}</pre></dd>])}
         </dl></Collapse>
       </td></tr>)
       return out
@@ -96,10 +104,10 @@ export function ProtocolFacts({ comparison: c, initiallyOpen = [] }: { compariso
   </table></div></section>
 }
 
-function FactCell({ value, note }: { value: FactValue; note?: string }) {
+function FactCell({ value, identityLabel, note }: { value: FactValue; identityLabel?: string; note?: string }) {
   const title = note ? `${value.full}\n${note}` : value.full
   return <td className="cmp-fact"><span className="cmp-fact-line">
-    <span className={value.hash ? 'cmp-fact-text mono' : 'cmp-fact-text'} title={title} translate="no">{value.text}</span>
+    <span className={value.hash ? 'cmp-fact-text mono' : 'cmp-fact-text'} title={title} translate="no">{identityLabel ? `${identityLabel}: ${value.text}` : value.hash ? uiTemplate('SHA-256: {0}', [value.text]) : value.text}</span>
     {value.hash && <CopyButton text={value.full} label={uiText('Copy hash')} />}
   </span></td>
 }

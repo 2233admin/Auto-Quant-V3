@@ -93,6 +93,7 @@ MAX_MANIFEST_BYTES = 1_000_000
 REFUSALS = {
     "conversion.not-factor-lab": "Only a request-bound standalone ohlcv-factor-lab Project can be converted.",
     "conversion.risk-outcome": "This Factor predicts future realized volatility; it cannot become a forward-return Portfolio claim.",
+    "conversion.declared-cross-section": "Portfolio evaluates raw candidate scores and does not carry the declared Factor cross-section.",
     "conversion.source-not-tested": "The source Factor has no successful Factor Run; test it before building a strategy.",
     "conversion.source-changed": "The source candidate changed after its latest Factor Run; re-test the exact source before building a strategy.",
     "conversion.data-not-reusable": "The source dataset package could not be found unchanged under Workspace staging, so the same market data cannot be proven.",
@@ -344,6 +345,11 @@ def source_factor_evidence(
         )
     anchor = load_run(project, anchor_summary.id)
     study = factor_studies[anchor_summary.study_id]
+    if (
+        study.definition.judge.cross_section is not None
+        or "factor_cross_section" in anchor.result["metrics"]
+    ):
+        raise refusal("conversion.declared-cross-section")
     if study.source_hash != anchor.result["subject"]["sourceHash"]:
         raise refusal(
             "conversion.source-changed", f"Latest Factor Run: {anchor_summary.id}."

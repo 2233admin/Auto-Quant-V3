@@ -33,6 +33,7 @@ from .book_path_stress_explorer import (
 )
 from .capabilities import (
     CLI_COMMANDS,
+    CROSS_SECTION_ARGUMENTS,
     capabilities_summary,
     capability_for,
 )
@@ -40,6 +41,7 @@ from .candidate_contracts import (
     FACTOR_CANDIDATE_CONTRACT_JSON_SCHEMA,
     build_candidate_contract,
 )
+from .cross_section_contract import TABLE_JSON_SCHEMA, TABLE_PATH
 from .checks import (
     CANDIDATE_CHECK_RESULT_JSON_SCHEMA,
     CHECK_OUTPUT,
@@ -135,6 +137,13 @@ from .intake import (
     PROJECT_INTAKE,
     PROJECT_REQUEST,
     DATASET_SNAPSHOT,
+    CROSS_SECTION_FIXED_PATHS,
+    check_owned_cross_section_authorities,
+    bind_manual_cross_section,
+    check_cross_section_table,
+    creation_protocol,
+    study_factor_intake,
+    study_table_dependency,
     dataset_snapshot_class_context,
     intake_dataset_class_context,
     load_project_intake,
@@ -285,6 +294,10 @@ PROJECT_SELECTION_HELP = (
 
 
 class RaisingArgumentParser(argparse.ArgumentParser):
+    def add_subparsers(self, **kwargs):
+        self.subcommands = super().add_subparsers(**kwargs)
+        return self.subcommands
+
     def add_argument(self, *args, **kwargs):
         if "--project" in args and "help" not in kwargs:
             kwargs["help"] = PROJECT_SELECTION_HELP
@@ -359,6 +372,31 @@ PERIODS_PER_YEAR_HELP = (
 )
 
 
+def _cross_section_arguments(parser):
+    for option in CROSS_SECTION_ARGUMENTS:
+        name = option["name"]
+        kwargs = {"help": option["description"]}
+        if option["value"] == "integer":
+            kwargs["type"] = int
+        if "choices" in option:
+            kwargs["choices"] = option["choices"]
+        if option["value"] == "boolean":
+            kwargs["action"] = "store_true"
+        elif name == "exclude":
+            kwargs["action"] = "append"
+        parser.add_argument("--" + name, **kwargs)
+
+
+def _cross_section_options(args):
+    options = {}
+    for option in CROSS_SECTION_ARGUMENTS:
+        key = option["name"].replace("-", "_")
+        value = getattr(args, key)
+        if value is not None and value is not False:
+            options[key] = value
+    return options
+
+
 def build_parser() -> RaisingArgumentParser:
     parser = RaisingArgumentParser(
         prog="aq",
@@ -377,6 +415,18 @@ def build_parser() -> RaisingArgumentParser:
     from .data_commands import add_data_parser
 
     add_data_parser(subcommands, _json_argument)
+    table = subcommands.choices["data"].subcommands.add_parser(
+        "table", help="inspect a caller cross-section table"
+    )
+    check = table.add_subparsers(dest="table_action", required=True).add_parser(
+        "check", help="validate the table and preview its coverage"
+    )
+    check.add_argument("path", metavar="FILE")
+    check.add_argument("--dataset", metavar="PKG")
+    check.add_argument("--start", metavar="YYYY-MM-DD")
+    check.add_argument("--end", metavar="YYYY-MM-DD")
+    check.set_defaults(command_id="data.table.check")
+    _json_argument(check)
     add_desk_parsers(subcommands, _json_argument)
     from .analog_commands import add_analog_parser
 
@@ -471,6 +521,7 @@ def build_parser() -> RaisingArgumentParser:
             "campaign-progress",
             "research-request",
             "ohlcv-dataset-package",
+            "factor-cross-section-table",
             "report-analysis",
             "review-analysis",
             "dossier-analysis",
@@ -599,6 +650,13 @@ def build_parser() -> RaisingArgumentParser:
         metavar="P",
         help=PERIODS_PER_YEAR_HELP + " (ohlcv-factor-lab only)",
     )
+    project_intake.add_argument(
+        "--start", help="Inclusive daily Factor window start (YYYY-MM-DD)."
+    )
+    project_intake.add_argument(
+        "--end", help="Inclusive daily Factor window end (YYYY-MM-DD)."
+    )
+    _cross_section_arguments(project_intake)
     project_intake.set_defaults(command_id="project.intake")
     _json_argument(project_intake)
 
@@ -751,6 +809,7 @@ def build_parser() -> RaisingArgumentParser:
         metavar="P",
         help=PERIODS_PER_YEAR_HELP,
     )
+    _cross_section_arguments(study_create)
     editable_surface = study_create.add_mutually_exclusive_group(required=True)
     editable_surface.add_argument(
         "--editable",
@@ -846,11 +905,11 @@ def build_parser() -> RaisingArgumentParser:
     )
     study_create.add_argument(
         "--start",
-        help="manual-form dataset start; required unless external intake is used",
+        help="Required manual dataset start; optional inclusive start for external daily Factor intake.",
     )
     study_create.add_argument(
         "--end",
-        help="manual-form dataset end; required unless external intake is used",
+        help="Required manual dataset end; optional inclusive end for external daily Factor intake.",
     )
     study_create.add_argument("--timeout", type=int, default=60)
     study_create.set_defaults(command_id="study.create")
@@ -1916,6 +1975,37 @@ def _project_templates(args: argparse.Namespace) -> CommandResult:
     )
 
 
+def _creation_protocol_text(protocol):
+    if "effectiveWindow" not in protocol:
+        return ""
+    requested = protocol["requestedWindow"] or {}
+    retained = protocol["effectiveWindow"]
+    lines = [
+        f"Requested window: {requested.get('start', 'open')}..{requested.get('end', 'open')}",
+        f"Retained window: {retained['start']}..{retained['end']}",
+    ]
+    declaration = protocol.get("crossSection")
+    if declaration:
+        lines.append(f"Cross-section: {declaration['method']}")
+        if table := protocol.get("table"):
+            lines.append(f"Table: {table['name']} · sha256 {table['sha256']}")
+        if universe := declaration.get("universe"):
+            lines.append(
+                f"Universe: {universe['name']} · {universe['coverage']} · {universe['membership']}"
+            )
+        if exclusions := declaration.get("exclude"):
+            lines.append("Exclude: " + ", ".join(exclusions))
+        if "min_listed_days" in declaration:
+            lines.append(f"Minimum listed days: {declaration['min_listed_days']}")
+        if "winsorize_tail_bps" in declaration:
+            lines.append(
+                f"Winsorize (bps per tail): {declaration['winsorize_tail_bps']}"
+            )
+        if groups := declaration.get("neutralize"):
+            lines.append(f"Neutralize by group: {groups['groups']}")
+    return "\n".join(lines) + "\n"
+
+
 def _project_intake(args: argparse.Namespace) -> CommandResult:
     prepared = prepare_project_intake(
         args.request,
@@ -1923,6 +2013,9 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
         args.template,
         quantiles=args.quantiles,
         periods_per_year=args.periods_per_year,
+        start=args.start,
+        end=args.end,
+        cross_section_options=_cross_section_options(args),
     )
     project = create_or_intake_project(
         args.workspace,
@@ -2069,6 +2162,13 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
                 immutable=False,
             )
         )
+    protocol = creation_protocol(
+        {"start": prepared.start, "end": prepared.end},
+        prepared.requested_window,
+        prepared.cross_section,
+        prepared.table_bytes,
+        prepared.cross_section_preview,
+    )
     return CommandResult(
         "project.intake",
         {
@@ -2077,6 +2177,7 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
             "researchBriefPath": str(research_path),
             "frameworkNeedsPath": str(framework_needs_path),
             "intake": intake,
+            **protocol,
         },
         (
             f"Created request-driven Project '{project.manifest.id}'\n"
@@ -2087,7 +2188,7 @@ def _project_intake(args: argparse.Namespace) -> CommandResult:
             f"Dataset: {prepared.package['id']}@{prepared.package['version']} · "
             f"{len(prepared.assets)} assets · {prepared.start}..{prepared.end}\n"
             f"Studies: {len(TEMPLATE_STUDY_SEQUENCES[args.template])} · "
-            f"primary {study_id}\n"
+            f"primary {study_id}\n" + _creation_protocol_text(protocol)
         ),
         project_context(project),
         artifacts,
@@ -2501,8 +2602,6 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
         "--dataset-path": args.dataset_path,
         "--asset-class": args.asset_class,
         "--asset": args.asset,
-        "--start": args.start,
-        "--end": args.end,
     }
     if external_intake:
         mixed = [name for name, value in manual_fields.items() if value is not None]
@@ -2530,16 +2629,43 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
         raise CliUsageError(
             "--upstream-run and at least one --upstream-artifact are required together"
         )
-    owned_dataset = (
-        prepare_study_owned_dataset(
-            project,
-            args.study_id,
-            args.request,
-            args.dataset,
+    options = _cross_section_options(args)
+    windowed = external_intake and (args.start is not None or args.end is not None)
+    if (windowed or options) and args.subject_kind != "factor":
+        code = (
+            "intake.window-unsupported" if windowed else "study.cross-section-subject"
         )
-        if external_intake
+        raise AutoQuantValidationError(
+            [
+                ValidationIssue(
+                    "subject/kind",
+                    code,
+                    "These parameters require a daily Factor Study.",
+                )
+            ]
+        )
+    judge_source = (
+        confined_path(project.root_dir, args.judge, "judge/entrypoint")
+        if options
         else None
     )
+    owned_dataset = None
+    if external_intake:
+        factor_options = (
+            dict(
+                start=args.start,
+                end=args.end,
+                quantiles=args.quantiles,
+                cross_section_options=options,
+                judge_source=judge_source,
+            )
+            if windowed or options
+            else None
+        )
+        with study_factor_intake(factor_options):
+            owned_dataset = prepare_study_owned_dataset(
+                project, args.study_id, args.request, args.dataset
+            )
     dataset = (
         owned_dataset.dataset
         if owned_dataset is not None
@@ -2564,6 +2690,29 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
             else None
         )
     )
+    declaration = raw_table = preview = None
+    requested = None
+    if owned_dataset is not None:
+        prepared = owned_dataset.prepared
+        declaration, raw_table, preview = (
+            prepared.cross_section,
+            prepared.table_bytes,
+            prepared.cross_section_preview,
+        )
+        requested = prepared.requested_window
+        if declaration is not None:
+            check_owned_cross_section_authorities(project, prepared)
+    elif options:
+        declaration, raw_table, preview = bind_manual_cross_section(
+            project,
+            args.study_id,
+            dataset,
+            options,
+            args.quantiles,
+            judge_source,
+            args.dependency or [],
+        )
+        requested = {"start": args.start, "end": args.end}
     dependency_paths = list(
         dict.fromkeys(
             [
@@ -2573,6 +2722,8 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
                     else []
                 ),
                 *(args.dependency or []),
+                *(CROSS_SECTION_FIXED_PATHS if declaration is not None else ()),
+                *([TABLE_PATH] if raw_table is not None else []),
             ]
         )
     )
@@ -2594,8 +2745,9 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
             args.judge_path or [args.judge],
             args.judge_arg,
             args.timeout,
-            args.quantiles,
-            args.periods_per_year,
+            quantiles=args.quantiles,
+            periods_per_year=args.periods_per_year,
+            cross_section=declaration,
         ),
         objective=StudyObjective(
             args.metric,
@@ -2616,12 +2768,22 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
         ),
     )
     try:
-        study = (
-            create_study_with_owned_dataset(project, definition, owned_dataset)
-            if owned_dataset is not None
-            else create_study(project, definition)
-        )
-        study_data = _study_data(project, study)
+        with study_table_dependency(project, raw_table):
+            study = (
+                create_study_with_owned_dataset(project, definition, owned_dataset)
+                if owned_dataset is not None
+                else create_study(project, definition)
+            )
+            study_data = _study_data(project, study)
+            study_data.update(
+                creation_protocol(
+                    {"start": dataset.time_range.start, "end": dataset.time_range.end},
+                    requested,
+                    declaration,
+                    raw_table,
+                    preview,
+                )
+            )
     except Exception:
         if owned_dataset is not None:
             rollback_study_owned_dataset(owned_dataset)
@@ -2673,6 +2835,7 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
                 if owned_dataset is not None
                 else ""
             )
+            + _creation_protocol_text(study_data)
         ),
         project_context(project),
         result_artifacts,
@@ -3201,6 +3364,17 @@ def _run_compare_text(payload: dict[str, Any]) -> str:
                 f"  {row['scope']} {row['metric']} "
                 f"({row['direction'] or 'no direction'}): {values}{marks}"
             )
+    differences = payload.get("protocolDifferences", [])
+    if any(group is None or group for group in differences):
+        lines.append("Frozen protocol differences:")
+        for letter, group in zip(letters[1:], differences):
+            if group is None:
+                lines.append(f"  {letter} vs A: frozen protocol unreadable")
+            else:
+                for item in group:
+                    lines.append(
+                        f"  {letter} vs A: {item['path']}: {item['a']} -> {item['b']}"
+                    )
     families = payload["trialFamilies"] or {"families": [], "unresolvedRuns": []}
     for family in families["families"]:
         lines.append(
@@ -3212,6 +3386,41 @@ def _run_compare_text(payload: dict[str, Any]) -> str:
             "Desk trial family unavailable for Runs "
             + "".join(letters[i] for i in families["unresolvedRuns"])
         )
+    return "\n".join(lines) + "\n"
+
+
+def _declared_cross_section_text(section):
+    if not section or section["status"] != "available":
+        return ""
+    declared = section["declared"]
+    validation = section["splits"]["validation"]
+    lines = ["Evaluated cross-section (declared in the Study, frozen)"]
+    if universe := declared.get("universe"):
+        coverage = validation["membership"]["coverage"]
+        fraction = "unavailable" if coverage is None else f"{coverage:.1%}"
+        label = (
+            "Dataset subset"
+            if universe["coverage"] == "partial"
+            else "Complete universe"
+        )
+        history = section["table"]["universe"]
+        lines.append(
+            f"  universe: {label} ({fraction} of member-days of {universe['name']}); "
+            f"{history['changesInWindow']} membership changes, {len(history.get('snapshotDates') or [])} snapshots"
+        )
+    if excluded := declared.get("exclude"):
+        lines.append("  exclude: " + ", ".join(excluded))
+    if tail := declared.get("winsorize_tail_bps"):
+        lines.append(f"  winsorize: {tail / 100:g}% per side, per bar")
+    if neutralize := declared.get("neutralize"):
+        labels = section["table"]["groups"]
+        lines.append(
+            f"  neutralize: within groups {neutralize['groups']}; {labels['changesInWindow']} label changes, as of {labels.get('asOf') or 'not supplied'}"
+        )
+    lines.append(
+        f"  validation: {validation['observedCells']} observed -> {validation['evaluatedCells']} evaluated; "
+        + ", ".join(f"{key} {count}" for key, count in validation["removed"].items())
+    )
     return "\n".join(lines) + "\n"
 
 
@@ -3329,6 +3538,7 @@ def _run_factor(args: argparse.Namespace) -> CommandResult:
             f"{quantile_line}"
             f"{qualification_line}"
             f"{component_line}"
+            f"{_declared_cross_section_text(diagnostics.get('crossSection'))}"
             "Test and longer-horizon evidence are diagnostic only.\n"
         ),
         project_context(project),
@@ -6352,6 +6562,9 @@ def _orient(args: argparse.Namespace) -> CommandResult:
 
 
 def dispatch(args: argparse.Namespace) -> CommandResult:
+    if args.command_id == "data.table.check":
+        data = check_cross_section_table(args.path, args.dataset, args.start, args.end)
+        return CommandResult(args.command_id, data, json.dumps(data, indent=2) + "\n")
     if args.command_id == "data.check":
         from .data_commands import run_data_check
 
@@ -6482,6 +6695,7 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "allocation-diagnostics",
             "judge-output",
             "ohlcv-dataset-package",
+            "factor-cross-section-table",
             "book-risk-diagnostics",
             "portfolio-diagnostics",
             "research-program-status",
@@ -6553,6 +6767,7 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "campaign-progress": CAMPAIGN_PROGRESS_JSON_SCHEMA,
             "research-request": RESEARCH_REQUEST_JSON_SCHEMA,
             "ohlcv-dataset-package": OHLCV_DATASET_PACKAGE_JSON_SCHEMA,
+            "factor-cross-section-table": TABLE_JSON_SCHEMA,
             "report-analysis": REPORT_ANALYSIS_JSON_SCHEMA,
             "review-analysis": REVIEW_ANALYSIS_JSON_SCHEMA,
             "dossier-analysis": DOSSIER_ANALYSIS_JSON_SCHEMA,
@@ -6728,6 +6943,8 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
 def _command_id(argv: Sequence[str]) -> str:
     if not argv:
         return "help"
+    if list(argv[:3]) == ["data", "table", "check"]:
+        return "data.table.check"
     if (
         argv[0]
         in {

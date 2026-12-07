@@ -23,6 +23,7 @@ aq schema agent-work-brief --json
 aq schema research-agenda --json
 aq schema research-request --json
 aq schema ohlcv-dataset-package --json
+aq schema factor-cross-section-table --json
 aq schema report-analysis --json
 aq schema factor-diagnostics --json
 aq schema factor-candidate-contract --json
@@ -382,6 +383,37 @@ has 8760 bars per year, a 24/7 daily series 365, an exchange daily series
 roughly 240 to 252 depending on the market. Leaving it out leaves the Study
 bytes and `studyHash` unchanged and keeps per-bar statistics only.
 
+For a daily V1 or V4 `ohlcv-factor-lab` package, `--start YYYY-MM-DD` and
+`--end YYYY-MM-DD` independently trim the snapshot, inclusively, before the
+panel and split checks. No earlier bars remain for warm-up. Creation reports
+the requested bounds (including open ends) and the first and last retained
+dates in both text and JSON. With a declaration, text also lists its rules,
+the table digest when present, and the derived universe membership.
+
+```text
+aq data table check FILE [--dataset PACKAGE] [--start DATE] [--end DATE] [--json]
+```
+
+With a dataset, this read-only preview uses the first and last retained bars,
+not non-trading dates in the requested bounds. It refuses an empty window
+and distinguishes absent members from members with fewer than 120 in-window
+rows. `aq project intake` and `aq study create` accept
+`--cross-section-table FILE`, `--universe NAME --universe-coverage complete|partial`,
+repeatable `--exclude`, `--min-listed-days 30|60|90|180|365`,
+`--winsorize-tail-bps 100|250|500`, and `--neutralize-groups NAME`.
+The exclusion choices are `suspended`, `special-treatment`, `limit-locked`,
+`newly-listed` (requires the age threshold), and `one-price-bar` (requires
+no table and does not establish a limit lock). Core derives membership and
+the canonical table digest. Constant membership requires `--allow-static-universe`.
+The installed or pinned Judge must support the declaration. For a declared
+Study with an owned request and dataset, the requested claim, population
+and horizons must agree with the Project authorities that its Judge reads.
+Creation freezes all three files as dependencies.
+A positive Factor result under a declaration stops in-sample tuning. Its
+diagnosis and program gate retain the validation qualification but close
+Portfolio transfer; its research agenda does not authorize a candidate edit.
+See [[docs/design/declared-factor-cross-section]] for coverage, breadth and claim refusals.
+
 `--dataset` names the package manifest JSON file, not its containing directory;
 a directory returns `dataset.manifest-path-required`. Every asset `path` is
 resolved from the directory containing that manifest. For already staged
@@ -594,8 +626,10 @@ Study and Run identity.
 `study create` has two exclusive dataset forms. The manual form above binds an
 already materialized or custom dataset using `--dataset-id`, `--asset-class`,
 `--asset`, `--start`, and `--end`. The external-package form supplies
-`--request` and `--dataset` together and omits every manual request/dataset
-identity option. Core strictly validates an aligned V1-V3 package, normalizes
+`--request` and `--dataset` together and omits manual identity options.
+With a Factor subject, either date bound can trim an external daily V1/V4
+package. Without a window or declaration, the generic external route checks
+an aligned V1–V3 package. Core normalizes
 it beneath `data/studies/<study-id>/ohlcv/`, writes the canonical request at
 `strategies/<study-id>/request.json`, infers the complete Study dataset
 contract, and creates the Study as one operation. If the request contains a
@@ -665,6 +699,8 @@ difference refuses the set; each later Run lists the exact fields that differ
 from the reference with the two-Run reason words. A comparable set returns one
 value per Run for every metric row, the declared direction, and best/worst
 indices that are display-only: there is no overall winner or combined score.
+Text output omits identical frozen protocols, names unreadable protocols, and
+shows each changed parameter with its reference and comparison values.
 The payload also carries the desk trial count of each compared family. One or
 five `--run` values are a usage error (exit 2). See
 [[docs/design/run-comparability]].

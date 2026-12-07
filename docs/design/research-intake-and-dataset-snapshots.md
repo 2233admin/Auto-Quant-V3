@@ -410,6 +410,21 @@ V2/V3/V5/V6 preserve timezone-aware completed bar-close instants. There is no
 implicit forward fill, timestamp intersection, survivorship repair, or
 corporate-action transformation.
 
+Daily V1/V4 Factor intake accepts independent inclusive `--start` and `--end`
+bounds. Core cuts each canonical frame before alignment, asset minima and
+split checks. The original package and source hashes remain provenance; the
+normalized hashes, observations, snapshot endpoints and Study describe only
+retained bars. Project `intake.json` records `requestedWindow` only when at
+least one bound was supplied. A cut removes pre-window warm-up history.
+
+A declared Factor cross-section binds its optional caller table at
+`strategies/factor-cross-section.json`. Creation validates coverage, derives
+membership from dated rows, checks predicted breadth, and refuses a Judge
+without the required import. The Study stores the digest of the canonical
+bytes and lists their exact path as a dependency. Preview counts are not
+performance evidence. [[docs/design/declared-factor-cross-section]] owns the
+full rule order and interpretation limits.
+
 For V4, `snapshot.json` additionally freezes the exact panel policy, union and
 complete timestamp counts, observed/possible rows, observation coverage, and
 minimum/median/maximum assets per timestamp. Every asset records its own
@@ -466,8 +481,11 @@ A custom fixed Study can own the same namespaced shape directly through
 selection. The generic `study-owned-ohlcv` admission profile verifies aligned
 V1-V3 package structure, request/package agreement, clock and interval
 contracts, provenance claims, horizon capacity, normalized bytes, and exact
-content identity. The supplied Judge remains the sole owner of scientific
-policy semantics. V4–V6 stay on their proven Factor route.
+content identity. With a Factor subject and an explicit window or declaration,
+creation instead admits daily V1/V4 through the Factor Lab checks, retaining
+the Study-owned namespace. The supplied Judge must read the Study's own
+data closure; the Project's root `data/ohlcv` is not a substitute. V5/V6
+remain exclusive to Factor Project intake.
 
 The initial Study declares `ohlcv/**`; a Study-owned vintage declares its
 namespaced closure. In either case canonical CSV, snapshot, and README bytes

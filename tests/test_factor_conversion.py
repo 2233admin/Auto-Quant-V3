@@ -15,7 +15,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from autoquant.factor_conversion import convert_factor_project
+from autoquant.factor_conversion import convert_factor_project, source_factor_evidence
 from autoquant.factor_lineage import FACTOR_LINEAGE, load_factor_lineage
 from autoquant.intake import prepare_project_intake
 from autoquant.runs import execute_study
@@ -29,6 +29,7 @@ from autoquant.workspace import (
     load_project,
 )
 from tests.intake_helpers import write_intake_inputs
+from tests.test_cli import json_output, run_cli
 import tests.test_studio_actions as studio_action_tests
 
 ASSETS = ("AAPL", "MSFT", "NVDA", "QQQ", "SPY")
@@ -75,11 +76,10 @@ def tree_hash(root: Path) -> str:
     return digest.hexdigest()
 
 
-def build_source(root: Path, *, runs: int = 2) -> Path:
-    workspace = initialize_workspace(root / "workspace")
-    staging = workspace.root_dir / "staging" / "pkg"
+def write_factor_inputs(workspace_root: Path) -> tuple[Path, Path]:
+    staging = workspace_root / "staging" / "pkg"
     staging.mkdir(parents=True)
-    request, package = write_intake_inputs(
+    return write_intake_inputs(
         staging,
         observations=260,
         request_assets=ASSETS,
@@ -89,6 +89,11 @@ def build_source(root: Path, *, runs: int = 2) -> Path:
             "outcome": "forward-return",
         },
     )
+
+
+def build_source(root: Path, *, runs: int = 2) -> Path:
+    workspace = initialize_workspace(root / "workspace")
+    request, package = write_factor_inputs(workspace.root_dir)
     prepared = prepare_project_intake(request, package, "ohlcv-factor-lab")
     project = create_project(
         workspace.root_dir,
@@ -102,6 +107,90 @@ def build_source(root: Path, *, runs: int = 2) -> Path:
         )
         execute_study(project, "ohlcv-factor-quality")
     return workspace.root_dir
+
+
+def build_transfer_sources(root: Path, *, include_peer: bool = False):
+    """Same causal signal and bars; only the frozen cross-section changes."""
+    workspace = initialize_workspace(root / "workspace")
+    request, package = write_factor_inputs(workspace.root_dir)
+    protocols = {
+        "mask": {"exclude": ["one-price-bar"]},
+        "clip": {"winsorize_tail_bps": 250},
+        "control": None,
+    }
+    if include_peer:
+        protocols["control-peer"] = None
+    sources = {}
+    for project_id, options in protocols.items():
+        intake = prepare_project_intake(
+            request, package, "ohlcv-factor-lab", cross_section_options=options
+        )
+        project = create_project(
+            workspace.root_dir,
+            project_id,
+            template="ohlcv-factor-lab",
+            template_intake=intake,
+        )
+        (project.root_dir / "factors/candidate.py").write_text(
+            CANDIDATE.format(n=1), encoding="utf-8"
+        )
+        run = execute_study(project, "ohlcv-factor-quality")
+        if run.result["status"] != "succeeded":
+            raise AssertionError(f"{project_id}: {run.result['errors']}")
+        sources[project_id] = (project, run)
+    return workspace, sources
+
+
+class DeclaredFactorConversionTests(unittest.TestCase):
+    def test_cli_and_skipped_diagnostics_agree_on_the_anchor_study(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace, sources = build_transfer_sources(Path(directory))
+            mandate_path = workspace.root_dir / "staging/mandate.json"
+            mandate_path.write_text(json.dumps(mandate()), encoding="utf-8")
+            for source_id, (project, run) in sources.items():
+                with self.subTest(source=source_id):
+                    target_id = f"{source_id}-strategy"
+                    result = run_cli(
+                        "project",
+                        "from-factor",
+                        str(workspace.root_dir),
+                        source_id,
+                        target_id,
+                        "--mandate",
+                        str(mandate_path),
+                        "--json",
+                    )
+                    target = workspace.projects_dir / target_id
+                    if source_id == "control":
+                        self.assertEqual(
+                            result.returncode, 0, result.stdout + result.stderr
+                        )
+                        anchor = json_output(result)["data"]["lineage"]["source"][
+                            "anchorRun"
+                        ]
+                        self.assertEqual(anchor["id"], run.result["id"])
+                        self.assertEqual(
+                            anchor["qualificationStage"], "decision-signal-positive"
+                        )
+                        self.assertTrue(target.is_dir())
+                        skipped = source_factor_evidence(project, diagnostics=False)
+                        self.assertEqual(
+                            skipped["anchor"].result["id"], run.result["id"]
+                        )
+                        self.assertIsNone(skipped["qualificationStage"])
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(
+                            [i["code"] for i in json_output(result)["error"]["issues"]],
+                            ["conversion.declared-cross-section"],
+                        )
+                        self.assertFalse(target.exists())
+                        with self.assertRaises(AutoQuantValidationError) as caught:
+                            source_factor_evidence(project, diagnostics=False)
+                        self.assertEqual(
+                            [i.code for i in caught.exception.issues],
+                            ["conversion.declared-cross-section"],
+                        )
 
 
 class FactorConversionTests(unittest.TestCase):

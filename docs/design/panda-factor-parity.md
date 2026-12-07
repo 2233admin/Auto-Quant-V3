@@ -43,11 +43,11 @@ copies the reference product's look, text or marks.
 | Section | Rows | have | partial | missing |
 | --- | --- | --- | --- | --- |
 | A Factor library and factor object | 17 | 12 | 4 | 1 |
-| B Analysis parameters and data | 13 | 4 | 4 | 5 |
+| B Analysis parameters and data | 13 | 7 | 4 | 2 |
 | C Result page | 27 | 26 | 0 | 1 |
 | D AI iteration | 11 | 2 | 8 | 1 |
 | E Factor to strategy and tuning | 9 | 3 | 5 | 1 |
-| Total | 77 | 47 | 21 | 9 |
+| Total | 77 | 50 | 21 | 6 |
 
 Counts are have / partial / missing. Before the result-page batches, section C
 stood at 15 / 6 / 6 and the total at 30 / 31 / 16; after R1 (issue 87), at
@@ -55,7 +55,9 @@ stood at 15 / 6 / 6 and the total at 30 / 31 / 16; after R1 (issue 87), at
 section A from 6 / 9 / 2 to 12 / 4 / 1 and section E from 3 / 4 / 2 to
 3 / 5 / 1. R2 (issue 88, with the annualization decision of issue 91) moved
 C5, C17, C21 and C24 to `have`; the one remaining gap in section C, C10, waits
-for the owner's decision.
+for the owner's decision. The declared cross-section (issue 92) moved
+section B from 4 / 4 / 5 to 7 / 4 / 2: B1, B5 and B8 to `have`, B6 to
+`partial`.
 
 ## Work packages
 
@@ -98,19 +100,19 @@ gets its own issue and `plans/` entry before work starts.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| B1 | Analysis window | partial | `aq study create --start/--end`; Studio shows it as fixed by the Study | P |
+| B1 | Analysis window | have | `aq project intake --start/--end` cuts the snapshot to the window; the Studio creation form sets it and shows requested and effective dates | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
 | B2 | Forward horizon | have | Study horizons with one primary horizon | |
 | B3 | Group count 3, 5 or 10 | have | `studio-app/src/pages/QuantileSelect.tsx:8` | |
 | B4 | Direction switch | missing | Advise not building: the sign is part of the claim, and flipping it after a result is another trial | D |
-| B5 | Named universe such as an index membership | missing | Universe is the packaged asset list | P |
-| B6 | Winsorise and z-score | missing | Candidate code may do it; no declared, frozen parameter | P |
-| B7 | Neutralisation | partial | Style residual diagnostics only; no industry or size neutralisation of the factor | P |
-| B8 | Untradable and special-treatment filters | missing | No tradability mask | P |
+| B5 | Named universe such as an index membership | have | Dated membership from a caller table, frozen in the Study (`judge.cross_section.universe`); no constituents fetch route | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
+| B6 | Winsorise and z-score | partial | Per-bar percentile winsorising at 1%, 2.5% or 5% per side is declared and frozen; no z-score key, because standardising does not change ranks or groups | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92); z-score: D |
+| B7 | Neutralisation | partial | Within-group demeaning on caller labels is declared and frozen; style or size neutralisation needs point-in-time exposures | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92); size and style: D |
+| B8 | Untradable and special-treatment filters | have | Declared exclusions from a caller table: suspended, special treatment, limit-locked, newly listed, plus one-price bars; counts per rule on the result page | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
 | B9 | Run analysis from the interface | have | `studio-app/src/actions/RunAnalysisButton.tsx:14`; needs `--allow-actions` | |
-| B10 | Stage progress | partial | Stages are shown but not measured | P |
+| B10 | Stage progress | partial | Evaluation stages are measured and shown for Studio Run jobs; a Session start still reports command-level progress | [#92](https://github.com/2233admin/Auto-Quant-V3/issues/92) |
 | B11 | Parameters echoed with the result | have | Protocol block in the diagnostics payload | |
-| B12 | A-share data | partial | Acquisition skills for several public sources; no index constituents | P |
-| B13 | Futures | missing | No futures calendar or contract roll | P |
+| B12 | A-share data | partial | Acquisition skills for several public sources; no index constituents | [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)); caller tables, no fetch route |
+| B13 | Futures | missing | No futures calendar or contract roll | Outside [[plans/declared-factor-cross-section]] ([#92](https://github.com/2233admin/Auto-Quant-V3/issues/92)) |
 
 ## C Result page
 

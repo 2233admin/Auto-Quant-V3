@@ -2,10 +2,11 @@ import type { ProjectSnapshot } from '../../api'
 import { uiText } from '../../i18n'
 import { routeHref } from '../../route'
 import { RunSelect } from '../run/RunSelect'
-import { compareUrl, MAX_COMPARE, MIN_COMPARE, useRead, type Comparison } from '../../library/runHistoryApi'
+import { compareUrl, MAX_COMPARE, MIN_COMPARE, useRead } from '../../library/runHistoryApi'
+import type { ProtocolComparison } from './ProtocolDifferences'
 import { compareReason, runLabel } from './comparisonCopy'
 import { compareSlots, slotsRoute, type Picks, type Slot } from './compareRoute'
-import { ComparisonResults, ProtocolFacts, RefusalReasons, TrialCount } from './ComparisonResults'
+import { ComparisonResults, ProtocolFacts } from './ComparisonResults'
 import '../run/run.css'
 import './compare.css'
 
@@ -13,7 +14,7 @@ export function ComparePage({ project, go, ...picks }: Picks & { project: Projec
   const slots = compareSlots(project.id, picks)
   const chosen = slots.filter((s): s is Required<Slot> => !!s.run)
   const url = chosen.length >= MIN_COMPARE && chosen.length <= MAX_COMPARE ? compareUrl(chosen) : undefined
-  const read = useRead<Comparison>(url)
+  const read = useRead<ProtocolComparison>(url)
   const set = (index: number, run: string) => go(routeHref(slotsRoute(project.id, slots.map((s, i) => i === index ? { project: project.id, run: run || undefined } : s))))
   // Show the next empty picker only after every earlier slot is filled.
   const visible = slots.slice(0, Math.min(MAX_COMPARE, Math.max(MIN_COMPARE, chosen.length + 1)))
@@ -30,7 +31,7 @@ export function ComparePage({ project, go, ...picks }: Picks & { project: Projec
     {read?.data && <>
       <div className="cmp-identities">{read.data.runs.map((r, i) => <div key={i}><strong>{runLabel(i)}</strong><p translate="no">{r.project.name} · {r.studyId}</p><p className="mono small">{r.id}</p></div>)}</div>
       {read.data.status === 'comparable' && chosen.length === 2 && chosen.every(s => s.project === project.id) && <p className="small"><a href={routeHref({ view: 'chart', id: project.id, run: chosen[0].run, b: chosen[1].run })}>{uiText('Price and signal side by side')}</a></p>}
-      {read.data.status === 'comparable' ? <ComparisonResults comparison={read.data} /> : <><RefusalReasons comparison={read.data} /><TrialCount comparison={read.data} /></>}
+      <ComparisonResults comparison={read.data} />
       <ProtocolFacts comparison={read.data} />
     </>}
   </div>

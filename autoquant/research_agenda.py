@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .factor_explorer import load_factor_diagnostics
+from .factor_explorer import QUALIFIED_RETURN_STAGES, load_factor_diagnostics
 from .portfolio_explorer import load_portfolio_diagnostics
 from .rl_explorer import load_rl_diagnostics
 from .runs import load_run
@@ -412,6 +412,35 @@ def _factor_external_move(
     )
 
 
+def _factor_declared_holdout_move(validation: dict[str, Any]) -> dict[str, Any]:
+    return _move(
+        priority=1,
+        move_id="factor-freeze-declared-cross-section",
+        title="Freeze the declared factor and test it on a fresh external holdout",
+        hypothesis=(
+            "The factor retains its validation edge under the declared "
+            "cross-section on independent data."
+        ),
+        rationale=(
+            "The factor passed validation; another candidate edit would "
+            "spend more in-sample selection budget."
+        ),
+        editable_paths=[],
+        components=[],
+        evidence_refs=[
+            _evidence(
+                "/factorQualification/validation/candidate/meanRankIc",
+                "Validation candidate rank IC",
+                validation["candidate"]["meanRankIc"],
+                "rank-ic",
+            ),
+        ],
+        objective_metric="validation_mean_ic",
+        required_checks=["Keep the candidate and declared cross-section fixed."],
+        stop_conditions=["Do not reuse the visible test audit as an external holdout."],
+    )
+
+
 def _factor_risk_external_move(
     diagnostics: dict[str, Any],
 ) -> dict[str, Any]:
@@ -498,16 +527,23 @@ def factor_research_agenda(
                 "translation."
             ),
         )
-    if diagnosis["qualifiesForPortfolio"] is True:
+    if diagnosis["stage"] in QUALIFIED_RETURN_STAGES:
+        transfer_open = diagnosis["qualifiesForPortfolio"]
         return _agenda(
             status="no-further-in-sample-tuning",
             lane_id="factor",
             run={"id": run["id"], "inputHash": run["inputHash"]},
             diagnosis=diagnosis_projection,
-            moves=[_factor_external_move(diagnostics)],
+            moves=[
+                _factor_external_move(diagnostics)
+                if transfer_open
+                else _factor_declared_holdout_move(qualification["validation"])
+            ],
             reason=(
                 "Qualified validation evidence should advance to mechanical "
                 "Portfolio research rather than invite another factor edit."
+                if transfer_open
+                else diagnosis["explanation"]
             ),
         )
     claim = qualification.get("claim")

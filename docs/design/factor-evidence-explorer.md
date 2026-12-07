@@ -111,6 +111,26 @@ paired metric/artifact remain readable as
 `available=false, reason=legacy-run`; partial or mismatched new evidence fails
 closed.
 
+### Declared evaluation population
+
+The top-level `crossSection` verifies [[docs/design/declared-factor-cross-section]]
+against the Run's frozen Study and table. Core reconciles the first removal of
+each observed cell, dated membership counts, primary pairs on every availability
+row (including purged dates), and split totals before returning `available`.
+The raw factor count includes context names; it bounds but need not equal the
+evaluated count. Undeclared Runs return `not-declared` without recomputation.
+For historical component method V2, Core still verifies the report and artifact
+identity but returns `factorComponents.available=false` with
+`legacy-component-method-not-projected`; V2 did not define the V3 score measure.
+`tearSheet.crossSection` remains the separate latest ranked cross-section.
+
+`portfolioHandoff` blocks transfer of a declared population or value transform:
+Portfolio uses the raw candidate. The qualification stage and development verdict
+still describe the evaluated Factor; only `qualifiesForPortfolio` becomes false.
+Redundancy peers must share the declaration. `splitOverlap` separately reports
+overlap with earlier Workspace Studies in both selection/test directions;
+neither the counts nor overlap affect selection.
+
 ### IC path and horizon profile
 
 The complete daily artifact is checked for strict dates, declared split,

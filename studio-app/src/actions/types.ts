@@ -51,7 +51,7 @@ export type Preview = {
   timeoutSeconds: number
 }
 
-export type StageState = 'pending' | 'running' | 'done' | 'failed' | 'skipped'
+export type StageState = 'pending' | 'running' | 'done' | 'failed' | 'skipped' | 'unreported'
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'timed-out'
 
 export type Job = {

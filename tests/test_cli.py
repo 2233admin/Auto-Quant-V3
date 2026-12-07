@@ -9,6 +9,7 @@ from pathlib import Path
 
 import jsonschema
 
+from autoquant.cli import _run_compare_text
 from autoquant.sessions import list_experiments, start_session
 from autoquant.runs import execute_study
 from autoquant.intake import load_study_dataset_snapshot
@@ -1147,6 +1148,24 @@ class AgentCliTests(unittest.TestCase):
         both = run_cli("capabilities", "run.execute", "--summary", "--json")
         self.assertEqual(both.returncode, 2)
 
+    def test_compare_text_discloses_only_supplied_frozen_differences(self):
+        payload = {
+            "status": "incomparable",
+            "runs": [],
+            "runDifferences": [],
+            "trialFamilies": None,
+        }
+        self.assertNotIn("Frozen protocol differences", _run_compare_text(payload))
+        payload["protocolDifferences"] = [[]]
+        self.assertNotIn("Frozen protocol differences", _run_compare_text(payload))
+        payload["protocolDifferences"] = [
+            [{"path": "judge.quantiles", "a": 3, "b": 5}],
+            None,
+        ]
+        text = _run_compare_text(payload)
+        self.assertIn("B vs A: judge.quantiles: 3 -> 5", text)
+        self.assertIn("C vs A: frozen protocol unreadable", text)
+
     def test_capabilities_describe_every_public_command(self) -> None:
         result = run_cli("capabilities", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1159,6 +1178,7 @@ class AgentCliTests(unittest.TestCase):
             [command["id"] for command in commands],
             [
                 "data.check",
+                "data.table.check",
                 "candidate.show",
                 "candidate.save",
                 "version",
@@ -1490,6 +1510,7 @@ class AgentCliTests(unittest.TestCase):
                 "campaign-progress",
                 "research-request",
                 "ohlcv-dataset-package",
+                "factor-cross-section-table",
                 "report-analysis",
                 "review-analysis",
                 "dossier-analysis",

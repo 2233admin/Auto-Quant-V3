@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from . import progress
+from .cross_section_contract import echo_issue, protocol_freeze_issue
 from .intervals import (
     AGGREGATION_METHOD,
     BASE_INTERVAL,
@@ -720,6 +723,7 @@ def _run_judge(
         stderr = ""
         execution_errors: list[dict[str, str]] = []
         try:
+            progress.mark("judge-started")
             completed = subprocess.run(
                 command,
                 cwd=execution_root,
@@ -729,6 +733,7 @@ def _run_judge(
                 text=True,
                 timeout=study.definition.judge.timeout_seconds,
             )
+            progress.mark("judge-exited")
             exit_code = completed.returncode
             stdout = completed.stdout
             stderr = completed.stderr
@@ -775,6 +780,10 @@ def _run_judge(
                 artifacts_root,
                 study.definition.objective.metric,
             )
+            issue = echo_issue(study.definition.judge.cross_section, normalized)
+            if issue is not None:
+                raise AutoQuantValidationError([_issue(*issue)])
+            progress.mark("evidence-validated")
         except AutoQuantValidationError as error:
             normalized = {
                 "status": "failed",
@@ -812,6 +821,64 @@ def _all_file_hashes(root: Path) -> dict[str, str]:
         if path.is_file() and path != root / RUN_MANIFEST:
             hashes[path.relative_to(root).as_posix()] = hash_file(path)
     return hashes
+
+
+def _protocol_input(entry, relative):
+    try:
+        return _read_json_object(confined_path(entry, relative, relative))
+    except (AutoQuantValidationError, OSError, UnicodeError, RecursionError):
+        return {}
+
+
+def _check_frozen_protocol(runs_root: Path, study: StudyContext) -> None:
+    # Run ids sort by UTC start time. The manifest-bound Study, not mutable
+    # Project state or the availability of its result metrics, fixes the protocol.
+    relative = "inputs/study.json"
+    for entry in _recorded_run_dirs(runs_root, ignore_stray_entries=True):
+        frozen = _protocol_input(entry, relative)
+        recorded = None
+        if frozen.get("id") != study.definition.id:
+            recorded = _protocol_input(entry, RUN_RESULT).get("study")
+            if (
+                not isinstance(recorded, dict)
+                or recorded.get("id") != study.definition.id
+            ):
+                continue
+        try:
+            manifest = _read_json_object(
+                confined_path(entry, RUN_MANIFEST, RUN_MANIFEST)
+            )
+            path = confined_path(entry, relative, relative)
+            hashes = manifest.get("files")
+            if (
+                not isinstance(hashes, dict)
+                or not path.is_file()
+                or hash_file(path) != hashes.get(relative)
+            ):
+                raise AutoQuantValidationError(
+                    [
+                        _issue(
+                            path,
+                            "run.tampered",
+                            "Frozen Study differs from Run manifest",
+                        )
+                    ]
+                )
+        except (AutoQuantValidationError, OSError, UnicodeError, RecursionError):
+            # A damaged, unverified frozen id cannot claim a different Run.
+            recorded = recorded or _protocol_input(entry, RUN_RESULT).get("study")
+            if isinstance(recorded, dict) and recorded.get("id") not in (
+                None,
+                study.definition.id,
+            ):
+                continue
+            raise
+        if frozen.get("id") != study.definition.id:
+            continue
+        issue = protocol_freeze_issue(frozen, study.definition.to_dict())
+        if issue is not None:
+            raise AutoQuantValidationError([_issue(*issue)])
+        return
 
 
 def execute_study(
@@ -928,6 +995,7 @@ def execute_study(
         project.manifest.directories["runs"],
         "project/directories/runs",
     )
+    _check_frozen_protocol(runs_root, study)
     started = datetime.now(timezone.utc)
     started_at = started.isoformat()
     temporary = runs_root / f".run-{uuid.uuid4().hex}"
@@ -942,6 +1010,7 @@ def execute_study(
             evaluation_role,
             upstream_project=project,
         )
+        progress.mark("inputs-frozen")
         normalized, execution = _run_judge(
             source_project,
             study,
@@ -1085,6 +1154,7 @@ def execute_study(
         }
         _write_json(temporary / RUN_MANIFEST, manifest)
         os.replace(temporary, target)
+        progress.mark("run-recorded")
         return load_run(project, run_id)
     except Exception:
         if temporary.exists():
@@ -1915,19 +1985,28 @@ def _load_run_uncached(project: ProjectContext, run_id: str) -> RunContext:
     return RunContext(root, manifest, result)
 
 
-def _list_runs_uncached(
-    project: ProjectContext, study_id: str | None = None
-) -> list[RunSummary]:
-    summaries: list[RunSummary] = []
-    for entry in sorted(_runs_root(project).iterdir(), key=lambda path: path.name):
+def _recorded_run_dirs(
+    root: Path, *, ignore_stray_entries: bool = False
+) -> Iterator[Path]:
+    for entry in sorted(root.iterdir(), key=lambda path: path.name):
         if entry.name.startswith("."):
             continue
         if entry.is_symlink() or not entry.is_dir():
+            if ignore_stray_entries:
+                continue
             raise AutoQuantValidationError(
                 [_issue(entry, "run.entry", "Run entries must be real directories")]
             )
         if not (entry / RUN_MANIFEST).is_file():
             continue
+        yield entry
+
+
+def _list_runs_uncached(
+    project: ProjectContext, study_id: str | None = None
+) -> list[RunSummary]:
+    summaries: list[RunSummary] = []
+    for entry in _recorded_run_dirs(_runs_root(project)):
         run = load_run(project, entry.name)
         if study_id and run.result["study"]["id"] != study_id:
             continue

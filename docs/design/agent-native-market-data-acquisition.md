@@ -78,6 +78,15 @@ not ask an Agent to repair that mismatch by installing packages globally or
 into a user site. `aq-python` does not turn acquisition into Core or hide the
 script: the script path, arguments, provider bytes, and audit remain explicit.
 
+`package-autoquant-cross-section-table` stages caller-supplied Factor eligibility
+separately from OHLCV acquisition. Its offline composer accepts membership,
+status and group interval CSVs, listing dates, and complete dated membership
+snapshots. It writes the canonical table defined by
+[[docs/design/declared-factor-cross-section]]. Snapshot coverage begins at the
+first supplied snapshot. A member remains eligible until a later snapshot omits
+it or coverage ends; the composer does not infer changes between observations.
+Source attribution and a valid table do not authenticate historical membership.
+
 ## Source-diversity rule
 
 Every accepted market or explicitly named venue has at least two

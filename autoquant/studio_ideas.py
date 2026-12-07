@@ -13,21 +13,29 @@ from shlex import join
 from .studio_actions import (
     ActionError,
     CANDIDATE_RELATIVE,
+    CROSS_SECTION_FIELDS,
     _is_link,
     _params_object,
     _sha256,
+    _validation,
     confine_workspace_path,
     validate_save_params,
 )
-from .intake import periods_per_year_intake_issues, quantile_intake_issues
+from . import intake
+from .cross_section_contract import preview_counts
+from .horizons import normalize_horizon_policy, validate_horizon_capacity
+from .prediction_modes import PredictionModeError, build_factor_population
 from .runs import list_runs
 from .sessions import list_sessions
-from .workspace import load_workspace
+from .studies import PERIODS_PER_YEAR_MESSAGE
+from .workspace import AutoQuantValidationError, load_workspace
 
 CREATE_ID = "project.create"
 INTAKE_ID = "project.intake"
 INITIAL = "initial"
 TEMPLATES = ("blank", "ohlcv-factor-lab")
+ANALYSIS_PARAMS = {"quantiles", "periodsPerYear", "window", "crossSection"}
+TABLE_DIRECTORY = "staging/cross-section-tables"
 POLICY = "factor-idea-development-v1"
 WORDING = {
     "supportedWhen": "Core publishes decision-signal-positive for forward-return and the exact Run's trial-family adjustment passes; development evidence only.",
@@ -106,7 +114,11 @@ def package_info(service, relative):
             with file.open("rb") as handle:
                 for block in iter(lambda: handle.read(1024 * 1024), b""):
                     digest.update(block)
-        return data, digest.hexdigest()
+        return intake._validate_package_manifest(data, path), digest.hexdigest()
+    except AutoQuantValidationError as error:
+        raise ActionError(
+            422, "validation.failed", error.issues[0].message, error.issues
+        ) from error
     except (ValueError, KeyError, TypeError, OSError) as error:
         raise ActionError(422, "studio.dataset", str(error)) from error
 
@@ -205,6 +217,259 @@ def request_for(project, package, horizon, assets):
     }
 
 
+def _analysis_options(service, params):
+    window = _params_object(params.get("window", {}), {"start", "end"}, "params/window")
+    if any(value is None for value in window.values()):
+        raise _validation("params/window", "intake.window-date", "Expected YYYY-MM-DD")
+    bounds = intake._window(**window)
+    section = _params_object(
+        params.get("crossSection", {}), set(CROSS_SECTION_FIELDS), "params/crossSection"
+    )
+    options = {}
+    argv = []
+    for key in ("quantiles", "periodsPerYear"):
+        if key in params:
+            argv += [
+                "--quantiles" if key == "quantiles" else "--periods-per-year",
+                str(params[key]),
+            ]
+    for key, value in bounds.items():
+        argv += ["--" + key, value]
+    for field, schema in CROSS_SECTION_FIELDS.items():
+        if field not in section:
+            continue
+        value = section[field]
+        kind = schema["type"]
+        if (
+            type(value)
+            is not {"string": str, "integer": int, "array": list, "boolean": bool}[kind]
+        ):
+            raise _validation(
+                "params/crossSection/" + field, "schema.choice", "Expected " + kind
+            )
+        key = re.sub(r"([A-Z])", lambda m: "_" + m[1].lower(), field)
+        if field == "table":
+            key = "cross_section_table"
+            path = safe_path(service, value)
+            if (
+                not path.is_relative_to(safe_path(service, TABLE_DIRECTORY))
+                or path.suffix.lower() != ".json"
+            ):
+                raise _validation(
+                    "params/crossSection/table",
+                    "intake.cross-section-table",
+                    "Select a staged cross-section table",
+                )
+            value = str(path)
+        if field == "exclude" and (
+            not value or not all(isinstance(item, str) for item in value)
+        ):
+            raise _validation(
+                "params/crossSection/exclude",
+                "schema.choice",
+                "Expected a nonempty array of exclusion names",
+            )
+        if value is False:
+            continue
+        options[key] = value
+        flag = "--" + key.replace("_", "-")
+        if value is True:
+            argv.append(flag)
+        else:
+            for item in value if field == "exclude" else [value]:
+                argv += [flag, str(item)]
+    if "crossSection" in params and not options:
+        raise _validation(
+            "params/crossSection",
+            "study.cross-section-empty",
+            "Select at least one cross-section rule",
+        )
+    return bounds, options, argv
+
+
+def _staged_previews(service, window, frames, threshold, selected, selected_preview):
+    directory = safe_path(service, TABLE_DIRECTORY)
+    dates = intake._observation_dates(frames)
+    flat = intake._one_price_dates(frames)
+    tables, unavailable = [], []
+    for root, dirs, files in os.walk(directory):
+        dirs[:] = sorted(d for d in dirs if not _is_link(Path(root) / d))
+        for filename in sorted(files):
+            path = Path(root) / filename
+            if path.suffix.lower() != ".json" or _is_link(path) or not path.is_file():
+                continue
+            relative = path.relative_to(service.root).as_posix()
+            if selected and path == selected[0]:
+                tables.append(
+                    {
+                        "path": relative,
+                        **selected[1],
+                        "hasListingDates": selected[2],
+                        **selected_preview,
+                    }
+                )
+                continue
+            try:
+                table, raw = intake._read_table(path)
+                counts = preview_counts(
+                    table,
+                    window,
+                    dates,
+                    min_listed_days=threshold,
+                    one_price_dates=flat,
+                )
+                tables.append(
+                    {
+                        "path": relative,
+                        "hasListingDates": "listed" in table,
+                        **intake._table_summary(table, raw),
+                        **counts,
+                    }
+                )
+            except AutoQuantValidationError as exc:
+                unavailable.append(
+                    {
+                        "path": relative,
+                        "issues": [issue.to_dict() for issue in exc.issues],
+                    }
+                )
+    counts = (
+        selected_preview
+        if selected_preview is not None
+        else preview_counts(None, window, dates, one_price_dates=flat)
+    )
+    return {**counts, "tables": tables, "unavailable": unavailable}
+
+
+def analysis_preview(
+    service, params, request, package, manifest, project_root, frames=None
+):
+    bounds, options, argv = _analysis_options(service, params)
+    universe = [a["symbol"] for a in package["assets"]]
+    problems = []
+    if "quantiles" in params:
+        problems += intake.quantile_intake_issues(
+            TEMPLATES[1], params["quantiles"], request, universe
+        )
+    if "periodsPerYear" in params:
+        try:
+            problems += intake.periods_per_year_intake_issues(
+                TEMPLATES[1], params["periodsPerYear"]
+            )
+        except OverflowError as exc:
+            raise _validation(
+                "periods_per_year", "schema.range", PERIODS_PER_YEAR_MESSAGE
+            ) from exc
+    if problems:
+        raise ActionError(422, "validation.failed", problems[0].message, problems)
+    if package["schemaVersion"] not in (1, 4):
+        if bounds:
+            raise _validation(
+                "window",
+                "intake.window-unsupported",
+                "Only daily V1/V4 Factor Lab intake supports a requested window.",
+            )
+        if options:
+            raise _validation(
+                "judge/cross_section",
+                "study.cross-section-daily",
+                "A declaration needs daily V1/V4 data.",
+            )
+        return argv, {"crossSectionPreview": {"tables": []}}, ""
+    if frames is None:
+        frames = {
+            a["symbol"]: intake._canonical_frame(
+                safe_path(service, str(manifest.parent / a["path"])),
+                market_clock=package["market"]["clock"],
+            )
+            for a in package["assets"]
+        }
+    if bounds:
+        frames = {a: intake._daily_frame_window(f, bounds) for a, f in frames.items()}
+    if bounds or options:
+        dates = intake._observation_dates(frames)
+        if package["schemaVersion"] == 4:
+            for asset in package["assets"]:
+                if len(dates[asset["symbol"]]) < intake.FACTOR_MIN_ASSET_OBSERVATIONS:
+                    raise _validation(
+                        str(manifest.parent / asset["path"]),
+                        "dataset.asset-observations",
+                        f"{asset['symbol']} has fewer than {intake.FACTOR_MIN_ASSET_OBSERVATIONS} observed rows",
+                    )
+            timeline, availability = intake._daily_panel_availability_from_dates(
+                list(dates.values())
+            )
+        else:
+            timeline = dates[universe[0]]
+            if any(days != timeline for days in dates.values()):
+                raise _validation(
+                    str(manifest),
+                    "dataset.panel-misaligned",
+                    "Every asset must share the exact daily timestamp panel",
+                )
+            availability = None
+        minimum = intake.INTAKE_TEMPLATE_REQUIREMENTS["ohlcv-factor-lab"][1]
+        if len(timeline) < minimum:
+            raise _validation(
+                str(manifest),
+                "dataset.observations",
+                f"ohlcv-factor-lab requires at least {minimum} daily rows",
+            )
+        if availability and availability["eligibleFactorObservations"] < minimum:
+            raise _validation(
+                str(manifest),
+                "dataset.factor-breadth-history",
+                f"Insufficient eligible timestamps; need {minimum}",
+            )
+        validate_horizon_capacity(
+            normalize_horizon_policy(request["horizonPolicy"]),
+            len(timeline),
+            "request/horizonPolicy",
+        )
+    nonempty = [f["timestamp"] for f in frames.values() if not f.empty]
+    if not nonempty:
+        raise _validation(
+            "window", "dataset.observations", "Window contains no observed bars"
+        )
+    window = {
+        "start": min(d.iat[0] for d in nonempty),
+        "end": max(d.iat[-1] for d in nonempty),
+    }
+    declaration = raw = counts = selected = None
+    if options:
+        judge = project_root / "judges/ohlcv_factor.py"
+        try:
+            population = build_factor_population(request, universe)
+        except PredictionModeError as exc:
+            raise _validation(
+                "request/factorPolicy", "intake.cross-section-mode", str(exc)
+            ) from exc
+        declaration, raw, counts = intake.bind_intake_cross_section(
+            options,
+            frames,
+            window,
+            population,
+            normalize_horizon_policy(request["horizonPolicy"])["diagnosticForwardBars"],
+            params.get("quantiles"),
+            safe_path(service, str(judge))
+            if judge.exists()
+            else intake.FACTOR_JUDGE_SOURCE,
+        )
+    protocol = intake.creation_protocol(
+        window, bounds or None, declaration, raw, counts
+    )
+    if raw is not None:
+        selected = (
+            Path(options["cross_section_table"]),
+            protocol["table"],
+            "listed" in json.loads(raw),
+        )
+    protocol["crossSectionPreview"] = _staged_previews(
+        service, window, frames, options.get("min_listed_days"), selected, counts
+    )
+    return argv, protocol, selected[1]["sha256"] if selected else ""
+
+
 def prepare(service, body):
     if service.scope != "workspace":
         raise ActionError(
@@ -259,7 +524,7 @@ def prepare(service, body):
     else:
         params = _params_object(
             body.get("params"),
-            {"dataset", "horizon", "predictionAssets", "quantiles", "periodsPerYear"},
+            {"dataset", "horizon", "predictionAssets"} | ANALYSIS_PARAMS,
         )
         project = service._project(body.get("project"))
         pid = project.manifest.id
@@ -296,20 +561,10 @@ def prepare(service, body):
         from .briefs import validate_research_request
 
         validate_research_request(request)
-        if "quantiles" in params:
-            # The same allowed set and population rule `aq project intake --quantiles` applies.
-            refused = quantile_intake_issues(
-                TEMPLATES[1], params["quantiles"], request, universe
-            )
-            if refused:
-                raise ActionError(422, "validation.failed", refused[0].message)
-        if "periodsPerYear" in params:
-            # The same bounds `aq project intake --periods-per-year` applies.
-            refused = periods_per_year_intake_issues(
-                TEMPLATES[1], params["periodsPerYear"]
-            )
-            if refused:
-                raise ActionError(422, "validation.failed", refused[0].message)
+        manifest = safe_path(service, params["dataset"])
+        flags, protocol, table_hash = analysis_preview(
+            service, params, request, package, manifest, project.root_dir
+        )
         request_path = safe_path(service, f".autoquant/idea-inputs/{pid}.json")
         argv = [
             sys.executable,
@@ -322,25 +577,19 @@ def prepare(service, body):
             "--request",
             str(request_path),
             "--dataset",
-            str(safe_path(service, params["dataset"])),
+            str(manifest),
             "--template",
             "ohlcv-factor-lab",
             "--name",
             project.manifest.name,
-            *(
-                ["--quantiles", str(params["quantiles"])]
-                if "quantiles" in params
-                else []
-            ),
-            *(
-                ["--periods-per-year", repr(params["periodsPerYear"])]
-                if "periodsPerYear" in params
-                else []
-            ),
+            *flags,
             "--json",
         ]
         fingerprint = (
-            service._fingerprint(project) + digest + json.dumps(request, sort_keys=True)
+            service._fingerprint(project)
+            + digest
+            + json.dumps(request, sort_keys=True)
+            + table_hash
         )
         writes = "Writes the displayed request and binds a normalized Project-local snapshot through strict Core intake. No trial."
     preview = {
@@ -355,6 +604,7 @@ def prepare(service, body):
         "requiresSecondConfirm": action == INTAKE_ID,
         "timeoutSeconds": 120,
         "request": request,
+        **(protocol if action == INTAKE_ID else {}),
     }
     return preview
 

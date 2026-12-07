@@ -5,6 +5,7 @@ import { CompareSelection } from '../src/library/RunHistory'
 import { compareReason, deltaText, fieldLabel } from '../src/pages/compare/comparisonCopy'
 import { comparisonMetrics } from '../src/pages/compare/comparisonMetrics'
 import { ComparisonResults, ProtocolFacts, RefusalReasons, TrialCount } from '../src/pages/compare/ComparisonResults'
+import { ProtocolDifferences, type ProtocolComparison } from '../src/pages/compare/ProtocolDifferences'
 import { PairedCurve } from '../src/pages/compare/PairedCurve'
 import { protocolFactRows, shortHash, splitWindowsText } from '../src/pages/compare/protocolFacts'
 import { compareSlots, slotsRoute } from '../src/pages/compare/compareRoute'
@@ -94,7 +95,7 @@ test('refused comparison has no numeric rows, lists the differing fields per Run
     runDifferences: [{ run: 1, differences: [] }, { run: 2, differences: [{ field: 'datasetId', reason: 'different', a: 'same-data', b: 'other-data' }] }],
   })
   assert.deepEqual(comparisonMetrics(c), [])
-  assert.equal(renderToStaticMarkup(<ComparisonResults comparison={c} />), '')
+  assert.doesNotMatch(renderToStaticMarkup(<ComparisonResults comparison={c} />), /data-core-metric|cmp-metrics/)
   const refusal = renderToStaticMarkup(<RefusalReasons comparison={c} />)
   assert.match(refusal, /data-run="B"[^>]*>.*Same evaluation authority/s)
   assert.match(refusal, /class="cmp-different" data-run="C".*Dataset id \(Different\)/s)
@@ -105,6 +106,102 @@ test('refused comparison has no numeric rows, lists the differing fields per Run
   setLanguage('zh')
   assert.match(renderToStaticMarkup(<RefusalReasons comparison={c} />), /数据集标识/)
   setLanguage('en')
+})
+
+test('a missing report is not an empty diff; neither establishes comparability', () => {
+  const c = refused('study')
+  try {
+    for (const lang of ['en', 'zh'] as const) {
+      setLanguage(lang)
+      const empty = lang === 'en' ? 'No protocol difference was found between these Runs' : '未发现这些运行之间存在协议差异'
+      const missing = lang === 'en' ? 'This comparison did not report protocol differences.' : '本次比较未报告协议差异。'
+      const block = (comparison: ProtocolComparison) => renderToStaticMarkup(<ProtocolDifferences comparison={comparison} />)
+      assert.ok(block(c).includes(missing))
+      assert.ok(!block(c).includes(empty))
+      const unreadable = block({ ...c, protocolDifferences: null })
+      assert.ok(unreadable.includes(lang === 'en' ? 'Protocol differences are unavailable' : '无法获取'))
+      assert.ok(!unreadable.includes(empty))
+      for (const report of [[], [[]]]) {
+        const html = block({ ...c, protocolDifferences: report })
+        assert.ok(html.includes(empty))
+        assert.doesNotMatch(html, /comparable|可比|<table/i)
+      }
+      const partial = block({ ...set([row, run('b', 1), run('c', 2)]), protocolDifferences: [[], null] })
+      assert.ok(!partial.includes(empty))
+      assert.ok(partial.includes(lang === 'en'
+        ? 'No protocol difference was found between Baseline (A) and Subject (B).'
+        : '未发现基准运行 (A) 与对照运行 (B) 之间存在协议差异。'))
+      assert.ok(partial.includes(lang === 'en'
+        ? 'Protocol differences are unavailable between Baseline (A) and Subject (C).'
+        : '无法获取基准运行 (A) 与对照运行 (C) 之间的协议差异。'))
+    }
+  } finally { setLanguage('en') }
+})
+
+test('flat pair and single-subject set reports render both values above metrics, including on refusal', () => {
+  const pair = [{ path: 'judge.cross_section.winsorize_tail_bps', a: null, b: 250 }]
+  for (const protocolDifferences of [pair, [pair]]) {
+    for (const c of [decision, refused('study')]) {
+      const html = renderToStaticMarkup(<ComparisonResults comparison={{ ...c, protocolDifferences }} />)
+      assert.match(html, /Winsorize each bar \(tail per side\)<\/th><td>Not declared<\/td><td>2\.5% per side<\/td>/)
+      assert.ok(html.indexOf('Protocol differences') < html.indexOf(c.status === 'comparable' ? 'cmp-metrics' : 'cmp-refusal'))
+    }
+  }
+})
+
+test('n-way differences align every field with the right Run and leave unreadable pairs unknown', () => {
+  const a = 'a'.repeat(64), b = 'b'.repeat(64)
+  const c: ProtocolComparison = { ...set([row, run('b', 1), run('c', 2), run('d', 3)]), protocolDifferences: [
+    [{ path: 'judge.cross_section.table.sha256', a, b }, { path: 'judge.cross_section.exclude', a: ['suspended'], b: ['special-treatment', 'one-price-bar'] }],
+    [{ path: 'judge.cross_section.neutralize.groups', a: 'sector', b: null }],
+    null,
+  ] }
+  try {
+    for (const lang of ['en', 'zh'] as const) {
+      setLanguage(lang)
+      const html = renderToStaticMarkup(<ProtocolDifferences comparison={c} />)
+      const cols = lang === 'en' ? ['Field', 'Baseline (A)', 'Subject (B)', 'Subject (C)', 'Subject (D)']
+        : ['字段', '基准运行 (A)', '对照运行 (B)', '对照运行 (C)', '对照运行 (D)']
+      assert.ok(html.includes(cols.map(col => `<th scope=\"col\">${col}</th>`).join('')))
+      const unavailable = lang === 'en' ? 'Not available' : '不可用'
+      const hashes = [a, b, a].map(hash => `<td><span title=\"${hash}\">${lang === 'en' ? 'SHA-256: ' : 'SHA-256：'}${hash.slice(0, 8)}</span></td>`).join('')
+      assert.ok(html.includes(`${hashes}<td>${unavailable}</td>`))
+      const excluded = lang === 'en' ? ['Suspended', 'Special treatment · One-price bars (high equals low)', 'Suspended']
+        : ['停牌', '风险警示（ST） · 一字价 K 线（最高价等于最低价）', '停牌']
+      const group = lang === 'en' ? 'Label set: sector' : '标签集：sector'
+      for (const cells of [excluded, [group, group, lang === 'en' ? 'Not declared' : '未声明']]) {
+        assert.ok(html.includes([...cells, unavailable].map(cell => `<td>${cell}</td>`).join('')))
+      }
+      assert.doesNotMatch(html, /judge\.cross_section|special-treatment|one-price-bar/)
+    }
+  } finally { setLanguage('en') }
+})
+
+test('frozen window, horizon, annualization and cross-section declaration leaves have readable names and values', () => {
+  const protocolDifferences = [[
+    { path: 'dataset.time_range.start', a: '2021-01-01', b: '2022-01-01' },
+    { path: 'dataset.time_range.end', a: '2024-01-01', b: '2025-01-01' },
+    { path: 'judge.quantiles', a: 3, b: 10 }, { path: 'judge.periods_per_year', a: 252, b: 365 },
+    { path: 'research_horizon.primaryForwardBars', a: 1, b: 5 },
+    { path: 'judge.cross_section.method', a: 'declared-cross-section-v1', b: null },
+    { path: 'judge.cross_section.table.path', a: 'strategies/factor-cross-section.json', b: null },
+    { path: 'judge.cross_section.universe.name', a: 'index-one', b: 'index-two' },
+    { path: 'judge.cross_section.universe.coverage', a: 'complete', b: 'partial' },
+    { path: 'judge.cross_section.universe.membership', a: 'changes-in-window', b: 'constant-in-window' },
+    { path: 'judge.cross_section.min_listed_days', a: 30, b: 90 },
+  ]]
+  const block = () => renderToStaticMarkup(<ProtocolDifferences comparison={{ ...decision, protocolDifferences }} />)
+  try {
+    for (const lang of ['en', 'zh'] as const) {
+      setLanguage(lang)
+      const html = block()
+      const expected = lang === 'en'
+        ? ['Start date', 'End date', '10 groups', 'Bars per year', '5 bars', 'Declared cross-section (version 1)', 'File: strategies/factor-cross-section.json', 'Universe: index-two', 'Dataset holds a subset', 'Membership stays constant during the window', 'Listing age (calendar days)']
+        : ['起始日期', '结束日期', '10 组', '每年 K 线数', '5 个周期', '已声明截面（第 1 版）', '文件：strategies/factor-cross-section.json', '股票池：index-two', '数据集仅包含部分成分', '区间内成分不变', '次新股阈值（自然日）']
+      for (const text of [...expected, '2022-01-01', '2025-01-01', '365', '90']) assert.ok(html.includes(text), text)
+      assert.doesNotMatch(html, /judge\.|research_horizon|time_range|changes-in-window|declared-cross-section-v1/)
+    }
+  } finally { setLanguage('en') }
 })
 
 test('two Runs keep the delta column; only the focal delta carries sign colour; signs include zero', () => {
@@ -206,7 +303,7 @@ test('protocol fact formatter: short hashes, readable split windows, horizon and
   assert.ok(protocolFactRows(c).filter(r => r.key !== 'sourceHash').every(r => r.state === 'Same'))
   const html = renderToStaticMarkup(<ProtocolFacts comparison={c} />)
   assert.match(html, /title="aaaaaaaaaaaaaaaa/)
-  assert.match(html, />aaaaaaaa</)
+  assert.match(html, />SHA-256: aaaaaaaa</)
   assert.doesNotMatch(html, /<pre/)
   assert.doesNotMatch(html, /cmp-different/)
   assert.equal((html.match(/Copy hash/g) ?? []).length, 12)
@@ -243,7 +340,7 @@ test('differing facts are highlighted, expandable and show every complete value'
   assert.doesNotMatch(closed, /class="cmp-different" data-fact="study.id"/)
   const open = renderToStaticMarkup(<ProtocolFacts comparison={c} initiallyOpen={['datasetHash']} />)
   assert.match(open, /aria-expanded="true"/)
-  assert.equal((open.match(new RegExp(`<pre translate="no">sha256:${H('e')}</pre>`, 'g')) ?? []).length, 2)
-  assert.ok(open.includes(`<pre translate="no">${H('9')}</pre>`))
+  assert.ok(open.includes(`title="sha256:${H('e')}">SHA-256: eeeeeeee</pre>`))
+  assert.ok(open.includes(`title="${H('9')}">SHA-256: 99999999</pre>`))
   assert.match(open, /colSpan="5"|colspan="5"/)
 })

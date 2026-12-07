@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .cross_section_contract import DECLARATION_JSON_SCHEMA, EXCLUSIONS
 from .templates import PROJECT_TEMPLATE_IDS
 
 
@@ -162,6 +163,76 @@ def descriptor(
     }
 
 
+WINDOW_ARGUMENTS = [
+    argument(
+        bound,
+        "option",
+        "string",
+        False,
+        f"Inclusive daily Factor {bound} (YYYY-MM-DD).",
+    )
+    for bound in ("start", "end")
+]
+_DECLARED_FIELDS = DECLARATION_JSON_SCHEMA["properties"]
+CROSS_SECTION_ARGUMENTS = [
+    argument(
+        "cross-section-table",
+        "option",
+        "string",
+        False,
+        "Caller-supplied dated table file.",
+    ),
+    argument("universe", "option", "string", False, "Universe in the caller table."),
+    argument(
+        "universe-coverage",
+        "option",
+        "string",
+        False,
+        "Dataset coverage of the named universe.",
+        choices=_DECLARED_FIELDS["universe"]["properties"]["coverage"]["enum"],
+    ),
+    argument(
+        "allow-static-universe",
+        "option",
+        "boolean",
+        False,
+        "Accept survivorship risk for constant membership.",
+        default=False,
+    ),
+    argument(
+        "exclude",
+        "option",
+        "string",
+        False,
+        "Repeatable signal-bar exclusion.",
+        choices=list(EXCLUSIONS),
+    ),
+    argument(
+        "min-listed-days",
+        "option",
+        "integer",
+        False,
+        "Minimum calendar age with newly-listed.",
+        choices=_DECLARED_FIELDS["min_listed_days"]["enum"],
+    ),
+    argument(
+        "winsorize-tail-bps",
+        "option",
+        "integer",
+        False,
+        "Symmetric per-bar percentile tail, basis points per side.",
+        choices=_DECLARED_FIELDS["winsorize_tail_bps"]["enum"],
+    ),
+    argument(
+        "neutralize-groups",
+        "option",
+        "string",
+        False,
+        "Demean within this caller label set.",
+    ),
+]
+
+
 CLI_COMMANDS = [
     descriptor(
         "data.check",
@@ -217,6 +288,24 @@ CLI_COMMANDS = [
                     ),
                 ]
             ],
+            JSON_ARGUMENT,
+        ],
+    ),
+    descriptor(
+        "data.table.check",
+        "aq data table check FILE [--dataset PKG] [--start DATE] [--end DATE] [--json]",
+        "Validate a caller table; preview coverage and observed removals without creating a Study.",
+        "read-only",
+        [
+            argument("path", "positional", "string", True, "Caller table JSON file."),
+            argument(
+                "dataset",
+                "option",
+                "string",
+                False,
+                "Optional daily V1/V4 dataset package.",
+            ),
+            *WINDOW_ARGUMENTS,
             JSON_ARGUMENT,
         ],
     ),
@@ -287,7 +376,7 @@ CLI_COMMANDS = [
     ),
     descriptor(
         "schema",
-        "aq schema [workspace|project|agent-work-brief|research-agenda|holdout-binding|holdout-result|holdout-assessment-analysis|holdout-assessment|holdout-status|study|judge-output|run-result|factor-claim|factor-population|factor-candidate-contract|factor-diagnostics|event-study-policy|event-study-diagnostics|book-path-stress-policy|book-path-stress-diagnostics|allocation-policy|allocation-diagnostics|book-risk-diagnostics|portfolio-diagnostics|research-program-status|rl-policy-diagnostics|session-decision-matrix|session|session-completion|candidate-preflight|candidate-check-output|candidate-check-result|portfolio-mandate|research-horizon|experiment|research-request|ohlcv-dataset-package|report-analysis|review-analysis|dossier-analysis|dossier-result|dossier-status|researcher-response|campaign-result|campaign-progress|studio-snapshot|research-handoff|strategy-report|analog-search] [--json]",
+        "aq schema [kind] [--json]",
         "List or emit canonical AutoQuant JSON Schemas.",
         "read-only",
         [
@@ -338,6 +427,7 @@ CLI_COMMANDS = [
                     "campaign-progress",
                     "research-request",
                     "ohlcv-dataset-package",
+                    "factor-cross-section-table",
                     "report-analysis",
                     "review-analysis",
                     "dossier-analysis",
@@ -532,6 +622,8 @@ CLI_COMMANDS = [
                 "Core never infers it; ohlcv-factor-lab only; absent means per bar only.",
                 default="None",
             ),
+            *WINDOW_ARGUMENTS,
+            *CROSS_SECTION_ARGUMENTS,
             JSON_ARGUMENT,
         ],
     ),
@@ -815,6 +907,7 @@ CLI_COMMANDS = [
                 "Core never infers it; absent means per bar only.",
                 default="None",
             ),
+            *CROSS_SECTION_ARGUMENTS,
             argument(
                 "editable",
                 "option",
@@ -953,14 +1046,14 @@ CLI_COMMANDS = [
                 "option",
                 "string",
                 False,
-                "Manual-form dataset start; required unless external intake is used.",
+                "Required manual start; optional inclusive start for external daily Factor intake.",
             ),
             argument(
                 "end",
                 "option",
                 "string",
                 False,
-                "Manual-form dataset end; required unless external intake is used.",
+                "Required manual end; optional inclusive end for external daily Factor intake.",
             ),
             argument(
                 "timeout",

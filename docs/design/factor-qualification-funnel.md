@@ -126,6 +126,15 @@ selection-adjusted significance remains separately required after repeated
 candidate search. Effect size, turnover, decay, quantile shape, and later
 Portfolio monetization remain visible evidence for the researcher.
 
+Under [[docs/design/declared-factor-cross-section]], the funnel evaluates the
+declared factor. Its style residual remains a diagnostic of that factor; the
+thresholds, `stage`, `qualificationStage` and development verdict do not
+change meaning. A positive result does not qualify for Portfolio transfer:
+Portfolio would run the raw candidate on its own population. For either a
+mask or a value transform, `qualifiesForPortfolio` is false, the top-level
+`portfolioHandoff` gives the reason, and `aq project from-factor` refuses
+the anchor Study even when diagnostics are skipped.
+
 Test appears beside validation as visible audit only. It never changes the
 stage, comparison style, Session verdict, Report recommendation, or RL policy.
 
