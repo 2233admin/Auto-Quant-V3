@@ -286,7 +286,7 @@ its stage → commit → approval → push workflow and UTA.
 
 ## Breaking-change policy
 
-AutoQuant V2 is pre-alpha. The order-native contract replaces implicit
+AutoQuant V3 is pre-alpha. The order-native contract replaces implicit
 close-target execution rather than preserving a parallel compatibility path.
 Existing source history remains in Git; current schemas and evidence describe
 only the new truth after migration.
