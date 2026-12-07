@@ -1,0 +1,42 @@
+/* Tuning detail: attempt matrix, legend, trial spend line and the two attempt figures. Colour only repeats the glyph and word. */
+.tn-spend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0 0 var(--space-3); font: var(--type-body); }
+.tn-spend .glyph { flex: none; }
+
+.tn-legend { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--type-small); color: var(--muted); }
+.tn-key { display: inline-flex; align-items: center; gap: var(--space-1); }
+.tn-key .mono { color: var(--text); }
+.tn-key.is-crash .glyph { color: var(--signal); }
+.tn-ring { width: 12px; height: 12px; border-radius: 50%; outline: 2px solid var(--signal-graphic); outline-offset: -2px; display: inline-block; }
+.tn-tick { width: 12px; height: 12px; display: inline-block; background: var(--selected); border: 2px solid var(--text); box-sizing: border-box; }
+
+.tn-matrix { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-1); }
+.tn-cell { position: relative; width: 100%; display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'id lead' 'word word' 'value value'; gap: 2px var(--space-1); padding: var(--space-1) var(--space-2); border: 1px solid var(--line-strong); background: var(--raised); color: var(--text); font: var(--type-small); text-align: left; cursor: pointer; }
+.tn-cell:hover { background: var(--hover); }
+.tn-cell:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.tn-cell-id { grid-area: id; color: var(--muted); }
+.tn-cell-word { grid-area: word; display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-cell-value { grid-area: value; }
+.tn-cell-lead { grid-area: lead; font: var(--type-label); color: var(--text); }
+.tn-cell.is-keep { border-color: var(--text); }
+.tn-cell.is-keep .tn-cell-word { font-weight: 600; }
+.tn-cell.is-revert { color: var(--muted); }
+.tn-cell.is-crash { border-style: dotted; border-width: 2px; border-color: var(--signal); }
+.tn-cell.is-crash .tn-cell-word { color: var(--signal); }
+.tn-cell.is-baseline { border-style: dashed; }
+.tn-cell.is-leader { outline: 2px solid var(--signal-graphic); outline-offset: 1px; }
+.tn-cell.is-picked { background: var(--selected); box-shadow: inset 0 -3px 0 var(--text); }
+
+.tn-note { margin: var(--space-2) 0; }
+.tn-curve-legend { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+
+.tn-fig { display: block; overflow: visible; }
+.tn-fig text { fill: var(--muted); font: var(--type-label); }
+.tn-fig .ax { stroke: var(--grid); stroke-width: 1; }
+.tn-fig .zero { stroke: var(--stroke); stroke-width: 1; stroke-dasharray: 4 3; }
+.tn-fig .tn-step { fill: none; stroke: var(--stroke); stroke-width: 1.5; }
+.tn-fig .tn-pt { fill: var(--bg); stroke: var(--text); stroke-width: 1.6; }
+.tn-fig .tn-pt.is-keep { fill: var(--text); }
+.tn-fig .tn-pt.is-revert { stroke: var(--muted); }
+.tn-fig .tn-pt.is-baseline { stroke-dasharray: 2 2; }
+.tn-fig .tn-pt.is-crash { fill: none; stroke: var(--signal-graphic); stroke-width: 2; }
+.tn-fig .tn-pt-ring { fill: none; stroke: var(--signal-graphic); stroke-width: 2; }
