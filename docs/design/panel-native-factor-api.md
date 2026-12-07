@@ -137,7 +137,7 @@ strong misuse detector rather than a hostile-code sandbox.
 ## Breaking boundary
 
 The old per-asset `compute_factor(frame)` execution contract is retired.
-AutoQuant V2 is pre-alpha, and silently detecting both APIs would make the
+AutoQuant V3 is pre-alpha, and silently detecting both APIs would make the
 meaning of `frame`, prefix causality, and cross-lane identity ambiguous.
 Candidate source must migrate explicitly to the panel contract.
 

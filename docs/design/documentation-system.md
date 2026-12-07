@@ -4,7 +4,7 @@ Status: active, pre-alpha.
 
 ## Purpose
 
-AutoQuant V2 is being built as a long-running Agent-native quantitative
+AutoQuant V3 is being built as a long-running Agent-native quantitative
 workbench rather than a one-off strategy repository or an OpenAlice-specific
 backend. Design decisions and current work must remain discoverable while
 implementation evolves and while coding Agents replace or hand work to one
