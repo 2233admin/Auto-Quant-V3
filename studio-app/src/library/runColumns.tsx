@@ -1,5 +1,5 @@
 import { translate, uiText, uiTemplate, useLanguage } from '../i18n'
-import { when } from '../format'
+import { utcDay, when } from '../format'
 import { routeHref } from '../route'
 import { Info } from '../components/Info'
 import { MetricInfo } from '../components/MetricInfo'
@@ -7,6 +7,7 @@ import { primaryMetricId } from '../pages/compare/comparisonMetrics'
 import { bi, metricEntry } from '../metrics/catalogue'
 import { signedNumber, signRole } from '../design/signConvention'
 import type { Col } from './DataTable'
+import { FactorSpark, factorCurveDrawable } from './LibraryCards'
 import { RUN_LETTERS, runKey, type HistoryRun } from './runHistoryApi'
 
 /** Primary metrics that are a signed P&L-like outcome. Counts, concentration and volatility have no profit or loss to colour. */
@@ -29,6 +30,34 @@ export function runEdge(r: HistoryRun): 'positive' | 'negative' | 'muted' | unde
 }
 
 const durationText = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s` : `${(ms / 1000).toFixed(1)} s`)
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const NET_SHARPE_METRICS = new Set(['validation_net_sharpe', 'validation_mean_net_sharpe'])
+
+export type RunFigures = { totalReturn: number | null; sharpe: number | null; maxDrawdown: number | null }
+/**
+ * The validation figures of one Run, as published: a Factor Run's long-short spread (total return, annualised Sharpe,
+ * maximum drawdown), or a strategy Run's net headlines with its net Sharpe objective. Anything unpublished is null.
+ */
+export function runFigures(r: HistoryRun): RunFigures {
+  const pick = (v: number | null | undefined) => (finite(v) ? v : null)
+  if (r.objectKind === 'factor') {
+    const s = r.validationSpread
+    return { totalReturn: pick(s?.totalReturn), sharpe: pick(s?.annualizedSharpe), maxDrawdown: pick(s?.maximumDrawdown) }
+  }
+  const h = r.validationHeadlines
+  return { totalReturn: pick(h?.netTotalReturn), sharpe: NET_SHARPE_METRICS.has(r.primaryMetric) ? pick(r.primaryValue) : null, maxDrawdown: pick(h?.maxDrawdown) }
+}
+
+/** The validation split window the figures come from, from the row or, for older Cores, its protocol. */
+export function validationWindow(r: HistoryRun): { start: string | null; end: string | null } | null {
+  const windows = r.splitWindows ?? (r.protocol.splitWindows as HistoryRun['splitWindows'])
+  const w = windows?.validation
+  return w && (w.start || w.end) ? { start: w.start ?? null, end: w.end ?? null } : null
+}
+const windowText = (w: { start: string | null; end: string | null }) => `${w.start ? utcDay(w.start) : '—'} – ${w.end ? utcDay(w.end) : '—'}`
+
+/** Compact chart points a row may show: test points only with a visible audit. */
+const runPoints = (r: HistoryRun) => (r.points ?? []).filter(p => p.split !== 'test' || r.testAuditVisible)
 
 /** Selection state the pick column shows: no new pick once `full`, and why an unpicked Run is not on the reference A's baseline. */
 export type PickState = { full?: boolean; basisNote?: (r: HistoryRun) => string | undefined }
@@ -53,22 +82,37 @@ function PickCell({ r, picked, toggle, full, basisNote }: { r: HistoryRun; picke
   </>
 }
 
+const percentCell = (v: number | null, signed: boolean) => v === null ? <span className="run-none">—</span> : <span className="run-figure" data-sign={signed ? signRole(v) : undefined}>{signedNumber(v * 100, 2, '%')}</span>
+
+/** Columns the chooser adds; hidden by default, each still reachable from it. */
+export const OPTIONAL_RUN_COLUMNS = ['object', 'dataset', 'duration', 'run'] as const
+
 /**
- * Human columns first (Project, object, verdict, headline metric and value, start, duration), then the dataset id with the
- * base interval the Run's dataset records; the Run id and Study id, the log-like technical column, sit at the far right,
- * quiet, on one truncated line.
+ * The reference order: the validation window (the row's link), total return, Sharpe, max drawdown, the status pill, the
+ * validation metric that decides the verdict (a single-asset Factor publishes no return), the curve and the start time.
+ * The Project names the row while every object is listed. Object kind, dataset, duration and Run id are optional columns.
  */
 export function runColumns(picked: string[], toggle: (key: string) => void, pick: PickState = {}): Col<HistoryRun>[] {
+  const figure = (r: HistoryRun) => runFigures(r)
   return [
-    { id: 'pick', label: uiText('Select'), className: 'run-pick-cell', render:r => <span className="run-pick" onClick={keepRowClosed}><PickCell r={r} picked={picked} toggle={toggle} {...pick} /></span> },
+    { id: 'pick', label: uiText('Select'), className: 'run-pick-cell', render: r => <span className="run-pick" onClick={keepRowClosed}><PickCell r={r} picked={picked} toggle={toggle} {...pick} /></span> },
     { id: 'project', label: uiText('Project'), rowHeader: true, sort: r => r.project.name, render: r => <span className="run-project" translate="no" title={r.project.name}>{r.project.name}</span> },
-    { id: 'object', label: uiText('Object kind'), sort: r => r.objectKind, render: r => <span title={uiText(r.lane)}>{uiText(r.objectKind)}</span> },
-    { id: 'verdict', label: uiText('Run outcome'), sort: r => r.verdict, render: r => runFailed(r) ? <span className="run-state" data-state={runStateWord(r)}>{uiText(runStateWord(r))}</span> : <span className="run-verdict">{uiText(r.verdict)}</span> },
-    { id: 'metric', label: uiText('Validation metric'), className: 'run-metric-cell', sort: r => r.primaryMetric, render: r => <span className="run-metric" title={r.primaryMetric}>{bi(metricEntry(primaryMetricId(r.primaryMetric)).label)} <MetricInfo id={primaryMetricId(r.primaryMetric)} /></span> },
-    { id: 'value', label: uiText('Value'), align: 'r', sort: r => r.primaryValue, render: r => <span className="run-value" data-sign={runFailed(r) ? undefined : isSignedMetric(r.primaryMetric) ? runSign(r) : undefined}>{r.primaryValue == null ? '—' : isSignedMetric(r.primaryMetric) ? signedNumber(r.primaryValue, 4) : r.primaryValue.toFixed(4)}</span> },
+    { id: 'window', label: uiText('Window'), title: uiText('Validation window'), sort: r => validationWindow(r)?.start ?? null, render: r => {
+      const w = validationWindow(r)
+      return <a className="run-window" href={routeHref({ view: 'run', id: r.project.id, run: r.id })} title={`${uiText('Validation window')} · ${r.id}`}>{w ? <span className="mono">{windowText(w)}</span> : <span className="mono" translate="no">{r.id}</span>}</a>
+    } },
+    { id: 'return', label: uiText('Total return'), align: 'r', sort: r => figure(r).totalReturn, render: r => percentCell(figure(r).totalReturn, !runFailed(r)) },
+    { id: 'sharpe', label: uiText('Sharpe'), align: 'r', sort: r => figure(r).sharpe, render: r => { const v = figure(r).sharpe; return v === null ? <span className="run-none">—</span> : <span className="run-figure" data-sign={runFailed(r) ? undefined : signRole(v)}>{signedNumber(v, 2)}</span> } },
+    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: r => figure(r).maxDrawdown, render: r => percentCell(figure(r).maxDrawdown, false) },
+    { id: 'status', label: uiText('Status'), sort: r => runStateWord(r), render: r => <span className="run-status" data-state={runFailed(r) ? 'failed' : 'ok'} title={r.status}>{uiText(runStateWord(r))}</span> },
+    { id: 'metric', label: uiText('Validation metric'), align: 'r', className: 'run-metric-cell', sort: r => r.primaryValue, render: r => <span className="run-metric" title={bi(metricEntry(primaryMetricId(r.primaryMetric)).label)}>
+      <span className="run-value" data-sign={runFailed(r) ? undefined : isSignedMetric(r.primaryMetric) ? runSign(r) : undefined}>{r.primaryValue == null ? '—' : isSignedMetric(r.primaryMetric) ? signedNumber(r.primaryValue, 4) : r.primaryValue.toFixed(4)}</span> <MetricInfo id={primaryMetricId(r.primaryMetric)} align="end" />
+    </span> },
+    { id: 'curve', label: uiText('Curve'), className: 'run-curve', render: r => factorCurveDrawable(r.curveKind, runPoints(r)) ? <FactorSpark kind={r.curveKind} points={runPoints(r)} /> : <span className="run-none">—</span> },
     { id: 'started', label: uiText('Started (UTC)'), sort: r => r.startedAt, render: r => <span className="mono small">{when(r.startedAt)}</span> },
-    { id: 'duration', label: uiText('Duration'), align: 'r', sort: r => r.durationMs, render: r => <span className="mono small">{durationText(r.durationMs)}</span> },
+    { id: 'object', label: uiText('Object kind'), sort: r => r.objectKind, render: r => <span title={uiText(r.lane)}>{uiText(r.objectKind)}</span> },
     { id: 'dataset', label: uiText('Dataset'), sort: r => r.datasetId, render: r => <span className="run-dataset small" title={r.datasetId}><span className="mono" translate="no">{r.datasetId}</span>{r.baseInterval && <span className="run-interval"> · {uiTemplate('Base interval {0}', [r.baseInterval])}</span>}</span> },
+    { id: 'duration', label: uiText('Duration'), align: 'r', sort: r => r.durationMs, render: r => <span className="mono small">{durationText(r.durationMs)}</span> },
     { id: 'run', label: uiText('Run id'), className: 'run-id', sort: r => r.id, render: r => <a href={routeHref({ view: 'run', id: r.project.id, run: r.id })} className="mono" title={`${r.id}\n${r.studyId}\n${r.sourceHash}`}>{r.id}</a> },
   ]
 }

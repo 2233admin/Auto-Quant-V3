@@ -7,6 +7,9 @@ import { setLanguage } from '../src/i18n'
 import { FactorLibrary } from '../src/library/FactorLibrary'
 import { assetClassLabel, assetClassOf, assetClassOptions, factorSearchText, indexFactors, matchesSearch, MIXED_CLASSES, NO_SELECTION, selectFactors, UNDECLARED_CLASS } from '../src/library/factorFacets'
 import { facetRows } from '../src/library/libraryView'
+import { FactorSpark } from '../src/library/LibraryCards'
+import { ARCHIVE_ID, ArchiveButton, archiveBlocked, confirmProjectAction, previewProjectAction } from '../src/library/projectArchive'
+import type { ReactElement } from 'react'
 import { syntheticFactors, syntheticWorkspace } from './libraryFixture'
 
 function withWindow<T>(render: () => T): T {
@@ -47,6 +50,7 @@ function declaredFactors() {
     const tested = verdict !== 'Not tested'
     f.validation = tested ? { meanRankIc: 0.01 * (i + 1), hacTStatistic: 1 + i } : null
     f.points = tested ? [{ split: 'train', value: 1 }, { split: 'train', value: 1 + 0.01 * i }, { split: 'validation', value: 1.02 + 0.01 * i }] : []
+    f.curveKind = tested ? 'long-short-growth' : null
   }
   return [a, b, c, d, e]
 }
@@ -222,7 +226,7 @@ test('with only research references, the search copy names the reference fields 
   assert.match(library(syntheticWorkspace([desk, ...declaredFactors()])), /placeholder="Search name, id, expression, notes or assets"/)
 })
 
-const cardsOf = (html: string) => [...html.matchAll(/<li class="factor-card">([\s\S]*?)<\/li>/g)].map(m => m[1])
+const cardsOf = (html: string) => [...html.matchAll(/<li class="factor-card">([\s\S]*?)<\/footer><\/li>/g)].map(m => m[1])
 const curves = (html: string) => [...html.matchAll(/<polyline[^>]*points="([^"]+)"/g)].map(m => m[1]).sort()
 
 test('cards draw the list row curve, the latest Run per-bar line and the update time', () => {
@@ -242,15 +246,16 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
   const byName = (name: string) => cardsOf(cards).find(card => card.includes(`>${name}</a></h3>`)) ?? ''
   const card = byName(rows[0].name)
   assert.match(card, /<svg class="library-spark"[^>]*aria-label="Latest Run long-short cumulative curve, permitted splits only"/)
-  assert.match(card, /class="factor-card-kind">Equity</)
+  // One kind tag at the top right: asset class and source kind; the verdict moved to a footer tag.
+  assert.match(card, /<span class="factor-card-kind" data-tag="kind" translate="no">Equity · (Expression|Python)<\/span>/)
+  assert.match(card, /<footer><span class="factor-card-state" data-state="Supported">Supported<\/span>/)
   // One metric line: the headline figure, its t statistic and the trial count, each with its definition.
   assert.match(card, /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
   assert.match(card, /HAC t <span class="mono">2\.3<\/span> · Trials <span class="mono">/)
   for (const id of ['meanRankIc', 'hacT', 'trialsCounted']) assert.match(card, new RegExp(`data-metric="${id}"`))
   assert.doesNotMatch(card, /factor-card-metrics|Hit rate/)
-  // The whole card opens the Factor; the footer names the source kind.
+  // The whole card opens the Factor; the footer carries the verdict and the update time.
   assert.match(card, /<a class="factor-card-link" href="[^"]*view=factor[^"]*" aria-label="Factor analysis · /)
-  assert.match(card, /class="factor-card-source">(Python|Expression)</)
   assert.match(card, /Last updated · 2026-10-05 03:00/)
   assert.doesNotMatch(card, /annuali[sz]ed|年化/i)
   // Untested and untestable factors draw no curve and no latest-Run line; hidden values never render.
@@ -259,13 +264,13 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
     assert.doesNotMatch(other, /No curve|<svg class="library-spark"/)
   }
   assert.doesNotMatch(cards, /9\.876|98\.7|0\.988/)
-  // A factor without a declared class carries no asset-class tag.
-  assert.doesNotMatch(byName(rows[4].name), /factor-card-kind/)
+  // A factor without a declared class names only its source kind.
+  assert.match(byName(rows[4].name), /data-tag="kind" translate="no">(Expression|Python)<\/span>/)
   setLanguage('zh')
   try {
     const zh = cardsOf(library(workspace, 'cards')).find(c => c.includes(`>${rows[0].name}</a></h3>`)) ?? ''
     assert.match(zh, /<p class="factor-card-line"><span>验证集秩 IC<\/span>/)
-    assert.match(zh, /class="factor-card-kind">股票</)
+    assert.match(zh, /data-tag="kind" translate="no">股票 · (表达式|Python)</)
   } finally { setLanguage('en') }
 })
 
@@ -286,18 +291,20 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   const card = (html: string, name: string) => cardsOf(html).find(c => c.includes(`>${name}</a></h3>`)) ?? ''
   const cards = library(workspace, 'cards')
   const first = card(cards, rows[0].name)
-  assert.match(first, /class="factor-card-kind">Equity<\/span><span class="factor-card-kind" data-tag="frequency" title="Bar frequency of the latest Run dataset · us-equity-daily@v3" translate="no">1d<\/span>/)
+  // The interval joins the card's one kind tag; its source dataset is in the title.
+  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the latest Run dataset · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
   assert.match(first, /Long-short mean per bar <span class="mono">\+0\.041%<\/span>/)
   assert.match(first, /data-metric="spreadMeanPerBar"/)
   // Per bar only: the Sharpe and observation count are not shown and nothing is annualised.
   assert.doesNotMatch(first, /0\.0871|0\.087|annuali[sz]ed|年化/i)
   const second = card(cards, rows[1].name)
-  assert.doesNotMatch(second, /data-tag="frequency"|Long-short mean/)
+  assert.doesNotMatch(second, /Bar frequency|Long-short mean/)
+  assert.match(second, /data-tag="kind" translate="no">Equity · (Expression|Python)</)
   const third = card(cards, rows[2].name)
-  assert.match(third, /data-tag="frequency"[^>]*>1h</)
+  assert.match(third, /data-tag="kind"[^>]*>Crypto · 1h · (Expression|Python)</)
   assert.doesNotMatch(third, /Long-short mean|9\.870%|spreadMeanPerBar/)
   // Factors without a dataset or spread (older Cores) show neither.
-  for (const name of [rows[3].name, rows[4].name]) assert.doesNotMatch(card(cards, name), /data-tag="frequency"|Long-short mean/)
+  for (const name of [rows[3].name, rows[4].name]) assert.doesNotMatch(card(cards, name), /Bar frequency|Long-short mean/)
   // The list row carries the same tags on its split line.
   const list = library(workspace)
   assert.match(list, /aria-label="momentum-001"><th scope="row" class="library-name"><a [^>]*>momentum-001<\/a><span class="library-sub"><span class="development-tag">development<\/span> · validation<span class="factor-card-kind">Equity<\/span><span class="factor-card-kind" data-tag="frequency"[^>]*>1d<\/span><\/span>/)
@@ -311,4 +318,122 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
     assert.match(zh, /title="最新运行数据集的K线周期 · us-equity-daily@v3"/)
     assert.match(zh, /多空每K线均值 <span class="mono">\+0\.041%<\/span>/)
   } finally { setLanguage('en') }
+})
+
+const cardNamed = (html: string, name: string) => cardsOf(html).find(c => c.includes(`>${name}</a></h3>`)) ?? ''
+const figure = (text: string, sign: string) => `<span class="signed-value type-value-focal" data-sign="${sign}"><span class="countup"><span class="countup-final">${text}</span></span></span>`
+
+test('a card with the validation spread figures shows return, Sharpe and annualised return in that order; without them the rank IC line', () => {
+  const rows = declaredFactors()
+  rows[0].library!.factor!.validationSpread = { meanPerBar: 0.0004, totalReturn: 0.1234, annualizedSharpe: -0.5, annualizedReturn: 0.0567, maximumDrawdown: -0.08 }
+  // Only one of the three published: the others read as a dash, never as zero.
+  rows[1].library!.factor!.validationSpread = { totalReturn: -0.0312 }
+  // An older Core publishes the per-bar block only: the rank IC line stays, with its per-bar mean.
+  rows[2].library!.factor!.validationSpread = { meanPerBar: 0.0002, sharpePerBar: 0.1, observations: 50 }
+  const cards = library(syntheticWorkspace(rows), 'cards')
+  const first = cardNamed(cards, rows[0].name)
+  assert.ok(first.includes(`<p class="factor-card-line" data-line="spread" title="Validation long-short spread"><span>Return</span> ${figure('+12.34%', 'positive')}<span> · Sharpe </span>${figure('−0.50', 'negative')}<span> · Annualized </span>${figure('+5.67%', 'positive')}`), first)
+  for (const id of ['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']) assert.match(first, new RegExp(`data-metric="${id}"`))
+  assert.doesNotMatch(first, /Validation rank IC|HAC t|−8\.00%/)
+  const second = cardNamed(cards, rows[1].name)
+  assert.ok(second.includes(`<span>Return</span> ${figure('−3.12%', 'negative')}<span> · Sharpe </span>${figure('—', 'neutral')}`), second)
+  const third = cardNamed(cards, rows[2].name)
+  assert.match(third, /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
+  assert.match(third, /Long-short mean per bar <span class="mono">\+0\.020%<\/span>/)
+  assert.doesNotMatch(third, /data-line="spread"/)
+  // No block at all (single-asset factors, older payloads): the rank IC line.
+  assert.match(cardNamed(cards, rows[3].name), /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
+  // An untestable factor never shows its figures.
+  rows[0].library!.factor!.verdict = 'Could not be tested'
+  assert.doesNotMatch(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[0].name), /12\.34|data-line="spread"/)
+  setLanguage('zh')
+  try {
+    assert.match(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[1].name), /<span>收益<\/span>[\s\S]*<span> · 夏普 <\/span>[\s\S]*<span> · 年化 <\/span>/)
+  } finally { setLanguage('en') }
+})
+
+test('the sparkline branches on curveKind: a growth line, rank IC bars around zero by horizon, or nothing', () => {
+  const growth = [{ split: 'train', value: 1 }, { split: 'validation', value: 0.97 }, { split: 'validation', value: 1.04 }]
+  const line = renderToStaticMarkup(<FactorSpark kind="long-short-growth" points={growth} />)
+  assert.match(line, /<svg class="library-spark" data-measure="sparkline" data-curve="long-short-growth" data-sign="positive"[^>]*aria-label="Latest Run long-short cumulative curve, permitted splits only"><polygon[^>]*><\/polygon><polyline/)
+  const horizons = [
+    { horizon: 1, split: 'train', meanRankIc: 0.09 }, { horizon: 1, split: 'validation', meanRankIc: 0.03 },
+    { horizon: 5, split: 'validation', meanRankIc: -0.015 }, { horizon: 20, split: 'validation', meanRankIc: null },
+  ]
+  const bars = renderToStaticMarkup(<FactorSpark kind="rank-ic-by-horizon" points={horizons} />)
+  assert.match(bars, /<svg class="library-spark" data-measure="sparkline" data-curve="rank-ic-by-horizon"[^>]*aria-label="Validation rank IC by horizon">/)
+  // One bar per validation horizon with a finite IC, compared with zero: the positive bar rises from the zero line, the negative one falls.
+  assert.deepEqual([...bars.matchAll(/<rect [^>]*y="([\d.]+)"[^>]*height="([\d.]+)"[^>]*data-sign="(\w+)"/g)].map(m => [m[1], m[2], m[3]]), [['1.00', '10.00', 'positive'], ['11.00', '5.00', 'negative']])
+  assert.doesNotMatch(bars, /polyline|polygon/)
+  // Branch before any axis: no kind, an unknown kind or points without the kind's field draw nothing, not a placeholder.
+  assert.equal(renderToStaticMarkup(<FactorSpark kind={null} points={growth} />), '')
+  assert.equal(renderToStaticMarkup(<FactorSpark kind={'future-kind' as never} points={growth} />), '')
+  assert.equal(renderToStaticMarkup(<FactorSpark kind="long-short-growth" points={horizons} />), '')
+  assert.equal(renderToStaticMarkup(<FactorSpark kind="rank-ic-by-horizon" points={growth} />), '')
+  // In the library: a single-asset factor shows bars, a payload without a kind shows no curve on the card or in the row.
+  const rows = declaredFactors()
+  Object.assign(rows[0].library!.factor!, { curveKind: 'rank-ic-by-horizon', points: horizons })
+  rows[1].library!.factor!.curveKind = undefined
+  const workspace = syntheticWorkspace(rows)
+  const cards = library(workspace, 'cards')
+  assert.match(cardNamed(cards, rows[0].name), /data-curve="rank-ic-by-horizon"/)
+  assert.doesNotMatch(cardNamed(cards, rows[1].name), /library-spark|No curve/)
+  const list = library(workspace)
+  const row = (name: string) => new RegExp(`aria-label="${name}">[\\s\\S]*?</tr>`).exec(list)?.[0] ?? ''
+  assert.match(row(rows[0].name), /data-curve="rank-ic-by-horizon"/)
+  assert.match(row(rows[1].name), /<td class="library-curve"><span class="library-none">—<\/span><\/td>/)
+})
+
+test('the toolbar is one row: create, asset-class segments with counts, search, then Filter and sort with the rest inside', () => {
+  const html = library(syntheticWorkspace(declaredFactors()), 'cards')
+  const controls = /<div class="factor-controls">([\s\S]*?)<\/div><div class="factor-facets"/.exec(html)?.[1] ?? ''
+  const order = ['+ New factor', 'aria-label="Asset class filter"', 'aria-label="Search factors"', 'Filter and sort'].map(s => controls.indexOf(s))
+  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), JSON.stringify(order))
+  assert.doesNotMatch(controls, /Verdict filter|Import data|Factor layout/)
+  const facets = /<div class="factor-facets" id="factor-facets" hidden="">([\s\S]*?)<\/section><\/div>/.exec(html)?.[1] ?? ''
+  for (const part of ['aria-label="Verdict filter"', 'aria-label="Split"', 'aria-label="Sort factors by"', 'aria-label="Row density"', 'aria-label="Factor layout"', '>Import data</button>', '<section class="factor-archived" aria-label="Archived"><h3>Archived </h3>']) assert.ok(facets.includes(part), part)
+  // Actions off: the panel says so instead of listing archived Projects.
+  assert.match(facets, /<h3>Archived <\/h3><p class="small muted">Read-only session: actions are off\.<\/p>/)
+})
+
+test('the card archive icon is a named button that previews project.archive and confirms with the typed Project id', async () => {
+  const rows = declaredFactors()
+  const cards = library(syntheticWorkspace(rows), 'cards')
+  // Actions off: the button stays focusable and names its reason.
+  const button = /<button type="button" class="factor-card-archive" aria-label="Archive momentum-001" title="([^"]+)" aria-disabled="true" aria-describedby="([^"]+)">/.exec(cardNamed(cards, rows[0].name))
+  assert.ok(button, cardNamed(cards, rows[0].name))
+  assert.equal(button[1], 'Read-only session: actions are off.')
+  assert.ok(cardNamed(cards, rows[0].name).includes(`<span id="${button[2]}" class="sr-only">Read-only session: actions are off.</span>`))
+  // A click runs the archive request only when nothing blocks it.
+  let asked = 0
+  const press = (blocked: string | null) => (ArchiveButton({ name: 'F', blocked, reasonId: 'r', onArchive: () => { asked += 1 } }) as ReactElement<{ onClick: () => void }>).props.onClick()
+  press('busy'); assert.equal(asked, 0)
+  press(null); assert.equal(asked, 1)
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true], ['b', false]]), archived: [] }, 'b'), 'This Project has a running job.')
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true]]), archived: [] }, 'a'), null)
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map(), archived: [] }, 'z'), 'Studio does not offer archive for this Project.')
+  // The request goes through the action client: preview first, then the confirmed body with the exact typed id.
+  const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = []
+  const previousFetch = globalThis.fetch
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout, clearTimeout } })
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>
+    calls.push({ url, headers: init.headers as Record<string, string>, body })
+    const data = body.confirm ? { actionId: body.actionId, project: body.project, archived: true }
+      : { actionId: body.actionId, project: body.project, params: {}, commandHash: 'sha256:h', display: 'project.archive momentum', argv: null, writes: '.autoquant/studio-projects/k/momentum.json', trial: null, requiresSecondConfirm: true, confirmationText: body.project }
+    return new Response(JSON.stringify({ ok: true, data }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  try {
+    const bootstrap = { enabled: true, token: 'tok', tokenHeader: 'X-Token', catalog: '/api/v1/actions' }
+    const preview = await previewProjectAction(bootstrap, ARCHIVE_ID, 'momentum')
+    assert.deepEqual(calls[0], { url: '/api/v1/actions/preview', headers: { Accept: 'application/json', 'X-Token': 'tok', 'Content-Type': 'application/json' }, body: { actionId: 'project.archive', project: 'momentum', params: {} } })
+    const done = await confirmProjectAction(bootstrap, preview, 'momentum')
+    assert.deepEqual(calls[1].body, { actionId: 'project.archive', project: 'momentum', params: {}, confirm: true, commandHash: 'sha256:h', secondConfirm: true, confirmationText: 'momentum' })
+    assert.equal(calls[1].url, '/api/v1/actions')
+    assert.deepEqual(done, { actionId: 'project.archive', project: 'momentum', archived: true })
+  } finally {
+    globalThis.fetch = previousFetch
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow); else Reflect.deleteProperty(globalThis, 'window')
+  }
 })

@@ -38,7 +38,7 @@ export function syntheticFactors(count: number, seed = 7): ProjectSummary[] {
       studyId: 'ohlcv-factor-quality', verdict, question: `Synthetic factor ${i + 1}`, expression: `rank(close / delay(close, ${2 + (i % 18)}))`, bound: true, request: null, evidence: null,
       validation: tested ? { meanRankIc: ic, hacTStatistic: (ic as number) * 40 + (next() - 0.5) } : null,
       trials: 1 + Math.floor(next() * 14), updatedAt: `2026-10-${String(day).padStart(2, '0')}T0${i % 10}:00:00Z`,
-      points: tested ? curve(next, (ic as number) * 0.05) : [], protocol: { testRole: 'audit' }, testAudit: false,
+      points: tested ? curve(next, (ic as number) * 0.05) : [], curveKind: tested ? 'long-short-growth' : null, protocol: { testRole: 'audit' }, testAudit: false,
     }
     return base(`synthetic-factor-${String(i + 1).padStart(3, '0')}`, `momentum-${String(i + 1).padStart(3, '0')}`, factor.question, { factor, strategy: null })
   })
