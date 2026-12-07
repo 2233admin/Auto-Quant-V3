@@ -121,6 +121,11 @@ The Harness verifies:
    aligned row;
 5. Factor output still passes the existing prefix causality audit.
 
+Loading a materialized asset validates its base and every declared feature
+file, including intervals a particular candidate does not read. Aggregation
+and alignment can reuse those normalized frames within that load. They must
+not trust a previous invocation or skip reconciliation on a fresh read.
+
 The target remains future return after the base decision close. A completed
 bar ending at `t` may inform the decision at `t`; returns earned before or
 during that bar never become the target for that decision.

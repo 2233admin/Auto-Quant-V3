@@ -23,6 +23,12 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: the hourly Factor Judge reconciles each materialized interval
+without repeated normalization and batches its cross-sectional evidence.
+New intakes fix bounded panel-size deadlines before evaluation; existing
+Projects keep their Judge sources and declared limits. [[plans/wide-hourly-factor-judge]]
+records the migration and baseline evidence.
+
 Unreleased: continuous and XNYS OHLCV reconciliation no longer constructs a
 pandas frame per feature bar. Completed bars and materialized hashes keep
 their original contract. [[plans/interval-aggregation-speed]] records the

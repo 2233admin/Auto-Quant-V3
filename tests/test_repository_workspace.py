@@ -42,7 +42,11 @@ SAMPLE_DESCRIPTION = (
 
 def _template_owned_files(root: Path) -> dict[str, bytes]:
     excluded_roots = {"runs", "sessions"}
-    excluded_paths = {"research.md", "judges/ohlcv_factor.py"}
+    excluded_paths = {
+        "research.md",
+        "judges/ohlcv_factor.py",
+        "judges/factor_diagnostics.py",
+    }
     result: dict[str, bytes] = {}
     for path in sorted(root.rglob("*")):
         if not path.is_file():
@@ -466,19 +470,14 @@ class RepositoryWorkspaceTests(unittest.TestCase):
             )
 
     def test_sample_projects_real_factor_evidence_into_studio(self) -> None:
-        factor_run_judge = (
-            SAMPLE_ROOT
-            / "runs"
-            / FACTOR_POPULATION_RUN_ID
-            / "inputs"
-            / "judge-sources"
-            / "judges"
-            / "ohlcv_factor.py"
+        frozen_sources = (
+            SAMPLE_ROOT / "runs" / FACTOR_POPULATION_RUN_ID / "inputs" / "judge-sources"
         )
-        self.assertEqual(
-            (SAMPLE_ROOT / "judges" / "ohlcv_factor.py").read_bytes(),
-            factor_run_judge.read_bytes(),
-        )
+        for source in ("judges/ohlcv_factor.py", "judges/factor_diagnostics.py"):
+            self.assertEqual(
+                (SAMPLE_ROOT / source).read_bytes(),
+                (frozen_sources / source).read_bytes(),
+            )
         snapshot = build_studio_snapshot(SAMPLE_ROOT)
 
         self.assertEqual(snapshot["source"]["scope"], "project")

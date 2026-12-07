@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 
+import numpy as np
 import pandas as pd
 
 from .market_data_identity import market_data_identity
@@ -33,22 +34,64 @@ _PAIR_FRAMES = VerifiedReads(48, max_rows=MAX_ROWS)
 
 def validation_pairs(factors, outcomes, mask, horizon):
     """Serialize the Judge's already computed primary, purge-aware panels."""
+    selected = mask.reindex(factors.index, fill_value=False)
+    timestamps = factors.index[selected]
     rows = []
-    for timestamp in factors.index[mask.reindex(factors.index, fill_value=False)]:
-        for asset in factors.columns:
-            factor, outcome = (
-                factors.at[timestamp, asset],
-                outcomes.at[timestamp, asset],
-            )
-            if pd.notna(factor) and pd.notna(outcome):
+    if (
+        len(timestamps)
+        and type(factors) is pd.DataFrame
+        and type(outcomes) is pd.DataFrame
+        and type(selected) is pd.Series
+        and selected.dtype == bool
+        and type(factors.index) is pd.DatetimeIndex
+        and type(factors.columns) is pd.Index
+        and factors.columns.inferred_type == "string"
+        and factors.index.is_unique
+        and factors.columns.is_unique
+        and factors.index.identical(outcomes.index)
+        and factors.columns.identical(outcomes.columns)
+        and all(
+            isinstance(dtype, np.dtype)
+            and dtype.isnative
+            and dtype.kind in "iuf"
+            and dtype.itemsize <= 8
+            for panel in (factors, outcomes)
+            for dtype in panel.dtypes
+        )
+    ):
+        # Only convert selected, ordinary numeric cells to their output type.
+        x = factors.loc[selected].to_numpy(dtype=float)
+        y = outcomes.loc[selected].to_numpy(dtype=float)
+        paired = pd.notna(x) & pd.notna(y)
+        assets = list(factors.columns)
+        for timestamp, xs, ys, valid in zip(timestamps, x, y, paired):
+            label = timestamp.isoformat()
+            for j in np.flatnonzero(valid):
                 rows.append(
                     {
-                        "timestamp": timestamp.isoformat(),
-                        "asset": asset,
-                        "factor": float(factor),
-                        "outcome": float(outcome),
+                        "timestamp": label,
+                        "asset": assets[j],
+                        "factor": float(xs[j]),
+                        "outcome": float(ys[j]),
                     }
                 )
+    else:
+        # Label lookup is significant for reordered, missing or duplicate axes.
+        for timestamp in timestamps:
+            for asset in factors.columns:
+                factor, outcome = (
+                    factors.at[timestamp, asset],
+                    outcomes.at[timestamp, asset],
+                )
+                if pd.notna(factor) and pd.notna(outcome):
+                    rows.append(
+                        {
+                            "timestamp": timestamp.isoformat(),
+                            "asset": asset,
+                            "factor": float(factor),
+                            "outcome": float(outcome),
+                        }
+                    )
     return {"schemaVersion": 1, "split": "validation", "horizon": horizon, "rows": rows}
 
 

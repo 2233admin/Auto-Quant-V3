@@ -191,10 +191,22 @@ and reconciles the fixed artifacts before CLI and Studio expose their path,
 stability, and optional component evidence. Research Reports retain the full
 verified Run as authority.
 
-The reference Study keeps a 60-second hard Judge timeout. Normal warm source
-runs are much faster; the allowance covers cold pandas/NumPy import and
-bytecode startup from an installed wheel without turning routine research into
-an unbounded backtest.
+New Factor intakes freeze the Judge deadline in `study.json` before a Run.
+For `N` observed base asset-bars in the materialized snapshot, the budget is
+`min(600, max(60, ceil(60 * N / 1_000_000)))` seconds. This is a bounded
+resource allowance, not a runtime estimate: horizon count, candidate cost and
+host load also matter. The reference fixture and panels through one million
+base asset-bars retain 60 seconds. The separate preflight budget is defined in
+[[docs/design/candidate-preflight-feedback]]. Neither budget is recomputed at Run time.
+
+The wide-panel Judge batches per-date calculations without changing which
+pairs enter a statistic. It ranks after pairwise missing-value removal, keeps
+average ties and stable quantile order, and preserves the original reduction
+order. Old Projects still run their copied `judges/ohlcv_factor.py` and
+`judges/factor_diagnostics.py`; installing Core does not replace those files.
+To use the new Judge on an unrun Project, re-intake the same request and package
+in a fresh Workspace with the same options. Check the data and Study hashes,
+and record the new `judgeHash` and `studyInputHash`. Never rewrite historical Runs.
 
 ## Invariants
 
