@@ -15,6 +15,7 @@ from autoquant.studio_actions import ActionError
 from autoquant.templates import OHLCV_STUDY_ID
 from autoquant.trial_families import family_state
 from autoquant.trial_family_ledger import declare_family
+from autoquant.trial_gate import gate_state
 from autoquant.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import write_intake_inputs
 from tests.test_studio_actions import FakeHandle, FakeSpawn
@@ -111,9 +112,12 @@ class StudioVariantTests(unittest.TestCase):
         self.assertEqual(refusal.exception.code, "trial-gate.confirmation-required")
         self.assertFalse((self.ws.projects_dir / "variant").exists())
 
-    def test_related_declaration_gives_working_manual_route(self):
+    def _intake_variant_with_related_family(self, actions):
         ws, body = self.ws, self.body
-        actions = self._actions()
+        # A's append-only declaration cannot have distinguished B before B exists.
+        source = load_project(ws.projects_dir / "source")
+        declared = declare_family(source, OHLCV_STUDY_ID, "new-hypothesis")
+        self.assertEqual(declared["deskTrialCount"], 1)
         staging = ws.root_dir / "staging"
         request = json.loads((staging / "request.json").read_bytes())
         request["question"] = "Does a different activity hypothesis rank these assets?"
@@ -124,13 +128,13 @@ class StudioVariantTests(unittest.TestCase):
             "related",
             template="ohlcv-factor-lab",
             template_intake=prepare_project_intake(
-                other_request, staging / "external-data/dataset.json", "ohlcv-factor-lab"
+                other_request,
+                staging / "external-data/dataset.json",
+                "ohlcv-factor-lab",
             ),
         )
         other_family = family_state(other, OHLCV_STUDY_ID)["id"]
-        source = load_project(ws.projects_dir / "source")
-        declared = declare_family(source, OHLCV_STUDY_ID, "new-hypothesis")
-        self.assertEqual(declared["declaration"], "new-hypothesis")
+        self.assertNotEqual(other_family, declared["id"])
         (self.session.worktree_project.root_dir / CANDIDATE).write_bytes(
             b"draft, not trial"
         )
@@ -144,7 +148,9 @@ class StudioVariantTests(unittest.TestCase):
         self.assertIn(other_family, str(refusal.exception))
         self.assertIn("intake", str(refusal.exception).lower())
         self.assertIn("params.intakeOnly:true", refusal.exception.message)
-        self.assertIn("aq family declare . --project variant", refusal.exception.message)
+        self.assertIn(
+            "aq family declare . --project variant", refusal.exception.message
+        )
         self.assertIn("session.start", refusal.exception.message)
 
         intake_only = {**body, "params": {**body["params"], "intakeOnly": True}}
@@ -154,43 +160,132 @@ class StudioVariantTests(unittest.TestCase):
         job = self._run_job(actions, confirmed(actions, intake_only))
         self.assertEqual(job.status, "succeeded", job.to_dict())
         target = load_project(ws.projects_dir / "variant")
+        self._assert_unstarted_target(target)
+        with self.assertRaises(ActionError) as pending:
+            actions.preview(body)
+        self.assertEqual(
+            pending.exception.code, "trial-gate.family-declaration-required"
+        )
+        self.assertIn("already exists", str(pending.exception))
+        return source, other, target
+
+    def _assert_unstarted_target(self, target):
         self.assertEqual((target.root_dir / CANDIDATE).read_bytes(), TRIAL_SOURCE)
         self.assertEqual(list_sessions(target), [])
         self.assertEqual(
             list((target.root_dir / target.manifest.directories["runs"]).iterdir()), []
         )
-        with self.assertRaises(ActionError) as pending:
-            actions.preview(body)
-        self.assertEqual(pending.exception.code, "trial-gate.family-declaration-required")
-        self.assertIn("already exists", str(pending.exception))
+
+    def _declare_target(self, target, *choice):
         exit_code = main(
             [
                 "family",
                 "declare",
-                str(ws.root_dir),
+                str(self.ws.root_dir),
                 "--project",
-                "variant",
+                target.manifest.id,
                 "--study",
                 OHLCV_STUDY_ID,
-                "--new-hypothesis",
+                *choice,
                 "--json",
             ]
         )
         self.assertEqual(exit_code, 0)
-        self.assertEqual(
-            family_state(target, OHLCV_STUDY_ID)["declaration"], "new-hypothesis"
-        )
+        return family_state(target, OHLCV_STUDY_ID)
+
+    def _assert_acknowledged_resume(self, actions, target, family_id):
+        body = self.body
         del body["params"]["confirmTrial"]
         with self.assertRaises(ActionError) as unconfirmed:
             actions.preview(body)
         self.assertEqual(unconfirmed.exception.code, "trial-gate.confirmation-required")
         body["params"]["confirmTrial"] = True
-        self.assertIs(actions.preview(body)["resume"], True)
+        preview = actions.preview(body)
+        self.assertIs(preview["resume"], True)
+        self.assertEqual(preview["trial"]["familyId"], family_id)
+        self.assertEqual(preview["trial"]["otherProjects"], ["source"])
+        self.assertEqual(preview["trial"]["nextTrial"], 2)
+        self.assertIs(preview["trial"]["confirmTrial"], True)
         started = self._run_job(actions, confirmed(actions, body))
         self.assertEqual(started.status, "succeeded", started.to_dict())
         run = load_session(target, started.created_refs["sessionId"]).baseline_run
-        self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+        self.assertEqual(
+            (run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+        )
         self.assertEqual(load_tearsheet(run)["costModel"]["baseCostBps"], 4)
+        self.assertEqual(family_state(target, OHLCV_STUDY_ID)["deskTrialCount"], 2)
+
+    def test_related_declaration_gives_working_manual_route(self):
+        actions = self._actions()
+        source, _, target = self._intake_variant_with_related_family(actions)
+        declared = self._declare_target(target, "--new-hypothesis")
+        self.assertEqual(declared["declaration"], "new-hypothesis")
+        a_id = family_state(source, OHLCV_STUDY_ID)["id"]
+        self._assert_acknowledged_resume(actions, target, a_id)
+
+    def test_same_family_as_source_resumes_after_trial_acknowledgement(self):
+        actions = self._actions()
+        source, other, target = self._intake_variant_with_related_family(actions)
+        a_id = family_state(source, OHLCV_STUDY_ID)["id"]
+        declared = self._declare_target(target, "--same-family", a_id)
+        self.assertEqual(declared["id"], a_id)
+        self.assertEqual(declared["declaration"], "same-family")
+        self.assertFalse(declared["declarationRequired"])
+        self._assert_acknowledged_resume(actions, target, a_id)
+        self.assertEqual(gate_state(other, OHLCV_STUDY_ID)["budget"]["usedInWindow"], 0)
+
+    def test_same_family_as_related_project_still_requires_source_family_resolution(
+        self,
+    ):
+        actions = self._actions()
+        source, other, target = self._intake_variant_with_related_family(actions)
+        a_id = family_state(source, OHLCV_STUDY_ID)["id"]
+        # B's operator explicitly distinguishes A and spends a real, gated trial.
+        b = declare_family(other, OHLCV_STUDY_ID, "new-hypothesis")
+        (other.root_dir / CANDIDATE).write_bytes(TRIAL_SOURCE)
+        exit_code = main(
+            [
+                "session",
+                "start",
+                str(self.ws.root_dir),
+                "--project",
+                other.manifest.id,
+                "--study",
+                OHLCV_STUDY_ID,
+            ]
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(family_state(other, OHLCV_STUDY_ID)["deskTrialCount"], 1)
+
+        declared = self._declare_target(target, "--same-family", b["id"])
+        self.assertEqual(declared["declaration"], "same-family")
+        self.assertEqual(declared["id"], b["id"])
+        self.assertEqual(declared["otherProjects"], [other.manifest.id])
+        for confirm_trial in (False, True):
+            with self.subTest(confirmTrial=confirm_trial):
+                self.body["params"]["confirmTrial"] = confirm_trial
+                with self.assertRaises(ActionError) as refusal:
+                    actions.preview(self.body)
+                self.assertEqual(refusal.exception.status, 409)
+                self.assertEqual(
+                    refusal.exception.code, "trial-gate.family-declaration-required"
+                )
+                gate = refusal.exception.context["trialGate"]
+                self.assertEqual(gate["familyId"], b["id"])
+                self.assertEqual(gate["otherProjectTrials"], 1)
+                self.assertEqual(
+                    [r["familyId"] for r in gate["possibleRelatedFamilies"]], [a_id]
+                )
+                message = refusal.exception.message
+                self.assertIn("already declared", message.lower())
+                self.assertIn("aq family show", message)
+                self.assertNotIn("aq family declare", message)
+
+        self.assertEqual(load_project(target.root_dir).manifest, target.manifest)
+        self._assert_unstarted_target(target)
+        for project in (source, other):
+            budget = gate_state(project, OHLCV_STUDY_ID)["budget"]
+            self.assertEqual(budget["usedInWindow"], 1, project.manifest.id)
 
     def test_variant_refuses_trial_and_session_together(self):
         self.body["params"]["session"] = self.session.manifest["id"]
@@ -248,7 +343,9 @@ class StudioVariantTests(unittest.TestCase):
     def test_variant_runs_selected_trial_not_current_draft(self):
         ws, body = self.ws, self.body
         actions = self._actions()
-        (self.session.worktree_project.root_dir / CANDIDATE).write_bytes(b"not the trial")
+        (self.session.worktree_project.root_dir / CANDIDATE).write_bytes(
+            b"not the trial"
+        )
         body["params"]["title"] = "Momentum over additional horizons"
         command = confirmed(actions, body)
         self.assertFalse((ws.projects_dir / "variant").exists())
@@ -256,19 +353,28 @@ class StudioVariantTests(unittest.TestCase):
         self.assertEqual(job.status, "succeeded", job.to_dict())
         variant = load_project(ws.projects_dir / "variant")
         self.assertEqual(variant.manifest.name, "Momentum over additional horizons")
-        self.assertEqual(list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), [])
+        self.assertEqual(
+            list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), []
+        )
         new = load_session(variant, job.created_refs["sessionId"])
         run = new.baseline_run
-        self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
         self.assertEqual(
-            run.result["metrics"]["research_horizon"]["diagnosticForwardBars"], [1, 3, 7]
+            (run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+        )
+        self.assertEqual(
+            run.result["metrics"]["research_horizon"]["diagnosticForwardBars"],
+            [1, 3, 7],
         )
         self.assertEqual(load_tearsheet(run)["costModel"]["baseCostBps"], 4)
-        self.assertEqual((ws.projects_dir / "source" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+        self.assertEqual(
+            (ws.projects_dir / "source" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+        )
 
     def test_variant_retry_does_not_adopt_unrelated_empty_project(self):
         actions = self._actions()
-        unrelated = create_project(self.ws.root_dir, "variant", template="ohlcv-factor-lab")
+        unrelated = create_project(
+            self.ws.root_dir, "variant", template="ohlcv-factor-lab"
+        )
         with self.assertRaises(ActionError) as refusal:
             actions.preview(self.body)
         self.assertEqual(refusal.exception.status, 409)
@@ -297,9 +403,13 @@ class StudioVariantTests(unittest.TestCase):
         with patch.object(worker, "main", side_effect=refuse_start) as start:
             failed = self._run_job(actions, confirmed(actions, body))
         start.assert_called_once()
-        self.assertEqual((failed.status, failed.exit_code), ("failed", 1), failed.to_dict())
+        self.assertEqual(
+            (failed.status, failed.exit_code), ("failed", 1), failed.to_dict()
+        )
         self.assertEqual(list_sessions(load_project(target)), [])
-        self.assertEqual(list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), [])
+        self.assertEqual(
+            list((ws.root_dir / ".autoquant/variant-inputs").glob("*.json")), []
+        )
 
         params = body["params"]
         different = {**params["changes"], "referenceHorizons": [2, 6]}
@@ -344,4 +454,6 @@ class StudioVariantTests(unittest.TestCase):
         (session,) = list_sessions(variant)
         run = load_session(variant, session.id).baseline_run
         self.assertEqual(run.result["status"], "succeeded")
-        self.assertEqual((run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE)
+        self.assertEqual(
+            (run.root_dir / "sources" / CANDIDATE).read_bytes(), TRIAL_SOURCE
+        )

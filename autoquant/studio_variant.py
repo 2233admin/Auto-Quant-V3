@@ -204,7 +204,7 @@ def resumable_target(service, plan, identity):
     return project
 
 
-def variant_trial(root, project_id, fingerprint, params, resume):
+def variant_trial(root, project_id, fingerprint, params, target):
     """Return the counted start disclosure, or None for declaration-only intake."""
     intake_only = params.get("intakeOnly", False)
     if type(intake_only) is not bool:
@@ -222,14 +222,28 @@ def variant_trial(root, project_id, fingerprint, params, resume):
             raise ActionError(
                 409, error.code, str(error), error.issues, error.context
             ) from error
-        if intake_only and not resume:
+        if intake_only and target is None:
             return None
         related = ", ".join(
             i["familyId"] for i in error.context["trialGate"]["possibleRelatedFamilies"]
         )
+        if target is not None:
+            from .trial_families import family_state
+
+            state = family_state(target, OHLCV_STUDY_ID)
+            if state and state["declaration"] is not None:
+                raise ActionError(
+                    409,
+                    error.code,
+                    f"This Study already declared family {state['id']}; Core still reports "
+                    f"unresolved family {related}. Declarations are append-only. "
+                    f"Inspect aq family show . --project {project_id} --json. "
+                    "The baseline cannot start while this conflict remains.",
+                    context=error.context,
+                ) from error
         first = (
             "The strict target intake already exists. "
-            if resume
+            if target is not None
             else "First preview the same factor.variant with params.intakeOnly:true. "
             "Confirm it with its commandHash, confirm:true and secondConfirm:true, and wait for success. "
             "This creates the strict target intake with the selected factors/ bytes and spends no trial. "
@@ -238,7 +252,8 @@ def variant_trial(root, project_id, fingerprint, params, resume):
             f"This Study may repeat trial family {related}. {first}"
             f"From the Workspace directory run aq family declare . --project {project_id} "
             f"--study {OHLCV_STUDY_ID}, appending either --same-family FAMILY_ID or --new-hypothesis "
-            "according to the caller's decision. Then preview the original factor.variant without "
+            f"according to the caller's decision. Its fingerprint family is {fingerprint['familyId']}. "
+            "Then preview the original factor.variant without "
             "intakeOnly, acknowledge with params.confirmTrial:true if required, and confirm its new "
             "commandHash with confirm:true and secondConfirm:true. This runs session.start on the target."
         )
@@ -411,7 +426,8 @@ def prepare(service, body, *, held=False):
         tableHash=table_hash,
     )
     identity = hash_json(plan)
-    resume = resumable_target(service, plan, identity) is not None
+    existing_target = resumable_target(service, plan, identity)
+    resume = existing_target is not None
     fingerprint = question_fingerprint(
         factor_lab_family_fields(),
         r,
@@ -419,7 +435,7 @@ def prepare(service, body, *, held=False):
         package["frequency"],
         r["question"],
     )
-    trial = variant_trial(service.root, new, fingerprint, params, resume)
+    trial = variant_trial(service.root, new, fingerprint, params, existing_target)
     plan.update(
         identity=identity,
         resume=resume,
