@@ -28,6 +28,10 @@ evaluation. The declared Run records how many names the Judge removed and how
 many scores had a forward outcome on each bar. [[plans/declared-factor-cross-section]]
 records the 256-asset CLI and reader proof.
 
+Unreleased: Studio shares verified Run reads across the Factor page's Run,
+candidate and idea requests. The [latency measurements](../plans/studio-factor-page-latency.md)
+include switching to a historical Run that the server had not parsed at startup.
+
 | Release | Bounded outcome | Exact evidence |
 | --- | --- | --- |
 | `v3.0.0` | First V3 release since upstream `v0.9.31`: rebuilt Studio frontend in visual direction H (Ideas home, Factor/Strategy libraries, workbench panes, Chinese default with English), governed local Assistant, staged data intake with quality reports, Run history and same-authority Run compare, Strategy workbench, Factor redundancy diagnostics, full frozen Factor tear sheet, Factor-to-Strategy conversion by reference, the OpenAlice `HARNESS_*` host contract merged from upstream `v0.9.34`, the Windows researcher launch fix, and a recorded known-failure test baseline. | [[plans/product-maturity-roadmap]], [[plans/studio-assistant]], [[plans/factor-to-portfolio-conversion]], [[docs/design/openalice-hosting]] |

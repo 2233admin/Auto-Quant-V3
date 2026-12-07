@@ -1,6 +1,6 @@
 # Studio Factor page latency
 
-- Status: `active`
+- Status: `completed`
 - Updated: `2026-12-07`
 - Related design: [[docs/design/studio-observation-surface]]
 
@@ -14,7 +14,19 @@ The Run view repeatedly verifies peers from listing, redundancy and split overla
 
 ## Acceptance and work
 
-- [ ] Capture the three real responses, timings and profiles before changing the readers.
-- [ ] Share expensive reads only while the complete verified file set is unchanged. Preserve live peer and Session state.
-- [ ] Exercise the unchanged, changed-file and concurrent cold cases in synthetic Projects.
-- [ ] Compare response bytes and measure cold (<5 s) and warm (<1 s) requests, including a second Run. Run the affected tests and the format check.
+- [x] Capture the three original responses, timings and profiles. The pinned baseline verified Runs 102, 80 and 67 times respectively for Run, candidate and idea. A regression test on three synthetic Projects reproduced the repeated verification before the change.
+- [x] Share signature-validated Run contexts, pair frames and reconciled Run-owned diagnostics, leaving external dataset bindings and action state live.
+- [x] Exercise unchanged evidence, one-byte changes to the target and a peer, and four concurrent cold callers in `tests/test_studio_factor_page_reads.py`.
+- [x] Compare original and final HTTP response bytes, measure first and repeat requests and a previously unparsed Run, and run the affected tests and formatter.
+
+## Verification
+
+Five fresh action-enabled servers served the `lorentzian-knn-btc-1h` page on the real Windows Workspace. Times below are seconds through receipt of the full HTTP 200 body, excluding startup. The original column is one sequence; the final column is the median of five.
+
+| GET | Original cold / repeat | Final cold / repeat |
+| --- | --- | --- |
+| Run | 3.821 / 0.021 | 0.902 / 0.140 |
+| Candidate | 2.004 / 1.975 | 0.266 / 0.268 |
+| Idea | 1.550 / 1.578 | 0.039 / 0.037 |
+
+Switching to another historical Run that startup had not parsed took 3.797 s before and 0.860–0.931 s after. Same-Run repeats now check peer evidence instead of trusting a target-only response cache. All 42 final benchmark bodies matched the original bytes. A simultaneous three-route read verified 39 distinct Runs exactly once each. The two targeted pytest batches passed 146 and 92 tests respectively (15 skips); the repository format check passed.
