@@ -269,6 +269,13 @@ class ExperimentSourcesTests(unittest.TestCase):
             )
             with urlopen(f"{base}?{query}", timeout=30) as response:
                 self.assertEqual(json.loads(response.read()), direct)
+            # An ignored parameter changes neither the document nor its cached identity.
+            with mock.patch.object(
+                versions, "experiment_sources_payload", wraps=experiment_sources_payload
+            ) as build:
+                with urlopen(f"{base}?{query}&theme=dark", timeout=30) as response:
+                    self.assertEqual(json.loads(response.read()), direct)
+                build.assert_not_called()
             bad = urlencode(
                 {"project": "factor-project", "session": self.sid, "experiment": "x"}
             )

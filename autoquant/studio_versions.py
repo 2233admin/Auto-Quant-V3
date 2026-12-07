@@ -170,7 +170,7 @@ def serve_versions(
         if requested and not any(token in requested for token in _SAFE)
         else None
     )
-    key = (path, tuple(sorted((k, tuple(v)) for k, v in query.items())))
+    key = (path, *(_one(query, name) for name in ("project", "session", "experiment")))
     handler._cached(
         key,
         scope,
