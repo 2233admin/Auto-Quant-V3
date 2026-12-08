@@ -19,7 +19,7 @@ const RETRY_MS = 3_000
 export type Poll = { job: Job | null; error: ActionHttpError | null; failures: number }
 
 /** Polls GET jobs/<id>: every second, every 5 seconds after a minute, and retries through a lost connection. */
-export function useJob(jobId: string, bootstrap: ActionsBootstrap, onTerminal: () => void): Poll {
+export function useJob(jobId: string, bootstrap: ActionsBootstrap, onTerminal: (jobId: string) => void): Poll {
   const [poll, setPoll] = useState<Poll>({ job: null, error: null, failures: 0 })
   const finished = useRef(onTerminal)
   finished.current = onTerminal
@@ -38,7 +38,7 @@ export function useJob(jobId: string, bootstrap: ActionsBootstrap, onTerminal: (
         if (isTerminal(job.status)) {
           if (!notified) {
             notified = true
-            finished.current()
+            finished.current(jobId)
           }
           return
         }

@@ -393,7 +393,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
   recover: boolean
   copy?: EditorCopy
 }) {
-  const { state, setActiveJobId, activeJobId, version } = useActions()
+  const { state, setActiveJobId, activeJobId, jobRunning, version } = useActions()
   const sessionId = picked?.session ?? null
   const bootstrap = state.mode === 'on' ? state.bootstrap : null
 
@@ -443,7 +443,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
   const hypProblem = validateHypothesis(hypothesis, HYP_MIN, HYP_MAX)
   const showHypProblem = touched && hypProblem
   const activeJob = catalog.state === 'ready' ? catalog.target.activeJob : null
-  const busy = phase !== 'idle' || !!activeJob || !!activeJobId
+  const busy = phase !== 'idle' || !!activeJob || jobRunning
 
   /** Saves `draft`; resolves to the sha256 of the file it wrote, or null when nothing was saved. */
   const save = useCallback(async (): Promise<string | null> => {
