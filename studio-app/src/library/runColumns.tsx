@@ -7,8 +7,10 @@ import { primaryMetricId } from '../pages/compare/comparisonMetrics'
 import { bi, metricEntry } from '../metrics/catalogue'
 import { signedNumber, signRole } from '../design/signConvention'
 import { RUN_EVIDENCE_INVALID, type RowDiagnostic } from '../api'
+import { annualizationNote, partitionLabel, spreadTitle } from '../components/spreadBasis'
 import type { Col } from './DataTable'
 import { CompactSpark, compactCurveDrawable } from './LibraryCards'
+import { roleWord } from './runRole'
 import { RUN_LETTERS, runKey, type HistoryRun } from './runHistoryApi'
 
 /** The row's diagnostic when Core marks its Run evidence invalid, else null. */
@@ -95,7 +97,18 @@ function PickCell({ r, picked, toggle, full, basisNote }: { r: HistoryRun; picke
   </>
 }
 
-const percentCell = (v: number | null, signed: boolean) => v === null ? <span className="run-none">—</span> : <span className="run-figure" data-sign={signed ? signRole(v) : undefined}>{signedNumber(v * 100, 2, '%')}</span>
+const percentCell = (v: number | null, signed: boolean, title?: string) => v === null ? <span className="run-none" title={title}>—</span> : <span className="run-figure" data-sign={signed ? signRole(v) : undefined} title={title}>{signedNumber(v * 100, 2, '%')}</span>
+
+/** A Factor row's spread name ("Validation Q5−Q1 spread") when Core names its groups; nothing otherwise. */
+const spreadNote = (r: HistoryRun) => (r.objectKind === 'factor' && partitionLabel(r.validationSpread) ? spreadTitle(r.validationSpread) : undefined)
+/** A Factor row's annualized Sharpe: its bars-per-year basis or Core's reason it is null, beside the spread name. */
+const sharpeNote = (r: HistoryRun) => {
+  if (r.objectKind !== 'factor') return undefined
+  const parts = [spreadNote(r), annualizationNote(r.validationSpread?.annualization)].filter(Boolean)
+  return parts.length ? parts.join(' · ') : undefined
+}
+/** Today's role of a Factor row's Run (baseline, leader or latest); an attempt's own role is never shown as today's. */
+export const currentRole = (r: HistoryRun) => (r.roleScope === 'attempt' && r.currentRole ? r.currentRole : null)
 
 /** Columns the chooser adds; hidden by default, each still reachable from it. */
 export const OPTIONAL_RUN_COLUMNS = ['object', 'dataset', 'duration', 'run'] as const
@@ -114,17 +127,18 @@ export function runColumns(picked: string[], toggle: (key: string) => void, pick
       const w = validationWindow(r)
       return <a className="run-window" href={routeHref({ view: 'run', id: r.project.id, run: r.id })} title={`${uiText('Validation window')} · ${r.id}`}>{w ? <span className="mono">{windowText(w)}</span> : <span className="mono" translate="no">{r.id}</span>}</a>
     } },
-    { id: 'return', label: uiText('Total return'), align: 'r', sort: r => figure(r).totalReturn, render: r => percentCell(figure(r).totalReturn, !runFailed(r)) },
-    { id: 'sharpe', label: uiText('Sharpe'), align: 'r', sort: r => figure(r).sharpe, render: r => { const v = figure(r).sharpe; return v === null ? <span className="run-none">—</span> : <span className="run-figure" data-sign={runFailed(r) ? undefined : signRole(v)}>{signedNumber(v, 2)}</span> } },
-    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: r => figure(r).maxDrawdown, render: r => percentCell(figure(r).maxDrawdown, false) },
-    { id: 'status', label: uiText('Status'), sort: r => runStateWord(r), render: r => { const invalid = evidenceInvalid(r); return <>
+    { id: 'return', label: uiText('Total return'), align: 'r', sort: r => figure(r).totalReturn, render: r => percentCell(figure(r).totalReturn, !runFailed(r), spreadNote(r)) },
+    { id: 'sharpe', label: uiText('Sharpe'), align: 'r', sort: r => figure(r).sharpe, render: r => { const v = figure(r).sharpe; const note = sharpeNote(r); return v === null ? <span className="run-none" title={note}>—</span> : <span className="run-figure" data-sign={runFailed(r) ? undefined : signRole(v)} title={note}>{signedNumber(v, 2)}</span> } },
+    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: r => figure(r).maxDrawdown, render: r => percentCell(figure(r).maxDrawdown, false, spreadNote(r)) },
+    { id: 'status', label: uiText('Status'), sort: r => runStateWord(r), render: r => { const invalid = evidenceInvalid(r); const role = currentRole(r); return <>
       <span className="run-status" data-state={runFailed(r) ? 'failed' : 'ok'} title={r.status}>{uiText(runStateWord(r))}</span>
+      {role && <> <span className="run-role" data-role={role}>{roleWord(role)}</span></>}
       {invalid && <> <EvidenceInvalidBadge diagnostic={invalid} /></>}
     </> } },
     { id: 'metric', label: uiText('Validation metric'), align: 'r', className: 'run-metric-cell', sort: r => r.primaryValue, render: r => <span className="run-metric" title={bi(metricEntry(primaryMetricId(r.primaryMetric)).label)}>
       <span className="run-value" data-sign={runFailed(r) ? undefined : isSignedMetric(r.primaryMetric) ? runSign(r) : undefined}>{r.primaryValue == null ? '—' : isSignedMetric(r.primaryMetric) ? signedNumber(r.primaryValue, 4) : r.primaryValue.toFixed(4)}</span> <MetricInfo id={primaryMetricId(r.primaryMetric)} align="end" />
     </span> },
-    { id: 'curve', label: uiText('Curve'), className: 'run-curve', render: r => compactCurveDrawable(r.curveKind, runPoints(r)) ? <CompactSpark kind={r.curveKind} points={runPoints(r)} /> : <span className="run-none">—</span> },
+    { id: 'curve', label: uiText('Curve'), className: 'run-curve', render: r => compactCurveDrawable(r.curveKind, runPoints(r)) ? <CompactSpark kind={r.curveKind} points={runPoints(r)} partition={r} /> : <span className="run-none">—</span> },
     { id: 'started', label: uiText('Started (UTC)'), sort: r => r.startedAt, render: r => <span className="mono small">{when(r.startedAt)}</span> },
     // Listed only while some row publishes `endedAt` (see `RunHistoryView`).
     { id: 'ended', label: uiText('Ended (UTC)'), sort: r => r.endedAt ?? null, render: r => <span className="mono small">{when(r.endedAt)}</span> },

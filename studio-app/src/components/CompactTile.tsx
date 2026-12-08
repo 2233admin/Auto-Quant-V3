@@ -29,6 +29,7 @@ export function CompactTile({
   info,
   metric,
   micro,
+  title,
 }: {
   label: string
   value: string
@@ -41,6 +42,8 @@ export function CompactTile({
   metric?: MetricId
   /** Short uppercase English micro-label shown next to the Chinese label (direction H). */
   micro?: string
+  /** Hover title of the value, for example Core's reason a figure is null. */
+  title?: string
 }) {
   const t = tone === 'neutral' ? null : TONE[tone]
   return (
@@ -50,7 +53,7 @@ export function CompactTile({
         {micro && <i className="mk ct-micro" aria-hidden="true">{micro}</i>}
         {metric ? <MetricInfo id={metric} label={label} extra={info} /> : info && <Info label={uiTemplate("{0}: definition", [uiText(label)])}>{info}</Info>}
       </dt>
-      <dd className="ct-right">
+      <dd className="ct-right" title={title}>
         {t && (
           <span className="ct-tone">
             <Glyph kind={t.glyph} signal={t.signal} />

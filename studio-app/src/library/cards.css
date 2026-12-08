@@ -159,7 +159,12 @@
 .factor-card-link::after { content: ''; position: absolute; inset: 0; }
 .factor-card-link:focus-visible { outline: none; }
 .factor-card:has(.factor-card-link:focus-visible) { outline: var(--focus-ring); outline-offset: 2px; }
-.factor-card .info, .factor-card-tags { position: relative; z-index: 1; }
+.factor-card .info, .factor-card-tags, .factor-card .data-check, .factor-card-role, .factor-card-latest { position: relative; z-index: 1; }
+/* Which Run the card describes (its role, linking to that Run), and a different latest attempt with its own verdict. */
+.factor-card-role, .library-sub .factor-card-role { padding: 0 var(--space-1); border: 1px solid var(--line-strong); color: var(--muted); font: var(--type-label); text-decoration: none; white-space: nowrap; }
+.library-sub .factor-card-role, .library-sub .factor-card-latest { display: inline-block; margin-inline-start: var(--space-2); }
+.factor-card-latest { align-self: flex-start; color: var(--muted); font: var(--type-small); }
+.factor-card-latest:hover, .factor-card-role:hover { color: var(--text); }
 .factor-card-trend { flex-wrap: nowrap; justify-content: space-between; min-height: 36px; }
 .factor-card-line { margin: 0; min-width: 0; font: var(--type-small); color: var(--muted); }
 .factor-card-line .mono { font: var(--type-small-mono); color: var(--text); }

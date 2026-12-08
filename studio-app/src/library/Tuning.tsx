@@ -4,6 +4,7 @@ import type { LiveTrial, ProjectSnapshot, SessionSnapshot, SessionTrialRow, Sess
 import { useOptionalActions } from '../actions/ActionsContext'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
 import { Progress } from '../components/motion/Progress'
+import { annualizationNote, partitionLabel, spreadTitle } from '../components/spreadBasis'
 import { useReservedRows } from '../components/reserve'
 import { Loading } from '../components/States'
 import { Glyph } from '../design/icons'
@@ -258,8 +259,16 @@ export function LiveTrialRow({ live, span }: { live: LiveTrial; span: number }) 
     </tr>
   )
 }
-const percentCell = (v: number | null, signed: boolean) => v === null ? none : <span className="run-figure" data-sign={signed ? signRole(v) : undefined}>{signedNumber(v * 100, 2, '%')}</span>
-const numberCell = (v: number | null, digits: number) => v === null ? none : <span className="run-figure">{v.toFixed(digits)}</span>
+const percentCell = (v: number | null, signed: boolean, title?: string) => v === null ? (title ? <span className="run-none" title={title}>—</span> : none) : <span className="run-figure" data-sign={signed ? signRole(v) : undefined} title={title}>{signedNumber(v * 100, 2, '%')}</span>
+const numberCell = (v: number | null, digits: number, title?: string) => v === null ? (title ? <span className="run-none" title={title}>—</span> : none) : <span className="run-figure" title={title}>{v.toFixed(digits)}</span>
+/** A Factor trial's spread name ("Validation Q5−Q1 spread") when Core names its groups; nothing for Portfolio or older rows. */
+const spreadNote = (r: SessionTrialRow) => (!isPortfolioTrial(r) && partitionLabel(r.validationSpread) ? spreadTitle(r.validationSpread) : undefined)
+/** A Factor trial's annualized Sharpe: its bars-per-year basis or Core's reason it is null, beside the spread name. */
+const sharpeNote = (r: SessionTrialRow) => {
+  if (isPortfolioTrial(r)) return undefined
+  const parts = [spreadNote(r), annualizationNote(r.validationSpread?.annualization)].filter(Boolean)
+  return parts.length ? parts.join(' · ') : undefined
+}
 
 /**
  * The parameter table's columns: # with the decision glyph (the Run link), the parameters, the objective value, then the
@@ -297,9 +306,9 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
       id: 'hypothesis', label: uiText('Hypothesis'), render: (r: SessionTrialRow) => r.hypothesis ? <span className="lib-hyp" title={r.hypothesis}>{hypothesisText(r.hypothesis)}</span> : none,
     }] : []),
     { id: 'objective', label: uiText('Objective value'), title: metric ?? undefined, align: 'r', sort: (r) => r.objectiveValue ?? null, render: (r) => numberCell(r.objectiveValue ?? null, 4) },
-    { id: 'return', label: uiText('Total return'), align: 'r', sort: (r) => figure(r).totalReturn, render: (r) => percentCell(figure(r).totalReturn, true) },
-    { id: 'sharpe', label: uiText(portfolio ? 'Sharpe' : 'Annualized Sharpe'), align: 'r', sort: (r) => figure(r).sharpe, render: (r) => numberCell(figure(r).sharpe, 3) },
-    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: (r) => figure(r).maxDrawdown, render: (r) => percentCell(figure(r).maxDrawdown, false) },
+    { id: 'return', label: uiText('Total return'), align: 'r', sort: (r) => figure(r).totalReturn, render: (r) => percentCell(figure(r).totalReturn, true, spreadNote(r)) },
+    { id: 'sharpe', label: uiText(portfolio ? 'Sharpe' : 'Annualized Sharpe'), align: 'r', sort: (r) => figure(r).sharpe, render: (r) => numberCell(figure(r).sharpe, 3, sharpeNote(r)) },
+    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: (r) => figure(r).maxDrawdown, render: (r) => percentCell(figure(r).maxDrawdown, false, spreadNote(r)) },
   ]
   if (portfolio) cols.push({ id: 'sortino', label: uiText('Sortino'), align: 'r', sort: (r) => figure(r).sortino, render: (r) => numberCell(figure(r).sortino, 3) })
   if (rows.some((r) => isFactorTrial(r, family))) {

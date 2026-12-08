@@ -35,6 +35,8 @@
 /* A row whose Run evidence failed validation: a signal-coloured badge with the cause code, never a blank row. */
 .run-evidence-invalid { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--signal); color: var(--signal); font: var(--type-label); white-space: nowrap; }
 .run-evidence-invalid code { font: var(--type-small-mono); }
+/* Today's role of a Factor Run (baseline, leader or latest); an older attempt carries none. */
+.run-role { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--line-strong); color: var(--muted); font: var(--type-label); white-space: nowrap; }
 
 /* The filters fold behind one Filter button; the column chooser opens to the left of its button. */
 .run-filter-count { margin-inline-start: var(--space-1); color: var(--text); }

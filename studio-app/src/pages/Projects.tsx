@@ -1,6 +1,7 @@
 import { uiTemplate, uiText } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot, ProjectSummary, WorkspaceSummary } from '../api'
+import { ManifestCheck } from '../components/DataCheck'
 import { Empty } from '../components/States'
 import { pickIntegrity } from '../components/TrialCounter'
 import { Glyph } from '../design/icons'
@@ -62,6 +63,7 @@ export function Projects({ workspace, freshness, error, go }: { workspace: Works
               </span>
             )}
           </span>
+          <ManifestCheck projectId={r.p.id} marketData={r.p.marketData} />
         </>
       ),
     },

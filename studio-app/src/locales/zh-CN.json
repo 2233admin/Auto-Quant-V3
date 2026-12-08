@@ -3762,5 +3762,20 @@
   "Job": "任务",
   "Fixed Session baseline": "固定会话基线",
   "Audit withheld for Run {0}.": "运行 {0} 的审计已隐去。",
-  "Cash contribution": "现金贡献"
+  "Cash contribution": "现金贡献",
+  "{0} bars per year": "每年 {0} 根 K 线",
+  "Bars per year not declared": "未声明每年 K 线数",
+  "Outcome is not a return": "结果不是收益",
+  "leader": "领先者",
+  "latest": "最新",
+  "Latest attempt: {0}": "最新尝试：{0}",
+  "Validation {0} spread": "验证集 {0} 价差",
+  "{0} gross growth by split, permitted splits only": "{0} 毛增长，按数据划分分段，仅包含允许展示的数据划分",
+  "Long-short {0} · validation · development": "多空 {0} · 验证集 · 开发",
+  "Long-short {0} · validation": "多空 {0} · 验证集",
+  "Long-short {0} · test audit": "多空 {0} · 测试审计",
+  "Each line is one trial’s published {0} gross growth index, drawn split by split. Test points appear only where Core publishes a visible audit.": "每条线是一次试验已发布的 {0} 毛增长指数，按数据划分分段绘制。测试集点仅在 Core 发布可见审计时出现。",
+  "Cumulative {0} growth multiple, compounded from the first published bar across the train and validation splits (test only where Core publishes a visible test audit); as published, not rebased.": "{0} 累计增长倍数，自首个发布的 K 线起跨训练集和验证集复利（测试集仅在 Core 发布可见的测试审计时绘制）；按发布值绘制，未重新定基。",
+  "Creates the strict Factor Project with the selected factor files. No Session or trial.": "以所选因子文件创建严格的因子项目。不创建会话，也不计试验。",
+  "Creates a new Factor Project. Starts its baseline unless intakeOnly is requested for a required family declaration.": "新建因子项目。除非为所需的试验族声明请求了 intakeOnly，否则启动其基线。"
 }

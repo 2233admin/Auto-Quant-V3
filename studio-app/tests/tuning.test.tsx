@@ -531,6 +531,9 @@ test('overlaid curves draw the full published curve of each pick, test only past
   assert.match(html, /Level at the last drawn point \(growth multiple compounded from the first published bar\)/)
   assert.match(html, /<caption class="small muted">Drawn curves: each level is a growth multiple compounded from the first published bar<\/caption>/)
   assert.match(html, /Cumulative high-minus-low growth multiple, compounded from the first published bar across the train and validation splits/)
+  // Core names the compared spread's groups: the subtitle says which spread instead of high minus low.
+  const named: Comparison = { ...comparison, factors: comparison.factors!.map((f) => ({ ...f, groups: 3, long: 'Q3', short: 'Q1' })) }
+  assert.match(renderToStaticMarkup(<CurveFigure comparison={named} drawn={drawn} projectId="proj" tr={en} />), /Cumulative Q3−Q1 growth multiple, compounded from the first published bar across the train and validation splits/)
   assert.doesNotMatch(html, /split only|Last published level/)
   // Overlap is stated as conditional on the horizon, not as a fact of every Run.
   assert.match(html, /with a horizon above 1 bar the forward returns overlap, which can overstate compounded growth/)

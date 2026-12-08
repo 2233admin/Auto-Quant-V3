@@ -1,6 +1,7 @@
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useRef, useState, type ReactNode } from 'react'
-import type { FactorCurveKind, FactorPoint, FactorSummary, ProjectSummary, StrategySummary } from '../api'
+import type { FactorCurveKind, FactorPoint, FactorSummary, ProjectSummary, SpreadPartition, StrategySummary } from '../api'
+import { partitionLabel, splitLocalCurve } from '../components/spreadBasis'
 import { when } from '../format'
 import { testVisible } from '../pages/testGate'
 import { useSlidingHighlight } from '../components/motion/useSlidingHighlight'
@@ -58,10 +59,20 @@ export function LibraryFilter({ options, counts, selected, onSelect, onReset, la
   return <div className="library-facets"><div ref={ref} className="library-filter mo-hl mo-hl--tabs" data-measure="filter" role="group" aria-label={uiTemplate("{0} filter", [uiText(label)])}>{options.map(f => <button key={f} aria-pressed={selected === f} onClick={() => onSelect(f)}>{display ? display(f) : language === 'zh' ? labels[f] ?? uiText(f) : f}<span>{counts[f]}</span></button>)}</div>{onReset && <button className="library-reset" onClick={onReset}>{uiText("Reset filters")}</button>}</div>
 }
 
-/** Accessible name of a factor's mini curve, shared by list rows and cards. */
-export const factorCurveLabel = () => uiText("Latest Run long-short cumulative curve, permitted splits only")
+/** Accessible name of a factor's mini curve, shared by list rows and cards: named by its published groups when Core names them. */
+export const factorCurveLabel = (partition?: SpreadPartition | null) => {
+  const groups = partitionLabel(partition)
+  return groups ? uiTemplate('{0} gross growth by split, permitted splits only', [groups]) : uiText("Latest Run long-short cumulative curve, permitted splits only")
+}
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/** Index ranges `[first, last]` of consecutive points in the same split, in order. */
+function splitRuns(splits: readonly string[]): [number, number][] {
+  const runs: [number, number][] = []
+  splits.forEach((s, i) => { if (i > 0 && s === splits[i - 1]) runs[runs.length - 1][1] = i; else runs.push([i, i]) })
+  return runs
+}
 
 /** A compact chart kind: a Factor kind, or a Portfolio Run's `portfolio-net-growth` (`{timestamp,split,value}` net growth levels). */
 export type CompactCurveKind = FactorCurveKind | 'portfolio-net-growth'
@@ -88,8 +99,9 @@ export const compactCurveDrawable = (kind: CompactCurveKind | null | undefined, 
  * Validation sparkline. A growth line is drawn in the sign colour of its end value against `baseline` (the starting
  * level of the published curve, 1.0 for growth multiples), with a faint area under it. `rank-ic-by-horizon` draws one
  * bar per horizon around zero instead, each in the sign colour of its rank IC. Colours follow the Settings convention.
+ * `splitLocal` levels restart at 1 in each split, so each split is its own line and no segment joins two splits.
  */
-export function MiniCurve({ points, label, baseline = 1, kind }: { points: readonly FactorPoint[]; label: string; baseline?: number; kind?: CompactCurveKind | null }) {
+export function MiniCurve({ points, label, baseline = 1, kind, splitLocal = false }: { points: readonly FactorPoint[]; label: string; baseline?: number; kind?: CompactCurveKind | null; splitLocal?: boolean }) {
   const language = useLanguage()
   const values = curveValues(points, kind)
   const bars = kind === 'rank-ic-by-horizon'
@@ -104,27 +116,39 @@ export function MiniCurve({ points, label, baseline = 1, kind }: { points: reado
   }
   const low = Math.min(...values), high = Math.max(...values)
   const at = (v: number) => 21 - (v - low) / (high - low || 1) * 19
-  const coords = values.map((v, i) => `${i * 104 / (values.length - 1)},${at(v)}`)
+  const xAt = (i: number) => i * 104 / (values.length - 1)
+  const coords = values.map((v, i) => `${xAt(i)},${at(v)}`)
+  const sign = signRole(values[values.length - 1] - baseline)
+  const runs = splitLocal ? splitRuns(points.flatMap(p => finite(p.value) ? [p.split] : [])) : []
+  if (runs.length > 1) {
+    return <svg className="library-spark" data-measure="sparkline" data-curve={kind ?? undefined} data-sign={sign} data-split-local="true" viewBox="0 0 106 22" role="img" aria-label={label}>
+      {runs.map(([first, last]) => { const path = coords.slice(first, last + 1).join(' '); return <g key={first}>
+        <polygon className="library-spark-area" points={`${xAt(first)},21 ${path} ${xAt(last)},21`} fill="currentColor" opacity=".1" stroke="none" />
+        <polyline className="fx-draw" pathLength={1} points={path} fill="none" stroke="currentColor" strokeWidth="1.25" />
+      </g> })}
+    </svg>
+  }
   const path = coords.join(' ')
   const area = `0,21 ${path} 104,21`
-  return <svg className="library-spark" data-measure="sparkline" data-curve={kind ?? undefined} data-sign={signRole(values[values.length - 1] - baseline)} viewBox="0 0 106 22" role="img" aria-label={label}><polygon className="library-spark-area" points={area} fill="currentColor" opacity=".1" stroke="none" /><polyline className="fx-draw" pathLength={1} points={path} fill="none" stroke="currentColor" strokeWidth="1.25" /></svg>
+  return <svg className="library-spark" data-measure="sparkline" data-curve={kind ?? undefined} data-sign={sign} viewBox="0 0 106 22" role="img" aria-label={label}><polygon className="library-spark-area" points={area} fill="currentColor" opacity=".1" stroke="none" /><polyline className="fx-draw" pathLength={1} points={path} fill="none" stroke="currentColor" strokeWidth="1.25" /></svg>
 }
 
 /**
  * The compact chart of a Factor summary or history row, chosen by its `curveKind` before any axis: a long-short growth
  * line, or validation rank IC bars by horizon. No kind, an unknown kind or too few points draws nothing, not a box.
+ * A growth line whose `partition` Core names is split-local: each split is drawn on its own.
  */
-export function FactorSpark({ kind, points }: { kind: CompactCurveKind | null | undefined; points: readonly FactorPoint[] }) {
+export function FactorSpark({ kind, points, partition }: { kind: CompactCurveKind | null | undefined; points: readonly FactorPoint[]; partition?: SpreadPartition | null }) {
   if (!factorCurveDrawable(kind, points)) return null
-  return <MiniCurve kind={kind} points={points} label={kind === 'rank-ic-by-horizon' ? uiText('Validation rank IC by horizon') : factorCurveLabel()} />
+  return <MiniCurve kind={kind} points={points} splitLocal={kind === 'long-short-growth' && splitLocalCurve(partition)} label={kind === 'rank-ic-by-horizon' ? uiText('Validation rank IC by horizon') : factorCurveLabel(partition)} />
 }
 
 /**
  * A Run row's compact chart, branched on `curveKind` before any axis: a Portfolio net growth line (levels around 1.0),
  * else the Factor chart of its kind. No kind or too few points draws nothing.
  */
-export function CompactSpark({ kind, points }: { kind: CompactCurveKind | null | undefined; points: readonly FactorPoint[] }) {
-  if (kind !== 'portfolio-net-growth') return <FactorSpark kind={kind} points={points} />
+export function CompactSpark({ kind, points, partition }: { kind: CompactCurveKind | null | undefined; points: readonly FactorPoint[]; partition?: SpreadPartition | null }) {
+  if (kind !== 'portfolio-net-growth') return <FactorSpark kind={kind} points={points} partition={partition} />
   if (!compactCurveDrawable(kind, points)) return null
   return <MiniCurve kind={kind} points={points} label={uiText('Net growth, train and validation only')} />
 }
@@ -174,12 +198,13 @@ export function LibraryTable({ kind, columns, sections, footer, sort, onSort, de
  * (the only number that may carry sign colour), the neutral numbers, an optional overlap line, the curve and the update
  * time.
  */
-export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points = [], curve, updated, href, strategy, description, overlap, go, actionLabel, tags }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points?: readonly FactorPoint[]; curve?: ReactNode; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; tags?: ReactNode }) {
+export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points = [], curve, updated, href, strategy, description, overlap, go, actionLabel, tags, check }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points?: readonly FactorPoint[]; curve?: ReactNode; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; tags?: ReactNode; /** Under the name, for example the "Manifest only" data check. */ check?: ReactNode }) {
   const language = useLanguage()
   return <tr className="library-row" data-measure="card" aria-label={name} onClick={e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !(e.target as Element).closest('a,button,.info')) go(href) }}>
     <th scope="row" className="library-name">
       <a href={href} title={name} translate="no">{name}</a>
       <span className="library-sub">{headline ? <><span className="development-tag">{uiText("development")}</span> · {uiText("validation")}</> : secondary ?? uiText("No validation data")}{tags}</span>
+      {check}
       {strategy && description && <span className="library-description" title={description}>{description}</span>}
     </th>
     <td className="library-verdict" data-state={badge}>{language === 'zh' ? labels[badge] ?? badge : badge}</td>

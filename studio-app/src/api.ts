@@ -10,10 +10,18 @@ export type LibraryPoint = { split: string; value: number }
 export type FactorCurveKind = 'long-short-growth' | 'rank-ic-by-horizon'
 /** `long-short-growth` points carry `value` (and `timestamp`); `rank-ic-by-horizon` points carry `horizon` and `meanRankIc`. */
 export type FactorPoint = { split: string; value?: number; timestamp?: string; horizon?: number; meanRankIc?: number | null }
+/**
+ * The groups a published long-short spread or curve is formed from, e.g. `{groups:5,long:'Q5',short:'Q1'}`; a Run without a
+ * tear sheet publishes the three-group `Q3`/`Q1`. Absent from older Cores. A curve carrying it restarts at 1 in each split.
+ */
+export type SpreadPartition = { groups?: number | null; long?: string | null; short?: string | null }
+/** How Core annualized a spread: `declared` with the Study's frozen bars per year, else the reason the annualized fields are null. */
+export type SpreadAnnualization = { status: string; periodsPerYear?: number | null }
 /** The validation row of a Run's long-short spread summary, fields only where published; returns and drawdown are fractions. */
-export type ValidationSpread = {
+export type ValidationSpread = SpreadPartition & {
   meanPerBar?: number | null; sharpePerBar?: number | null; observations?: number | null
   totalReturn?: number | null; maximumDrawdown?: number | null; annualizedReturn?: number | null; annualizedSharpe?: number | null
+  annualization?: SpreadAnnualization | null
 }
 /** A Session trial as `factor.variant` accepts it: that Session's baseline or Experiment Run. */
 export type TrialRef = { session: string; run: string }
@@ -23,7 +31,7 @@ export type ValidationNet = { totalReturn?: number | null; sharpe?: number | nul
 export type RowDiagnostic = { code: string; path?: string; cause?: string | null }
 export const RUN_EVIDENCE_INVALID = 'studio.run-evidence-invalid'
 /** One row of `GET /api/v1/session-trials`: the baseline (`sequence` 0) or one Experiment. Every field past `trial` may be absent on older Cores. */
-export type SessionTrialRow = {
+export type SessionTrialRow = SpreadPartition & {
   trial: TrialRef; sequence: number; experimentId?: string | null; role?: string; verdict?: string | null; status?: string
   sourceHash?: string; objective?: { metric?: string; direction?: string; minimumImprovement?: number | null } | null
   objectiveValue?: number | null; parameters?: Record<string, unknown> | null
@@ -55,7 +63,15 @@ export type FactorRedundancy = {
     pairedAssetObservations: number; residualObservations: number; residualReason: string | null }[]
   excluded: { projectId: string; reason: string }[]
 }
-export type FactorSummary = {
+/** A Run's role for its Factor Study: the Session baseline or leader, or the latest Run when there is no Session. */
+export type FactorRunRole = 'baseline' | 'leader' | 'latest'
+export type FactorSummary = SpreadPartition & {
+  /** The Run this card describes, and its role; both null when untested, absent from older Cores (then the latest Run). */
+  runId?: string | null
+  role?: FactorRunRole | string | null
+  /** The latest attempt when it is not the described Run, with its own development verdict; absent otherwise. */
+  latestRunId?: string | null
+  latestVerdict?: string | null
   redundancy?: FactorRedundancy | null
   buildStrategy?: StrategyRoute
   studyId: string; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
@@ -637,9 +653,10 @@ export type FactorDiagnostics = {
     cumulative?: { horizon: number; basis?: string; totalRows: number; sampledRows: number; points: FactorCumulativePoint[] }
   }
   /** Long-short (high minus low) statistics per split; `splits` is empty when the evaluation mode has no groups. */
-  spreadSummary?: { status: string; evaluationMode?: string; horizon: number; basis: string; reasonCode: string | null; authority?: string; splits: FactorSpreadSplit[]
+  spreadSummary?: SpreadPartition & { status: string; evaluationMode?: string; horizon: number; basis: string; reasonCode: string | null; authority?: string; splits: FactorSpreadSplit[]
     /** Bars per year the frozen Study declares; null when it declares none, absent from an older Core. */
-    periodsPerYear?: number | null }
+    periodsPerYear?: number | null
+    annualization?: SpreadAnnualization | null }
   warning: string
 }
 

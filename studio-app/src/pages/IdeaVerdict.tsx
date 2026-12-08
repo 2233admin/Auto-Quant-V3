@@ -17,6 +17,7 @@ import { FactorComparisons } from './FactorComparisons'
 import { readingOrder } from '../metrics/catalogue'
 import { FactorValuesCard } from './FactorValues'
 import { TearGroupStats } from './TearGroupStats'
+import { AuditWithheld, type WithheldAudit } from './AuditWithheld'
 
 export type IdeaVerdictState = 'Supported' | 'Inconclusive' | 'Could not be tested'
 
@@ -38,7 +39,7 @@ export function ideaMetricGroups(study: FactorDiagnostics, project: ProjectSnaps
   ]
 }
 
-export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false, sections }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean; /** The shown Run's full report, rendered under the headline figures. */ sections?: ReactNode }) {
+export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false, sections, withheld = null }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean; /** The shown Run's full report, rendered under the headline figures. */ sections?: ReactNode; /** Core withholds the shown Run's explorer with its audit: the withheld line replaces the answer. */ withheld?: WithheldAudit | null }) {
   const [parameters, setParameters] = useState(false)
   const sessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === run?.studyId)
   const integrity = sessions[0]?.selectionIntegrity
@@ -67,7 +68,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   const failure = job && (job.result || job.stderrTail || job.stdoutTail)
     ? jobError(job)
     : `The analysis command failed${!run ? ' before producing a Run' : ''}. This retained job receipt has no error details; inspect the candidate before retrying.`
-  const word = pending ? 'In progress' : !hasAttempt ? 'Not tested' : status
+  const word = pending ? 'In progress' : !hasAttempt ? 'Not tested' : withheld && !failedRun ? 'Completed' : status
   // A finished job must not speak for a newer action: only a running measured job drives the row.
   const liveMeasured = Boolean(job && !isTerminal(job.status) && job.stageMode === 'measured')
   const measuredDone = job?.stageMode === 'measured' && !liveMeasured
@@ -117,6 +118,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       {pending ? <div className="idea-empty" aria-busy="true" />
       : loading ? <div className="idea-empty" aria-busy="true"><p className="small muted">{uiText('Loading this Run’s evidence…')}</p></div>
       : !hasAttempt ? <div className="idea-empty"><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p></div>
+      : withheld && !failedRun && !failedJob ? <AuditWithheld withheld={withheld} />
       : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} children={status === 'Supported' ? uiText('Development evidence only') : undefined} detail={uiText(sentence)}
           reasons={readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map(text => ({ tone: 'info' as const, text }))} />{runFacts}</div>
         {showEvidence && <>

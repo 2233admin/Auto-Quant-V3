@@ -34,6 +34,7 @@ import { OverlapLine, RedundancyTable } from './FactorRedundancy'
 import { PrintHeader, printAction } from '../components/PrintAction'
 import { FactorVersions } from './FactorVersions'
 import { FactorAnalysisHistory } from './FactorAnalysisHistory'
+import { AuditWithheld } from './AuditWithheld'
 
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
@@ -544,9 +545,7 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
       ) : protocolError ? (
         <Notice kind="error" label={uiText('Error')} title={uiText('Cross-section evidence is unavailable.')}><p>{protocolError.message}</p></Notice>
       ) : withheld ? (
-        <Notice kind="info" label={uiText('Info')} title={uiTemplate('Audit withheld for Run {0}.', [withheld.runId])}>
-          <p className="mono small" translate="no">{withheld.code}</p>
-        </Notice>
+        <AuditWithheld withheld={withheld} />
       ) : (
         <Notice
           kind="info"
