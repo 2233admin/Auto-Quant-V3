@@ -66,15 +66,15 @@ export function ChartCard({
   return (
     <figure className={`wb-chart${fill ? ' is-fill' : ''}`}>
       <Header className="wb-chart-head">
-        <span className="sec-bar wb-chart-bar">
+        <div className="sec-bar wb-chart-bar">
           <Icon name={icon} />
           <span className="wb-chart-title">
             <strong>{title}</strong>
             {info && <Info label={uiTemplate("{0}: how to read it", [title])}>{info}</Info>}
           </span>
           {micro && <span className="mk sec-bar-micro" aria-hidden="true">{micro}</span>}
-          {toggle && <span className="wb-chart-toggle">{toggle}</span>}
-        </span>
+          {toggle && <div className="wb-chart-toggle">{toggle}</div>}
+        </div>
         {subtitle && <p className="figure-subtitle">{subtitle}</p>}
         {legend && <span className="wb-chart-legend">{legend}</span>}
       </Header>
