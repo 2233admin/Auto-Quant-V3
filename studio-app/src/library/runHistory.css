@@ -93,4 +93,3 @@
 .run-split .lib-tbl--runs .run-dataset { max-width: 13ch; }
 .run-split .lib-tbl--runs .run-id { width: 88px; max-width: 88px; }
 .run-history .run-split .lib-field input[type='search'] { width: 7rem; }
-.run-history .run-split .lib-field .ui-select { max-width: 7rem; }

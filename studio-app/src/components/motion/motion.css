@@ -24,9 +24,6 @@
 .mo-hl[data-mo-h='enter']::after, .mo-hl[data-mo-h='on']::after { opacity: 1; }
 .mo-hl[data-mo-h='on']::after { transition: transform var(--mo-dur) var(--mo-ease), width var(--mo-dur) var(--mo-ease), height var(--mo-dur) var(--mo-ease), opacity .14s linear; }
 
-/* Library filter tabs use the underline. Workbench tabs and radios use the pill fill owned by ui.css. */
-.mo-hl--tabs::before { border-radius: 0; height: 2px; background: var(--text); transform: translate(var(--mo-a-x, 0px), calc(var(--mo-a-y, 0px) + var(--mo-a-h, 0px) - 2px)); }
-.mo-hl--tabs::after { border-radius: 0; }
 /* Table rows: the hover bar is a faint wash drawn above the cells (sticky, opaque cells would hide it underneath). */
 .mo-hl--overlay::after { z-index: 3; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 0; }
 
