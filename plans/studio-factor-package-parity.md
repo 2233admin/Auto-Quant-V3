@@ -1,6 +1,6 @@
 # Studio Factor package and evidence parity
 
-- Status: `active`
+- Status: `completed`
 - Updated: `2026-12-08`
 - Related design: [[docs/design/idea-verdict-card]], [[docs/design/declared-factor-cross-section]], [[docs/design/study-run-evidence]]
 
@@ -21,7 +21,7 @@ Use the strict CLI intake and Core evidence contracts; distinguish per-parameter
 - [x] Verify package discovery, preview, creation, trial Apply and resume with continuous and session intraday data. Preserve unsupported parameter reasons and immutable source evidence.
 - [x] Project the bound request and validation-only completed position episodes where published.
 - [x] Return only verified bounded immutable candidate text with stable error responses.
-- [ ] Document the JSON, run the real scratch preview, focused checks and full known-failure comparison.
+- [x] Document the JSON, run the real scratch preview, focused checks and full known-failure comparison.
 
 ## Findings and decisions
 
@@ -35,7 +35,11 @@ The observed V5/V6 writer and strict reader previously counted the first non-con
 
 The supplied hourly probe on a scratch Project changed from `REFUSED 409 studio.blocked A daily V1/V4 Factor package is required` to a `probe-h8` preview with a SHA-256 `commandHash`. No live Project or Run was changed.
 
+The V2 and V3 tests both confirmed a four-base-bar horizon and five groups on the new baseline. V3 resumed from the declared, unstarted Project and ran the frozen Session trial, not its edited worktree. The daily control confirmed the narrower dates; both intraday cases refused the same date-only operation.
+
+The ten focused unittest modules passed (106 tests). Ruff 0.15.21 reported 340 formatted files. The link checker resolved 2355 documentation links. Full discovery through `uv run python scripts/check_known_failures.py` ran 1216 tests in 2383.369 seconds: 15 skipped, zero first-pass failures, zero persistent failures and zero registered failures. No rerun was needed.
+
 ## Progress log
 
 - 2026-12-08 — Registered scope and verification boundaries.
-- 2026-12-08 — V2/V3 variant lifecycle, V2/V6 binding, observed-clock replay, compact Strategy evidence and frozen Run sources passed their focused checks. Full baseline comparison pending.
+- 2026-12-08 — Completed the backend and JSON reference. Verified the integrated code at `c25de74`; no frontend or historical evidence changes.
