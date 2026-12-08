@@ -34,6 +34,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
       <dt>{uiText('Source evidence')}</dt><dd>{uiValue(lineage.sourceQualificationStage ?? 'not reconstructed')} · {uiText('selection adjustment')} {lineage.sourceSelectionAdjustment?.passes === true ? uiText('passes') : lineage.sourceSelectionAdjustment?.passes === false ? uiText('fails') : uiText('not available')}</dd>
       <dt>{uiText('Inherited counted trials')}</dt><dd>{uiTemplate('{0} distinct Factor sources from {1} source Runs', [lineage.inheritedSourceTrials ?? 0, lineage.sourceRunCount ?? 0])}</dd>
       <dt>{uiText('Market data')}</dt><dd>{lineage.sameMarketData ? uiTemplate('Same market data as the source, proven by hash · {0} daily bars', [lineage.observations ?? 0]) : uiText('Not proven identical')}</dd>
+      {m?.question && <><dt>{uiText('Strategy question')}</dt><dd translate="no">{m.question}</dd></>}
       <dt>{uiText('Caller-provided mandate')}</dt><dd>{uiTemplate('Direction {0} · benchmark {1} · {2} · cost {3} bps · volatility ceiling {4} · gross {5} · max weight {6}', [m?.direction ?? '—', benchmark, cadence, p?.baseCostBps ?? '—', pct(p?.annualizedVolatilityCeiling), p?.grossLimit ?? '—', pct(p?.maxAbsWeight)])}</dd>
       <dt>{uiText('Position roles')}</dt><dd translate="no">{Object.entries(m?.positionRoles ?? {}).map(([s, r]) => `${s}=${r}`).join(', ')}</dd>
     </dl>

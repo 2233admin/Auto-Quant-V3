@@ -7,7 +7,7 @@ import { isTerminal, type ActionsBootstrap, type Job, type Preview } from '../ac
 import { uiText } from '../i18n'
 import { routeHref } from '../route'
 import { analysisError } from './AnalysisParameters'
-import { QUANTILE_CHOICES, type CreationProtocol } from './ideaEditor'
+import { QUANTILE_CHOICES, type AnalysisWindow, type CreationProtocol } from './ideaEditor'
 
 /**
  * The factor page's write paths to Core (docs/STUDIO.md): `factor.variant` (a new Project and Study from edited
@@ -23,8 +23,13 @@ export const VARIANT_HORIZONS = [3, 20, 30] as const
 /** autoquant/workspace.py PROJECT_ID. */
 const PROJECT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** Core's UTC close bound (autoquant/intake_windows.py UTC_CLOSE). */
+export const UTC_CLOSE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/
 
-/** The five primary parameters of the compact grid, as the editor holds them. */
+/**
+ * The five primary parameters of the compact grid, as the editor holds them. The window bounds are dates, or UTC closes
+ * on a timestamped package with bars shorter than a day (`utcWindow`).
+ */
 export type ParamValues = { start: string; end: string; horizon: number | null; quantiles: number | null; assets: string[] }
 /** `factor.variant` `changes`: only fields that differ from the frozen Study. */
 export type VariantChanges = { window?: { start?: string; end?: string }; horizon?: number; quantiles?: number; predictionAssets?: string[] }
@@ -39,11 +44,27 @@ export type VariantLaunch = { project: string; jobId: string; status?: string; c
 
 type ParamSource = Pick<FactorDiagnostics, 'dataset' | 'protocol' | 'predictionUniverse'> & Partial<Pick<FactorDiagnostics, 'tearSheet'>>
 
+/**
+ * Whether the window takes UTC closes rather than dates: a timestamped package freezes its span as UTC closes
+ * (docs/STUDIO.md, Timestamp window example), and with bars shorter than a day a date would hide the close. A daily
+ * package keeps the date picker; on a timestamped one Studio's server expands a date to the whole UTC day.
+ */
+export function utcWindow(dataset: Pick<ParamSource['dataset'], 'timeRange' | 'baseInterval'>): boolean {
+  const range = dataset.timeRange
+  return UTC_CLOSE.test(range?.start ?? '') && UTC_CLOSE.test(range?.end ?? '') && dataset.baseInterval !== '1d'
+}
+
+/** A UTC close as the `datetime-local` control shows it, to the minute. */
+export const closeInput = (value: string) => value.slice(0, 16)
+/** The control's value back as a UTC close Core accepts: seconds and `Z` added. */
+export const inputClose = (value: string) => (value ? `${value.length === 16 ? `${value}:00` : value.slice(0, 19)}Z` : '')
+
 /** The frozen values of the shown Run, exactly as published. */
 export function frozenParams(study: ParamSource): ParamValues {
+  const bound = (value: string | undefined) => (utcWindow(study.dataset) ? value : value?.slice(0, 10)) ?? ''
   return {
-    start: study.dataset.timeRange?.start?.slice(0, 10) ?? '',
-    end: study.dataset.timeRange?.end?.slice(0, 10) ?? '',
+    start: bound(study.dataset.timeRange?.start),
+    end: bound(study.dataset.timeRange?.end),
     horizon: study.protocol.primaryHorizon ?? null,
     quantiles: study.tearSheet?.quantiles ?? null,
     assets: [...(study.predictionUniverse.predictionAssets ?? [])],
@@ -56,8 +77,9 @@ export function horizonChoices(study: Pick<FactorDiagnostics, 'protocol'>): numb
     .filter(h => Number.isInteger(h) && h >= 1 && h <= 60).sort((a, b) => a - b)
 }
 
-export function quantileChoices(frozen: number | null): number[] {
-  return [...new Set([...QUANTILE_CHOICES, ...(frozen == null ? [] : [frozen])])].sort((a, b) => a - b)
+/** The server's `groupsSupported.choices` when published, else the older fixed list; the frozen count is always listed. */
+export function quantileChoices(frozen: number | null, choices?: readonly number[] | null): number[] {
+  return [...new Set([...(choices ?? QUANTILE_CHOICES), ...(frozen == null ? [] : [frozen])])].sort((a, b) => a - b)
 }
 
 /** Groups are a cross-sectional setting; a single-asset temporal Study has none to change. */
@@ -82,9 +104,23 @@ export function variantChanges(frozen: ParamValues, edited: ParamValues, univers
 
 export const isModified = (changes: VariantChanges) => Object.keys(changes).length > 0
 
+/**
+ * A preview's requested and effective windows when a bound differs (the effective one is the first and last retained
+ * close); null when they agree or the preview publishes no effective window.
+ */
+export function windowDifference(result: Pick<CreationProtocol, 'requestedWindow' | 'effectiveWindow'>): { requested: Partial<AnalysisWindow> | null; effective: AnalysisWindow } | null {
+  const requested = result.requestedWindow ?? null
+  const effective = result.effectiveWindow
+  if (!effective || (requested?.start === effective.start && requested?.end === effective.end)) return null
+  return { requested, effective }
+}
+
 /** Why the edited values cannot be sent; Core validates everything else. */
 export function paramProblem(values: ParamValues): string | null {
-  if (!DAY.test(values.start) || !DAY.test(values.end) || values.start > values.end) return uiText('Enter both window dates as YYYY-MM-DD, start before end.')
+  if (UTC_CLOSE.test(values.start) || UTC_CLOSE.test(values.end)) {
+    // Core compares the instants; to the second is enough to catch a reversed pair here.
+    if (!UTC_CLOSE.test(values.start) || !UTC_CLOSE.test(values.end) || values.start.slice(0, 19) > values.end.slice(0, 19)) return uiText('Enter both window bounds as UTC date and time, start before end.')
+  } else if (!DAY.test(values.start) || !DAY.test(values.end) || values.start > values.end) return uiText('Enter both window dates as YYYY-MM-DD, start before end.')
   if (!values.assets.length) return uiText('Select at least one prediction asset.')
   return null
 }
@@ -100,7 +136,7 @@ export function suggestVariantId(project: string, changes: VariantChanges, taken
     changes.horizon != null && `h${changes.horizon}`,
     changes.quantiles != null && `q${changes.quantiles}`,
     changes.predictionAssets && `n${changes.predictionAssets.length}`,
-    changes.window && `w${(changes.window.end ?? changes.window.start ?? '').replaceAll('-', '').slice(2)}`,
+    changes.window && `w${(changes.window.end ?? changes.window.start ?? '').slice(0, 10).replaceAll('-', '').slice(2)}`,
   ].filter(Boolean).join('-') || 'variant'
   // The source id is shortened, never the tags or the suffix, to stay within 64 characters.
   const make = (suffix: string) => `${project.slice(0, Math.max(1, 63 - tags.length - suffix.length)).replace(/-+$/, '')}-${tags}${suffix}`

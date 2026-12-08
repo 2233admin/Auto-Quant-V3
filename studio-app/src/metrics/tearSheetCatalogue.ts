@@ -7,7 +7,7 @@ const read = { en: 'Diagnostic evidence only; no verdict, selection or trading a
 export const TEAR_SHEET_METRICS = {
   tearQuantiles: {
     label: { en: 'Frozen quantiles', zh: '固定分组数' }, read,
-    definition: { en: 'The Study fixes 3, 5 or 10 equal-name groups.', zh: '研究冻结为 3、5 或 10 个等标的数分组。' },
+    definition: { en: 'The Study fixes 3, 5, 10 or 20 equal-name groups.', zh: '研究冻结为 3、5、10 或 20 个等标的数分组。' },
     core: { en: 'Study judge.quantiles defaults to 3 without rewriting absent fields. Stable ascending factor sort, asset-column tie order, array_split; minimum N=1 per group and at least Q distinct scores. Insufficient bars are refused, not filled.', zh: 'Study 的 judge.quantiles 默认 3，不重写省略字段。因子升序稳定排序，同值按资产列顺序；array_split 分组，每组最低 N=1 且至少 Q 个不同因子值。不足的 K 线拒绝分组，不填充。' },
     caveat: { en: 'Singleton bins are noisy. Stable ordinal ties differ from Alphalens qcut value boundaries; unequal group sizes differ by at most one.', zh: '单成员分组噪声较大。稳定序数同值分配不同于 Alphalens 的 qcut 数值边界；组大小最多相差一个。' }, sources,
   },
@@ -218,7 +218,7 @@ export const TEAR_SHEET_METRICS = {
   tearMonotonicity: {
     label: { en: 'All-group monotonicity', zh: '全分组单调性' },
     definition: { en: 'Signed rank correlation between the mean outcome of each group and its group number, over every frozen group.', zh: '各固定分组的平均结果与其分组序号之间的带符号秩相关，使用全部分组。' },
-    read: { en: '+1: group means rise from the lowest to the highest factor group without exception; -1: they fall; near 0: no ordering. With only 3, 5 or 10 points it is coarse. Per-bar means, not annualized. Diagnostic only; it does not change the verdict.', zh: '+1 表示分组均值从最低因子组到最高因子组无一例外地上升；-1 表示下降；接近 0 表示没有次序。只有 3、5 或 10 个点，因此较粗糙。使用逐 K 线均值，不年化。仅供诊断，不改变判定。' },
+    read: { en: '+1: group means rise from the lowest to the highest factor group without exception; -1: they fall; near 0: no ordering. With only 3, 5, 10 or 20 points it is coarse. Per-bar means, not annualized. Diagnostic only; it does not change the verdict.', zh: '+1 表示分组均值从最低因子组到最高因子组无一例外地上升；-1 表示下降；接近 0 表示没有次序。只有 3、5、10 或 20 个点，因此较粗糙。使用逐 K 线均值，不年化。仅供诊断，不改变判定。' },
     core: { en: 'The group means over the full split path are ranked with average ties and Pearson-correlated with the group numbers 1..Q; empty when the means do not differ.', zh: '对划分完整路径上的各分组均值按平均同值秩排名，与分组序号 1..Q 求 Pearson 相关；各均值没有差异时为空。' },
     caveat: { en: 'It ignores how far apart the groups are. It differs from the monotonicity in the quantile-return table, which always reads the fixed low, middle and high groups.', zh: '它不考虑分组之间差距的大小。它不同于分组收益表中的单调性，后者始终读取固定的低、中、高三组。' },
   },

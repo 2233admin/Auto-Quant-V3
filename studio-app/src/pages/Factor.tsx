@@ -35,6 +35,7 @@ import { PrintHeader, printAction } from '../components/PrintAction'
 import { FactorVersions } from './FactorVersions'
 import { FactorAnalysisHistory } from './FactorAnalysisHistory'
 import { AuditWithheld } from './AuditWithheld'
+import { pageHandoff, useHandoff } from './assistant/openaliceLink'
 
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
@@ -387,6 +388,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
   const testVisible = studyTestVisible(study)
   const selectSection = useRef<(id: TabId) => void>(undefined)
   const [paramsOpen, setParamsOpen] = useState(false)
+  const handoff = useHandoff()
   const stats = factorStats(validation, study.protocol.primaryHorizon, adjustment)
   const duration = typeof runRow?.durationMs === 'number' ? `${(runRow.durationMs / 1000).toFixed(1)} s` : undefined
   // Which candidate this Run came from: the candidate source hash the Run publishes, and its trial number in the Session ledger (omitted when the ledger has no Experiment for this Run).
@@ -399,6 +401,8 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     : { label: uiText("Export JSON"), disabled: true, disabledReason: uiTemplate("{0}: the raw snapshot is exported only when every number in it may be shown.", [uiText(TEST_HIDDEN_NOTE)]) }
   const resultActions: ActionButton[] = [
     { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study") },
+    { label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, study.run.studyId, runRow ?? { id: study.run.id }, 'optimise')) },
+    ...(runRow?.status === 'failed' ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, study.run.studyId, runRow, 'fix')) }] : []),
     ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectSection.current?.('provenance') }] : []),
     { label: uiText("Compare"), href: routeHref({ view: 'compare', id: project.id, a: study.run.id }) },
     { label: uiText("Open Project"), href: routeHref({ view: 'project', id: project.id }) },
@@ -419,6 +423,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
             <div className="wb-resultbar">
               <RunSelector project={project} shown={study.run.id} loading={!!loadingRun} go={go} />
               <ActionRow secondary={resultActions} />
+              {handoff.error && <p className="small sig" role="alert">{handoff.error}</p>}
             </div>
           }
           status={

@@ -323,6 +323,21 @@ test('the new-strategy form starts from every published desk fact; the mandate i
   assert.match(dialog, /disabled="">Preview command/)
 })
 
+test('the desk’s mandate question is on the Strategy origin and prefills Change parameters', () => {
+  setLanguage('en')
+  const question = 'Does the ranking hold after costs on hourly crypto?'
+  const asked = { ...lineage, mandate: { ...deskMandate, question } } as unknown as StrategyLineage
+  const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage: asked } } } as unknown as ProjectSnapshot
+  assert.match(html(ON, <StrategyOrigin project={project} />), /<dt>Strategy question<\/dt><dd translate="no">Does the ranking hold after costs on hourly crypto\?<\/dd>/)
+  assert.doesNotMatch(html(ON, <StrategyOrigin project={{ ...project, library: { strategy: { ...project.library!.strategy!, lineage } } } as unknown as ProjectSnapshot} />), /Strategy question/)
+  const next = deskConversion(conversion, asked.mandate, 'desk-2')
+  assert.equal(next.defaults.question, question)
+  assert.equal(deskConversion(conversion, { ...deskMandate, question: '  ' } as NonNullable<StrategyLineage['mandate']>, 'desk-2').defaults.question, 'Does it survive costs?', 'a blank question keeps the source default')
+  const dialog = renderToStaticMarkup(<ConvertStrategyDialog bootstrap={bootstrap} projectId="source" conversion={next} title="Change parameters: new strategy" onClose={() => {}} onDone={() => {}} />)
+  assert.match(dialog, /Does the ranking hold after costs on hourly crypto\?/)
+  assert.match(inChinese(() => html(ON, <StrategyOrigin project={project} />)), /<dt>策略问题<\/dt>/)
+})
+
 test('Change parameters reads the source Factor route and prefills it, or shows the refusal Core published', async () => {
   const project = (route: unknown) => ({ projects: [{ id: 'source', library: { factor: { buildStrategy: route } } }] })
   const ready = await withServer(() => project({ mode: 'convert', reasonCode: 'convertible', reason: '', conversion }), () => loadDeskConversion('desk', lineage))

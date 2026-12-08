@@ -112,7 +112,8 @@ export type StrategyLineage = {
   sourceQualificationStage?: string | null; sourceSelectionAdjustment?: { status: string; method: string | null; passes: boolean | null }
   sourceRunCount?: number; sourceHash?: string; inheritedSourceTrials?: number; sameMarketData?: boolean; marketIdentity?: string
   observations?: number; rlLaneSufficient?: boolean; rlRequiredObservations?: number; callerProvidedFields?: string[]
-  mandate?: { direction: string | null; positionRoles: Record<string, string | null>; benchmarkPolicy: StrategyMandate['benchmarkPolicy'] | null; portfolioPolicy: StrategyMandate['portfolioPolicy'] | null }
+  /** `question` is the desk's own bound question; older servers omit it. */
+  mandate?: { question?: string | null; direction: string | null; positionRoles: Record<string, string | null>; benchmarkPolicy: StrategyMandate['benchmarkPolicy'] | null; portfolioPolicy: StrategyMandate['portfolioPolicy'] | null }
   factorGate?: { status: string; explanation: string } | null
 }
 export type StrategySummary = {
@@ -764,7 +765,7 @@ export type CampaignProgressRow = {
 
 export type SessionSnapshot = {
   authority?: { valid: boolean; issues?: { code?: string; message: string }[] }
-  session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; leader?: { runId?: string; sourceHash?: string } }
+  session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; baseline?: { runId?: string }; leader?: { runId?: string; sourceHash?: string } }
   /** The Session worktree's candidate as Core hashed it when the snapshot was built (`sessions.session_snapshot`); null when unreadable. */
   candidate?: { sourceHash?: string; sourceHashes?: Record<string, string>; differsFromLeader?: boolean } | null
   /** Older snapshots: kept so a flat shape still renders. */

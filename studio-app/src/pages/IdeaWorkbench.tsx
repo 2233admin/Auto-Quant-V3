@@ -1,8 +1,9 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getJson, type FactorDiagnostics, type ProjectSnapshot, type SessionSnapshot } from '../api'
+import { getJson, type FactorDiagnostics, type ProjectSnapshot, type RunRow, type SessionSnapshot } from '../api'
 import { withheldFor } from './AuditWithheld'
 import { useActions } from '../actions/ActionsContext'
+import { ActionHttpError } from '../actions/client'
 import { CANDIDATE_PATH, getCandidate, launchPreviewed, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
 import { runCandidateCheck } from './candidateCheck'
 import { CheckIssue, checkCopy, verdictLine, type CheckMark } from './CheckBadge'
@@ -28,7 +29,7 @@ import { SessionRecovery } from './FactorEditorState'
 import { STATE_COPY } from '../components/stateCopy'
 import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from '../actions/FamilyDeclaration'
 import { FactorTitle } from './FactorTitle'
-import { FactorParamEditor } from './FactorParamEditor'
+import { capabilityReason, FactorParamEditor } from './FactorParamEditor'
 import { FactorVariantDialog, type ChangeLine } from './FactorVariantDialog'
 import { DatasetOptions, presetDataset } from './datasetGroups'
 import {
@@ -86,6 +87,8 @@ export function candidateDiffersFromLeader(session: SessionSnapshot | undefined,
 /**
  * Why Run analysis is unavailable for a bound idea, or null. `differs` is `candidateDiffersFromLeader` for the loaded file;
  * only when the snapshot cannot say does the page's own save flag decide whether an unedited candidate is a new trial.
+ * Without a Session an editable candidate after a Run is the repair of a failed first Run: it starts a Session, which
+ * takes no trial note.
  */
 export function boundRunReason({ doc, source, hasRun, sessionId, note, savedForTrial, differs }: {
   doc: Pick<CandidateDoc, 'source' | 'editable' | 'blockedReason'> | null; source: string; hasRun: boolean; sessionId: string | null
@@ -94,7 +97,7 @@ export function boundRunReason({ doc, source, hasRun, sessionId, note, savedForT
   if (!doc) return hasRun && !sessionId ? 'There is no active Session for this retained Run.' : 'Loading…'
   if (!doc.editable) return shortBlocked(doc.blockedReason) ?? 'This candidate is read-only.'
   if (!source.trim()) return 'Enter a factor expression or author Python before running.'
-  if (hasRun && (note.trim().length < 8 || note.trim().length > 500)) return 'Describe this next trial in at least 8 characters.'
+  if (hasRun && sessionId && (note.trim().length < 8 || note.trim().length > 500)) return 'Describe this next trial in at least 8 characters.'
   if (sessionId && source === doc.source && (differs === false || (differs === null && !savedForTrial))) return 'Edit the candidate before spending another trial.'
   return null
 }
@@ -109,6 +112,25 @@ export function startBlocked(catalog: CatalogLoad, study: string): string | null
   const entry = catalog.start?.studies?.find(s => s.study === study)
   if (!entry) return 'Blocked: the server does not offer Start session for this Study.'
   return entry.available ? null : entry.blockedBy ?? 'Blocked: this Study cannot start a Session.'
+}
+
+/**
+ * Which candidate the editor reads: the Session's; without one, `initial` before the Study's first Run and while every
+ * Run of it failed, where Core lets a failed first baseline be repaired (docs/STUDIO.md); else the read-only canonical
+ * file. The initial read needs actions.
+ */
+export function candidateRead(sessionId: string | null, runs: readonly Pick<RunRow, 'status'>[], actions: boolean): string {
+  if (sessionId) return sessionId
+  return actions && runs.every(r => r.status === 'failed') ? 'initial' : 'canonical'
+}
+
+/** Reads the candidate. Core refusing a repair (`studio.blocked`) leaves the canonical file read-only with Core's reason. */
+export async function readCandidate(project: string, read: string, repair: boolean, get: typeof getCandidate = getCandidate): Promise<CandidateDoc> {
+  try { return await get(project, read) }
+  catch (error) {
+    if (!repair || !(error instanceof ActionHttpError) || error.code !== 'studio.blocked') throw error
+    return { ...(await get(project, 'canonical')), editable: false, blockedReason: error.message }
+  }
 }
 
 /** One "label: frozen → new" line per changed field, for the confirm dialog. */
@@ -202,9 +224,12 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     if (chosen) setDataset(current => current || chosen)
   }, [packages])
   useEffect(() => { hideDock(true); return () => hideDock(false) }, [hideDock])
+  const read = candidateRead(sessionId, runs, !!b)
+  // The initial candidate after failed Runs, without a Session: the repair of a failed first Run.
+  const repairRead = read === 'initial' && !!latest
   useEffect(() => {
     if (!idea?.bound) return
-    getCandidate(project.id, sessionId ?? (latest || !b ? 'canonical' : 'initial')).then(d => {
+    readCandidate(project.id, read, repairRead).then(d => {
       setDoc(d)
       // After a draft restart the new Session's editor shows the carried text, saved or (if the save failed) unsaved.
       const carried = carry.current && sessionId && sessionId !== carry.current.from ? carry.current.source : null
@@ -217,7 +242,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
       setMark(null)
       setSavedForTrial(false)
     }).catch(e => setError(errorText(e)))
-  }, [project.id, sessionId, idea?.bound, latest?.id])
+  }, [project.id, sessionId, read, idea?.bound, latest?.id])
   const withheld = withheldFor(project, shownRun?.id)
   useEffect(() => {
     setEvidence(null); setEvidenceRun(null)
@@ -238,11 +263,13 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   const source = advanced ? draft : expressionSource(expression, draft)
   const stale = !!doc && !doc.editable && isStale(doc.blockedReason)
   const dirty = !!doc && source !== doc.source
+  // Core served the initial candidate as editable: Save writes it, and the primary saves and previews Start session.
+  const repairing = repairRead && !!doc?.editable
   const busyReason = busy || (job && !isTerminal(job.status) ? 'An analysis is running. Wait for it to finish.' : '')
   const { bars } = analysis
   const inspectReason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!dataset ? 'Select a staged dataset package.' : !assets.length ? 'Select the assets this factor will predict.' : !Number.isInteger(horizon) || horizon < 1 || horizon > 60 ? 'Choose a forward horizon from 1 to 60 bars.' : !bars.ok ? bars.reason : null)
   const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? inspectReason || (!accepted ? 'Confirm the prediction claim and evidence limits below.' : null)
-    : boundRunReason({ doc, source, hasRun: !!latest, sessionId, note, savedForTrial, differs: candidateDiffersFromLeader(session, doc?.sha256) }))
+    : boundRunReason({ doc, source, hasRun: !!latest, sessionId, note, savedForTrial, differs: candidateDiffersFromLeader(session, doc?.sha256) }) ?? (repairing ? startBlocked(catalog, STUDY) : null))
 
   // The primary parameters become a draft for a new Study when Core can create one from this Project.
   const paramStudy = evidenceRun === shownRun?.id ? evidence : null
@@ -326,7 +353,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
       setDoc({ ...doc, source, ...saved }); setSavedForTrial(true)
     } catch (e) { setError(errorText(e)) } finally { setBusy('') }
   }
-  const runLabel = idea && !idea.bound ? 'Use this dataset' : !latest ? 'Run study' : 'Run analysis'
+  const runLabel = idea && !idea.bound ? 'Use this dataset' : !latest ? 'Run study' : repairing ? 'Start session' : 'Run analysis'
   const { primary, secondary } = paneButtons({ modified, runLabel, reason, variantReason, saveReason, onRun: () => void prepare(), onVariant: openVariant, onSave: () => void save() })
   const question = idea?.bindings[0]?.hypothesis ?? idea?.hypothesis ?? project.description
   const params = [
@@ -338,7 +365,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     { label: uiText("Selection"), value: 'Validation only' },
   ]
   const frozen = !!latest || !!idea?.frozen
-  const recoveryReason = !b ? 'Studio is read-only. Enable actions to edit this candidate.' : doc && !doc.editable ? doc.blockedReason ?? 'The Session is inactive.' : latest && !sessionId ? 'There is no active Session for this retained Run.' : null
+  const recoveryReason = !b ? 'Studio is read-only. Enable actions to edit this candidate.' : doc && !doc.editable ? doc.blockedReason ?? 'The Session is inactive.' : latest && !sessionId && !repairRead ? 'There is no active Session for this retained Run.' : null
   // The recovery line beside Restart states why editing is off; the action row keeps that reason as tooltip only.
   const recoveryShown = !!idea?.bound && !!recoveryReason && editorTab === 'hypothesis' && !busyReason && (!b || (!!doc && !doc.editable))
   const restart = async () => {
@@ -362,7 +389,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     setDraft(text); setExpression(candidateExpression(text)); setAdvanced(!candidateExpression(text)); setMark(null); setEditorTab('hypothesis')
   }
   const paramEditor = canEditParams && paramStudy && frozenValues && values
-    ? <FactorParamEditor rows={rows} frozen={frozenValues} value={values} onChange={setEdited} horizons={horizonChoices(paramStudy)} quantiles={quantileChoices(frozenValues.quantiles)}
+    ? <FactorParamEditor rows={rows} frozen={frozenValues} value={values} onChange={setEdited} horizons={horizonChoices(paramStudy)} quantiles={quantileChoices(frozenValues.quantiles, idea?.parameterSupport?.groupsSupported?.choices)}
         universe={paramStudy.dataset.universe} groupsReason={groupsUnused(paramStudy) ? uiText('Groups are unused for single-asset temporal Studies.') : null} disabled={!!busyReason} support={idea?.parameterSupport} />
     : undefined
   const draftLine = preview?.actionId === 'session.start' && restartInputs
@@ -378,7 +405,8 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
         {!idea?.bound ? <fieldset disabled={!!busyReason}>
           <label className="afield">{uiText("Staged dataset")}<select aria-label={uiText("Staged dataset")} className="fe-input" value={dataset} onChange={e => { setDataset(e.target.value); setAssets([]); setAccepted(false); analysis.reset(); setError('') }}><option value="">{uiText("Select a complete package")}</option><DatasetOptions datasets={packages?.datasets ?? []} /></select></label>
           {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />)}</fieldset></>}
-          <AnalysisParameters {...analysis} inspectReason={inspectReason && uiText(inspectReason)} onInspect={() => void prepare(true)} onChange={v => { analysis.change(v); setAccepted(false); setError('') }} />
+          <AnalysisParameters {...analysis} inspectReason={inspectReason && uiText(inspectReason)} onInspect={() => void prepare(true)} onChange={v => { analysis.change(v); setAccepted(false); setError('') }}
+            groups={{ choices: selectedPackage?.parameterSupport?.groupsSupported?.choices, reason: capabilityReason(selectedPackage?.parameterSupport?.groupsSupported)?.text }} />
           <label className="asecond"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><button className="abtn" onClick={() => void reload()}>{uiText("Refresh staged data")}</button></div>}
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}
@@ -393,7 +421,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
             {advanced ? <CodeField label={uiText("Candidate source")} rows={12} value={draft} onChange={setDraft} readOnly={editorReadOnly} /> : <CodeField label={uiText("Factor expression")} rows={12} value={expression} onChange={setExpression} readOnly={editorReadOnly} />}
             {!advanced && !expression && draft && <p className="small muted">{uiText("This Python candidate has no expression adapter.")}</p>}
           </section>
-          {frozen && <label className="idea-trial-note"><input aria-label={uiText("What changes in this trial?")} placeholder={uiText("What changes in this trial?")} value={note} minLength={8} maxLength={500} readOnly={!b || !doc?.editable || !!busyReason} onChange={e => setNote(e.target.value)} /><span className="small muted">{note.length}/500</span></label>}
+          {frozen && !repairRead && <label className="idea-trial-note"><input aria-label={uiText("What changes in this trial?")} placeholder={uiText("What changes in this trial?")} value={note} minLength={8} maxLength={500} readOnly={!b || !doc?.editable || !!busyReason} onChange={e => setNote(e.target.value)} /><span className="small muted">{note.length}/500</span></label>}
         </>}
         {idea?.bound && <details className="idea-question-fold"><summary><Icon name="lock" />{uiText("Research question (frozen)")}</summary>
           <p className="idea-question-full">{question}</p>

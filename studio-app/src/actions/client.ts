@@ -23,7 +23,7 @@ export class ActionHttpError extends Error {
   }
 }
 
-function classify(status: number, code: string): FailureKind {
+export function classify(status: number, code: string): FailureKind {
   if (status === 403) return 'token'
   if (code === 'studio.busy') return 'busy'
   if (code === 'studio.stale-preview') return 'stale'

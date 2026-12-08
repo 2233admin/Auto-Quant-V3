@@ -12,7 +12,10 @@ export type HistoryRun = SpreadPartition & {
   validationHeadlines?: Partial<Record<'netTotalReturn' | 'netAnnualReturn' | 'maxDrawdown' | 'annualVolatility', number | null>>
   /** A Portfolio Run's validation net Sharpe, published separately from the objective; absent from older Cores. */
   sharpe?: number | null
-  /** A Portfolio Run's validation annualized one-way turnover (times per year); absent until Core copies it into history rows. */
+  /**
+   * The Run's own validation annualized one-way turnover (times per year), copied by Core onto Portfolio rows and Factor
+   * rows with a frozen bars-per-year; absent without one, and from older Cores.
+   */
   annualizedOneWayTurnover?: number | null
   sourceHash: string; datasetId: string; costModelId: string | null
   /** From the Run's own result dataset block (`asset_class`, `intervalSurface.baseInterval`); null when it records none. */

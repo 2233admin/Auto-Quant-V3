@@ -101,9 +101,10 @@ function TableFacts({ table }: { table: StagedTable }) {
   </details>
 }
 
-export function PreviewWindow({ result }: { result: CreationProtocol }) {
+/** `windowLines` false leaves the requested and effective windows to the caller. */
+export function PreviewWindow({ result, windowLines = true }: { result: CreationProtocol; windowLines?: boolean }) {
   const { requestedWindow, effectiveWindow, crossSection, table } = result
-  return <div>{effectiveWindow && <p>{uiText('Requested window')}: {requestedWindow ? `${requestedWindow.start ?? '—'} – ${requestedWindow.end ?? '—'}` : uiText('Not set: the whole dataset is used')}<br />
+  return <div>{windowLines && effectiveWindow && <p>{uiText('Requested window')}: {requestedWindow ? `${requestedWindow.start ?? '—'} – ${requestedWindow.end ?? '—'}` : uiText('Not set: the whole dataset is used')}<br />
     {uiText('Effective window')}: {effectiveWindow.start} – {effectiveWindow.end}</p>}
     {crossSection ? <DeclarationSummary declaration={crossSection} /> : <p className="small muted">{requestedWindow ? uiText('No exclusions in this window.') : uiText('The whole dataset is used with no exclusions.')}</p>}
     {table && <p><TableHeader table={table} /><br /><code>{uiTemplate('Fingerprint: {0}', [table.sha256.slice(0, 12)])}</code></p>}</div>
@@ -112,8 +113,10 @@ export function PreviewWindow({ result }: { result: CreationProtocol }) {
 type Props = {
   value: AnalysisDraft; inventory?: CreationProtocol['crossSectionPreview']; countThreshold?: number
   onChange: (value: AnalysisDraft) => void; onInspect: () => void; inspectReason: string | null; daily?: boolean
+  /** The chosen package's group counts and, when groups are unsupported, the server's reason (see `QuantileSelect`). */
+  groups?: { choices?: readonly number[] | null; reason?: string | null }
 }
-export function AnalysisParameters({ value: v, inventory, countThreshold, onChange, onInspect, inspectReason, daily = true }: Props) {
+export function AnalysisParameters({ value: v, inventory, countThreshold, onChange, onInspect, inspectReason, daily = true, groups }: Props) {
   const coverageName = useId()
   const set = (patch: Partial<AnalysisDraft>) => onChange({ ...v, ...patch })
   const table = inventory?.tables.find(t => t.path === v.table)
@@ -129,7 +132,7 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
     <fieldset><legend>{uiText('Analysis window')}</legend>{(['start', 'end'] as const).map(k => <label key={k} className="afield">{k === 'start' ? uiText('Start date') : uiText('End date')}
       <input className="fe-input" type="date" disabled={!daily} value={v[k]} onChange={e => set({ [k]: e.target.value })} />{why(unsupported)}</label>)}</fieldset>
     <label className="afield">{uiText('Outcome length in bars (rebalance period in other tools)')}<input className="fe-input" type="number" min={1} max={60} value={v.horizon} onChange={e => set({ horizon: Number(e.target.value) })} /></label>
-    <QuantileSelect value={v.quantiles} onChange={quantiles => set({ quantiles })} />
+    <QuantileSelect value={v.quantiles} onChange={quantiles => set({ quantiles })} choices={groups?.choices} reason={groups?.reason} />
     <BarsPerYearField value={v.barsPerYear} onChange={barsPerYear => set({ barsPerYear })} />
     <button className="abtn" type="button" disabled={!!(unsupported || inspectReason)} onClick={onInspect}>{uiText('Load table preview')}</button>{why(unsupported || inspectReason)}
     <label className="afield">{uiText('Staged cross-section table')}<select className="fe-input" value={v.table} disabled={!!tableReason} onChange={e => onChange(withoutTable(v, e.target.value))}>
