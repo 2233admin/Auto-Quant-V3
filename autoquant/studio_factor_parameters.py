@@ -54,9 +54,12 @@ def parameter_support(package, request=None):
         key: {"supported": reason is None, "reason": reason}
         for key, reason in reasons.items()
     }
-    support["groupsSupported"]["choices"] = (
-        [] if temporal else [groups for groups in QUANTILE_CHOICES if groups <= count]
-    )
+    if not temporal:
+        choices = [groups for groups in QUANTILE_CHOICES if groups <= count]
+    else:
+        # A temporal daily population keeps accepting a count, which Core ignores.
+        choices = list(QUANTILE_CHOICES) if daily else []
+    support["groupsSupported"]["choices"] = choices
     return support
 
 
