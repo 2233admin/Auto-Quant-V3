@@ -184,6 +184,8 @@ class IntakeWindowTests(unittest.TestCase):
             EFFECTIVE,
         )
         study = load_study(project, "narrower")
+        # This is a caller-defined Study with owned data, not a Factor template.
+        self.assertIsNone(study.definition.judge.periods_per_year)
         snapshot = load_study_dataset_snapshot(project, study)
         self.assertIsNotNone(snapshot)
         self.assert_snapshot(
@@ -192,7 +194,7 @@ class IntakeWindowTests(unittest.TestCase):
         self.assertEqual(snapshot["timeRange"], EFFECTIVE)
         self.assertEqual(old.read_bytes(), original)
 
-    def test_no_flags_preserve_integrated_file_bytes(self):
+    def test_no_window_preserves_historical_bytes_except_the_new_clock(self):
         # Use the unmodified default fixture on the actual reference host. On
         # POSIX use exact integers for prices and volume: trailing libm digits
         # in the fixture's sin/exp values would alter the *source* CSV hashes.
@@ -213,8 +215,8 @@ class IntakeWindowTests(unittest.TestCase):
         snapshot = (root / "data/ohlcv/snapshot.json").read_bytes()
         manifest = (root / "intake.json").read_bytes()
         study = load_study(load_project(root), OHLCV_STUDY_ID)
-        # Judge source upgrades deliberately change the combined input hash,
-        # not the admitted window, dataset bytes, or Study definition.
+        # The only Study byte change from the historical no-window fixture
+        # is the new daily Factor clock. Preserve its original byte oracle.
         receipt = json.loads(manifest)
         self.assertEqual(receipt["studyInputHash"], study.input_hash)
         self.assertEqual(receipt["studyHash"], study.study_hash)
@@ -231,7 +233,10 @@ class IntakeWindowTests(unittest.TestCase):
                 "cb02c919d283af541fe7370059ad057a6ec96b5631a743c86f8b490a78a89d49",
                 "4ff4de738c2ba719ce8ab8c9489a75f2dcb0073475c3cfd21494a4a22d160096",
             )
+        raw = study.manifest_path.read_bytes()
+        clock_line = b'    "periods_per_year": 252,' + os.linesep.encode()
+        self.assertEqual(raw.count(clock_line), 1)
         self.assertEqual(
-            (sha(snapshot), sha(study.manifest_path.read_bytes())),
+            (sha(snapshot), sha(raw.replace(clock_line, b""))),
             expected,
         )

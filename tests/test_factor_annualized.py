@@ -7,6 +7,7 @@ import math
 import tempfile
 import unittest
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -25,6 +26,7 @@ from autoquant.intake import prepare_project_intake
 from autoquant.runs import execute_study
 from autoquant.studies import (
     STUDY_JSON_SCHEMA,
+    create_study,
     hash_json,
     load_study,
     parse_study_definition,
@@ -427,18 +429,16 @@ class SpreadSummaryAnnualizedTests(unittest.TestCase):
 
 
 class DeclaredRunTests(unittest.TestCase):
-    """Two real Factor Runs on the same intake data, with and without a declaration."""
+    """Same Factor fixture with and without a frozen annualization basis."""
 
     @classmethod
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
         root = Path(cls.directory.name)
         request, package = write_intake_inputs(root)
+        prepared = prepare_project_intake(request, package, "ohlcv-factor-lab")
         cls.runs = {}
         for name, periods in (("plain", None), ("declared", 252)):
-            prepared = prepare_project_intake(
-                request, package, "ohlcv-factor-lab", periods_per_year=periods
-            )
             workspace = initialize_workspace(root / f"{name}-workspace").root_dir
             project = create_project(
                 workspace,
@@ -446,7 +446,18 @@ class DeclaredRunTests(unittest.TestCase):
                 template=prepared.template,
                 template_intake=prepared,
             )
-            run = execute_study(project, OHLCV_STUDY_ID)
+            # A generic Study can still have no basis, just like a historical
+            # intake. Do not depend on the current default for new intakes.
+            base = load_study(project, OHLCV_STUDY_ID).definition
+            study = create_study(
+                project,
+                replace(
+                    base,
+                    id="annualization-fixture",
+                    judge=replace(base.judge, periods_per_year=periods),
+                ),
+            )
+            run = execute_study(project, study.definition.id)
             cls.runs[name] = (
                 workspace,
                 project,
