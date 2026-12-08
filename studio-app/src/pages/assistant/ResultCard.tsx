@@ -1,3 +1,4 @@
+import { ButtonLink } from '../../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage, getLanguage } from '../../i18n'
 import type { FactorCumulativePoint } from '../../api'
 import { routeHref } from '../../route'
@@ -212,7 +213,7 @@ export function ResultCardView({ project, run, state, table }: { project: string
         </>
       )}
       {table && <BeforeAfterView table={table} />}
-      <a className="abtn abtn--primary assistant-result-link" href={routeHref({ view: 'run', id: project, run })}>{t('Open full evidence', '打开完整证据')}</a>
+      <ButtonLink variant="primary" className="assistant-result-link" href={routeHref({ view: 'run', id: project, run })}>{t('Open full evidence', '打开完整证据')}</ButtonLink>
     </article>
   )
 }

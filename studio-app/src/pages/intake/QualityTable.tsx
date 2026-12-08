@@ -1,3 +1,4 @@
+import { Chip } from '../../components/ui'
 import { uiTemplate, uiText } from '../../i18n'
 import type { QualityCheck, QualityReport } from './intakeApi'
 
@@ -10,7 +11,7 @@ const LABELS: Record<string, string> = {
 }
 const VERDICTS: Record<string, string> = { pass: 'Pass', warn: 'Warning', fail: 'Fail' }
 export function QualityBadge({ verdict }: { verdict: string }) {
-  return <span className="intake-badge" data-verdict={verdict}>{uiText(VERDICTS[verdict] ?? verdict)}</span>
+  return <Chip size="xs" className="intake-badge" data-verdict={verdict}>{uiText(VERDICTS[verdict] ?? verdict)}</Chip>
 }
 function CheckRows({ checks }: { checks: QualityCheck[] }) {
   return <table className="intake-table"><thead><tr><th>{uiText('Quality check')}</th><th>{uiText('Result')}</th><th>{uiText('Count')}</th><th>{uiText('Examples')}</th></tr></thead><tbody>{checks.map(check => <tr key={check.id} data-check={check.id} data-verdict={check.verdict}>

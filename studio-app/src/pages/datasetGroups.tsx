@@ -25,11 +25,11 @@ export function datasetGroups(datasets: readonly DatasetChoice[]): DatasetGroup[
 /** A package's option text: id and provider, then its declared venue and market calendar when published. */
 export const datasetLabel = (d: DatasetChoice) => [d.id, d.provider, d.venue, d.market?.calendar].filter(Boolean).join(' · ')
 
-/** The options of a staged-dataset select, one `<optgroup>` per asset class and base interval. */
-export function DatasetOptions({ datasets }: { datasets: readonly DatasetChoice[] }) {
-  return <>{datasetGroups(datasets).map(g => <optgroup key={g.key} label={g.label}>
-    {g.datasets.map(d => <option key={d.path} value={d.path}>{datasetLabel(d)}</option>)}
-  </optgroup>)}</>
+/** Ordered choices for the staged-dataset picker, with localized section headings. */
+export function datasetOptions(datasets: readonly DatasetChoice[]) {
+  return datasetGroups(datasets).flatMap(group => group.datasets.map(d => ({
+    value: d.path, label: datasetLabel(d), group: group.label,
+  })))
 }
 
 /** The URL parameter that carries a dataset chosen in the New factor dialog to the new Project's page. */

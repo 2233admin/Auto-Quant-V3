@@ -1,3 +1,4 @@
+import { Button, Select } from '../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { WorkspaceSummary } from '../api'
@@ -201,8 +202,8 @@ export function Confirmation({ session, busy, snapshot, onConfirm }: {
         </label>
       )}
       <div className="assistant-buttons">
-        <button type="button" className="abtn" onClick={() => onConfirm(false, false)} disabled={busy}>{t('Reject', '拒绝')}</button>
-        <button type="button" className="abtn abtn--primary" onClick={() => onConfirm(true, second)} disabled={busy || (preview.requiresSecondConfirm === true && !second)}>{t('Confirm and run', '确认并运行')}</button>
+        <Button type="button" onClick={() => onConfirm(false, false)} disabled={busy}>{t('Reject', '拒绝')}</Button>
+        <Button type="button" variant="primary" onClick={() => onConfirm(true, second)} disabled={busy || (preview.requiresSecondConfirm === true && !second)}>{t('Confirm and run', '确认并运行')}</Button>
       </div>
     </section>
   )
@@ -424,20 +425,21 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
       <header className="assistant-head">
         <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Local agent', '本地智能体')}</h1></div><span className="mk" aria-hidden="true" translate="no">LOCAL AGENT</span></div>
         <label htmlFor={providerField}>{t('Local agent', '本地智能体')}
-          <select id={providerField} value={session?.provider ?? provider} disabled={busy || !index} onChange={(event) => newChat(event.target.value)}>
-            {!providers.some((item) => item.id === (session?.provider ?? provider)) && <option value={session?.provider ?? provider}>{t('Choose an agent', '选择智能体')}</option>}
-            {providers.map((item) => <option key={item.id} value={item.id}>{uiValue(item.label)}{item.available ? '' : t(' · unavailable', ' · 不可用')}</option>)}
-          </select>
+          <Select id={providerField} value={session?.provider ?? provider} disabled={busy || !index} onChange={newChat}
+            options={[
+              ...(!providers.some(item => item.id === (session?.provider ?? provider)) ? [{ value: session?.provider ?? provider, label: t('Choose an agent', '选择智能体') }] : []),
+              ...providers.map(item => ({ value: item.id, label: uiValue(item.label) + (item.available ? '' : t(' · unavailable', ' · 不可用')) })),
+            ]} />
         </label>
       </header>
       {!bootstrap && <div className="assistant-banner" role="status">{actions.state.mode === 'loading' ? t('Loading Studio…', '正在加载 Studio…') : language === 'zh' ? '当前为只读模式。请使用 --allow-actions 启动 Studio 以启用操作。' : ACTIONS_OFF_COPY}</div>}
       {selectedProvider?.reason && <div className="assistant-banner" role="status"><DiagnosticText value={selectedProvider.reason} /></div>}
       {sealed && <div className="assistant-banner assistant-banner--error" role="alert">{t('This Project is a sealed holdout. It cannot be attached to Assistant.', '此项目是封存留出集，无法附加到助手。')}</div>}
-      {connectionError && <div className="assistant-banner assistant-banner--error" role="alert"><span>{connectionError}</span><button className="abtn" type="button" onClick={() => { setConnectionError(null); setReload((value) => value + 1) }}>{t('Retry connection', '重试连接')}</button></div>}
-      {error && <div className="assistant-banner assistant-banner--error" role="alert"><span>{error}</span><button className="abtn" type="button" onClick={() => setError(null)}>{t('Dismiss', '关闭')}</button></div>}
+      {connectionError && <div className="assistant-banner assistant-banner--error" role="alert"><span>{connectionError}</span><Button type="button" onClick={() => { setConnectionError(null); setReload((value) => value + 1) }}>{t('Retry connection', '重试连接')}</Button></div>}
+      {error && <div className="assistant-banner assistant-banner--error" role="alert"><span>{error}</span><Button type="button" onClick={() => setError(null)}>{t('Dismiss', '关闭')}</Button></div>}
       <div className="assistant-layout">
         <aside className="assistant-sessions" aria-label={uiText("Conversations")}>
-          <button className="abtn" type="button" onClick={() => newChat()} disabled={busy}>{t('+ New chat', '+ 新建对话')}</button>
+          <Button type="button" onClick={() => newChat()} disabled={busy}>{t('+ New chat', '+ 新建对话')}</Button>
           {bootstrap && !index && <p className="assistant-subtle">{t('Loading conversations…', '正在加载对话…')}</p>}
           {index && sessions.length === 0 && <p className="assistant-subtle">{t('Your conversations will stay here.', '你的对话会保存在这里。')}</p>}
           <ul>
@@ -458,7 +460,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
           <div className="assistant-conversation-head">
             <Icon name="assistant" /><h2>{session?.title || t('New chat', '新建对话')}</h2>
             <span role="status">{loading && !session ? t('Loading…', '加载中…') : session ? (language === 'zh' ? statusZh[session.status] : statusCopy[session.status]) : t('Ready when you are', '准备就绪')}</span>
-            {working && <button type="button" className="abtn" disabled={busy} onClick={() => void changeSession('cancel')}>{t('Stop', '停止')}</button>}
+            {working && <Button type="button" disabled={busy} onClick={() => void changeSession('cancel')}>{t('Stop', '停止')}</Button>}
           </div>
           <div className="assistant-thread" ref={thread} onScroll={() => { const box = thread.current; if (box) follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100 }}>
             {!session && !loading && <div className="assistant-empty assistant-empty--templates">
@@ -474,7 +476,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
                         <header><h3 translate="no">{t(item.title[0], item.title[1])}</h3></header>
                         <p className="factor-card-description">{t(item.description[0], item.description[1])}</p>
                         <footer>
-                          <button type="button" className="abtn" onClick={() => setDraft(t(item.prompt[0], item.prompt[1]))} disabled={busy}>{t('Use template', '使用模板')}</button>
+                          <Button type="button" onClick={() => setDraft(t(item.prompt[0], item.prompt[1]))} disabled={busy}>{t('Use template', '使用模板')}</Button>
                         </footer>
                       </li>)}
                     </ul>
@@ -496,7 +498,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
             <textarea id={composer} rows={3} maxLength={16000} value={draft} disabled={busy || working || sealed} placeholder={t('Ask about your research…', '输入你的研究问题…')} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
               if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit() }
             }} />
-            <div><button className="abtn abtn--primary" type="submit" disabled={!canSend} title={t('Ctrl / ⌘ + Enter to send', 'Ctrl / ⌘ + Enter 发送')}>{busy ? t('Sending…', '发送中…') : t('Send', '发送')}</button></div>
+            <div><Button variant="primary" type="submit" disabled={!canSend} title={t('Ctrl / ⌘ + Enter to send', 'Ctrl / ⌘ + Enter 发送')}>{busy ? t('Sending…', '发送中…') : t('Send', '发送')}</Button></div>
           </form>
         </section>
         <aside className="assistant-inspector" aria-label={uiText("Research context")}>
@@ -504,11 +506,12 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
           <div className="assistant-stage" role="status"><span>{t('Current step', '当前步骤')}</span><strong>{uiValue(stage)}</strong></div>
           <SectionBar as="h2" icon="params" micro="CONTEXT">{t('Research context', '研究上下文')}</SectionBar>
           <label htmlFor={projectField}>{t('Project', '项目')}
-            <select id={projectField} value={boundProject ?? ''} disabled={!!context || !!session || busy} onChange={(event) => setProject(event.target.value)}>
-              <option value="">{t('Workspace', '工作区')}</option>
-              {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              {sealed && boundProject && <option value={boundProject}>{t('Sealed holdout · unavailable', '封存留出集 · 不可用')}</option>}
-            </select>
+            <Select id={projectField} value={boundProject ?? ''} disabled={!!context || !!session || busy} onChange={setProject}
+              options={[
+                { value: '', label: t('Workspace', '工作区') },
+                ...projects.map(item => ({ value: item.id, label: item.name })),
+                ...(sealed && boundProject ? [{ value: boundProject, label: t('Sealed holdout · unavailable', '封存留出集 · 不可用') }] : []),
+              ]} />
           </label>
           {context?.study && <p>{t('Study', '研究')} <span className="mono">{context.study}</span></p>}
           {context?.run && <p>{t('Run', '运行')} <span className="mono">{context.run}</span></p>}
@@ -560,7 +563,7 @@ export function AssistantDrawer({ workspace, context, onClose }: {
   }, [])
   return (
     <dialog ref={dialog} className="assistant-drawer" aria-labelledby={title} onCancel={(event) => { event.preventDefault(); onClose() }}>
-      <div className="assistant-drawer-head"><h2 id={title}>{language === 'zh' ? `向助手询问这个${context.page === 'portfolio' ? '策略' : '因子'}` : uiTemplate("Ask Assistant about this {0}", [context.page === 'portfolio' ? 'strategy' : 'factor'])}</h2><button type="button" className="abtn" onClick={onClose}>{translate(language, 'Close', '关闭')}</button></div>
+      <div className="assistant-drawer-head"><h2 id={title}>{language === 'zh' ? `向助手询问这个${context.page === 'portfolio' ? '策略' : '因子'}` : uiTemplate("Ask Assistant about this {0}", [context.page === 'portfolio' ? 'strategy' : 'factor'])}</h2><Button type="button" onClick={onClose}>{translate(language, 'Close', '关闭')}</Button></div>
       <OpenAliceHandoff />
       <LocalAgentFallback><AssistantSurface workspace={workspace} context={context} drawer /></LocalAgentFallback>
     </dialog>

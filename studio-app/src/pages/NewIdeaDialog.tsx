@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { translate, uiText, useLanguage } from '../i18n'
 import { useEffect, useState } from 'react'
 import { useActions } from '../actions/ActionsContext'
@@ -7,7 +8,7 @@ import type { Preview } from '../actions/types'
 import { ActionRow } from '../components/workbench'
 import { routeHref } from '../route'
 import { Modal } from '../shell/Modal'
-import { DatasetOptions, datasetSuffix } from './datasetGroups'
+import { datasetOptions, datasetSuffix } from './datasetGroups'
 import '../actions/actions.css'
 export function NewIdeaDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const language = useLanguage()
@@ -51,7 +52,8 @@ export function NewIdeaDialog({ open, onClose }: { open: boolean; onClose: () =>
         <label className="afield">{t('Original question', '原始问题')}<textarea className="fe-input" rows={3} value={hypothesis} maxLength={500} onChange={e => { setHypothesis(e.target.value); change() }} placeholder={t('Does five-day relative strength rank higher returns over the next daily bar?', '五日相对强度能否预测下一个交易日的收益排序？')} /></label>
         <label className="afield">{t('Project id', '项目标识')}<input className="fe-input mono" value={id} onChange={e => { setId(e.target.value); change() }} /></label>
         {datasets && datasets.datasets.length === 0 && <div className="apreview"><h3>{t('Stage data before analysis', '分析前准备数据')}</h3><p className="small"><a href={routeHref({ view: 'data-intake' })} onClick={onClose}>{uiText('Import data with the intake wizard')}</a>{t(', or copy a package by hand:', '，或手动复制数据包：')}</p><p className="small muted">{uiText(datasets.stagingNote)}</p><pre className="cmd mono" translate="no">{datasets.stagingCommand}</pre><p className="small muted">{t('You can create the factor now. Analysis stays unavailable until a complete package is staged.', '现在可以创建因子；准备完整数据包后才能进行分析。')}</p></div>}
-        {datasets && datasets.datasets.length > 0 && <label className="afield">{uiText('Staged dataset')}<select aria-label={uiText('Staged dataset')} className="fe-input" value={dataset} onChange={e => setDataset(e.target.value)}><option value="">{uiText('Choose later')}</option><DatasetOptions datasets={datasets.datasets} /></select></label>}
+        {datasets && datasets.datasets.length > 0 && <label className="afield">{uiText('Staged dataset')}<Select aria-label={uiText('Staged dataset')} value={dataset} onChange={setDataset}
+          options={[{ value: '', label: uiText('Choose later') }, ...datasetOptions(datasets.datasets)]} /></label>}
         {preview && <div className="apreview"><h3>{t('Create this Project', '创建此项目')}</h3><pre className="cmd mono">{preview.display}</pre><p className="small muted">{uiText(preview.writes)}</p></div>}
         {error && <p className="sig small" role="alert">{error}</p>}
       </div>

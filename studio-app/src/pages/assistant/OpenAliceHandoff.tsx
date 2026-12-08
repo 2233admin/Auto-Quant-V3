@@ -1,3 +1,4 @@
+import { ButtonLink } from '../../components/ui'
 import { useEffect, useState } from 'react'
 import { getJson } from '../../api'
 import { uiText } from '../../i18n'
@@ -19,7 +20,7 @@ export function OpenAliceHandoffView({ link }: { link: OpenAliceLink | null }) {
       <h2 id="oa-handoff-title" translate="no">OpenAlice</h2>
       {/* The loading state has the same lines as the loaded one (button, address, help fold), so the folded local agent
           below does not move when the link arrives. */}
-      <p><a className="abtn abtn--primary" href={link?.url} target="_blank" rel="noopener noreferrer" aria-disabled={!link || undefined} style={link ? undefined : { visibility: 'hidden' }}>{uiText('Open in OpenAlice')}</a></p>
+      <p><ButtonLink variant="primary" href={link?.url} target="_blank" rel="noopener noreferrer" aria-disabled={!link || undefined} style={link ? undefined : { visibility: 'hidden' }}>{uiText('Open in OpenAlice')}</ButtonLink></p>
       <p className="small muted mono" translate="no">{link ? link.url : uiText('Loading…')}</p>
       <details className="small muted"><summary>{uiText('Connection help')}</summary>
         {notes.length > 0 && <p>{notes.join(' ')}</p>}
