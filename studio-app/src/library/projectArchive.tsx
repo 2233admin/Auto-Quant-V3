@@ -11,8 +11,8 @@ import '../actions/actions.css'
 /**
  * Archive and restore of a Factor Project (`docs/STUDIO.md`, "Archive or restore a Factor Project"): preview, then confirm
  * with the unchanged hash, both confirmations and the Project id typed by the owner. Core only changes Studio's display
- * record; evidence and trial counts stay. The archived Projects come from the action catalog, which lists them as
- * `project.restore` targets by id: the Workspace summary omits them.
+ * record; evidence and trial counts stay. The Workspace lists archived Projects in `archivedProjects`; older Cores
+ * publish them only in the action catalog, as `project.restore` targets by id.
  */
 export const ARCHIVE_ID = 'project.archive'
 export const RESTORE_ID = 'project.restore'
@@ -21,6 +21,15 @@ export type ProjectActionId = typeof ARCHIVE_ID | typeof RESTORE_ID
 export type ProjectActionPreview = {
   actionId: ProjectActionId; project: string; params: Record<string, unknown>; commandHash: string
   display: string; writes: string; requiresSecondConfirm: boolean; confirmationText?: string
+  /** What the owner must type, as Core previews it; older Cores only echo `confirmationText`. */
+  confirmation?: { kind: string; expected?: string } | null
+}
+
+/** The text Confirm waits for: Core's typed confirmation from the preview; older Cores' `confirmationText`, else the Project id. */
+export function typedConfirmation(preview: ProjectActionPreview, project: string): string {
+  const c = preview.confirmation
+  if (c?.kind === 'typed' && typeof c.expected === 'string') return c.expected
+  return preview.confirmationText ?? project
 }
 export type ProjectActionResult = { actionId: ProjectActionId; project: string; archived?: boolean }
 export type ProjectActionRequest = { actionId: ProjectActionId; project: string; name: string | null }
@@ -103,7 +112,7 @@ export function ProjectActionDialog({ bootstrap, request, onClose, onDone }: { b
     return () => controller.abort()
   }, [bootstrap, request.actionId, request.project, doing, nonce])
   const ready = preview.state === 'ready' ? preview.preview : null
-  const expected = ready?.confirmationText ?? request.project
+  const expected = ready ? typedConfirmation(ready, request.project) : request.project
   const matches = !!ready && typed === expected
   const reason = !ready ? uiText('Confirm unlocks after the command is shown.') : !matches ? uiText('Type the exact Project id to enable Confirm.') : ''
   const confirm = async () => {

@@ -185,8 +185,10 @@
 .factor-more { flex: none; }
 /* Archived Projects, last in the Filter and sort panel, each with Restore. */
 .factor-archived { flex-basis: 100%; display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line); }
-.factor-archived h3 { margin: 0; font: var(--type-label); color: var(--muted); }
-.factor-archived p { margin: 0; }
+.factor-archived[hidden] { display: none; }
 .factor-archived ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
 .factor-archived li { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-small); }
 .factor-archived-name { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.factor-archived-at { color: var(--muted); font: var(--type-small-mono); }
+/* The action catalog could not load: one line with Studio's reason. */
+.factor-catalog-error { flex-basis: 100%; margin: 0; color: var(--signal); }

@@ -179,7 +179,13 @@ export function AttemptRunChart({ attempts, metric, split }: { attempts: Attempt
 
 /** `growth`: `{timestamp,split,value}` levels over time (Factor long-short or Portfolio net growth); `rank-ic`: validation rank IC by horizon. */
 export type CurveMode = 'growth' | 'rank-ic' | 'portfolio'
-export type TrialLine = { run: string; label: string; baseline: boolean; points: { x: number; y: number }[] }
+/** `hypothesis` is the trial's recorded hypothesis, null when Core publishes none. */
+export type TrialLine = { run: string; label: string; baseline: boolean; hypothesis: string | null; points: { x: number; y: number }[] }
+
+/** A trial's recorded hypothesis as published; Core's fixed baseline label is the one translated word. */
+export const hypothesisText = (h: string) => (h === 'Fixed Session baseline' ? uiText('Fixed Session baseline') : h)
+/** A line's hover name: its label, then its hypothesis when published. */
+const lineName = (l: TrialLine) => (l.hypothesis ? `${l.label} · ${hypothesisText(l.hypothesis)}` : l.label)
 
 const finiteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
@@ -195,6 +201,7 @@ export function trialLines(rows: SessionTrialRow[], labelOf: (row: SessionTrialR
     run: r.trial.run,
     label: labelOf(r),
     baseline: r.sequence === 0 || r.role === 'baseline',
+    hypothesis: r.hypothesis || null,
     points: (r.points ?? []).flatMap((p) => {
       if (mode === 'rank-ic') return p.split === 'validation' && finiteNumber(p.horizon) && finiteNumber(p.meanRankIc) ? [{ x: p.horizon, y: p.meanRankIc }] : []
       const x = typeof p.timestamp === 'string' ? utcMs(p.timestamp) : Number.NaN
@@ -243,10 +250,10 @@ export function TrialCurveChart({ mode, lines, width, height, focus, onFocus, ma
         <g key={l.run} data-run={l.run} onMouseEnter={() => onFocus(l.run)}>
           <path className={`tn-line${l.baseline ? ' is-baseline' : ''}${marked.includes(l.run) ? ' is-marked' : ''}${l.run === focus ? ' is-focus' : ''}`} d={path(l)} />
           {mode === 'rank-ic' && l.points.map((p) => <circle key={p.x} className="tn-dot" cx={x(p.x)} cy={y(p.y)} r={l.run === focus ? 3 : 2} />)}
-          <path className="tn-hit" d={path(l)}><title>{`${l.label} · ${num(l.points.at(-1)?.y, 4)}`}</title></path>
+          <path className="tn-hit" d={path(l)}><title>{`${lineName(l)} · ${num(l.points.at(-1)?.y, 4)}`}</title></path>
         </g>
       ))}
-      {focused && last && <text className="tn-readout" x={CL} y={12}>{`${focused.label} · ${num(last.y, 4)}`}</text>}
+      {focused && last && <text className="tn-readout" x={CL} y={12}>{`${lineName(focused)} · ${num(last.y, 4)}`}</text>}
       {mode === 'rank-ic'
         ? horizons.map((h) => <text key={h} x={x(h)} y={height - 8} textAnchor="middle">{h}</text>)
         : <><text x={CL} y={height - 8}>{utcDay(new Date(start).toISOString())}</text><text x={width - CR} y={height - 8} textAnchor="end">{utcDay(new Date(end).toISOString())}</text></>}
@@ -270,6 +277,7 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
   const published = rows ? trialLines(rows, labelOf) : { mode: null, lines: [] }
   // A curve kind whose every line lacks enough drawable points draws nothing, the same as no curve.
   const { mode, lines } = published.lines.length ? published : { mode: null, lines: [] }
+  const hypotheses = lines.some((l) => l.hypothesis)
   const body = error
     ? <p className="small muted" role="alert">{uiText('Core could not list the trials of this Session:')} <span className="mono">{error}</span></p>
     : !rows ? <p className="small muted" role="status">{uiText('Loading…')}</p>
@@ -287,8 +295,8 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
         <details className="tn-curve-table">
           <summary>{uiText('Data table')}</summary>
           <table className="tbl">
-            <thead><tr><th scope="col">{uiText('Trial')}</th><th scope="col">{uiText('Points drawn')}</th><th scope="col">{uiText('Last drawn value')}</th></tr></thead>
-            <tbody>{lines.map((l) => <tr key={l.run} data-run={l.run}><th scope="row">{l.label}</th><td className="mono">{l.points.length}</td><td className="mono">{num(l.points.at(-1)?.y, 4)}</td></tr>)}</tbody>
+            <thead><tr><th scope="col">{uiText('Trial')}</th>{hypotheses && <th scope="col">{uiText('Hypothesis')}</th>}<th scope="col">{uiText('Points drawn')}</th><th scope="col">{uiText('Last drawn value')}</th></tr></thead>
+            <tbody>{lines.map((l) => <tr key={l.run} data-run={l.run}><th scope="row">{l.label}</th>{hypotheses && <td>{l.hypothesis ? hypothesisText(l.hypothesis) : '—'}</td>}<td className="mono">{l.points.length}</td><td className="mono">{num(l.points.at(-1)?.y, 4)}</td></tr>)}</tbody>
           </table>
         </details>
       )}

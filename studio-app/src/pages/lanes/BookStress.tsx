@@ -123,7 +123,7 @@ export function BookStressPage({ project }: { project: ProjectSnapshot }) {
       </div>
 
       <div className="band">
-        <Section title={uiText("Status")} id="bs-summary" caption={uiTemplate("Fixed opening units held for {0} sessions, no rebalancing, cash flat.", [n0(hold)])}>
+        <Section title={uiText("Status")} id="bs-summary">
           <div className="vstack">
             <StatusBand
               id="bs-status-word"
@@ -137,7 +137,7 @@ export function BookStressPage({ project }: { project: ProjectSnapshot }) {
         </Section>
       </div>
 
-      <Section title={uiText("Worst episodes")} id="bs-episodes" caption={uiTemplate("{0} worst non-overlapping windows, worst first.", [n0(sum?.selectedEpisodeCount)])}>
+      <Section title={uiText("Worst episodes")} id="bs-episodes">
         {episodes.length === 0 ? (
           <NaBox why="episodes is empty in the payload, so the Run selected no complete window" />
         ) : (
@@ -170,7 +170,7 @@ export function BookStressPage({ project }: { project: ProjectSnapshot }) {
         )}
       </Section>
 
-      <Section title={uiText("Holding attribution")} id="bs-contrib" caption={uiTemplate("Opening weight times return over the window; cash {0}.", [sp(pol?.attribution?.cashContribution, 1)])}>
+      <Section title={uiText("Holding attribution")} id="bs-contrib">
         {contributions.length === 0 ? (
           <NaBox why="contributions is empty in the payload" />
         ) : (
@@ -221,7 +221,7 @@ export function BookStressPage({ project }: { project: ProjectSnapshot }) {
         )}
       </Section>
 
-      <Section title={uiText("Reported book and fixed rules")} id="bs-book" fold caption={uiText("Snapshot, rules and Run artifacts.")}>
+      <Section title={uiText("Reported book and fixed rules")} id="bs-book" fold>
         <div className="vstack">
           <Block title={uiText("Reported book")}>
             {x.snapshot?.weights ? <WeightsTable weights={x.snapshot.weights} cash={x.snapshot.cashWeight} currency={x.snapshot.baseCurrency} /> : <Na why="snapshot.weights is not in the payload" />}
@@ -236,6 +236,7 @@ export function BookStressPage({ project }: { project: ProjectSnapshot }) {
                 ['Episode count', n0(pol?.ranking?.episodeCount)],
                 ['Interval boundary', words(pol?.ranking?.intervalBoundary)],
                 ['Attribution', words(pol?.attribution?.method)],
+                ['Cash contribution', sp(pol?.attribution?.cashContribution, 1)],
                 ['Price adjustment', words(x.dataset?.priceAdjustment)],
               ]}
             />

@@ -414,7 +414,8 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   const closed = withCatalog(empty, ['momentum', 'reversal'])
   assert.match(controls(closed), />Import data<\/button>/)
   assert.deepEqual(toggle.exec(controls(closed))?.slice(1), ['false', '2'])
-  assert.doesNotMatch(closed, /<section class="factor-archived"/, 'the list opens on demand')
+  // Collapsed, the list stays in the page but hidden, so the toggle's aria-controls always names an element.
+  assert.match(closed, /<section class="factor-archived" id="factor-archived" aria-label="Archived" hidden="">/, 'the list opens on demand')
   const open = withCatalog(empty, ['momentum', 'reversal'], true)
   assert.deepEqual(toggle.exec(open)?.slice(1), ['true', '2'])
   assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)

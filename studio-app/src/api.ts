@@ -19,6 +19,9 @@ export type ValidationSpread = {
 export type TrialRef = { session: string; run: string }
 /** A Portfolio trial's validation net figures (`docs/STUDIO.md`, "Session trial evidence"); returns and drawdown are fractions. */
 export type ValidationNet = { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null; sortino?: number | null }
+/** Why a history, compare or trial row carries no figures; `cause` is the failed check's own code. */
+export type RowDiagnostic = { code: string; path?: string; cause?: string | null }
+export const RUN_EVIDENCE_INVALID = 'studio.run-evidence-invalid'
 /** One row of `GET /api/v1/session-trials`: the baseline (`sequence` 0) or one Experiment. Every field past `trial` may be absent on older Cores. */
 export type SessionTrialRow = {
   trial: TrialRef; sequence: number; experimentId?: string | null; role?: string; verdict?: string | null; status?: string
@@ -27,8 +30,23 @@ export type SessionTrialRow = {
   /** Factor rows carry a Factor curve kind; Portfolio rows `portfolio-net-growth`, whose points are `{timestamp,split,value}`. */
   curveKind?: FactorCurveKind | 'portfolio-net-growth' | null; points?: FactorPoint[]
   validationSpread?: ValidationSpread | null; validationNet?: ValidationNet | null
+  /** The decision-matrix label: `Fixed Session baseline` or the Experiment's recorded hypothesis. */
+  hypothesis?: string | null
+  diagnostic?: RowDiagnostic | null
 }
-export type SessionTrials = { kind?: string; projectId: string; studyId: string; sessionId: string; trials: SessionTrialRow[] }
+/** A queued or running evaluation of this Session that has no Run yet. */
+export type LiveTrial = { jobId: string; status: string; hypothesis?: string | null }
+export type SessionTrials = { kind?: string; projectId: string; studyId: string; sessionId: string; trials: SessionTrialRow[]; liveTrial?: LiveTrial | null }
+/** How a Project's market data was verified: `recorded-manifest` means only the recorded manifest, not the bytes. */
+export type MarketDataVerification = { verification: string }
+export const RECORDED_MANIFEST = 'recorded-manifest'
+/** `GET /api/v1/project-data-check?project=P`: the on-demand byte check of a Project's materialized data. */
+export type ProjectDataCheck = {
+  projectId: string; verification: string; valid: boolean; checkedAt: string | null
+  diagnostics: { code: string; message: string; path?: string }[]
+}
+/** An archived Project as `/api/v1/workspace` lists it; `archivedAt` is null for a legacy archive. */
+export type ArchivedProject = { id: string; name: string; kind?: string | null; archivedAt?: string | null }
 export type FactorRedundancy = {
   schemaVersion: number; status: 'available' | 'no-comparable-peers' | 'unavailable'
   reason: string | null; split: 'validation'; authority: 'diagnostic-only'; evaluationMode?: string
@@ -130,6 +148,7 @@ export type ProjectSummary = {
   name: string
   description: string | null
   valid: boolean
+  marketData?: MarketDataVerification | null
   diagnostics: number
   counts: Record<string, number | Record<string, number>>
   studies: { id: string; name: string; subjectKind: string }[]
@@ -149,6 +168,8 @@ export type WorkspaceSummary = {
   valid: boolean
   diagnostics: { path?: string; code?: string; message?: string }[]
   projects: ProjectSummary[]
+  /** Archived Projects, excluded from `projects`; older Cores omit it and publish them only as restore targets. */
+  archivedProjects?: ArchivedProject[]
   /** Present only when Studio was started with --allow-actions; absent means read-only. */
   actions?: ActionsBootstrap
   /** Present only under a managed (Harness) launch: a host owns the research conversation. */
@@ -242,6 +263,7 @@ export type ProjectSnapshot = {
   name: string
   description: string
   valid: boolean
+  marketData?: MarketDataVerification | null
   diagnostics: { category?: string; code?: string; message?: string }[]
   counts: Record<string, number | Record<string, number>>
   studies: StudyRow[]
@@ -263,6 +285,8 @@ export type ProjectSnapshot = {
     authority?: { selectionSplit?: string; testRole?: string; testEntersSelection?: boolean; tradingAuthority?: string }
   } | null
   factorExplorer: FactorDiagnostics | null
+  /** Present when `factorExplorer` is null because that Run's hidden audit is withheld. */
+  factorExplorerWithheld?: { code: string; runId: string } | null
   /** Server-computed noise frontier of the Factor selection ledger; absent from servers that predate it. */
   noiseFrontier?: FactorNoiseFrontier
   /** Lane explorers other than Factor: present means the lane has evidence; each has a native page here (Portfolio, RL, Book Risk, event study, path stress, Allocation). */

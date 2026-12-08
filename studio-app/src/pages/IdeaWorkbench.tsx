@@ -300,7 +300,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     ? uiTemplate('Draft carried to the new Session: {0} bytes', [(preview.params as unknown as { sourceBytes?: number }).sourceBytes ?? new Blob([restartInputs.source]).size]) : null
   return <div className="pg idea-workbench">
     <FactorTitle projectId={project.id} name={titleOverride?.name ?? project.name} description={titleOverride?.description ?? project.description ?? ''} backHref={routeHref({ view: 'factors' })}
-      bootstrap={b} busy={!!busyReason} onSaved={saved => { setTitleOverride(saved); jobFinished() }} />
+      bootstrap={b} busy={!!busyReason} onSaved={saved => { setTitleOverride(saved); jobFinished() }} marketData={project.marketData} />
     <WorkbenchShell id="idea" ratio={40} left={<PaneCard label={uiText("Factor idea editor")} tabs={<TabList label={uiText("Idea editor")} tabs={[{ id: 'hypothesis', label: uiText("Factor") }, { id: 'history', label: uiText("History") }]} active={editorTab} onSelect={setEditorTab} />} actions={<ActionRow primary={primary} secondary={secondary} chip={idea?.bound ? undefined : trialChip} quietReason={recoveryShown && !modified} />}>
       <div className="idea-form" data-modified={modified || undefined} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (modified) openVariant(); else if (!reason) void prepare() } }} hidden={editorTab !== 'hypothesis'} role="tabpanel" aria-label={uiText("Factor")}>
         {!idea?.bound && <>

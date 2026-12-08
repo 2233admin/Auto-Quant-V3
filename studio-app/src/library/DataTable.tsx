@@ -36,6 +36,7 @@ export function DataTable<T>({
   className = '',
   edge,
   dayOf,
+  after,
 }: {
   rows: T[]
   cols: Col<T>[]
@@ -52,6 +53,8 @@ export function DataTable<T>({
   edge?: (row: T) => 'positive' | 'negative' | 'muted' | undefined
   /** Day of a row; while sorted by the `started` column a thin divider row introduces each day. */
   dayOf?: (row: T) => string
+  /** Rows kept after the sorted rows whatever the sort, for example an evaluation that has no Run yet. */
+  after?: ReactNode
 }) {
   const [sort, setSort] = useState<SortState | null>(initial ?? null)
   const wrap = useRef<HTMLDivElement>(null)
@@ -118,6 +121,7 @@ export function DataTable<T>({
               </Fragment>
             )
           })}
+          {after}
         </tbody>
       </table>
       </div>

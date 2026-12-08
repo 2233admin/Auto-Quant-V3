@@ -63,26 +63,33 @@ export const factorCurveLabel = () => uiText("Latest Run long-short cumulative c
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
+/** A compact chart kind: a Factor kind, or a Portfolio Run's `portfolio-net-growth` (`{timestamp,split,value}` net growth levels). */
+export type CompactCurveKind = FactorCurveKind | 'portfolio-net-growth'
+
 /**
  * Values a compact curve draws, in published order: growth levels, or for `rank-ic-by-horizon` the validation rank IC
  * of each horizon (one bar per horizon). Points without the field of their kind are skipped; nothing is derived.
  */
-export function curveValues(points: readonly FactorPoint[], kind?: FactorCurveKind | null): number[] {
+export function curveValues(points: readonly FactorPoint[], kind?: CompactCurveKind | null): number[] {
   return kind === 'rank-ic-by-horizon'
     ? points.flatMap(p => p.split === 'validation' && finite(p.meanRankIc) ? [p.meanRankIc] : [])
     : points.flatMap(p => finite(p.value) ? [p.value] : [])
 }
 
 /** True when a Factor curve of a known kind has enough points to draw: two levels for a line, one horizon for bars. */
-export const factorCurveDrawable = (kind: FactorCurveKind | null | undefined, points: readonly FactorPoint[]) =>
+export const factorCurveDrawable = (kind: CompactCurveKind | null | undefined, points: readonly FactorPoint[]) =>
   (kind === 'long-short-growth' || kind === 'rank-ic-by-horizon') && curveValues(points, kind).length >= (kind === 'rank-ic-by-horizon' ? 1 : 2)
+
+/** True when a compact chart of any known kind has enough points: a Portfolio net growth line needs two levels. */
+export const compactCurveDrawable = (kind: CompactCurveKind | null | undefined, points: readonly FactorPoint[]) =>
+  kind === 'portfolio-net-growth' ? curveValues(points, kind).length >= 2 : factorCurveDrawable(kind, points)
 
 /**
  * Validation sparkline. A growth line is drawn in the sign colour of its end value against `baseline` (the starting
  * level of the published curve, 1.0 for growth multiples), with a faint area under it. `rank-ic-by-horizon` draws one
  * bar per horizon around zero instead, each in the sign colour of its rank IC. Colours follow the Settings convention.
  */
-export function MiniCurve({ points, label, baseline = 1, kind }: { points: readonly FactorPoint[]; label: string; baseline?: number; kind?: FactorCurveKind | null }) {
+export function MiniCurve({ points, label, baseline = 1, kind }: { points: readonly FactorPoint[]; label: string; baseline?: number; kind?: CompactCurveKind | null }) {
   const language = useLanguage()
   const values = curveValues(points, kind)
   const bars = kind === 'rank-ic-by-horizon'
@@ -107,9 +114,19 @@ export function MiniCurve({ points, label, baseline = 1, kind }: { points: reado
  * The compact chart of a Factor summary or history row, chosen by its `curveKind` before any axis: a long-short growth
  * line, or validation rank IC bars by horizon. No kind, an unknown kind or too few points draws nothing, not a box.
  */
-export function FactorSpark({ kind, points }: { kind: FactorCurveKind | null | undefined; points: readonly FactorPoint[] }) {
+export function FactorSpark({ kind, points }: { kind: CompactCurveKind | null | undefined; points: readonly FactorPoint[] }) {
   if (!factorCurveDrawable(kind, points)) return null
   return <MiniCurve kind={kind} points={points} label={kind === 'rank-ic-by-horizon' ? uiText('Validation rank IC by horizon') : factorCurveLabel()} />
+}
+
+/**
+ * A Run row's compact chart, branched on `curveKind` before any axis: a Portfolio net growth line (levels around 1.0),
+ * else the Factor chart of its kind. No kind or too few points draws nothing.
+ */
+export function CompactSpark({ kind, points }: { kind: CompactCurveKind | null | undefined; points: readonly FactorPoint[] }) {
+  if (kind !== 'portfolio-net-growth') return <FactorSpark kind={kind} points={points} />
+  if (!compactCurveDrawable(kind, points)) return null
+  return <MiniCurve kind={kind} points={points} label={uiText('Net growth, train and validation only')} />
 }
 
 /** `r` right-aligns a metric column, which then carries its catalogue definition; `end` right-aligns a non-metric column. */
