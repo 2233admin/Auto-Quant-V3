@@ -124,22 +124,23 @@
 .factor-results .library-row-action .abtn { min-height: 28px; white-space: nowrap; }
 .factor-results .library-row-action .abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .factor-results .library-end { margin: 0; padding: var(--space-2) var(--space-3); text-align: center; }
-.factor-card-results { padding: var(--space-3); }
+.factor-card-results { padding: var(--space-2) 0 0; }
 .factor-card-group { margin: var(--space-2) 0; font: var(--type-section); }
 .factor-card-group > span:first-child { color: var(--muted); font: var(--type-small); }
-.factor-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
-.factor-card { min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line-strong); background: var(--bg); }
-.factor-card:hover, .factor-card:focus-within { border-color: var(--muted); }
+.factor-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.factor-card { min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); background: var(--card); position: relative; border-radius: var(--radius-card); }
+.factor-card:hover, .factor-card:focus-within { border-color: var(--border-control); background: color-mix(in srgb, var(--card) 92%, var(--text)); }
 .factor-card header, .factor-card footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); justify-content: space-between; }
 .factor-card h3 { min-width: 0; margin: 0; font: var(--type-section); font-weight: 700; overflow-wrap: anywhere; }
-.factor-card-state, .factor-card footer { color: var(--muted); font: var(--type-small); }
+.factor-card footer { color: var(--muted); font: var(--type-small); }
 .factor-card-description { min-height: 36px; margin: 0; color: var(--muted); font: var(--type-small); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .factor-card footer { margin-top: auto; align-items: center; }
 .factor-card footer .abtn { min-height: 32px; border-color: var(--muted); color: var(--text); }
 .factor-card footer .abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 /* Asset-class tag beside the verdict, then the same mini curve as the list row with the latest Run's per-bar line. */
 .factor-card-tags { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
-.factor-card-kind { padding: 0 var(--space-1); border: 1px solid var(--line-strong); color: var(--muted); font: var(--type-label); white-space: nowrap; }
+.factor-card-kind, .factor-card-state { padding: 1px var(--space-2); border: 0; color: var(--muted); font: var(--type-label); border-radius: 999px; background: var(--control); }
+.factor-card-kind { white-space: nowrap; }
 /* The same tags at the end of a list row's split line; compact density hides that line with them. */
 .library-sub .factor-card-kind { display: inline-block; margin-inline-start: var(--space-2); }
 .factor-card-trend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; color: var(--muted); }
@@ -153,7 +154,6 @@
 }
 
 /* Reference card: name and tags, two-line description, one metric line with the curve beside it, a divider, source and time. */
-.factor-card { position: relative; gap: var(--space-2); }
 .factor-card:has(.factor-card-link) { cursor: pointer; }
 .factor-card-link { color: inherit; text-decoration: none; }
 .factor-card-link::after { content: ''; position: absolute; inset: 0; }
@@ -182,7 +182,6 @@
 .factor-card-archive[aria-disabled='true'] { cursor: not-allowed; opacity: .45; }
 .factor-card-archive[aria-disabled='true']:hover { color: var(--faint); background: transparent; }
 .factor-card-archive:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.factor-card footer .factor-card-state { padding: 0 var(--space-2); border: 1px solid var(--line-strong); font: var(--type-label); }
 .factor-card-trend .library-spark { flex: none; }
 
 /* One toolbar row: create, asset-class segments with counts, search filling the rest, then Filter and sort. */

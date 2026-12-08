@@ -118,14 +118,8 @@
 #root .floating-shell .nav.is-on .icon { color: inherit; }
 #root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 #root .wb-title-card { margin-bottom: var(--space-2); }
-#root .factor-card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); padding: var(--space-4); }
-#root .factor-card:hover, #root .factor-card:focus-within { border-color: var(--border-control); background: color-mix(in srgb, var(--card) 92%, var(--text)); }
-#root .factor-card-kind, #root .factor-card-state { padding: 1px var(--space-2); border: 0; border-radius: 999px; background: var(--control); font: var(--type-label); }
-#root .factor-card-results { padding: var(--space-2) 0 0; }
-#root .factor-card-grid { gap: var(--space-2); }
 #root .library-toolbar { border-bottom: 0; }
 #root .library-toolbar .abtn, #root .library-toolbar input, #root .library-toolbar select, #root .wb-actions .abtn, #root .idea-action-chips .abtn { border-radius: 999px; }
 #root .abtn--primary { clip-path: none; border-radius: 999px; }
 #root .idea-workbench .wb-pane { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 #root .idea-workbench .cf, #root .idea-workbench .cf-area, #root .sp--compact .sp-row dd { border-radius: var(--radius-control); }
-#root .run-objects { border-color: var(--border); border-radius: var(--radius-card); background: var(--card); }

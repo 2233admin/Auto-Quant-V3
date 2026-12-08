@@ -99,3 +99,7 @@
 .wb-pane .redundancy-evidence, .wb-pane .tear-sheet { margin-top: var(--space-8); }
 .wb-pane .redundancy-evidence:first-child { margin-top: var(--space-4); }
 .redundancy-evidence > h2.sec-bar, .tear-sheet > h2.sec-bar { margin: 0 0 var(--space-3); padding: 0 84px 0 var(--space-3); border-bottom: 0; }
+svg text[data-sign='positive'], .plot .val[data-sign='positive'] { fill: var(--sign-positive); }
+svg text[data-sign='negative'], .plot .val[data-sign='negative'] { fill: var(--sign-negative); }
+svg text[data-sign='neutral'], .plot .val[data-sign='neutral'] { fill: var(--sign-neutral); }
+.plot .end-label { font: var(--type-label-mono); font-weight: 600; }
