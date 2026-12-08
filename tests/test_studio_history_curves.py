@@ -157,6 +157,33 @@ class StudioHistoryCurvesTests(unittest.TestCase):
                 f"factor-card:{older}", [d["category"] for d in diagnostics]
             )
 
+    def test_hash_failure_during_lazy_history_read_keeps_the_snapshot_row(self):
+        root, project, older, _ = self.desk
+        snapshot = build_studio_snapshot(root)
+        run = load_run(project, older)
+        # The snapshot already verified this older Run's identity. The later
+        # page read must not trust evidence changed since that observation.
+        report = run.root_dir / "artifacts/factor-report.json"
+        with report.open("ab") as f:
+            f.write(b"\n")
+
+        handler = Mock(path="/api/v1/runs?offset=1&limit=1")
+        serve_history(handler, "/api/v1/runs", root, None, lambda: snapshot, False)
+        status, page = handler._json.call_args.args
+        self.assertEqual(status, 200)
+        (row,) = page["rows"]
+        self.assertEqual((row["id"], row["status"]), (older, "succeeded"))
+        self.assertEqual(
+            row["diagnostic"],
+            {
+                "code": "studio.run-evidence-invalid",
+                "path": str(run.root_dir),
+                "cause": "run.tampered",
+            },
+        )
+        for key in ("curveKind", "points", "validationSpread"):
+            self.assertNotIn(key, row)
+
     def test_older_factor_run_without_published_artifacts_has_no_diagnostic(self):
         root, project, older, _ = self.desk
         retain_run_artifacts(load_run(project, older).root_dir, set())
