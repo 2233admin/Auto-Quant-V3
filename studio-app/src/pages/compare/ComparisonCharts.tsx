@@ -1,7 +1,7 @@
+import { Info } from '../../components/Info'
 import { Select } from '../../components/ui'
 import { useState } from 'react'
 import { FigureCard, ComparisonFigure } from '../../components/workbench/FigureCard'
-import { MetricInfo } from '../../components/MetricInfo'
 import { bi, metricEntry } from '../../metrics/catalogue'
 import { uiText } from '../../i18n'
 import { testVisible } from '../testGate'
@@ -23,10 +23,10 @@ export function ComparisonCharts({ comparison: c }: { comparison: Comparison }) 
       caption={uiText('The grey baseline and accent subject show measurements under the same protocol, not a new verdict.')}
       baselineLabel={runLabel(0)} subjectLabel={subjects.length === 1 ? runLabel(1) : uiText('Subject Run')}
       rows={rows}
-      format={v => deltaText(v ?? null)} /><span className="cmp-figure-help"><MetricInfo id={id} /></span></div>
+      format={v => deltaText(v ?? null)} /><span className="cmp-figure-help"><Info metric={id} /></span></div>
     {gated && <FigureCard title={uiText('Paired group cumulative curve')} subtitle={uiText('Published cumulative group growth; gross of costs.')} label={uiText('FIG B')} development
       caption={uiText('Grey is baseline; accent is subject. Overlapping forward returns can overstate compounded growth; this is not an executed portfolio.')}
-      info={<MetricInfo id="spreadTotalReturn" />} minHeight={220}
+      info={<Info metric="spreadTotalReturn" />} minHeight={220}
       toggle={<label>{uiText('Group')} <Select aria-label={uiText('Group')} value={group} onChange={setGroup}
         options={['spread', 'low', 'middle', 'high'].map(value => ({ value, label: uiText(value) }))} /></label>}
       legend={<span>{c.runs.map((_, i) => runLabel(i) + (i > 1 ? ` (${uiText(i === 2 ? 'dashed' : 'dotted')})` : '')).join(' · ')}</span>}>

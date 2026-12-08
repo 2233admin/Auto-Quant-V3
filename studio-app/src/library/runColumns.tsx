@@ -1,9 +1,8 @@
+import { Info } from '../components/Info'
 import { Checkbox, Chip } from '../components/ui'
 import { translate, uiText, uiTemplate, useLanguage } from '../i18n'
 import { utcDay, when } from '../format'
 import { routeHref } from '../route'
-import { Info } from '../components/Info'
-import { MetricInfo } from '../components/MetricInfo'
 import { primaryMetricId } from '../pages/compare/comparisonMetrics'
 import { bi, metricEntry } from '../metrics/catalogue'
 import { signedNumber, signRole } from '../design/signConvention'
@@ -147,7 +146,7 @@ export function runColumns(picked: string[], toggle: (key: string) => void, pick
       {invalid && <> <EvidenceInvalidBadge diagnostic={invalid} /></>}
     </> } },
     { id: 'metric', label: uiText('Validation metric'), align: 'r', className: 'run-metric-cell', sort: r => r.primaryValue, render: r => <span className="run-metric" title={bi(metricEntry(primaryMetricId(r.primaryMetric)).label)}>
-      <span className="run-value" data-sign={runFailed(r) ? undefined : isSignedMetric(r.primaryMetric) ? runSign(r) : undefined}>{r.primaryValue == null ? '—' : isSignedMetric(r.primaryMetric) ? signedNumber(r.primaryValue, 4) : r.primaryValue.toFixed(4)}</span> <MetricInfo id={primaryMetricId(r.primaryMetric)} align="end" />
+      <span className="run-value" data-sign={runFailed(r) ? undefined : isSignedMetric(r.primaryMetric) ? runSign(r) : undefined}>{r.primaryValue == null ? '—' : isSignedMetric(r.primaryMetric) ? signedNumber(r.primaryValue, 4) : r.primaryValue.toFixed(4)}</span> <Info metric={primaryMetricId(r.primaryMetric)} align="end" />
     </span> },
     { id: 'curve', label: uiText('Curve'), className: 'run-curve', render: r => compactCurveDrawable(r.curveKind, runPoints(r)) ? <CompactSpark kind={r.curveKind} points={runPoints(r)} partition={r} /> : <span className="run-none">—</span> },
     { id: 'started', label: uiText('Started (UTC)'), className: 'run-started-cell', sort: r => r.startedAt, render: r => <span className="mono small" title={r.startedAt}>{startedText(r.startedAt)}</span> },

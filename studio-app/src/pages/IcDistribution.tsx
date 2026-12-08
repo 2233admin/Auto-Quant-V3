@@ -1,10 +1,11 @@
+import { Info } from '../components/Info'
+import { MetricExplanation, type MetricId } from '../components/MetricExplanation'
 import { Select } from '../components/ui'
 import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import type { FactorDiagnostics, FactorIcKind, FactorSplit } from '../api'
 import { num, pct } from '../format'
 import { CompactTile, CompactTileGrid } from '../components/CompactTile'
-import { MetricExplanation, MetricInfo, type MetricId } from '../components/MetricInfo'
 import { FigureCard, SegmentedToggle } from '../components/workbench'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
@@ -53,7 +54,7 @@ export function IcDistribution({ study }: { study: FactorDiagnostics }) {
         options={[{ id: 'rank', label: kinds[0].name }, { id: 'pearson', label: kinds[1].name }]} />
     </div>
     {!studyTestVisible(study) && <p className="muted small">{TEST_HIDDEN_NOTE}</p>}
-    {warning && <p role="status">{tr('Short sample: one or more statistics of this split have fewer than', '短样本：该数据划分至少一项统计的有效观测少于')} {dist.minimumSampleBars} {tr('bars or pairs.', '根 K 线或配对。')} <MetricInfo id="tearSample" /></p>}
+    {warning && <p role="status">{tr('Short sample: one or more statistics of this split have fewer than', '短样本：该数据划分至少一项统计的有效观测少于')} {dist.minimumSampleBars} {tr('bars or pairs.', '根 K 线或配对。')} <Info metric="tearSample" /></p>}
     <div className="hm">
       {kinds.map(k => <div className="hm-split" key={k.id}>
         <h3 className="hm-title">{k.name} · {splitName(split)} · {tr('primary horizon', '主预测周期')} {dist.horizon}</h3>

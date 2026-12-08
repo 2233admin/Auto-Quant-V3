@@ -1,3 +1,5 @@
+import { Info } from '../components/Info'
+import { type MetricId } from '../components/MetricExplanation'
 import { Button, ButtonLink, Chip, Segmented } from '../components/ui'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useState, type ReactNode } from 'react'
@@ -6,7 +8,6 @@ import { partitionLabel, splitLocalCurve } from '../components/spreadBasis'
 import { utcDay } from '../format'
 import { testVisible } from '../pages/testGate'
 import { SignedValue } from '../components/workbench/SignedValue'
-import { MetricInfo, type MetricId } from '../components/MetricInfo'
 import { PageHeader } from '../components/ui/PageHeader'
 import { signedNumber, signRole } from '../design/signConvention'
 import type { Density, Sort } from './libraryView'
@@ -190,7 +191,7 @@ export function LibraryTable({ kind, columns, sections, footer, sort, onSort, de
       <thead><tr>{columns.map(c => <th key={c.key} scope="col" data-column={c.key} className={c.className} aria-sort={c.sortable && sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
         <span className="library-heading">
           {c.sortable && onSort ? <button type="button" className="library-sort" onClick={() => onSort(c.key)}>{uiText(c.label)}{sort?.key === c.key && <span aria-hidden="true" className="library-sort-mark">{sort.dir === 1 ? '▲' : '▼'}</span>}</button> : uiText(c.label)}
-          {c.metric && <MetricInfo id={c.metric} label={uiText(c.label)} align="end" />}
+          {c.metric && <Info metric={c.metric} label={uiText(c.label)} align="end" />}
         </span></th>)}</tr></thead>
       {sections.map(sec => { const open = !collapsed.has(sec.id); return <tbody key={`${fadeKey}|${sec.id}`} className="library-body" data-group={sec.id}>
         {sec.heading && <tr className="library-group"><th scope="colgroup" colSpan={columns.length}><button type="button" aria-expanded={open} onClick={() => flip(sec.id)}><span className="library-group-caret" aria-hidden="true">{open ? '−' : '+'}</span><span className="library-group-name">{sec.heading.label}</span><span className="library-group-count">{sec.heading.count}</span>{sec.heading.summary}</button></th></tr>}

@@ -1,7 +1,7 @@
+import { Info } from '../components/Info'
 import { Button, Chip } from '../components/ui'
 import { Fragment, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
-import { MetricInfo } from '../components/MetricInfo'
 import { Section } from '../design/layout'
 import { Icon } from '../design/icons'
 import { signedNumber, signRole } from '../design/signConvention'
@@ -19,7 +19,7 @@ import './versions.css'
 /** Column head for the headline validation value: the catalogue label of the metric and its "?" (the generic objective when rows differ). */
 export function HeadlineHead({ metric }: { metric: string | null }) {
   const id = primaryMetricId(metric ?? '')
-  return <th scope="col" className="r">{bi(metricEntry(id).label)} <MetricInfo id={id} align="end" /></th>
+  return <th scope="col" className="r">{bi(metricEntry(id).label)} <Info metric={id} align="end" /></th>
 }
 
 /** A published value, signed and coloured only for metrics with a sign convention; never recomputed. `named` prints the row's metric under it. */

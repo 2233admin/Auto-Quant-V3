@@ -1,3 +1,5 @@
+import { Info } from '../Info'
+import { type MetricId } from '../MetricExplanation'
 import { Button } from '../ui'
 import { uiText, uiValue } from '../../i18n'
 import { useId, useState, type ReactNode } from 'react'
@@ -6,7 +8,6 @@ import { Brackets, Contour } from '../../design/marks'
 import { CountUp } from '../../motion/CountUp'
 import { formattedSignRole } from '../../design/signConvention'
 import { Collapse } from '../motion/Collapse'
-import { MetricInfo, type MetricId } from '../MetricInfo'
 import type { VerdictReason, VerdictTone } from './VerdictBar'
 import './workbench.css'
 
@@ -36,13 +37,13 @@ export function VerdictBlock({ tone, word, clause, detail, reasons = [], focal, 
         <dl className="vn" aria-label={focal?.hint}>
           {focal && (
             <div className="big" data-sign-area="verdict-headline" title={focal.hint}>
-              <dt><span className="mk" translate="no">{focal.micro}</span>{uiValue(focal.label)}{focal.metric && <> <MetricInfo id={focal.metric} label={uiValue(focal.label)} extra={focal.hint} align="end" /></>}</dt>
+              <dt><span className="mk" translate="no">{focal.micro}</span>{uiValue(focal.label)}{focal.metric && <> <Info metric={focal.metric} label={uiValue(focal.label)} extra={focal.hint} align="end" /></>}</dt>
               <dd className="type-value-focal" data-sign={focal.signed ? formattedSignRole(focal.value) : undefined}><CountUp value={focal.value} /></dd>
             </div>
           )}
           {stats.map((s) => (
             <div key={s.label} title={s.hint}>
-              <dt><span className="mk" translate="no">{s.micro}</span>{uiValue(s.label)}{s.metric && <> <MetricInfo id={s.metric} label={uiValue(s.label)} extra={s.hint} align="end" /></>}</dt>
+              <dt><span className="mk" translate="no">{s.micro}</span>{uiValue(s.label)}{s.metric && <> <Info metric={s.metric} label={uiValue(s.label)} extra={s.hint} align="end" /></>}</dt>
               <dd className="type-value-lg"><CountUp value={s.value} /></dd>
             </div>
           ))}

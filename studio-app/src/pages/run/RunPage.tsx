@@ -1,3 +1,4 @@
+import { Info } from '../../components/Info'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { EvidenceNavigation } from '../../components/workbench/EvidenceNavigation'
@@ -10,8 +11,6 @@ import { Section } from '../../design/layout'
 import { LaunchedLabel } from '../../actions/LaunchedLabel'
 import { Notice } from '../../Notice'
 import { HeadlineMetrics, type HeadlineSplit } from '../../components/HeadlineMetrics'
-import { Info } from '../../components/Info'
-import { MetricInfo } from '../../components/MetricInfo'
 import { NotPublished } from '../../components/NotPublished'
 import { pickIntegrity, TrialCounter } from '../../components/TrialCounter'
 import { FactChips, MetricGrid, Tabs, useHashTab, VerdictBar, type Fact, type MetricGroup, type TabDef } from '../../components/workbench'
@@ -169,12 +168,12 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
                     <thead>
                       <tr>
                         <th scope="col">{uiText("Split")}</th>
-                        <th scope="col" className="r">{uiText("Mean rank IC")} <MetricInfo id="meanRankIc" align="end" /></th>
-                        <th scope="col" className="r">{uiText("IC IR")} <MetricInfo id="rankIcir" align="end" /></th>
-                        <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-                        <th scope="col" className="r">p <MetricInfo id="hacP" align="end" /></th>
-                        <th scope="col" className="r">{uiText("Hit rate")} <MetricInfo id="rankHitRate" align="end" /></th>
-                        <th scope="col" className="r">{uiText("Obs.")} <MetricInfo id="observations" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Mean rank IC")} <Info metric="meanRankIc" align="end" /></th>
+                        <th scope="col" className="r">{uiText("IC IR")} <Info metric="rankIcir" align="end" /></th>
+                        <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+                        <th scope="col" className="r">p <Info metric="hacP" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Hit rate")} <Info metric="rankHitRate" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Obs.")} <Info metric="observations" align="end" /></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -190,10 +189,10 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
                     <thead>
                       <tr>
                         <th scope="col">{uiText("Horizon (bars)")}</th>
-                        <th scope="col" className="r">{uiText("Mean rank IC")} <MetricInfo id="meanRankIc" align="end" /></th>
-                        <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-                        <th scope="col" className="r">p <MetricInfo id="hacP" align="end" /></th>
-                        <th scope="col" className="r">{uiText("Obs.")} <MetricInfo id="observations" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Mean rank IC")} <Info metric="meanRankIc" align="end" /></th>
+                        <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+                        <th scope="col" className="r">p <Info metric="hacP" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Obs.")} <Info metric="observations" align="end" /></th>
                       </tr>
                     </thead>
                     <tbody>

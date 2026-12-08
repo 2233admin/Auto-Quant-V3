@@ -1,3 +1,4 @@
+import { Info } from '../../components/Info'
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot } from '../../api'
@@ -9,7 +10,6 @@ import { BookBlock, EpisodesTable, NeighborhoodBlock, TransitionsTable, Viabilit
 import type { PerfSummary, PortfolioDiagnostics } from './portfolioTypes'
 import type { VerdictStat } from '../../components/workbench'
 import { Block, day, finite, fn, Kv, NA, SplitToggle, sp, up } from './pfmt'
-import { Info } from '../../components/Info'
 import { Icon } from '../../design/icons'
 import { ActionRow, FigureCard, RunTools, FactChips, FactsDialog, MetricGrid, PaneCard, StatusLine, Tabs, useHashTab, VerdictBlock, WorkbenchShell, type ActionButton, type Fact, type MetricGroup, type TabDef, type VerdictReason } from '../../components/workbench'
 import { downloadJson } from '../../download'
@@ -19,7 +19,6 @@ import { TEST_HIDDEN_NOTE } from '../testGate'
 import { RunSelect } from '../run/RunSelect'
 import { otherLaneOf } from '../run/runTypes'
 import './portfolio.css'
-import { MetricInfo } from '../../components/MetricInfo'
 import type { MetricId } from '../../metrics/catalogue'
 import { Empty } from '../../components/States'
 import { pageHandoff, useHandoff } from '../assistant/openaliceLink'
@@ -147,7 +146,7 @@ export function MetricDetail({ pf, split }: { pf: PortfolioDiagnostics; split: S
             const delta = m.vsBench && finite(net) && finite(bench) ? net - bench : null
             return (
               <tr key={m.key}>
-                <th scope="row">{uiValue(m.label)} <MetricInfo id={m.metric} label={uiValue(m.label)} /></th>
+                <th scope="row">{uiValue(m.label)} <Info metric={m.metric} label={uiValue(m.label)} /></th>
                 <td className="r mono">{fmtMetric(m, net)}</td>
                 <td className="r mono">{m.vsBench ? (finite(bench) ? fmtMetric(m, bench) : '—') : uiText("by definition")}</td>
                 <td className="r mono">{delta === null ? '—' : m.kind === 'pct' ? uiTemplate("{0}{1} pts", [delta >= 0 ? '+' : '−', fn(Math.abs(delta) * 100, 2)]) : `${delta >= 0 ? '+' : '−'}${fn(Math.abs(delta), 2)}`}</td>

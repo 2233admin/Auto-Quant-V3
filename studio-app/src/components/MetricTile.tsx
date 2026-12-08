@@ -1,5 +1,6 @@
 import { uiText, uiValue } from '../i18n'
 import type { ReactNode } from 'react'
+import { Info } from './Info'
 import { Glyph, type GlyphKind } from '../design/icons'
 import './components.css'
 
@@ -36,11 +37,7 @@ export function MetricTile({
     <div className="mt" title={definition}>
       <dt className="mt-label">
         {uiValue(label)}
-        {definition && (
-          <span className="mt-def" tabIndex={0} role="note" aria-label={`${label}: ${definition}`}>
-            ?<span className="mt-tip" aria-hidden>{uiValue(definition)}</span>
-          </span>
-        )}
+        {definition && <Info label={label}>{uiValue(definition)}</Info>}
       </dt>
       <dd className="mt-value mono">{value}</dd>
       {delta && <span className="mt-delta mono small">{delta}</span>}

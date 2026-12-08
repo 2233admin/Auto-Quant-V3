@@ -1,6 +1,7 @@
+import { Info } from '../components/Info'
+import { type MetricId } from '../components/MetricExplanation'
 import { translate, uiValue, useLanguage } from '../i18n'
 import { num, pct } from '../format'
-import { MetricInfo, type MetricId } from '../components/MetricInfo'
 import type { TearDerived, TearExcessBlock, TearSeriesBlock } from './tearSheetTypes'
 
 type Row = { key: string; name: string; block: TearSeriesBlock; excess?: number | null; relative?: TearExcessBlock; turnover?: number | null }
@@ -53,7 +54,7 @@ export function TearGroupStats({ derived, scope }: { derived: TearDerived; scope
   ]
   return <div className="tear-derived">
     <h3 className="h-small">{tr('Per-group statistics', '分组统计')} · {scope}</h3>
-    <p className="tear-monotonicity">{tr('Monotonicity across all', '全部')} {derived.groups.length} {tr('groups:', '个分组的单调性：')} <span className="mono">{num(derived.monotonicity, 2)}</span> <MetricInfo id="tearMonotonicity" /></p>
+    <p className="tear-monotonicity">{tr('Monotonicity across all', '全部')} {derived.groups.length} {tr('groups:', '个分组的单调性：')} <span className="mono">{num(derived.monotonicity, 2)}</span> <Info metric="tearMonotonicity" /></p>
     <div className="tablewrap tear-stats" data-matrix="group-statistics" role="region" tabIndex={0} aria-label={`${tr('Per-group statistics', '分组统计')} · ${scope}`}>
       <table className="tbl">
         <caption className="small muted">{periodsPerYear === null
@@ -61,7 +62,7 @@ export function TearGroupStats({ derived, scope }: { derived: TearDerived; scope
           : tr(`Per-bar columns are per bar; annualized columns use the Study's declared ${periodsPerYear} bars per year. Diagnostic only; these numbers do not change the verdict.`, `每 K 线各列按 K 线计；年化各列使用 Study 声明的每年 ${periodsPerYear} 根 K 线。仅供诊断，这些数字不改变判定。`)}</caption>
         <thead><tr>
           <th scope="col">{tr('Series', '序列')}</th>
-          {columns.map(c => <th key={c.id} scope="col" className="r">{c.label} <MetricInfo id={c.id} label={c.label} align="end" /></th>)}
+          {columns.map(c => <th key={c.id} scope="col" className="r">{c.label} <Info metric={c.id} label={c.label} align="end" /></th>)}
         </tr></thead>
         <tbody>{rows.map(r => <tr key={r.key} data-row={r.key}>
           <th scope="row">{r.name}</th>

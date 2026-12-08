@@ -1,14 +1,20 @@
 import { IconButton } from './ui'
-import { uiValue } from '../i18n'
+import { uiTemplate, uiText, uiValue } from '../i18n'
+import { bi, metricEntry, type MetricId } from '../metrics/catalogue'
+import { MetricDefinitions, MetricExplanation } from './MetricExplanation'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import './info.css'
+
+type Content = { metric: MetricId; label?: string; extra?: ReactNode } | { metrics: MetricId[]; label: string } | { children: ReactNode; label: string }
 
 /**
  * A "?" button (or another `glyph`) that opens a small popover holding the long-form text. Button plus region with
  * aria-expanded and aria-controls; Escape and a click outside close it. Used so a heading keeps one visible line and the
  * full text (and any field-name provenance) stays one click away.
  */
-export function Info({ label, children, align = 'start', glyph = '?' }: { label: string; children: ReactNode; align?: 'start' | 'end'; glyph?: string }) {
+export function Info(props: Content & { align?: 'start' | 'end'; glyph?: string }) {
+  const { align = 'start', glyph = '?' } = props
+  const label = 'metric' in props ? uiTemplate('{0}: definition', [uiText(props.label ?? bi(metricEntry(props.metric).label))]) : props.label
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   const panel = useId()
@@ -50,7 +56,7 @@ export function Info({ label, children, align = 'start', glyph = '?' }: { label:
         <span aria-hidden="true">{glyph}</span>
       </IconButton>
       <span id={panel} role="region" aria-label={label} className={`info-body info-body--${flip ? 'end' : align}`} hidden={!open} ref={body}>
-        {children}
+        {'metric' in props ? <MetricExplanation id={props.metric} extra={props.extra} /> : 'metrics' in props ? <MetricDefinitions ids={props.metrics} /> : props.children}
       </span>
     </span>
   )

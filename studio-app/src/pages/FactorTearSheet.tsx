@@ -1,9 +1,10 @@
+import { Info } from '../components/Info'
+import { MetricExplanation, type MetricId } from '../components/MetricExplanation'
 import { Select } from '../components/ui'
 import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import { SectionBar } from '../design/marks'
 import type { FactorDiagnostics, FactorSplit } from '../api'
-import { MetricExplanation, MetricInfo, type MetricId } from '../components/MetricInfo'
 import { FigureCard } from '../components/workbench/FigureCard'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
@@ -74,11 +75,11 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const pearson = pearsonByHorizon(study, split)
   const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort || !!delays?.some(p => p.shortSample)
   return <section className="tear-sheet" aria-label={title}>
-    <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <MetricInfo id="tearQuantiles" /></SectionBar>
+    <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <Info metric="tearQuantiles" /></SectionBar>
     <label>{tr('Evidence split', '证据划分')} <Select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={next => setChosen(next as FactorSplit)}
       options={allowed.map(s => ({ value: s, label: splitName(s) }))} /></label>
     {!studyTestVisible(study) && <p className="muted small">{TEST_HIDDEN_NOTE}</p>}
-    {warning && <p role="status">{tr('Short sample: one or more statistics have fewer than', '短样本：至少一项统计的有效观测少于')} {sheet.minimumSampleBars} {tr('bars.', '根 K 线。')} <MetricInfo id="tearSample" /></p>}
+    {warning && <p role="status">{tr('Short sample: one or more statistics have fewer than', '短样本：至少一项统计的有效观测少于')} {sheet.minimumSampleBars} {tr('bars.', '根 K 线。')} <Info metric="tearSample" /></p>}
     {!!data.refusedBars && <p>{tr('Bars refused for insufficient breadth or distinct scores:', '因标的或不同因子值不足而拒绝分组的 K 线数：')} {data.refusedBars}</p>}
     {risk ? <p>{tr('Risk outcome: group levels are forward realized volatility; return curves and long-short returns do not apply.', '风险结果：分组水平是前瞻已实现波动率；收益曲线与多空收益不适用。')}</p> : <p className="small muted">{sheet.costModel ? `${tr('Linear target-change cost, bps:', '线性目标变动成本，基点：')} ${sheet.costModel.baseCostBps}` : noCost}</p>}
     {figure('tearQuantileMean', tr('Mean outcome by quantile', '各分组平均前瞻结果'), `${tr('Top / bottom mean:', '最高 / 最低分组均值：')} ${pct(data.quantileMeans.at(-1)?.value)} / ${pct(data.quantileMeans[0]?.value)}.`, names, [{ name: tr('Mean outcome', '平均结果'), values: data.quantileMeans.map(q => q.value) }], true, true)}
@@ -95,7 +96,7 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     </FigureCard>}
     {delays && delayCaption
       ? figure('tearSignalDelay', delayTitle, delayCaption, delays.map(p => String(p.delay)), [{ name: tr('Rank IC', '秩 IC'), values: delays.map(p => p.value) }], false, false, 0, [{ name: tr('Bars observed', '观测 K 线数'), values: delays.map(p => p.observations), format: count }])
-      : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <MetricInfo id="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
+      : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <Info metric="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
     {figure('tearAutocorrelation', tr('Rank autocorrelation', '因子秩自相关'), `${tr('Persistence at lag 1 / H:', '滞后 1 / H 的持续性：')} ${value(data.autocorrelation[0]?.value)} / ${value(data.autocorrelation.at(-1)?.value)}.`, data.autocorrelation.map(p => String(p.lag)), [{ name: tr('Rank autocorrelation', '秩自相关'), values: data.autocorrelation.map(p => p.value) }])}
     <TearCrossSection cross={sheet.latestCrossSection} />
   </section>

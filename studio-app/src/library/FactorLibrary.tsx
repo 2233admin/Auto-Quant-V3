@@ -1,3 +1,4 @@
+import { Info } from '../components/Info'
 import { Button, Chip, Segmented, Select } from '../components/ui'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import type { ArchivedProject, FactorSummary, ProjectSummary, WorkspaceSummary } from '../api'
@@ -5,7 +6,6 @@ import { useOptionalActions } from '../actions/ActionsContext'
 import { ManifestCheck } from '../components/DataCheck'
 import { annualizationNote, spreadTitle } from '../components/spreadBasis'
 import { roleWord } from './runRole'
-import { MetricListInfo } from '../components/MetricInfo'
 import { ActionRow, SignedValue } from '../components/workbench'
 import { signedNumber } from '../design/signConvention'
 import { num, when } from '../format'
@@ -81,7 +81,7 @@ function FactorMetricLine({ project }: { project: ProjectSummary }) {
       <span>{uiText('Return')}</span> <SignedValue value={percent(spread.totalReturn)} digits={2} unit="%" focal />
       <span> · {uiText('Sharpe')} </span>{titled(basis, <SignedValue value={spread.annualizedSharpe} digits={2} focal />)}
       <span> · {uiText('Annualized')} </span>{titled(basis, <SignedValue value={percent(spread.annualizedReturn)} digits={2} unit="%" focal />)}
-      <MetricListInfo ids={['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']} label={t('Card metric definitions', '卡片指标定义')} />
+      <Info metrics={['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']} label={t('Card metric definitions', '卡片指标定义')} />
     </p>
   }
   // Core's per-bar mean of the validation long-short spread; shown as published, never annualised.
@@ -90,7 +90,7 @@ function FactorMetricLine({ project }: { project: ProjectSummary }) {
     <span>{uiText('Validation rank IC')}</span> <span data-sign-area="library-headline"><SignedValue value={validation?.meanRankIc} digits={3} focal /></span>
     <span> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span> · {uiText('Trials')} <span className="mono">{factor.trials}</span></span>
     {finite(spreadMean) && <span> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span></span>}
-    <MetricListInfo ids={['meanRankIc', 'hacT', 'trialsCounted', ...(finite(spreadMean) ? ['spreadMeanPerBar' as const] : [])]} label={t('Card metric definitions', '卡片指标定义')} />
+    <Info metrics={['meanRankIc', 'hacT', 'trialsCounted', ...(finite(spreadMean) ? ['spreadMeanPerBar' as const] : [])]} label={t('Card metric definitions', '卡片指标定义')} />
   </p>
 }
 

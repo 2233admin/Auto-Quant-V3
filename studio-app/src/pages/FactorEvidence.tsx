@@ -1,3 +1,5 @@
+import { Info } from '../components/Info'
+import { MetricExplanation } from '../components/MetricExplanation'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { ReactNode } from 'react'
 import type { FactorDiagnostics, FactorFold, FactorSplit, RankSummary, RunRow, SelectionIntegrity } from '../api'
@@ -7,8 +9,6 @@ import { SPLIT_LABEL, SPLITS } from './factorMath'
 import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SplitCell, visibleSplits } from './DeclaredCrossSectionPanel'
 import { Empty } from './FactorCharts'
-import { Info } from '../components/Info'
-import { MetricExplanation, MetricInfo } from '../components/MetricInfo'
 import type { MetricId } from '../metrics/catalogue'
 import { VerdictBar } from '../components/workbench'
 
@@ -250,12 +250,12 @@ export function FoldTable({ study }: { study: FactorDiagnostics }) {
           <tr>
             <th scope="col">{t('Fold', '分折')}</th>
             <th scope="col">{t('Split', '数据划分')}</th>
-            <th scope="col" className="r">{t('Observations', '观测数')} <MetricInfo id="observations" align="end" /></th>
-            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <MetricInfo id="meanRankIc" align="end" /></th>
-            <th scope="col" className="r">{uiText("IC IR")} <MetricInfo id="rankIcir" align="end" /></th>
-            <th scope="col" className="r">{t('Hit rate', '命中率')} <MetricInfo id="rankHitRate" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+            <th scope="col" className="r">{t('Observations', '观测数')} <Info metric="observations" align="end" /></th>
+            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <Info metric="meanRankIc" align="end" /></th>
+            <th scope="col" className="r">{uiText("IC IR")} <Info metric="rankIcir" align="end" /></th>
+            <th scope="col" className="r">{t('Hit rate', '命中率')} <Info metric="rankHitRate" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
           </tr>
         </thead>
         <tbody>
@@ -351,9 +351,9 @@ export function QualificationBlock({ study }: { study: FactorDiagnostics }) {
             <tr>
               <th scope="col">{t('Variant', '变体')}</th>
               <th scope="col">{t('Split', '数据划分')}</th>
-              <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <MetricInfo id="meanRankIc" align="end" /></th>
-              <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-              <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+              <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <Info metric="meanRankIc" align="end" /></th>
+              <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+              <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
               <th scope="col">{t('Against the line', '是否达到阈值')}</th>
             </tr>
           </thead>
@@ -394,7 +394,7 @@ export function QualificationBlock({ study }: { study: FactorDiagnostics }) {
         <dl className="kv">
           {INCREMENTAL.map(([key, label]) => (
             <div key={key} className="kv-row">
-              <dt>{uiValue(label)} <MetricInfo id={key} label={uiValue(label)} /></dt>
+              <dt>{uiValue(label)} <Info metric={key} label={uiValue(label)} /></dt>
               <dd className="mono">{num(q.validation?.incremental[key], 4)}</dd>
             </div>
           ))}
@@ -423,11 +423,11 @@ export function HorizonTable({ study }: { study: FactorDiagnostics }) {
           <tr>
             <th scope="col">{t('Horizon', '预测周期')}</th>
             <th scope="col">{t('Split', '数据划分')}</th>
-            <th scope="col" className="r">{t('Observations', '观测数')} <MetricInfo id="observations" align="end" /></th>
-            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <MetricInfo id="meanRankIc" align="end" /></th>
-            <th scope="col" className="r">{t('Mean Pearson IC', '平均 Pearson IC')} <MetricInfo id="meanPearsonIc" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+            <th scope="col" className="r">{t('Observations', '观测数')} <Info metric="observations" align="end" /></th>
+            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <Info metric="meanRankIc" align="end" /></th>
+            <th scope="col" className="r">{t('Mean Pearson IC', '平均 Pearson IC')} <Info metric="meanPearsonIc" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
           </tr>
         </thead>
         <tbody>
@@ -482,10 +482,10 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
               <tr>
                 <th scope="col">{uiText("Regime")}</th>
                 <th scope="col">{uiText("Split")}</th>
-                <th scope="col" className="r">{uiText("Observations")} <MetricInfo id="observations" align="end" /></th>
-                <th scope="col" className="r">{uiText("Mean rank IC")} <MetricInfo id="meanRankIc" align="end" /></th>
-                <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-                <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+                <th scope="col" className="r">{uiText("Observations")} <Info metric="observations" align="end" /></th>
+                <th scope="col" className="r">{uiText("Mean rank IC")} <Info metric="meanRankIc" align="end" /></th>
+                <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+                <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
               </tr>
             </thead>
             <tbody>
@@ -516,8 +516,8 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
               <tr>
                 <th scope="col">{uiText("Asset")}</th>
                 <th scope="col">{uiText("Split")}</th>
-                <th scope="col" className="r">{uiText("Observations")} <MetricInfo id="observations" align="end" /></th>
-                <th scope="col" className="r">{uiText("Rank correlation")} <MetricInfo id="assetRankCorrelation" align="end" /></th>
+                <th scope="col" className="r">{uiText("Observations")} <Info metric="observations" align="end" /></th>
+                <th scope="col" className="r">{uiText("Rank correlation")} <Info metric="assetRankCorrelation" align="end" /></th>
               </tr>
             </thead>
             <tbody>
@@ -543,9 +543,9 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
               <tr>
                 <th scope="col">{uiText("Style")}</th>
                 <th scope="col">{uiText("Split")}</th>
-                <th scope="col" className="r">{uiText("Observations")} <MetricInfo id="observations" align="end" /></th>
-                <th scope="col" className="r">{uiText("Mean rank correlation")} <MetricInfo id="styleMeanRankCorrelation" align="end" /></th>
-                <th scope="col" className="r">{uiText("Mean |rank correlation|")} <MetricInfo id="styleMeanAbsRankCorrelation" align="end" /></th>
+                <th scope="col" className="r">{uiText("Observations")} <Info metric="observations" align="end" /></th>
+                <th scope="col" className="r">{uiText("Mean rank correlation")} <Info metric="styleMeanRankCorrelation" align="end" /></th>
+                <th scope="col" className="r">{uiText("Mean |rank correlation|")} <Info metric="styleMeanAbsRankCorrelation" align="end" /></th>
               </tr>
             </thead>
             <tbody>

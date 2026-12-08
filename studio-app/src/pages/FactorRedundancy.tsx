@@ -1,7 +1,8 @@
+import { Info } from '../components/Info'
+import { MetricExplanation } from '../components/MetricExplanation'
 import { translate, uiTemplate, useLanguage } from '../i18n'
 import type { FactorRedundancy } from '../api'
 import { SectionBar } from '../design/marks'
-import { MetricExplanation, MetricInfo } from '../components/MetricInfo'
 
 const number = (v: number | null) => v === null ? '—' : v.toFixed(2).replace('-', '−')
 const peerLabel = (projectId: string, peer: FactorRedundancy['peers'][number]) =>
@@ -22,7 +23,7 @@ export function OverlapLine({ projectId, redundancy, validationIc }: { projectId
       : tr('Overlap unavailable: published validation pairs are required', '查重不可用：需要已发布的验证集配对证据')
   return <div className="factor-overlap small muted" data-measure="overlap">
     <span>{line}{peer && possibleDuplicate(peer.correlation, peer.residualRankIc, validationIc) && ` · ${tr('Possible duplicate', '可能重复')}`}</span>
-    <MetricInfo id="overlapCorrelation" label={tr('Factor overlap', '因子重叠')} extra={<MetricExplanation id="residualRankIc" />} />
+    <Info metric="overlapCorrelation" label={tr('Factor overlap', '因子重叠')} extra={<MetricExplanation id="residualRankIc" />} />
   </div>
 }
 
@@ -32,7 +33,7 @@ export function RedundancyTable({ projectId, redundancy }: { projectId: string; 
   return <section className="redundancy-evidence" aria-label={tr('Comparable factors', '可比因子')}>
     <SectionBar as="h2" icon="factors" micro="OVERLAP">{tr('Comparable factors · validation only', '可比因子 · 仅验证集')}</SectionBar>
     {redundancy?.status === 'available' ? <div className="tablewrap"><table className="tbl">
-      <thead><tr><th scope="col">{tr('Factor', '因子')}</th><th scope="col" className="r">{tr('Overlap correlation', '重叠相关性')} <MetricInfo id="overlapCorrelation" /></th><th scope="col" className="r">{tr('Residual rank IC', '剩余秩 IC')} <MetricInfo id="residualRankIc" /></th><th scope="col" className="r">{tr('Observations / residual', '观测数 / 残差')}</th></tr></thead>
+      <thead><tr><th scope="col">{tr('Factor', '因子')}</th><th scope="col" className="r">{tr('Overlap correlation', '重叠相关性')} <Info metric="overlapCorrelation" /></th><th scope="col" className="r">{tr('Residual rank IC', '剩余秩 IC')} <Info metric="residualRankIc" /></th><th scope="col" className="r">{tr('Observations / residual', '观测数 / 残差')}</th></tr></thead>
       <tbody>{redundancy.peers.map(p => <tr key={`${p.projectId}/${p.studyId}/${p.sourceHash}`}>
         <td><span translate="no">{peerLabel(projectId, p)}</span><details><summary>{tr('Run identity', '运行标识')}</summary><span className="mono small" translate="no">{p.projectId} / {p.studyId} / {p.runId}</span></details></td>
         <td className="r">{number(p.correlation)}</td><td className="r" title={p.residualReason ? tr('Cross-sectional residualization does not apply to temporal Runs.', '时间序列运行不适用横截面残差化。') : undefined}>{number(p.residualRankIc)}</td>

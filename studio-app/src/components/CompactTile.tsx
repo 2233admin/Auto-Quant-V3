@@ -1,8 +1,7 @@
+import { Info } from './Info'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import type { ReactNode } from 'react'
 import { Glyph, type GlyphKind } from '../design/icons'
-import { Info } from './Info'
-import { MetricInfo } from './MetricInfo'
 import type { MetricId } from '../metrics/catalogue'
 import { AnimatedValue } from './motion/AnimatedValue'
 import type { Tone } from './MetricTile'
@@ -51,7 +50,7 @@ export function CompactTile({
       <dt className="ct-label">
         <span className="ct-label-text">{uiValue(label)}</span>
         {micro && <i className="mk ct-micro" aria-hidden="true">{micro}</i>}
-        {metric ? <MetricInfo id={metric} label={label} extra={info} /> : info && <Info label={uiTemplate("{0}: definition", [uiText(label)])}>{info}</Info>}
+        {metric ? <Info metric={metric} label={label} extra={info} /> : info && <Info label={uiTemplate("{0}: definition", [uiText(label)])}>{info}</Info>}
       </dt>
       <dd className="ct-right" title={title}>
         {t && (
