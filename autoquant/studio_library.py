@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import ast
 import json
-import math
 import re
 from pathlib import Path
 
 from .factor_cards import factor_points, validation_spread
+from .portfolio_cards import portfolio_points
 from .runs import load_run
-from .run_history import audit_visible
+from .run_history import audit_visible, finite
 from .research_verdict import factor_development_verdict
 from .selection import build_research_family, build_selection_adjustment
 from .studio_actions import _is_link, confine_workspace_path
 from .studio_factor_references import factor_references
+from .studio_market_data import recorded_market_data
 from .studio_frontier import portfolio_noise_frontier
 from .workspace import AutoQuantValidationError
 
@@ -53,21 +54,8 @@ def _read(project, relative):
         return ""
 
 
-def _points(points, field, visible):
-    # Gate before sampling: hidden test points cannot affect even the sample positions.
-    allowed = [
-        {"split": p.get("split"), "value": p[field]}
-        for p in points
-        if (
-            p.get("split") in ("train", "validation")
-            or (visible and p.get("split") == "test")
-        )
-        and isinstance(p.get(field), (int, float))
-        and math.isfinite(p[field])
-    ]
-    if len(allowed) <= 64:
-        return allowed
-    return [allowed[round(i * (len(allowed) - 1) / 63)] for i in range(64)]
+def _ended_at(run):
+    return (run or {}).get("history", {}).get("endedAt")
 
 
 def _text(value):
@@ -232,7 +220,7 @@ def library_projection(project, snapshot, workspace_root):
             "trials": evidence["researchFamily"]["totalExecutions"]
             if evidence
             else len(runs),
-            "updatedAt": latest["startedAt"] if latest else None,
+            "updatedAt": _ended_at(latest),
             "protocol": {"testRole": protocol.get("testRole")},
             "testAudit": visible,
             **(
@@ -252,6 +240,7 @@ def library_projection(project, snapshot, workspace_root):
             workspace_root,
             outcome=claim.get("outcome"),
         )
+        result["factor"]["buildStrategy"]["marketData"] = recorded_market_data()
     explorer = snapshot.get("portfolioExplorer") or {}
     if portfolio_ids or explorer:
         runs = sorted(
@@ -291,14 +280,16 @@ def library_projection(project, snapshot, workspace_root):
             "state": state,
             "evidence": evidence,
             "net": validation.get("net") if exact else None,
-            "updatedAt": latest["startedAt"] if latest else None,
-            # Validation metrics and development path only; no test audit is inferred from Portfolio presence.
-            "points": _points(
-                (explorer.get("path") or {}).get("points", []), "netGrowth", False
-            )
+            "sharpe": finite((validation.get("net") or {}).get("sharpe"))
             if exact
-            else [],
-            "studyId": sorted(portfolio_ids)[0] if portfolio_ids else None,
+            else None,
+            "updatedAt": _ended_at(latest or (runs[0] if runs else None)),
+            **(portfolio_points(explorer) if exact else {"points": []}),
+            "studyId": latest["studyId"]
+            if latest
+            else sorted(portfolio_ids)[0]
+            if portfolio_ids
+            else None,
         }
         result["strategy"]["lineage"] = lineage_summary(project, snapshot)
     return result

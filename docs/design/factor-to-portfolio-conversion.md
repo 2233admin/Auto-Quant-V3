@@ -175,6 +175,12 @@ prioritization only, exactly as before, and only the Judge decides the Run.
 - a Project without a program previews `aq project from-factor` when the
   source is convertible, and otherwise shows the exact refusal.
 
+The library checks the recorded intake, latest matching Run, live candidate
+source and retained package **manifest**. Opening the mandate dialog does not
+prove the staged or normalized bars still match. Strict action preview and
+execution retain that proof. On multi-interval packages the displayed history
+length is the minimum base-interval observation count, not a count of feature bars.
+
 The browser shows displayed starting values (long-only roles, equal-weight
 tradable benchmark, a decision on every bar at the package's own interval
 counted from the dataset start, 10 bps cost and the documented reference risk

@@ -103,6 +103,12 @@ first/last rows, train/validation/test boundaries, maximum drawdown, and
 maximum-turnover dates before filling remaining slots evenly. Derived extrema
 and totals use the full history, not only sampled rows.
 
+`path.developmentPoints` is a second, compact projection of the same reconciled
+growth path. It samples only train and validation, before choosing full-history
+anchors. Test returns therefore cannot select dates on a library card, Session
+trial or history row. It keeps up to 60 `{timestamp,split,value}` points with
+both endpoints; `value` is compounded net growth, not validation-rebased NAV.
+
 ## Mechanical book and attribution
 
 The latest realized decision date exposes, per asset:

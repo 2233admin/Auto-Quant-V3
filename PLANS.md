@@ -74,6 +74,8 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/studio-observation-review-fixes]] | Qualify Studio market-data verification and distinguish withheld, missing and invalid Run evidence in PR #108. | 2026-12-08 |
+| [[plans/studio-backend-followups]] | Serve route discovery without market data, isolate Project reads, and complete Studio history and action contracts. | 2026-12-08 |
 | [[plans/wide-hourly-factor-judge]] | Complete the wide hourly Factor Judge with unchanged scientific evidence. | 2026-12-08 |
 | [[plans/studio-factor-review]] | Keep invalid presentation state and historical evidence local to their rows, and preflight/recover confirmed Factor variants. | 2026-12-08 |
 | [[plans/studio-factor-functions]] | Publish verified Factor curves, values and Session trials, and compose confirmed workbench actions without rewriting research evidence. | 2026-12-08 |

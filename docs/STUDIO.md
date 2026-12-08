@@ -85,6 +85,34 @@ construction policy. See
 [[docs/design/studio-information-architecture]] and
 [[docs/design/studio-local-actions]].
 
+### Check the Project's market data
+
+Workspace and Project snapshots put `marketData:{"verification":"recorded-manifest"}`
+beside `valid`. The same qualifier accompanies the intake Study's `current`,
+the research program's `currentRun` and the Strategy route. These reads check
+the request, manifest hashes, Study bindings and normalized file inventory.
+They use `stat` to check existence and recorded byte lengths without opening
+normalized or staged price files. A missing file or a size mismatch makes the
+Project invalid; its diagnostics name the file. Older manifests without byte
+lengths support only the existence check. Studio never backfills their sizes.
+
+A same-size replacement can still produce `valid:true` in both snapshots.
+To verify the bytes now, request `GET /api/v1/project-data-check?project=P`.
+It checks only `P`, using Core's strict intake and Study dataset readers,
+including interval reconciliation for a bound multi-interval intake. It does
+not reuse the snapshot cache or run during a snapshot read. Example response:
+
+```json
+{"projectId":"timing","verification":"bytes","valid":false,"checkedAt":"2026-12-08T08:00:00+00:00","diagnostics":[{"path":"data/ohlcv/BTC.csv","code":"intake.data-hash","message":"Normalized asset hash mismatch"}]}
+```
+
+`checkedAt` is the UTC time of the check. A successful check has an empty
+`diagnostics` array. Without a dataset manifest, a matching, unambiguous
+immutable Run's file hashes can supply the reference; without a reference the
+check returns `valid:false`, not a claim of byte verification. Conversion
+preview, Factor variant creation and Session start each check the actual
+bytes independently and refuse a same-size substitution in bound data.
+
 ## Run history and comparison
 
 Open `?view=runs` for every verified immutable Run across the Workspace. Lane
@@ -98,6 +126,20 @@ and, when the Run records one, its base interval. Each history row carries both
 as `assetClass` and `baseInterval` (null when the Run records none). History
 loads bounded pages rather than fetching every Project's diagnostic tree.
 Workspace diagnostics remain available alongside verified measurements.
+
+Run objects (`projects[].runs[]`) and history rows (`runs[].history` and
+`/api/v1/runs` rows) carry `endedAt` from the immutable Run's `completedAt`.
+Library `updatedAt` refers to the completion time of the represented Run, not
+the file write time. An absent recorded time is `null`.
+
+Portfolio rows and `library.strategy` publish `sharpe` separately: validation
+net Sharpe, or `null` when unavailable. When their Run publishes a growth path,
+they also return `curveKind:"portfolio-net-growth"` and compact points such as
+`{"timestamp":"2025-01-02","split":"validation","value":1.013}`. These are the
+explorer's `path.developmentPoints`: cumulative net growth after costs, sampled
+only from train and validation, not rebased at the validation boundary. Test
+bars do not affect the sample dates. With no curve, `curveKind` is absent and
+`points` is empty or absent. See the compact sampling rule below.
 
 Select two to four comparable Runs to enable **Compare N Runs**. If Core refuses
 the comparison, **View protocol differences** opens the same selection without
@@ -121,6 +163,17 @@ are highlighted even on a refused comparison. Test values require the published
 audit and visible-diagnostic role; test metric pairs require both Runs to pass the
 gate. Comparison is read-only development evidence, without selection, promotion
 or trading authority. See [[docs/design/run-comparability]].
+
+When the selected Factor audit is withheld, the Project returns
+`factorExplorer:null` and `factorExplorerWithheld:{code:"studio.audit-withheld",runId}`.
+The full Factor Run endpoint returns HTTP 409 with the same code. A legacy
+Factor Run that predates `research_integrity` keeps its full verified Factor
+page if the explorer contains its published audit. This exception does not
+expose its test numbers on cards, history rows or comparisons. Studio withholds
+mixed-period Portfolio and RL explorers without a visible audit, and redacts
+a hidden Run's free-text summary even when it has no known metric layers.
+`runs[].history.validationDiagnosis` can retain a diagnosis that explicitly
+excludes test. A matrix comparison to a hidden baseline cannot disclose its audit.
 
 `?view=compare&project=P&a=A&b=B[&c=C][&d=D]` (with optional `projectB`,
 `projectC`, `projectD` owners) compares up to four Runs in one column each.
@@ -1004,13 +1057,16 @@ aq schema session-completion --json
 aq schema session-decision-matrix --json
 ```
 
-The HTTP projection exposes only:
+Read-only HTTP routes include:
 
 - `GET /`
 - `GET /assets/studio.css`
 - `GET /assets/studio.js`
 - `GET /api/v1/health`
 - `GET /api/v1/snapshot`
+- `GET /api/v1/workspace`
+- `GET /api/v1/project?id=P`
+- `GET /api/v1/project-data-check?project=P` (fresh market-data verification)
 - `GET /api/v1/run-chart?project=P&id=RUN[&b=RUN_B][&asset=A][&maxBars=N]`
   (the `aq run chart` payload)
 - `GET /api/v1/run-feature-space?project=P&id=RUN[&bar=N][&asset=A]`
@@ -1149,7 +1205,7 @@ points compact readers keep all through 60, otherwise indices
 `floor(i*(N-1)/59)` for `i=0..59`, including both endpoints. Compare keeps
 the longer Run path. Missing evidence yields no curve kind and absent/empty points.
 The Project snapshot includes compact history figures only for its selected
-Factor explorer. Use `/api/v1/runs?offset=…&limit=…` for older rows: only Runs
+Factor and Portfolio explorers. Use `/api/v1/runs?offset=…&limit=…` for older rows: only Runs
 on the requested page need their explorer evidence. An old Run without that
 evidence remains in history without a curve.
 
@@ -1189,13 +1245,48 @@ block without a validation spread; the existing library field remains nullable.
 
 ### Archive or restore a Factor Project
 
-From Workspace Studio, preview `project.archive` or `project.restore` with
-`project:P, params:{}`. Confirm with the unchanged hash, `confirm:true`,
-`secondConfirm:true` **and** `confirmationText:P` matching the exact id.
-The synchronous response is `{actionId,project,archived}`. An active Project
-job refuses the change (`409 studio.busy`). Archive hides the Project from
-Studio Workspace discovery; `project.restore` makes it visible again. Evidence
-remains in its original directory and Core continues counting its trials.
+`GET /api/v1/workspace` on a Workspace-wide server lists **all** archived
+Projects separately from active `projects`. `GET /api/v1/project?id=P` reads
+only `P`: its archive list contains `P` if archived, otherwise it is empty.
+`kind` is the value in the Project's `autoquant.json`, or `null` when an older
+manifest has none. For example:
+
+```json
+{"archivedProjects":[{"id":"timing","name":"BTC timing","kind":"factor","archivedAt":"2026-12-08T02:00:00Z"}]}
+```
+
+`name` uses the display override, then the manifest name. `archivedAt` is the
+confirmed archive time in UTC, or `null` for a legacy archive with no recorded
+time. Restore clears it. Neither operation moves evidence or changes trial counts.
+
+Send `Content-Type: application/json` and `X-Studio-Token` on both requests.
+For **archive**, POST this body to `/api/v1/actions/preview`:
+
+```json
+{"actionId":"project.archive","project":"timing","params":{}}
+```
+
+After the operator types the id and confirms, POST to `/api/v1/actions`:
+
+```json
+{"actionId":"project.archive","project":"timing","params":{},"commandHash":"<archive preview data.commandHash>","confirm":true,"secondConfirm":true,"confirmationText":"timing"}
+```
+
+For **restore**, use the same two endpoints with these respective bodies:
+
+```json
+{"actionId":"project.restore","project":"timing","params":{}}
+```
+
+```json
+{"actionId":"project.restore","project":"timing","params":{},"commandHash":"<restore preview data.commandHash>","confirm":true,"secondConfirm":true,"confirmationText":"timing"}
+```
+
+Both previews return `data.confirmation:{"kind":"typed","expected":"timing"}`
+alongside `requiresSecondConfirm:true` and the hash. `confirmationText` in the
+confirm body is the operator's input, not an automatic echo. Missing or wrong
+text or a missing second confirmation fails with `studio.second-confirm-required`.
+An active Project job refuses the change (`409 studio.busy`).
 Only `.autoquant/studio-projects/<projects-directory-key>/<id>.json` changes;
 `writes` in the preview names its exact Workspace-relative location.
 
@@ -1219,10 +1310,13 @@ source belongs to the Portfolio lane and does not qualify.
 tests candidate source revisions against a single fixed Study; it does not
 publish a grid of candidate hyperparameters. `sequence:0` is the baseline,
 followed by every Experiment, including REVERT and CRASH, not just the leader.
-If optional evidence is unreadable, the endpoint still returns HTTP 200. The
-affected row keeps its verified Run/Experiment fields and any readable
-parameters. Instead of figures it carries
-`diagnostic:{code:"studio.trial-evidence-unavailable",path:<run-id>}`.
+Run history and Session trials keep verified rows when optional figures cannot
+be read. A failed integrity check drops the figures and adds
+`diagnostic:{code:"studio.run-evidence-invalid",path,cause}` with Core's path
+and error code. A reader failure without a Core issue uses the exception type
+as `cause` and the Run id as `path`; an unavailable reader uses
+`studio.run-evidence-unavailable`. A Run that never declared explorer evidence
+has no curve **and no diagnostic**. Readable trial parameters remain available.
 Each row has `trial:{session,run}`, `sequence`, `experimentId` (null for the
 baseline), `role` (`baseline` or `candidate`), `verdict` (null or the Experiment
 verdict), Run `status`, `sourceHash`, `objective:{metric,direction,minimumImprovement}`,
@@ -1240,6 +1334,14 @@ Portfolio trial rows with published performance instead carry `validationNet`
 points from the Run's train/validation net growth path. Like the Strategy
 library, Portfolio trials withhold the test split even when a Run records a
 visible audit. Portfolio rows are not Factor variant inputs.
+
+`hypothesis` on each row is the decision-matrix label: `Fixed Session baseline`
+or the Experiment's recorded hypothesis. When this server's job runner knows
+of a queued or running evaluation for this exact Session, `liveTrial` carries
+its `jobId`, `status` and `hypothesis` separately from the immutable `trials`.
+No Run id, verdict or trial number is assigned in advance. CLI evaluations
+have no Studio job state. Core's Session manifest has no `maxTrials` field;
+`budget` is absent, not inferred from a desk-family, Campaign or Assistant limit.
 
 ### Create and run a Factor variant
 
@@ -1274,6 +1376,11 @@ request and Study. The daily V1/V4 intake contract accepts:
 | `crossSection` | Complete replacement using the wizard's `table`, `universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`, `minListedDays`, `winsorizeTailBps` and `neutralizeGroups` keys; null clears it. Inheritance requires a matching staged table digest when table-backed. |
 | `costModel` | Null removes costs; `{model:"linear-traded-notional-v1",baseCostBps,portfolioPolicy?}` binds the rate. Supply a complete caller-owned `portfolioPolicy` if the source request has none. Only the new explicitly costed Study locks the request dependency. |
 
+`changes.direction` is not supported. The Factor Lab fixes its objective to
+maximize `validation_mean_ic` and binds score orientation to the outcome
+(higher factor predicts higher outcome). Neither is a caller-declared Factor
+polarity. The request's trade direction is a separate Portfolio concept.
+
 The preview returns `newProject`, `sourceHash`, the exact `request`, wizard
 window/cross-section preview, `argv`, `commandHash`, `resume`, and
 `trial:{notice,confirmTrial,familyId,otherProjects,otherProjectTrials,nextTrial}`.
@@ -1289,6 +1396,30 @@ same `newProject` with the same source and construction inputs. `resume:true`
 means confirm will start the baseline in the unchanged intake, not rebuild it.
 A digest-only receipt is published with the new Project. A mismatched receipt,
 changed inputs or an existing Session prevents reuse. No Runs are deleted.
+Resume also compares every governed `factors/**` path and its bytes with the
+previewed source; added, missing or edited files refuse resume rather than
+being overwritten. Python's `__pycache__` directories and compiled `*.pyc`
+files are not candidate source and do not prevent resume.
+
+**When the target needs a family declaration:** A 409
+`trial-gate.family-declaration-required` creates nothing. Preview the same
+inputs with `params.intakeOnly:true`, then confirm that new preview with its
+hash, `confirm:true` and `secondConfirm:true`. This recovery step creates the
+exact seeded target (including explicit costs), but no Run or Session. Its
+`trial` is `null`. From the Workspace, declare the caller's answer on the
+now-existing target. For example, for an existing family:
+
+```sh
+aq family declare . --project timing-h5 --study ohlcv-factor-quality --same-family FAMILY_ID
+```
+
+For a repetition of the source question, use its actual family id. Use
+`--new-hypothesis` only for a caller-declared distinct hypothesis. Remove
+`intakeOnly` and preview again. A resolved target can resume with a fresh
+hash; the ordinary repetition acknowledgement and budget still apply.
+A source declaration never declares for its target. If the append-only
+target declaration leaves another family unresolved, inspect `aq family show
+. --project timing-h5 --json`. No acknowledgement bypasses that conflict.
 
 ### IC lag diagnostics already available
 

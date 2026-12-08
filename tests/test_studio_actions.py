@@ -44,6 +44,16 @@ EVALUATE_JSON = json.dumps(
 ).encode()
 
 
+def alter_normalized_volume(asset: Path) -> None:
+    # The first asset in write_intake_inputs starts with one million units.
+    # Change one digit without changing the CSV's size, shape or validity.
+    before = asset.read_bytes()
+    after = before.replace(b",1000000\n", b",1000001\n", 1)
+    if before == after:
+        raise AssertionError(f"Expected the fixture's initial volume in {asset}")
+    asset.write_bytes(after)
+
+
 def guarded_subprocess():
     """Replace the subprocess module seen by studio_actions only."""
     return mock.patch.object(
@@ -1501,6 +1511,56 @@ class StudioActionsTests(unittest.TestCase):
             )
             self.assertEqual(self._candidate_path(old).read_bytes(), old_bytes)
 
+    def test_session_start_rechecks_normalized_bytes_after_confirmation(self):
+        from autoquant.intake import prepare_project_intake
+        from autoquant.runs import list_runs
+        from autoquant.sessions import list_sessions
+        from autoquant.templates import OHLCV_STUDY_ID
+        from autoquant.workspace import initialize_workspace
+        from tests.intake_helpers import write_intake_inputs
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        workspace = initialize_workspace(root / "desk")
+        request, package = write_intake_inputs(root)
+        project = create_project(
+            workspace.root_dir,
+            "factor-project",
+            template="ohlcv-factor-lab",
+            template_intake=prepare_project_intake(
+                request, package, "ohlcv-factor-lab"
+            ),
+        )
+        asset = project.root_dir / "data/ohlcv/AAPL.csv"
+
+        def spawn(argv, env, cwd):
+            # The command is already confirmed: a stale preview cannot cause this failure.
+            alter_normalized_volume(asset)
+            return default_spawn(argv, env, cwd)
+
+        server = self._serve(workspace, spawn=spawn)
+        params = {"study": OHLCV_STUDY_ID}
+        status, preview = self._post(server, "session.start", params)
+        self.assertEqual(status, 200, preview)
+        status, launch = self._post(
+            server,
+            "session.start",
+            params,
+            path="/api/v1/actions",
+            confirm=True,
+            secondConfirm=True,
+            commandHash=preview["data"]["commandHash"],
+        )
+        self.assertEqual(status, 202, launch)
+        job = self._wait(server, launch["data"]["jobId"])
+        self.assertEqual(job["status"], "failed", job)
+        issues = job["result"]["error"]["issues"]
+        self.assertIn(
+            ("intake.data-hash", asset),
+            {(issue["code"], Path(issue["path"])) for issue in issues},
+        )
+        self.assertEqual(list_sessions(project), [])
+        self.assertEqual(list_runs(project), [])
+
     def test_session_start_measures_only_a_fresh_baseline_run(self):
         from autoquant.runs import execute_study, list_runs
 
@@ -2707,15 +2767,23 @@ class LibraryRecoveryTests(unittest.TestCase):
                 service._start_block(mock.Mock(), "factor")
 
     def test_library_sampling_gates_before_selection_and_keeps_endpoints(self):
-        from autoquant.studio_library import _points
+        from autoquant.factor_cards import factor_points
 
-        points = [{"split": "validation", "spread": i} for i in range(100)]
-        hidden = points + [{"split": "test", "spread": 9999}] * 100
-        actual = _points(hidden, "spread", False)
-        self.assertEqual(actual, _points(points, "spread", False))
-        self.assertEqual(len(actual), 64)
-        self.assertEqual((actual[0]["value"], actual[-1]["value"]), (0, 99))
-        self.assertEqual(_points(hidden, "spread", True)[-1]["value"], 9999)
+        def compact(rows, visible):
+            explorer = {"quantilePath": {"cumulative": {"points": rows}}}
+            return factor_points(explorer, visible=visible, compact=True)["points"]
+
+        points = [
+            {"timestamp": str(i), "split": "validation", "spread": i}
+            for i in range(100)
+        ]
+        mixed = points + [{"timestamp": "100", "split": "test", "spread": 9999}]
+        actual = compact(mixed, False)
+        self.assertEqual(actual, compact(points, False))
+        self.assertEqual(
+            [p["value"] for p in actual], [i * 99 // 59 for i in range(60)]
+        )
+        self.assertEqual(compact(mixed, True)[-1]["value"], 9999)
 
 
 if __name__ == "__main__":

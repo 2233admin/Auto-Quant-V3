@@ -21,6 +21,7 @@ from pathlib import Path
 from shlex import join
 
 from . import factor_conversion as conversion
+from .recorded_datasets import recorded_dataset_reads
 from .research_program import RESEARCH_PROGRAM_MANIFEST, load_research_program
 from .studio_actions import ActionError, Prepared, _params_object
 from .studio_ideas import safe_path
@@ -51,8 +52,9 @@ def _relative(path, root):
         return str(path)
 
 
+@recorded_dataset_reads()
 def conversion_route(project, workspace_root, route):
-    """Readiness of a standalone Factor Lab for `aq project from-factor`."""
+    """Recorded eligibility for the dialog. Only plan_conversion verifies live data."""
 
     argv = [
         "aq",
@@ -67,7 +69,7 @@ def conversion_route(project, workspace_root, route):
     ]
     try:
         evidence = conversion.source_factor_evidence(project, diagnostics=False)
-        snapshot = conversion._source_snapshot(project, evidence["intake"])
+        snapshot = evidence["intake"]["dataset"]
         package = conversion.discover_dataset_package(Path(workspace_root), snapshot)
     except AutoQuantValidationError as error:
         code = conversion.refusal_code(error)
@@ -88,7 +90,7 @@ def conversion_route(project, workspace_root, route):
             reason="The source dataset package could not be found unchanged under Workspace staging, so the same market data cannot be proven.",
         )
         return route
-    observations = min(int(item["observations"]) for item in snapshot["assets"])
+    observations = conversion.base_observations(snapshot)
     request = evidence["request"]
     route.update(
         mode="convert",
@@ -97,7 +99,7 @@ def conversion_route(project, workspace_root, route):
         display=join(argv),
         # The exact source is pinned by hash below; any displayed Run of the same
         # current source may start the conversion.
-        reason=CONVERT_WRITES,
+        reason="The recorded Factor source is eligible. Preview verifies the actual market data before conversion.",
         factorRunId=None,
         conversion={
             "sourceRunId": evidence["anchor"].result["id"],

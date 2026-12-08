@@ -83,6 +83,9 @@ def execute(root, key):
                 bind_factor_cost=plan["bindCost"],
             ),
         )
+    if plan["intakeOnly"]:
+        # Declaration is caller-owned. Do not start even if the live gate changes.
+        return 0
     return main(
         [
             "session",

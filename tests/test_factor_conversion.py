@@ -393,6 +393,35 @@ class FactorConversionTests(unittest.TestCase):
             ),
         )
 
+    def test_discovery_uses_recorded_market_identity_but_preview_checks_bytes(self):
+        workspace = self.copy()
+        source = workspace / "projects" / SOURCE
+        studio_action_tests.alter_normalized_volume(source / "data/ohlcv/AAPL.csv")
+        server = self._serve(
+            initialize_workspace_ctx(workspace), spawn=studio_action_tests.FakeSpawn()
+        )
+        _, payload = self._request(server, "GET", f"/api/v1/project?id={SOURCE}")
+        project = payload["projects"][0]
+        self.assertEqual(
+            project["intake"]["marketDataVerification"], "recorded-manifest"
+        )
+        self.assertEqual(
+            project["library"]["factor"]["buildStrategy"]["mode"], "convert"
+        )
+        status, refusal = self._request(
+            server,
+            "POST",
+            "/api/v1/actions/preview",
+            {
+                "actionId": "strategy.build",
+                "project": SOURCE,
+                "params": {"newProject": "not-created", "mandate": mandate()},
+            },
+        )
+        self.assertEqual(status, 409)
+        self.assertIn("Normalized asset hash mismatch", refusal["error"]["message"])
+        self.assertFalse((workspace / "projects/not-created").exists())
+
     def test_studio_action_preview_confirmations_audit_and_actions_off(self):
         workspace = self.copy()
         before = tree_hash(workspace / "projects" / SOURCE)

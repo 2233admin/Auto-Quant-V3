@@ -1,10 +1,12 @@
 """Workspace-owned presentation state; never part of a research identity."""
 
 import json
+import re
+from datetime import datetime
 from types import SimpleNamespace
 
 from .run_compare import LANES
-from .studio_actions import ActionError, _params_object, _sha256
+from .studio_actions import ActionError, _now, _params_object, _sha256
 from .studio_ideas import safe_path, text_param
 from .studies import list_studies
 
@@ -13,6 +15,9 @@ RESTORE = "project.restore"
 EDIT = "project.describe"
 ACTIONS = {ARCHIVE, RESTORE, EDIT}
 DIRECTORY = ".autoquant/studio-projects"
+_UTC_TIMESTAMP = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)", re.ASCII
+)
 
 
 def metadata_path(root, project):
@@ -31,12 +36,22 @@ def metadata(root, project):
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.keys() - {
             "archived",
+            "archivedAt",
             "name",
             "description",
         }:
             raise ValueError
         if "archived" in data and type(data["archived"]) is not bool:
             raise ValueError
+        if "archivedAt" in data:
+            stamp = data["archivedAt"]
+            if (
+                data.get("archived") is not True
+                or not isinstance(stamp, str)
+                or not _UTC_TIMESTAMP.fullmatch(stamp)
+            ):
+                raise ValueError
+            datetime.fromisoformat(stamp)  # Reject impossible dates and times.
         for key, minimum, maximum in (("name", 1, 120), ("description", 0, 500)):
             if key in data:
                 text_param(data[key], key, minimum, maximum).encode("utf-8")
@@ -51,6 +66,16 @@ def metadata(root, project):
             "path": pid,
             "message": "Invalid Project display metadata",
         }
+
+
+def archived_summary(project, display):
+    """List an archive from its Project manifest and Workspace display state."""
+    return {
+        "id": project.manifest.id,
+        "name": display.get("name", project.manifest.name),
+        "kind": project.manifest.kind,
+        "archivedAt": display.get("archivedAt"),
+    }
 
 
 def _factor_project(project):
@@ -131,6 +156,8 @@ def prepare(service, body, *, held=False):
                 409, "studio.stale-preview", "Inputs changed; preview again"
             )
         after = {**before, "archived": archived}
+        if action == RESTORE:
+            after.pop("archivedAt", None)
     path = metadata_path(service.root, project)
     digest = service.command_hash(
         action,
@@ -151,8 +178,10 @@ def prepare(service, body, *, held=False):
         "writes": str(path.relative_to(service.root)),
         "trial": None,
         "requiresSecondConfirm": action != EDIT,
-        **({"confirmationText": pid} if action != EDIT else {}),
     }
+    if action != EDIT:
+        preview["confirmation"] = {"kind": "typed", "expected": pid}
+        preview["confirmationText"] = pid
     return preview, path, after
 
 
@@ -182,6 +211,9 @@ def launch(service, body):
             },
             fsync=True,
         )
+        if body["actionId"] == ARCHIVE:
+            # The commit time is a fact about this write, not a preview input.
+            after["archivedAt"] = _now()
         service._atomic_write(
             path, (json.dumps(after, ensure_ascii=False) + "\n").encode()
         )

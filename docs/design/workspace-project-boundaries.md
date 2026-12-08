@@ -26,6 +26,9 @@ own Study, Run, evaluation, research-loop, dataset-format, or Studio semantics.
 - A Project is a directory containing `autoquant.json`, its human research
   program, and every research surface it owns, including fixed Judges and
   immutable Run/Experiment evidence and durable research Sessions.
+  Its optional manifest `kind` classifies the Project for display, including
+  archive listings that do not load research evidence. It does not select a
+  Study, override its lane or establish evaluation authority.
 - The Workspace has no dataset, factor, strategy, model, Study, or Run catalog.
 - Reuse is explicit copying or a future content-addressed dependency. Mutable
   inherited research assets are forbidden.

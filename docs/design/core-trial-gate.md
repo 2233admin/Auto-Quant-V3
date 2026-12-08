@@ -81,6 +81,10 @@ trial can already require cross-Project acknowledgement. Preview applies the
 same fingerprint, live/registered-family resolution and budget to the strict
 intake request and new Project id, without creating the target. Execution still
 passes through the ordinary CLI gate.
+If the proposed family requires a declaration, a separately confirmed intake
+can materialize just the target before `aq family declare`. Intake spends no
+trial and copies no family declaration. The regular baseline preview and CLI
+start then recheck the target, including any required repetition acknowledgement.
 
 ## External holdout custody
 

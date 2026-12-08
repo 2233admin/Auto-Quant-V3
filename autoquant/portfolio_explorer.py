@@ -8177,6 +8177,7 @@ PORTFOLIO_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                 "pointLimit",
                 "sampling",
                 "summary",
+                "developmentPoints",
                 "points",
             ],
             "properties": {
@@ -8224,6 +8225,20 @@ PORTFOLIO_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                         "maximumOneWayTurnoverAt": TIMESTAMP_JSON_SCHEMA,
                         "totalCost": {"type": "number", "minimum": 0},
                         "rebalanceDays": {"type": "integer", "minimum": 0},
+                    },
+                },
+                "developmentPoints": {
+                    "type": "array",
+                    "maxItems": 60,
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["timestamp", "split", "value"],
+                        "properties": {
+                            "timestamp": TIMESTAMP_JSON_SCHEMA,
+                            "split": {"enum": ["train", "validation"]},
+                            "value": {"type": "number"},
+                        },
                     },
                 },
                 "points": {

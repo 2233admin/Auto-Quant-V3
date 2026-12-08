@@ -1,4 +1,4 @@
-"""One confirmed strict Factor intake followed by one governed baseline."""
+"""Strict Factor variant construction and a separately governed baseline."""
 
 import base64
 from contextlib import contextmanager
@@ -41,7 +41,7 @@ def catalog_entry():
         "id": ACTION,
         "label": "New idea with these parameters",
         "classification": "writes-immutable-evidence",
-        "writes": "Creates a new Factor Project and starts its baseline Session.",
+        "writes": "Creates a new Factor Project. Starts its baseline unless intakeOnly is requested for a required family declaration.",
         "command": "project.intake; session.start",
         "requiresSecondConfirm": True,
         "params": {
@@ -54,6 +54,7 @@ def catalog_entry():
                 ("session", "string"),
                 ("trial", "object"),
                 ("confirmTrial", "boolean"),
+                ("intakeOnly", "boolean"),
             )
         },
         "targets": [],
@@ -152,6 +153,32 @@ def prepare_inputs(plan, request_path):
     )
 
 
+def verify_target_files(service, target, files):
+    # Import caches aren't part of the seed. Compare every other file by bytes.
+    root = safe_path(service, str(target / "factors"))
+    if not root.is_dir():
+        raise blocked("Cannot resume: missing factors/ directory")
+    pending = [root]
+    missing = set(files)
+    while pending:
+        for entry in pending.pop().iterdir():
+            path = safe_path(service, str(entry))
+            if path.is_dir():
+                if path.name != "__pycache__":
+                    pending.append(path)
+                continue
+            if path.suffix == ".pyc" and path.is_file():
+                continue
+            name = path.relative_to(target).as_posix()
+            if name not in files or not path.is_file():
+                raise blocked(f"Cannot resume: unexpected factor file {name}")
+            if path.read_bytes() != base64.b64decode(files[name], validate=True):
+                raise blocked(f"Cannot resume: factor file bytes changed: {name}")
+            missing.remove(name)
+    if missing:
+        raise blocked(f"Cannot resume: missing factor file {min(missing)}")
+
+
 def resumable_target(service, plan, identity):
     ws = load_workspace(service.root)
     target = safe_path(service, str(ws.projects_dir / plan["project"]))
@@ -168,6 +195,7 @@ def resumable_target(service, plan, identity):
         or any(sessions.iterdir())
     ):
         raise blocked("This Project id already exists; choose a new id")
+    verify_target_files(service, target, plan["files"])
     bound = intake.load_project_intake(project)
     if (
         not bound
@@ -178,6 +206,74 @@ def resumable_target(service, plan, identity):
     return project
 
 
+def variant_trial(root, project_id, fingerprint, params, target):
+    """Return the counted start disclosure, or None for declaration-only intake."""
+    intake_only = params.get("intakeOnly", False)
+    if type(intake_only) is not bool:
+        raise ValueError("intakeOnly must be boolean")
+    try:
+        gate = prospective_gate(
+            root,
+            project_id,
+            OHLCV_STUDY_ID,
+            fingerprint,
+            confirmed=params.get("confirmTrial", False),
+        )
+    except CliCommandError as error:
+        if error.code != "trial-gate.family-declaration-required":
+            raise ActionError(
+                409, error.code, str(error), error.issues, error.context
+            ) from error
+        if intake_only and target is None:
+            return None
+        related = ", ".join(
+            i["familyId"] for i in error.context["trialGate"]["possibleRelatedFamilies"]
+        )
+        if target is not None:
+            from .trial_families import family_state
+
+            state = family_state(target, OHLCV_STUDY_ID)
+            if state and state["declaration"] is not None:
+                raise ActionError(
+                    409,
+                    error.code,
+                    f"This Study already declared family {state['id']}; Core still reports "
+                    f"unresolved family {related}. Declarations are append-only. "
+                    f"Inspect aq family show . --project {project_id} --json. "
+                    "The baseline cannot start while this conflict remains.",
+                    context=error.context,
+                ) from error
+        first = (
+            "The strict target intake already exists. "
+            if target is not None
+            else "First preview the same factor.variant with params.intakeOnly:true. "
+            "Confirm it with its commandHash, confirm:true and secondConfirm:true, and wait for success. "
+            "This creates the strict target intake with the selected factors/ bytes and spends no trial. "
+        )
+        message = (
+            f"This Study may repeat trial family {related}. {first}"
+            f"From the Workspace directory run aq family declare . --project {project_id} "
+            f"--study {OHLCV_STUDY_ID}, appending either --same-family FAMILY_ID or --new-hypothesis "
+            f"according to the caller's decision. Its fingerprint family is {fingerprint['familyId']}. "
+            "Then preview the original factor.variant without "
+            "intakeOnly, acknowledge with params.confirmTrial:true if required, and confirm its new "
+            "commandHash with confirm:true and secondConfirm:true. This runs session.start on the target."
+        )
+        raise ActionError(409, error.code, message, context=error.context) from error
+    if intake_only:
+        raise blocked(
+            "intakeOnly is available only before a required target family declaration"
+        )
+    return {
+        **{
+            k: gate[k]
+            for k in ("familyId", "otherProjects", "otherProjectTrials", "nextTrial")
+        },
+        "confirmTrial": gate["confirmationRequired"],
+        "notice": START_NOTICE,
+    }
+
+
 @validated
 def prepare(service, body, *, held=False):
     if service.scope != "workspace":
@@ -186,7 +282,16 @@ def prepare(service, body, *, held=False):
 
     params = _params_object(
         body.get("params"),
-        {"study", "newProject", "title", "changes", "trial", "session", "confirmTrial"},
+        {
+            "study",
+            "newProject",
+            "title",
+            "changes",
+            "trial",
+            "session",
+            "confirmTrial",
+            "intakeOnly",
+        },
     )
     new = params.get("newProject")
     if not isinstance(new, str) or not PROJECT_ID.fullmatch(new):
@@ -323,7 +428,8 @@ def prepare(service, body, *, held=False):
         tableHash=table_hash,
     )
     identity = hash_json(plan)
-    resume = resumable_target(service, plan, identity) is not None
+    existing_target = resumable_target(service, plan, identity)
+    resume = existing_target is not None
     fingerprint = question_fingerprint(
         factor_lab_family_fields(),
         r,
@@ -331,26 +437,12 @@ def prepare(service, body, *, held=False):
         package["frequency"],
         r["question"],
     )
-    try:
-        gate = prospective_gate(
-            service.root,
-            new,
-            OHLCV_STUDY_ID,
-            fingerprint,
-            confirmed=params.get("confirmTrial", False),
-        )
-    except CliCommandError as error:
-        raise ActionError(
-            409, error.code, str(error), error.issues, error.context
-        ) from error
-    trial = {
-        k: gate[k]
-        for k in ("familyId", "otherProjects", "otherProjectTrials", "nextTrial")
-    }
+    trial = variant_trial(service.root, new, fingerprint, params, existing_target)
     plan.update(
         identity=identity,
         resume=resume,
-        confirmTrial=gate["confirmationRequired"],
+        intakeOnly=trial is None,
+        confirmTrial=trial is not None and trial["confirmTrial"],
         trial=trial,
     )
     key = hash_json(plan)
@@ -362,23 +454,23 @@ def prepare(service, body, *, held=False):
         str(service.root),
         key,
     ]
+    if trial is None:
+        display = f"project.intake {new}"
+        writes = "Creates the strict Factor Project with the selected factor files. No Session or trial."
+    elif resume:
+        display, writes = f"session.start {new}", START_WRITES
+    else:
+        display = f"project.intake {new}; session.start {new}"
+        writes = "Creates a new Factor Project and starts its baseline Session."
     preview = {
         "actionId": ACTION,
         "project": p.manifest.id,
         "newProject": new,
         "params": params,
         "argv": argv,
-        "display": f"session.start {new}"
-        if resume
-        else f"project.intake {new}; session.start {new}",
-        "writes": START_WRITES
-        if resume
-        else "Creates a new Factor Project and starts its baseline Session.",
-        "trial": {
-            **trial,
-            "notice": START_NOTICE,
-            "confirmTrial": plan["confirmTrial"],
-        },
+        "display": display,
+        "writes": writes,
+        "trial": trial,
         "resume": resume,
         "commandHash": service.command_hash(ACTION, p.manifest.id, argv, key),
         "requiresSecondConfirm": True,

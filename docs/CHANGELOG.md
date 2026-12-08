@@ -23,6 +23,11 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: Studio labels recorded market-data checks, detects changed file
+sizes and offers a fresh byte check for one Project. History and trial rows
+distinguish invalid evidence from missing figures, and Project snapshots name
+withheld Factor audits. See [[docs/STUDIO]].
+
 Unreleased: the hourly Factor Judge reconciles each materialized interval
 without repeated normalization and batches its cross-sectional evidence.
 New intakes fix bounded panel-size deadlines before evaluation; existing
@@ -52,6 +57,12 @@ checks a Factor variant's target family before intake, and resumes a matching
 intake after a refused baseline. Historical Factor curves load on the requested
 Run page; one unreadable trial figure no longer hides the Session table.
 See [[plans/studio-factor-review]].
+
+Unreleased: Studio routes strategies from recorded dataset identities instead
+of reopening market bars on a Project or Workspace read. History exposes
+Portfolio development curves and validation Sharpe; archived Projects have a
+named listing. A Factor variant can establish its target before a required
+family declaration without spending a trial. See [[plans/studio-backend-followups]].
 
 | Release | Bounded outcome | Exact evidence |
 | --- | --- | --- |

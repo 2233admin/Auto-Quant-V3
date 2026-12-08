@@ -369,17 +369,16 @@ def source_factor_evidence(
                 "totalExecutions": projection["totalExecutions"],
             }
     stage = None
-    try:
-        if not diagnostics:
-            raise KeyError("diagnostics skipped")
+    if diagnostics:
         from .factor_explorer import load_factor_diagnostics
 
-        diagnosis = load_factor_diagnostics(project, anchor_summary.id, point_limit=40)[
-            "factorQualification"
-        ].get("diagnosis")
-        stage = diagnosis.get("stage") if isinstance(diagnosis, dict) else None
-    except (AutoQuantValidationError, OSError, KeyError, TypeError, ValueError):
-        stage = None
+        try:
+            diagnosis = load_factor_diagnostics(
+                project, anchor_summary.id, point_limit=40
+            )["factorQualification"].get("diagnosis")
+            stage = diagnosis.get("stage") if isinstance(diagnosis, dict) else None
+        except (AutoQuantValidationError, OSError, KeyError, TypeError, ValueError):
+            pass  # A historical qualification is optional, never admission authority.
     return {
         "intake": intake,
         "request": request,
@@ -442,6 +441,19 @@ def discover_dataset_package(
             except OSError:
                 continue
     return None
+
+
+def base_observations(snapshot: dict[str, Any]) -> int:
+    """Minimum available base bars across the recorded market universe."""
+    base = (snapshot.get("intervalSurface") or {}).get("baseInterval")
+    return min(
+        next(
+            row["observations"] for row in asset["intervals"] if row["interval"] == base
+        )
+        if base
+        else asset["observations"]
+        for asset in snapshot["assets"]
+    )
 
 
 def verify_same_market_data(prepared: Any, snapshot: dict[str, Any]) -> None:
@@ -595,7 +607,7 @@ def plan_conversion(
     inherited = evidence["distinctSources"]
     anchor = evidence["anchor"].result
     market_identity = snapshot_market_identity(snapshot)
-    observations = min(int(item["observations"]) for item in snapshot["assets"])
+    observations = base_observations(snapshot)
     lineage = {
         "schemaVersion": FACTOR_LINEAGE_SCHEMA_VERSION,
         "kind": FACTOR_LINEAGE_KIND,

@@ -10,6 +10,7 @@ from typing import Any
 
 from .factor_components import COMPONENT_ROLES
 from .intervals import IntervalContractError, canonical_interval_surface
+from .recorded_datasets import observing_records
 from .studies import StudyContext
 from .workspace import (
     SCHEMA_VERSION,
@@ -118,6 +119,31 @@ def _legacy_base_interval(
         and relative.endswith(".csv")
     ]
     if not candidates:
+        return None
+    if observing_records():
+        # Use the snapshot's declared frequency, or the exact Run's recorded
+        # first asset date (the same date-only criterion as the raw reader).
+        locked = "ohlcv/snapshot.json"
+        if locked in study.dataset_hashes:
+            from .market_data_identity import locked_snapshot_bytes
+
+            raw = locked_snapshot_bytes(
+                project.root_dir / project.manifest.directories["data"] / locked,
+                study.dataset_hashes[locked],
+            )
+            return json.loads(raw).get("frequency") if raw is not None else None
+        from .runs import list_runs, load_run
+
+        symbol = Path(candidates[0]).stem
+        for item in reversed(list_runs(project, study.definition.id)):
+            result = load_run(project, item.id).result
+            if result["dataset"].get("hash") == study.dataset_hash:
+                availability = result["metrics"].get("input_availability") or {}
+                start = (availability.get("by_asset", {}).get(symbol) or {}).get(
+                    "start"
+                )
+                if isinstance(start, str):
+                    return "1d" if _DATE.fullmatch(start) else None
         return None
     path = project.root_dir / project.manifest.directories["data"] / candidates[0]
     try:

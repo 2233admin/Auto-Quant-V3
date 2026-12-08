@@ -80,10 +80,25 @@ class StudioStrategyTests(unittest.TestCase):
         portfolio = next(l for l in program["lanes"] if l["id"] == "portfolio")
         factor = next(l for l in program["lanes"] if l["id"] == "factor")
         self.assertIs(portfolio["currentRun"], True)
+        marker = {"verification": "recorded-manifest"}
+        self.assertEqual(route["marketData"], marker)
+        self.assertEqual(program["marketData"], marker)
+        for lane in program["lanes"]:
+            self.assertEqual(lane["marketData"], marker)
+            self.assertEqual(lane["study"]["marketData"], marker)
+        for gate in program["progression"]["gates"]:
+            self.assertEqual(gate["marketData"], marker)
         self.assertEqual(route["mode"], "open")
         self.assertEqual(route["runId"], portfolio["latestRun"]["id"])
         self.assertEqual(route["factorRunId"], factor["latestRun"]["id"])
         summary = snapshot["library"]["strategy"]
+        run_id = portfolio["latestRun"]["id"]
+        selected = next(r for r in snapshot["runs"] if r["id"] == run_id)
+        recorded = json.loads((root / "runs" / run_id / "result.json").read_bytes())
+        self.assertEqual(selected["endedAt"], recorded["completedAt"])
+        self.assertEqual(selected["history"]["endedAt"], recorded["completedAt"])
+        self.assertEqual(selected["history"]["curveKind"], "portfolio-net-growth")
+        self.assertEqual(selected["history"]["points"], summary["points"])
         # Issue #21: the sample has one evaluation and only the pre-declared neighbourhood, so it is Backtested.
         self.assertEqual(summary["state"], "Backtested")
         self.assertEqual(

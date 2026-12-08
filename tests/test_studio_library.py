@@ -103,6 +103,7 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
                         "id": RUN_ID,
                         "studyId": "factor",
                         "startedAt": "2026-11-01T00:00:00Z",
+                        "history": {"endedAt": "2026-11-01T00:00:03Z"},
                         "status": "succeeded",
                     }
                 ]
@@ -135,6 +136,10 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
         # The library payload is strict JSON.
         json.dumps(factor, allow_nan=False)
         return factor
+
+    def test_factor_card_uses_run_completion_not_start(self):
+        self.assertEqual(self.factor()["updatedAt"], "2026-11-01T00:00:03Z")
+        self.assertIsNone(self.factor(runs=False)["updatedAt"])
 
     def test_latest_run_dataset_and_validation_spread_as_published(self):
         factor = self.factor(observed={"intake": intake()})

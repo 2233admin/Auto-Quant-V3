@@ -7,6 +7,7 @@ from .run_compare import check_set_size, compare_protocols
 from .run_history import history_page
 from .run_set_compare import gated_factor as _gated_factor
 from .run_set_compare import run_set_comparison
+from .studio_run_evidence import declares_explorer, evidence_diagnostics, row_diagnostic
 from .workspace import AutoQuantValidationError, ValidationIssue
 
 
@@ -24,6 +25,15 @@ def _find(snapshot, project, run):
                 if r["id"] == run:
                     return r["history"]
     raise ValueError(f"Unknown verified Run: {project}/{run}")
+
+
+def _factor_for_comparison(row, directory, project_id):
+    from .studio import build_run_diagnostics
+
+    payload = build_run_diagnostics(
+        directory, row["project"]["id"], row["id"], project_id=project_id
+    )
+    return payload["factorExplorer"] or payload["developmentEvidence"]
 
 
 def comparison_payload(snapshot, query, directory, project_id):
@@ -44,13 +54,9 @@ def comparison_payload(snapshot, query, directory, project_id):
         a["declaredProtocol"], b["declaredProtocol"]
     )
     if decision["status"] == "comparable" and a["lane"] == "Factor":
-        from .studio import build_run_diagnostics
-
         payload["factors"] = [
             _gated_factor(
-                build_run_diagnostics(
-                    directory, r["project"]["id"], r["id"], project_id=project_id
-                )["factorExplorer"],
+                _factor_for_comparison(r, directory, project_id),
                 run_audit=r.get("testAuditVisible", False),
             )
             for r in (a, b)
@@ -68,7 +74,7 @@ def set_comparison_payload(snapshot, query, directory, project_id):
     if len(projects) != len(runs) or not all(projects) or not all(runs):
         raise ValueError("Give one project for every Run, or one shared project")
     rows = [_find(snapshot, p, r) for p, r in zip(projects, runs)]
-    from .studio import _resolve_source, build_run_diagnostics
+    from .studio import _resolve_source
     from .trial_families import family_state
 
     contexts = {p.manifest.id: p for p in _resolve_source(directory, None)[3]}
@@ -83,38 +89,49 @@ def set_comparison_payload(snapshot, query, directory, project_id):
 
     return run_set_comparison(
         rows,
-        factor_loader=lambda r: build_run_diagnostics(
-            directory, r["project"]["id"], r["id"], project_id=project_id
-        )["factorExplorer"],
+        factor_loader=lambda r: _factor_for_comparison(r, directory, project_id),
         family_of=family_of,
     )
 
 
 def _history_curves(rows, directory, project_id):
     from .factor_cards import compact_factor
+    from .portfolio_cards import portfolio_points
+    from .portfolio_explorer import load_portfolio_diagnostics
     from .runs import load_run, run_read_memo
     from .studio_charts import resolve_studio_project
 
     projects = {}
     with run_read_memo():
         for row in rows:
-            if (
-                row["status"] != "succeeded"
-                or row["primaryMetric"] != "validation_mean_ic"
+            metric = row.get("primaryMetric")
+            if row.get("status") != "succeeded" or metric not in (
+                "validation_mean_ic",
+                "validation_net_sharpe",
             ):
                 continue
-            pid = row["project"]["id"]
-            if pid not in projects:
-                projects[pid] = resolve_studio_project(directory, pid, project_id)
-            run = load_run(projects[pid], row["id"])
+            if "diagnostic" in row or (row.get("curveKind") and row.get("points")):
+                continue  # Already projected from the selected Run in this snapshot.
             try:
-                row.update(compact_factor(run))
-            except AutoQuantValidationError:
-                # A historical Run can be verified without modern explorer evidence.
-                pass
+                pid = row["project"]["id"]
+                if pid not in projects:
+                    projects[pid] = resolve_studio_project(directory, pid, project_id)
+                project = projects[pid]
+                if metric == "validation_mean_ic":
+                    row.update(compact_factor(load_run(project, row["id"])))
+                elif declares_explorer(load_run(project, row["id"]), "portfolio"):
+                    row.update(
+                        portfolio_points(load_portfolio_diagnostics(project, row["id"]))
+                    )
+            except Exception as error:
+                row["diagnostic"] = row_diagnostic(
+                    evidence_diagnostics(row["id"], error)[0]
+                )
 
 
-def serve_history(handler, path, directory, project_id, snapshot, head_only):
+def serve_history(
+    handler, path, directory, project_id, snapshot, head_only, *, runner=None
+):
     if path not in {
         "/api/v1/runs",
         "/api/v1/run-compare",
@@ -144,7 +161,7 @@ def serve_history(handler, path, directory, project_id, snapshot, head_only):
             project = resolve_studio_project(
                 directory, _one(query, "project"), project_id
             )
-            payload = session_trials(project, _one(query, "session"))
+            payload = session_trials(project, _one(query, "session"), runner=runner)
         elif path == "/api/v1/runs":
             payload = history_page(
                 snapshot(),
@@ -157,6 +174,8 @@ def serve_history(handler, path, directory, project_id, snapshot, head_only):
         else:
             payload = comparison_payload(snapshot(), query, directory, project_id)
         handler._json(200, payload, head_only=head_only)
+    except AutoQuantValidationError:
+        raise
     except (ValueError, IndexError) as error:
         raise AutoQuantValidationError(
             [ValidationIssue(path, "run-history.query", str(error))]

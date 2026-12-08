@@ -83,8 +83,10 @@ class StudioPortfolioTrialsTests(unittest.TestCase):
 
     def test_portfolio_trial_matches_validation_net_and_withholds_hidden_test(self):
         project, run = self.portfolio_baseline
-        run.result["metrics"]["research_integrity"]["test_role"] = "hidden"
-        self.assert_portfolio_row(project, run)
+        with patch.dict(
+            run.result["metrics"]["research_integrity"], test_role="hidden"
+        ):
+            self.assert_portfolio_row(project, run)
 
     def test_portfolio_trial_withholds_test_even_with_visible_run_audit(self):
         project, run = self.portfolio_baseline
