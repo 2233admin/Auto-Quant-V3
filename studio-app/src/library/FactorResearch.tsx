@@ -1,3 +1,4 @@
+import { ButtonLink, Chip } from '../components/ui'
 import type { FactorReference, ProjectSummary, WorkspaceSummary } from '../api'
 import { CopyButton } from '../actions/CopyButton'
 import { FactChips, PaneCard, SectionBar, Tabs, TitleCard } from '../components/workbench'
@@ -29,7 +30,7 @@ export function ResearchReferences({ entries, invalid, query, layout }: { entrie
   const t = (en: string, zh: string) => translate(language, en, zh)
   const shown = matchingReferences(entries, query)
   const status = (r: FactorReference) => r.replay ? t('Development replay', '开发样本回放') : diagnostic(r) ? t('Ranking diagnostic only', '仅排序诊断') : t('No verified history', '无已验证历史')
-  const history = ({ project, reference: r }: ReferenceEntry) => <a className="abtn abtn--quiet" href={factorReferenceHref(project.id, r.id)} aria-label={`${t('Historical performance', '历史表现')} · ${r.name}`}>{t('Historical performance', '历史表现')}</a>
+  const history = ({ project, reference: r }: ReferenceEntry) => <ButtonLink variant="quiet" href={factorReferenceHref(project.id, r.id)} aria-label={`${t('Historical performance', '历史表现')} · ${r.name}`}>{t('Historical performance', '历史表现')}</ButtonLink>
   return <section aria-label={t('Research references', '研究参考')}>
     <SectionBar as="h2">{t('Research references', '研究参考')} · {shown.length}</SectionBar>
     <p>{t('Research references are not formal factor studies and are excluded from validation IC filters and counts.', '研究参考不是正式因子研究，不计入验证 IC 的筛选和数量。')}</p>
@@ -43,7 +44,7 @@ export function ResearchReferences({ entries, invalid, query, layout }: { entrie
         { id: 'history', label: t('Actions', '操作'), render: history },
       ]} />
       : <ul className="factor-card-grid">{shown.map(entry => <li className="factor-card" key={`${entry.project.id}/${entry.reference.id}`}>
-        <header><h3 translate="no">{entry.reference.name}</h3><span className="factor-card-state">{status(entry.reference)}</span></header>
+        <header><h3 translate="no">{entry.reference.name}</h3><Chip size="xs" className="factor-card-state">{status(entry.reference)}</Chip></header>
         <p className="factor-card-description" title={entry.reference.evidence}>{entry.reference.evidence}</p>
         <footer><span>{entry.project.name}</span>{history(entry)}</footer>
       </li>)}</ul>}

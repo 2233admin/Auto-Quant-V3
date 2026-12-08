@@ -1,10 +1,10 @@
+import { Button, ButtonLink, Chip, Segmented } from '../components/ui'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { FactorCurveKind, FactorPoint, FactorSummary, ProjectSummary, SpreadPartition, StrategySummary } from '../api'
 import { partitionLabel, splitLocalCurve } from '../components/spreadBasis'
 import { when } from '../format'
 import { testVisible } from '../pages/testGate'
-import { useSlidingHighlight } from '../components/motion/useSlidingHighlight'
 import { SignedValue } from '../components/workbench/SignedValue'
 import { MetricInfo, type MetricId } from '../components/MetricInfo'
 import { Icon } from '../design/icons'
@@ -49,14 +49,19 @@ export function LibraryTitle({ strategy = false, count }: { strategy?: boolean; 
 }
 
 /**
- * Verdict, state or asset-class filter: text tabs with counts, the active one underlined. Reset appears only while a
- * filter is set. `display` names a tab when the value is not a verdict or state word.
+ * Verdict, state or asset-class filter with counts. Reset appears only while a filter is set.
+ * `display` names an option when its value is not a verdict or state word.
  */
 export function LibraryFilter({ options, counts, selected, onSelect, onReset, label = 'Verdict', display }: { options: readonly string[]; counts: Record<string, number>; selected: string; onSelect: (value: string) => void; onReset?: () => void; label?: string; display?: (value: string) => string }) {
   const language = useLanguage()
-  const ref = useRef<HTMLDivElement>(null)
-  useSlidingHighlight(ref, { items: 'button', active: '[aria-pressed="true"]' })
-  return <div className="library-facets"><div ref={ref} className="library-filter mo-hl mo-hl--tabs" data-measure="filter" role="group" aria-label={uiTemplate("{0} filter", [uiText(label)])}>{options.map(f => <button key={f} aria-pressed={selected === f} onClick={() => onSelect(f)}>{display ? display(f) : language === 'zh' ? labels[f] ?? uiText(f) : f}<span>{counts[f]}</span></button>)}</div>{onReset && <button className="library-reset" onClick={onReset}>{uiText("Reset filters")}</button>}</div>
+  return <div className="library-facets">
+    <Segmented className="library-filter" data-measure="filter" role="group" aria-label={uiTemplate("{0} filter", [uiText(label)])}>
+      {options.map(f => <button className="ui-segment" type="button" key={f} aria-pressed={selected === f} onClick={() => onSelect(f)}>
+        {display ? display(f) : language === 'zh' ? labels[f] ?? uiText(f) : f}<span>{counts[f]}</span>
+      </button>)}
+    </Segmented>
+    {onReset && <Button variant="ghost" size="sm" className="library-reset" onClick={onReset}>{uiText("Reset filters")}</Button>}
+  </div>
 }
 
 /** Accessible name of a factor's mini curve, shared by list rows and cards: named by its published groups when drawn split by split. */
@@ -161,8 +166,10 @@ export type LibrarySection = { id: string; heading?: { label: string; count: num
 /** Density and grouping controls of a library toolbar. */
 export function LibraryViewControls({ density, onDensity, grouped, onGrouped }: { density: Density; onDensity: (d: Density) => void; grouped: boolean; onGrouped: (g: boolean) => void }) {
   return <div className="library-view" data-measure="view">
-    <div className="library-density" role="group" aria-label={uiText('Row density')}>{(['comfortable', 'compact'] as const).map(d => <button key={d} type="button" aria-pressed={density === d} onClick={() => onDensity(d)}>{d === 'comfortable' ? uiText('Comfortable') : uiText('Compact')}</button>)}</div>
-    <button type="button" className="abtn abtn--quiet library-group-toggle" aria-pressed={grouped} onClick={() => onGrouped(!grouped)}>{uiText('Group by verdict')}</button>
+    <Segmented className="library-density" role="group" aria-label={uiText('Row density')}>
+      {(['comfortable', 'compact'] as const).map(d => <button key={d} className="ui-segment" type="button" aria-pressed={density === d} onClick={() => onDensity(d)}>{d === 'comfortable' ? uiText('Comfortable') : uiText('Compact')}</button>)}
+    </Segmented>
+    <Button type="button" variant="quiet" className="library-group-toggle" aria-pressed={grouped} onClick={() => onGrouped(!grouped)}>{uiText('Group by verdict')}</Button>
   </div>
 }
 
@@ -203,7 +210,7 @@ export function LibraryRow({ name, badge, metric, headline, secondary, numbers, 
   return <tr className="library-row" data-measure="card" aria-label={name} onClick={e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !(e.target as Element).closest('a,button,.info')) go(href) }}>
     <th scope="row" className="library-name">
       <a href={href} title={name} translate="no">{name}</a>
-      <span className="library-sub">{headline ? <><span className="development-tag">{uiText("development")}</span> · {uiText("validation")}</> : secondary ?? uiText("No validation data")}{tags}</span>
+      <span className="library-sub">{headline ? <><Chip size="xs" className="development-tag">{uiText("development")}</Chip> · {uiText("validation")}</> : secondary ?? uiText("No validation data")}{tags}</span>
       {check}
       {strategy && description && <span className="library-description" title={description}>{description}</span>}
     </th>
@@ -213,6 +220,6 @@ export function LibraryRow({ name, badge, metric, headline, secondary, numbers, 
     {!strategy && <td className="library-overlap">{overlap}</td>}
     <td className="library-curve">{curve !== undefined ? curve ?? <span className="library-none">—</span> : <MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : factorCurveLabel()} />}</td>
     <td className="library-updated" title={updated ?? uiText("No Run yet")}>{updated ? <span className="mono">{when(updated)}</span> : translate(language, 'Not run', '未运行')}</td>
-    {actionLabel && <td className="library-row-action"><a className="abtn abtn--quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</a>{actions}</td>}
+    {actionLabel && <td className="library-row-action"><ButtonLink variant="quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</ButtonLink>{actions}</td>}
   </tr>
 }

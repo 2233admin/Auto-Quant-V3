@@ -1,3 +1,4 @@
+import { Button, Select } from '../components/ui'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useMemo, useState } from 'react'
 import type { ProjectSummary, WorkspaceSummary } from '../api'
@@ -75,8 +76,9 @@ export function StrategyLibrary({ workspace, go }: { workspace: WorkspaceSummary
     <input data-measure="search" aria-label={t('Search strategies', '搜索策略')} type="search" placeholder={t('Search name or question', '搜索名称或问题')} value={query} onChange={e => setQuery(e.target.value)} />
   </div>
     <LibraryTable kind="strategy" columns={strategyColumns(trades)} sections={sections} sort={sort} onSort={key => setSort(nextSort(sort, key))} density={view.density} fadeKey={`${filter}|${selection.assetClass}|${view.grouped}`} footer={shown.length ? uiTemplate("Strategies shown: {0}", [shown.length]) : uiText('No evidence in this Project')} />
-    <aside className="library-unavailable strategy-build"><label>{uiText('Source factor')} <select aria-label={uiText('Source factor')} value={source} onChange={e => setSource(e.target.value)}><option value="">{uiText('Select a source factor')}</option>{factors.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <button type="button" className="abtn" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</button>}
+    <aside className="library-unavailable strategy-build"><label>{uiText('Source factor')} <Select aria-label={uiText('Source factor')} value={source} onChange={setSource}
+      options={[{ value: '', label: uiText('Select a source factor') }, ...factors.map(p => ({ value: p.id, label: p.name }))]} /></label>
+      {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <Button type="button" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</Button>}
     </aside>
     <Contour className="library-topo" width={1200} height={640} seed={23} opacity={0.05} />
   </div>

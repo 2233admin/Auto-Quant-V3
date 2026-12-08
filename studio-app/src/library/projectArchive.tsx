@@ -1,3 +1,4 @@
+import { Button, IconButton } from '../components/ui'
 import { useEffect, useId, useState } from 'react'
 import { uiTemplate, uiText } from '../i18n'
 import { useOptionalActions } from '../actions/ActionsContext'
@@ -99,14 +100,14 @@ const ArchiveGlyph = () => <svg className="icon" width="14" height="14" viewBox=
 
 /** Quiet icon button at a card's top right. A blocked button stays focusable and names its reason through `reasonId`. */
 export function ArchiveButton({ name, blocked, reasonId, onArchive }: { name: string; blocked: string | null; reasonId: string; onArchive: () => void }) {
-  return <button type="button" className="factor-card-archive" aria-label={uiTemplate('Archive {0}', [name])} title={blocked ?? uiText('Archive')}
-    aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onArchive() }}><ArchiveGlyph /></button>
+  return <IconButton type="button" className="factor-card-archive" aria-label={uiTemplate('Archive {0}', [name])} title={blocked ?? uiText('Archive')}
+    aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onArchive() }}><ArchiveGlyph /></IconButton>
 }
 
 /** Restore of one archived Project; blocked, it stays focusable, names its reason through `reasonId` and does nothing on click, like Archive. */
 export function RestoreButton({ name, blocked, reasonId, onRestore }: { name: string; blocked: string | null; reasonId: string; onRestore: () => void }) {
-  return <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [name])} title={blocked ?? undefined}
-    aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onRestore() }}>{uiText('Restore')}</button>
+  return <Button type="button" variant="quiet" aria-label={uiTemplate('Restore {0}', [name])} title={blocked ?? undefined}
+    aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onRestore() }}>{uiText('Restore')}</Button>
 }
 
 type PreviewState = { state: 'loading' } | { state: 'ready'; preview: ProjectActionPreview } | { state: 'error'; copy: ErrorCopy }
@@ -168,10 +169,8 @@ export function ProjectActionDialog({ bootstrap, request, onClose, onDone }: { b
     <div className="adialog-pinned">{launch.state === 'error' && <Notice kind="error" label={uiText('Error')} title={launch.copy.title} subtitle={launch.copy.detail} />}</div>
     <footer className="adialog-foot">
       <span id={ids.reason} className="sr-only">{reason}</span>
-      <button type="submit" className="abtn abtn--primary" disabled={!matches || launch.state === 'busy'} title={reason || undefined} aria-describedby={ids.reason}>
-        {launch.state === 'busy' ? uiText('Working…') : uiText(archive ? 'Confirm archive' : 'Confirm restore')}
-      </button>
-      <button type="button" className="abtn" onClick={onClose}>{uiText('Cancel')}</button>
+      <Button type="submit" variant="primary" disabled={!matches || launch.state === 'busy'} title={reason || undefined} aria-describedby={ids.reason}>{launch.state === 'busy' ? uiText('Working…') : uiText(archive ? 'Confirm archive' : 'Confirm restore')}</Button>
+      <Button type="button" onClick={onClose}>{uiText('Cancel')}</Button>
     </footer>
   </form>
 }

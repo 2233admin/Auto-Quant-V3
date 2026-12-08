@@ -1,3 +1,4 @@
+import { Chip } from '../components/ui'
 import { translate, uiText, uiTemplate, useLanguage } from '../i18n'
 import { utcDay, when } from '../format'
 import { routeHref } from '../route'
@@ -18,9 +19,9 @@ export const evidenceInvalid = (row: { diagnostic?: RowDiagnostic | null }) => (
 
 /** "Evidence invalid" with the failed check's cause code; the file or Run path is the hover title. */
 export function EvidenceInvalidBadge({ diagnostic }: { diagnostic: RowDiagnostic }) {
-  return <span className="run-evidence-invalid" data-code={diagnostic.code} title={diagnostic.path}>
+  return <Chip size="xs" className="run-evidence-invalid" data-code={diagnostic.code} title={diagnostic.path}>
     {uiText('Evidence invalid')}{diagnostic.cause && <> · <code translate="no">{diagnostic.cause}</code></>}
-  </span>
+  </Chip>
 }
 
 /** Primary metrics that are a signed P&L-like outcome. Counts, concentration and volatility have no profit or loss to colour. */
@@ -138,8 +139,8 @@ export function runColumns(picked: string[], toggle: (key: string) => void, pick
     // Listed only while some row publishes a turnover (see `RunHistoryView`); a row without one shows a dash, a published zero stays zero.
     { id: 'turnover', label: uiText('Turnover / yr'), align: 'r', sort: r => turnoverOf(r), render: r => { const v = turnoverOf(r); return v === null ? <span className="run-none">—</span> : <span className="run-figure mono">{`${v.toFixed(1)}x`}</span> } },
     { id: 'status', label: uiText('Status'), sort: r => runStateWord(r), render: r => { const invalid = evidenceInvalid(r); const role = currentRole(r); return <>
-      <span className="run-status" data-state={runFailed(r) ? 'failed' : 'ok'} title={r.status}>{uiText(runStateWord(r))}</span>
-      {role && <> <span className="run-role" data-role={role}>{roleWord(role)}</span></>}
+      <Chip size="xs" className="run-status" data-state={runFailed(r) ? 'failed' : 'ok'} title={r.status}>{uiText(runStateWord(r))}</Chip>
+      {role && <> <Chip size="xs" className="run-role" data-role={role}>{roleWord(role)}</Chip></>}
       {invalid && <> <EvidenceInvalidBadge diagnostic={invalid} /></>}
     </> } },
     { id: 'metric', label: uiText('Validation metric'), align: 'r', className: 'run-metric-cell', sort: r => r.primaryValue, render: r => <span className="run-metric" title={bi(metricEntry(primaryMetricId(r.primaryMetric)).label)}>

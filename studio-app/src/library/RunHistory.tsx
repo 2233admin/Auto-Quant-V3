@@ -1,3 +1,4 @@
+import { Button, Chip, IconButton } from '../components/ui'
 import { useRef, useState } from 'react'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { WorkspaceSummary } from '../api'
@@ -23,7 +24,7 @@ export function CompareSelection({ count, decision, error, hint, onCompare }: { 
   const inRange = count >= MIN_COMPARE && count <= MAX_COMPARE
   const href = inRange && decision && !error ? routeHref(slotsRoute(decision.runs[0].project.id, runSlots(decision.runs))) : undefined
   return <div className="lib-bar">
-    <button className="abtn abtn--primary" disabled={!href || decision?.status !== 'comparable'} title={inRange ? undefined : reason} aria-describedby="compare-reason" onClick={() => href && onCompare(href)}>{inRange ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</button>
+    <Button variant="primary" disabled={!href || decision?.status !== 'comparable'} title={inRange ? undefined : reason} aria-describedby="compare-reason" onClick={() => href && onCompare(href)}>{inRange ? uiTemplate('Compare {0} Runs', [count]) : uiText('Compare Runs')}</Button>
     <span id="compare-reason" role="status" className={inRange ? "small muted" : "sr-only"}>{reason}{hint && !decision && <> <span className="run-basis-hint">{hint}</span></>}</span>
     {href && decision?.status === 'not-comparable' && <a className="small" href={href}>{uiText('View protocol differences')}</a>}
   </div>
@@ -53,7 +54,7 @@ export function SelectedRuns({ runs, onRemove, onEmptied, sameBasis, onSameBasis
         <span className="run-pick-role">{runLabel(i)}</span>
         <span className="run-pick-project" translate="no">{r.project.name}</span>
         <a className="mono small" href={routeHref({ view: 'run', id: r.project.id, run: r.id })}>{r.id}</a>
-        <button type="button" className="run-unpick" aria-label={tr('Remove {0} from the selection', '从选择中移除 {0}').replace('{0}', r.id)} onClick={() => remove(i)}><span aria-hidden="true">×</span></button>
+        <IconButton type="button" className="run-unpick" aria-label={tr('Remove {0} from the selection', '从选择中移除 {0}').replace('{0}', r.id)} onClick={() => remove(i)}><span aria-hidden="true">×</span></IconButton>
       </li>)}
     </ol>
     {runs.length >= MAX_COMPARE && <p id={PICK_LIMIT_ID} className="small muted run-pick-limit">{pickLimitText(language)}</p>}
@@ -94,8 +95,8 @@ function RunObjectTags({ object }: { object: RunObject }) {
   const classes = object.assetClasses ?? [], intervals = object.intervals ?? []
   if (!classes.length && !intervals.length) return null
   return <span className="run-object-tags">
-    {classes.map(c => <span key={`c-${c}`} className="run-object-tag" data-tag="asset-class">{assetClassLabel(c, language)}</span>)}
-    {intervals.map(i => <span key={`i-${i}`} className="run-object-tag mono" data-tag="interval" title={uiTemplate('Base interval {0}', [i])} translate="no">{i}</span>)}
+    {classes.map(c => <Chip key={`c-${c}`} size="xs" className="run-object-tag" data-tag="asset-class">{assetClassLabel(c, language)}</Chip>)}
+    {intervals.map(i => <Chip key={`i-${i}`} size="xs" className="run-object-tag mono" data-tag="interval" title={uiTemplate('Base interval {0}', [i])} translate="no">{i}</Chip>)}
   </span>
 }
 
@@ -120,7 +121,7 @@ export function RunObjectList({ objects, total, selected, onSelect, kind, onKind
       <li><button type="button" aria-current={selected ? undefined : 'true'} onClick={() => onSelect('')}><span className="run-object-name">{uiText('All objects')}</span><span className="run-object-meta">{uiTemplate('{0} Runs', [total])}</span></button></li>
       {listed.map(o => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
         <span className="run-object-name" translate="no">{o.name}</span>
-        <span className="run-object-meta"><span className="run-object-kind">{uiText(o.kind)}</span> · {uiTemplate('{0} Runs', [o.count])}</span>
+        <span className="run-object-meta"><Chip size="xs" className="run-object-kind">{uiText(o.kind)}</Chip> · {uiTemplate('{0} Runs', [o.count])}</span>
         <span className="run-object-time mono">{when(o.latestAt)}</span>
         <RunObjectTags object={o} />
       </button></li>)}
@@ -212,10 +213,10 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
     {objectList && <RunObjectList objects={objects} total={allObjects} selected={selected} onSelect={setObject} kind={filters.object} onKind={kind => setFilters({ ...filters, object: kind })} query={objectQuery} onQuery={setObjectQuery} />}
     <div className="run-panel">
       <div className="run-bar">
-        <button type="button" className="abtn abtn--quiet run-filter-toggle" aria-expanded={filtersOpen} aria-controls="run-filters" onClick={() => setFiltersOpen(!filtersOpen)}>{uiText('Filter')}{active > 0 && <span className="mono run-filter-count">{active}</span>}</button>
+        <Button type="button" variant="quiet" className="run-filter-toggle" aria-expanded={filtersOpen} aria-controls="run-filters" onClick={() => setFiltersOpen(!filtersOpen)}>{uiText('Filter')}{active > 0 && <span className="mono run-filter-count">{active}</span>}</Button>
         <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
-        {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
+        {keys.length > 0 && <Button onClick={clear}>{uiText('Clear selection')}</Button>}
         <ColumnChooser cols={allCols} shown={extra} onChange={setExtra} />
       </div>
       <div id="run-filters" className="run-filters" hidden={!filtersOpen}><RunFilters rows={rows} value={filters} onChange={setFilters} objectList={objectList} /></div>
