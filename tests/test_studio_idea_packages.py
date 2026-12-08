@@ -80,11 +80,17 @@ class StudioIdeaPackageTests(unittest.TestCase):
         self.assertEqual(row["assets"], list(universe))
         self.assertEqual(row["provider"], "deterministic-hourly-test-provider")
         self.assertEqual(row["adjustment"], "raw")
+        self.assertEqual(
+            (row["assetClass"], row["venue"]), ("crypto", "CRYPTO-COMPOSITE")
+        )
+        self.assertEqual(
+            row["market"], {"clock": "continuous", "calendar": "24/7", "timezone": "UTC"}
+        )
         support = {
             "windowSupported": SUPPORTED,
             "crossSectionSupported": NO_CROSS_SECTION,
             "horizonSupported": SUPPORTED,
-            "groupsSupported": SUPPORTED,
+            "groupsSupported": {**SUPPORTED, "choices": [3, 5]},
         }
         self.assertEqual(row["parameterSupport"], support)
 
@@ -202,6 +208,8 @@ class StudioIdeaPackageTests(unittest.TestCase):
                 self.assertEqual(row["frequency"], interval)
                 self.assertEqual(row["provider"], provider)
                 self.assertEqual(row["adjustment"], adjustment)
+                self.assertEqual(row["assetClass"], "mixed")
+                self.assertEqual(row["venue"], "US-COMPOSITE" if version == 4 else None)
                 assets = json.loads(path.read_bytes())["assets"]
                 labels = {a["symbol"]: (a["assetClass"], a["venue"]) for a in assets}
                 self.assertCountEqual(row["assets"], labels)
@@ -284,7 +292,11 @@ class StudioIdeaPackageTests(unittest.TestCase):
                     self.assertEqual(fork["request"]["horizon"], "3 completed 1d bars")
                     self.assertEqual(
                         fork["parameterSupport"]["groupsSupported"],
-                        {"supported": False, "reason": "study.quantile-population"},
+                        {
+                            "supported": False,
+                            "reason": "study.quantile-population",
+                            "choices": [],
+                        },
                     )
                     for change, reason in (
                         ({"quantiles": 3}, "study.quantile-population"),

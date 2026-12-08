@@ -93,7 +93,10 @@ class StudioIntradayVariantTests(unittest.TestCase):
         supported = {"supported": True, "reason": None}
         expected = {
             "horizonSupported": supported,
-            "groupsSupported": supported,
+            "groupsSupported": {
+                **supported,
+                "choices": [3, 5, 10] if daily else [3, 5],
+            },
             "windowSupported": supported,
             "crossSectionSupported": supported
             if daily
