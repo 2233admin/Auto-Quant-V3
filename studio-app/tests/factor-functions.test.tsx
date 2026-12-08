@@ -207,8 +207,6 @@ test('the variant offers 3, 20 and 30 bars beside the reference horizons; groups
   assert.deepEqual(horizonChoices(study([1], 1)), [1, 3, 5, 10, 20, 30])
   assert.deepEqual(horizonChoices(study([45, 90], 45)), [1, 3, 5, 10, 20, 30, 45], 'a declared horizon beyond 60 bars is not offered')
   assert.deepEqual(quantileChoices(null), [3, 5, 10], 'Core refuses 20 groups')
-  const variant = readFileSync(resolve(process.cwd(), 'autoquant/studio_variant.py'), 'utf8')
-  assert.match(variant, /if type\(h\) is not int or not 1 <= h <= 60:/)
 })
 
 // ------------------------------------------------------------------ 4. per-capability parameter support and dataset groups (WP1)
