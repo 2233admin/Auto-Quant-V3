@@ -412,7 +412,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
           {preview.trial && <TrialNote head={preview.actionId === 'experiment.evaluate'
             ? nextCandidateLabel(preview.trial.n, preview.trial.m)
             : uiTemplate('Effective family trial count if the baseline source is new: {0}', [preview.trial.m])}>
-            <p className="small">{preview.actionId === 'experiment.evaluate' ? preview.trial.notice : uiText('Reusing a baseline adds no source. A failed preflight creates no Run.')}</p>
+            <p className="small">{preview.actionId === 'experiment.evaluate' ? uiValue(preview.trial.notice) : uiText('Reusing a baseline adds no source. A failed preflight creates no Run.')}</p>
           </TrialNote>}
           {draftLine && <p className="small">{draftLine}</p>}
           {preview.actionId === 'project.intake' && <PreviewWindow result={preview} />}

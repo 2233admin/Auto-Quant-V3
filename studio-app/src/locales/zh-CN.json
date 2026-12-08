@@ -3817,5 +3817,8 @@
   "Sampled {0}; dashed lines are each split's published mean.": "采样的{0}；虚线为各数据划分的已发布均值。",
   "Sampled per-timestamp {0} ({1} timestamps). Dashed lines are each split's published mean over all of its timestamps.": "采样的逐时间点{0}（{1} 个时间点）。虚线为各数据划分全部时间点的已发布均值。",
   "The path is a bounded sample ({0}), not the full series; the split means are the published full-split values.": "该路径是有界采样（{0}），不是完整序列；各划分均值为已发布的全划分值。",
-  "Sampled {0}, {1}-bar horizon": "采样的{0}，{1} 个周期"
+  "Sampled {0}, {1}-bar horizon": "采样的{0}，{1} 个周期",
+  "Creating the new study…": "正在创建新研究…",
+  "Writes an immutable Experiment and Run into the Project; the Session verdict (KEEP, REVERT, CRASH) is applied by Core exactly as from a terminal.": "向项目写入不可变的实验与运行；会话结论（KEEP、REVERT、CRASH）由 Core 判定，与终端一致。",
+  "this run exposes test audit values; later runs will require a fresh external holdout": "本次运行会公开测试审计值；之后的运行需要新的外部留出集"
 }
