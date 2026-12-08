@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
@@ -124,10 +125,8 @@ export function StartSessionDialog({
         )}
       </div>
       <footer className="adialog-foot">
-        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><button type="submit" className="abtn abtn--primary" disabled={!ready || !second || busy} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">
-          {busy ? uiText("Starting…") : uiText("Confirm and start")}
-        </button>
-        <button type="button" className="abtn" onClick={onClose}>{uiText("Cancel")}</button>
+        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><Button type="submit" variant="primary" disabled={!ready || !second || busy} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">{busy ? uiText("Starting…") : uiText("Confirm and start")}</Button>
+        <Button type="button" onClick={onClose}>{uiText("Cancel")}</Button>
       </footer>
     </form>
   )

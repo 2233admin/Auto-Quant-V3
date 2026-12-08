@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { useEffect, useId, useState } from 'react'
 import { uiTemplate, uiText } from '../i18n'
 import { Notice } from '../Notice'
@@ -103,9 +104,7 @@ export function FamilyDeclaration({ bootstrap, projectId, studyId, families, onD
             <label htmlFor={ackId}>{uiText('I understand the declaration is append-only.')}</label>
           </div>
           <p>
-            <button type="button" className="abtn abtn--primary" disabled={!ack || busy} onClick={() => void record()}>
-              {busy ? uiText('Recording…') : uiText('Record declaration')}
-            </button>
+            <Button type="button" variant="primary" disabled={!ack || busy} onClick={() => void record()}>{busy ? uiText('Recording…') : uiText('Record declaration')}</Button>
           </p>
         </>
       )}

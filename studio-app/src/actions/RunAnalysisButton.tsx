@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { uiText, uiValue } from '../i18n'
 import { useId, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
@@ -44,26 +45,21 @@ export function RunAnalysisButton({ project, preferStudyId }: { project: Project
   const busyJob = catalog.state === 'ready' ? catalog.target.activeJob : null
   return (
     <div className="runbtn">
-      <button
-        type="button"
-        className="abtn abtn--primary"
-        disabled={reason !== null}
-        aria-describedby={reason ? noteId : undefined}
-        onClick={() => setOpen(true)}
-      >{uiText("Run analysis")}</button>
+      <Button type="button" variant="primary" disabled={reason !== null}
+        aria-describedby={reason ? noteId : undefined} onClick={() => setOpen(true)}>{uiText("Run analysis")}</Button>
       {reason && (
         <p id={noteId} className="small muted runbtn-note">
           {uiValue(reason)}
           {retry && (
             <>
               {' '}
-              <button type="button" className="linklike" onClick={catalog.reload}>{uiText("Retry")}</button>
+              <Button type="button" variant="ghost" size="sm" className="linklike" onClick={catalog.reload}>{uiText("Retry")}</Button>
             </>
           )}
           {busyJob && activeJobId !== busyJob && (
             <>
               {' '}
-              <button type="button" className="linklike" onClick={() => setActiveJobId(busyJob)}>{uiText("Show its progress")}</button>
+              <Button type="button" variant="ghost" size="sm" className="linklike" onClick={() => setActiveJobId(busyJob)}>{uiText("Show its progress")}</Button>
             </>
           )}
         </p>

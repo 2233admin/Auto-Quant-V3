@@ -1,3 +1,4 @@
+import { Button, ButtonLink } from '../components/ui'
 import { useState } from 'react'
 import type { StrategyRoute } from '../api'
 import { uiText, uiValue } from '../i18n'
@@ -60,8 +61,8 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
     } finally { setBusy(false) }
   }
   return <div className="strategy-build">
-    <div>{open ? <a className="abtn" href={routeHref({ view: 'strategy', id: projectId })}>{uiText('Open strategy')}</a>
-      : <button type="button" className="abtn" disabled={!!reason || busy} onClick={() => void prepare()} title={route?.mode === 'convert' && route.conversion ? uiText('Creates a new research desk from this exact Factor by reference; you confirm every Portfolio fact first.') : undefined}>{uiText('Build strategy')}</button>}</div>
+    <div>{open ? <ButtonLink href={routeHref({ view: 'strategy', id: projectId })}>{uiText('Open strategy')}</ButtonLink>
+      : <Button type="button" disabled={!!reason || busy} onClick={() => void prepare()} title={route?.mode === 'convert' && route.conversion ? uiText('Creates a new research desk from this exact Factor by reference; you confirm every Portfolio fact first.') : undefined}>{uiText('Build strategy')}</Button>}</div>
     {reason && <p className="small muted strategy-reason" role="status">{reason}</p>}
     {route?.mode === 'blocked' && route.reason !== REASONS[route.reasonCode] && <details className="small muted"><summary>{uiText('Exact Core gate reason')}</summary><p translate="no">{route.reason}</p></details>}
     {route && !open && <details className="small muted"><summary>{uiText('Agent CLI path')}</summary>
@@ -82,7 +83,7 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
           <p className="small mono" translate="no">{preview.commandHash}</p>
           <label><input type="checkbox" checked={second} onChange={e => setSecond(e.target.checked)} /> {uiText('I confirm the Session/worktree creation and understand that any new baseline is a counted source trial. Only the Core Judge decides the result.')}</label>
         </div>
-        <footer className="adialog-foot"><button type="button" className="abtn" disabled={busy} onClick={() => setPreview(null)}>{uiText('Cancel')}</button><button type="button" className="abtn abtn--primary" disabled={!second || busy} onClick={() => void launch()}>{uiText('Confirm build strategy')}</button></footer>
+        <footer className="adialog-foot"><Button type="button" disabled={busy} onClick={() => setPreview(null)}>{uiText('Cancel')}</Button><Button type="button" variant="primary" disabled={!second || busy} onClick={() => void launch()}>{uiText('Confirm build strategy')}</Button></footer>
       </div>}
     </Modal>
   </div>

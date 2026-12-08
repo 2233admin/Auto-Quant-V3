@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { uiText } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
@@ -167,7 +168,7 @@ export function LoopResult({ outcome, project, onDismiss }: { outcome: LoopOutco
           </AnimatedDetails>
         )}
       </div>
-      <button type="button" className="abtn abtn--quiet" onClick={onDismiss}>{uiText("Dismiss")}</button>
+      <Button type="button" variant="quiet" onClick={onDismiss}>{uiText("Dismiss")}</Button>
     </section>
   )
 }
