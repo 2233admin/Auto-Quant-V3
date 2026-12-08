@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
 
 import jsonschema
 
@@ -21,6 +25,7 @@ from autoquant.studies import (
     bind_upstream_evidence,
     create_study,
     hash_file,
+    hash_json,
 )
 from autoquant.workspace import AutoQuantValidationError
 from tests.study_helpers import (
@@ -31,6 +36,56 @@ from tests.study_helpers import (
     request_definition,
     study_definition,
 )
+
+
+class HarnessSourceCacheTests(unittest.TestCase):
+    def test_concurrent_readers_share_the_canonical_digest(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "runtime.py"
+            source.write_bytes(b"value = 1\n")
+            expected = hash_json({"autoquant/runtime.py": hash_file(source)})
+            start = Barrier(4)
+
+            def read_digest() -> str:
+                start.wait(timeout=10)
+                return _harness_source_hash(root)
+
+            with (
+                patch("autoquant.runs.hash_file", wraps=hash_file) as hash_source,
+                patch("autoquant.runs.hash_json", wraps=hash_json) as hash_inventory,
+                ThreadPoolExecutor(max_workers=4) as pool,
+            ):
+                futures = [pool.submit(read_digest) for _ in range(4)]
+                self.assertEqual([f.result() for f in futures], [expected] * 4)
+                self.assertEqual(_harness_source_hash(root), expected)
+                hash_source.assert_called_once_with(source)
+                hash_inventory.assert_called_once()
+
+    def test_cached_digest_tracks_edits_and_nested_membership(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            assets = root / "nested" / "studio_app"  # Only excluded at the top.
+            assets.mkdir(parents=True)
+            source = root / "runtime.py"
+            source.write_bytes(b"v = 1")
+            files = {"autoquant/runtime.py": hash_file(source)}
+            self.assertEqual(_harness_source_hash(root), hash_json(files))
+
+            stamp = source.stat()
+            source.write_bytes(b"v = 2")  # Same size; only mtime changes.
+            os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000))
+            files["autoquant/runtime.py"] = hash_file(source)
+            self.assertEqual(_harness_source_hash(root), hash_json(files))
+
+            asset = assets / "panel.js"
+            asset.write_bytes(b"export {};")
+            files["autoquant/nested/studio_app/panel.js"] = hash_file(asset)
+            self.assertEqual(_harness_source_hash(root), hash_json(files))
+
+            asset.unlink()
+            del files["autoquant/nested/studio_app/panel.js"]
+            self.assertEqual(_harness_source_hash(root), hash_json(files))
 
 
 class ImmutableRunTests(unittest.TestCase):
@@ -56,7 +111,12 @@ class ImmutableRunTests(unittest.TestCase):
                 (skill, "fetch contract v2\n"),
             ):
                 original = path.read_text()
+                stamp = path.stat()
                 path.write_text(replacement)
+                # Make same-size edits observable even on a coarse filesystem.
+                os.utime(
+                    path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000)
+                )
                 changed = _harness_source_hash(package)
                 self.assertNotEqual(changed, baseline, path)
                 path.write_text(original)

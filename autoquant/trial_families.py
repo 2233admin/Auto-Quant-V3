@@ -20,10 +20,11 @@ import json
 import re
 import unicodedata
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .runs import list_runs, load_run
+from .runs import _memoized, list_runs, load_run
 from .workspace import (
     AutoQuantValidationError,
     ProjectContext,
@@ -43,7 +44,6 @@ FAMILY_ID = re.compile(r"^tf-[0-9a-f]{16}$")
 WORKSPACE_MANIFEST = "autoquant-workspace.json"
 _TRAILING = ".?!;:。？！；：…"
 _QUOTES = "\"'`“”‘’«»「」『』"
-_CACHE: dict[str, tuple[tuple[int, int], Any]] = {}
 
 
 def _issue(path: Path | str, code: str, message: str) -> AutoQuantValidationError:
@@ -60,25 +60,18 @@ def _canonical_hash(value: Any) -> str:
 
 
 def _read_cached_json(path: Path) -> Any:
-    """Parsed JSON or ``None`` when absent/unreadable; memoized by mtime/size."""
-
+    """Read mutable family inputs; reuse parsing only for the same JSON bytes."""
     try:
         if path.is_symlink() or not path.is_file():
             return None
-        stat = path.stat()
-    except OSError:
-        return None
-    key = str(path)
-    stamp = (stat.st_mtime_ns, stat.st_size)
-    cached = _CACHE.get(key)
-    if cached is not None and cached[0] == stamp:
-        return cached[1]
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        return _parse_json(path.read_bytes())
     except (OSError, ValueError):
-        value = None
-    _CACHE[key] = (stamp, value)
-    return value
+        return None
+
+
+@lru_cache(maxsize=128)
+def _parse_json(raw: bytes) -> Any:
+    return json.loads(raw.decode("utf-8"))
 
 
 def normalize_question(text: Any) -> str | None:
@@ -410,6 +403,10 @@ def _declared(
 
 
 def _live_index(root: Path) -> dict[tuple[str, str], dict[str, Any]]:
+    return _memoized(("trial-family-index", root), lambda: _scan_live_index(root))
+
+
+def _scan_live_index(root: Path) -> dict[tuple[str, str], dict[str, Any]]:
     index = {}
     for owner in _workspace_projects(root):
         if _holdout_bound(owner):

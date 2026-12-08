@@ -137,6 +137,28 @@ def _factor_result(project, row, explorer, session=None):
     return run, evidence, exact, word
 
 
+def failed_preflight_projects(workspace_root):
+    """Operational state for Factor cards with no Run, partitioned by Project."""
+    audit = Path(workspace_root) / ".autoquant" / "studio-actions.jsonl"
+    failed = set()
+    if audit.is_file() and not _is_link(audit.parent) and not _is_link(audit):
+        started = {}
+        for line in audit.read_text(encoding="utf-8").splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            job = entry.get("jobId")
+            if (
+                entry.get("actionId") == "session.start"
+                and entry.get("event") == "started"
+            ):
+                started.setdefault(job, set()).add(entry.get("project"))
+            if entry.get("event") == "finished" and entry.get("status") != "succeeded":
+                failed.update(started.get(job, ()))
+    return failed
+
+
 def library_projection(project, snapshot, workspace_root):
     from .studio_strategy import lineage_summary, observed_strategy_route
 
@@ -196,31 +218,10 @@ def library_projection(project, snapshot, workspace_root):
         qualification = explorer.get("factorQualification") or {}
         claim = qualification.get("claim") or {} if exact else {}
         # Failed preflights have no Run. Preserve their operational failure state.
-        audit = Path(workspace_root) / ".autoquant" / "studio-actions.jsonl"
-        if (
-            not latest
-            and audit.is_file()
-            and not _is_link(audit)
-            and not _is_link(audit.parent)
+        if not latest and project.manifest.id in failed_preflight_projects(
+            workspace_root
         ):
-            started = set()
-            for line in audit.read_text(encoding="utf-8").splitlines():
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                if (
-                    entry.get("project") == project.manifest.id
-                    and entry.get("actionId") == "session.start"
-                    and entry.get("event") == "started"
-                ):
-                    started.add(entry.get("jobId"))
-                if (
-                    entry.get("jobId") in started
-                    and entry.get("event") == "finished"
-                    and entry.get("status") != "succeeded"
-                ):
-                    verdict = "Could not be tested"
+            verdict = "Could not be tested"
         try:
             request = json.loads(_read(project, "request.json") or "null")
         except ValueError:

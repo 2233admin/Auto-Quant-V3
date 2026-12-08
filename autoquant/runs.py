@@ -23,6 +23,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import progress
+from .file_stamps import file_stamp
+from .observation_inputs import observe_runs
 from .cross_section_contract import echo_issue, protocol_freeze_issue
 from .intervals import (
     AGGREGATION_METHOD,
@@ -129,26 +131,52 @@ def _write_json(path: Path, value: Any) -> None:
     )
 
 
+_HARNESS_SOURCES = VerifiedReads(8)
+
+
 def _harness_source_hash(package_root: Path | None = None) -> str:
-    package_root = package_root or Path(__file__).resolve().parent
-    files = {
-        f"autoquant/{path.relative_to(package_root).as_posix()}": hash_file(path)
-        for path in sorted(package_root.rglob("*"))
-        if path.is_file()
-        and not path.is_symlink()
-        and "__pycache__" not in path.parts
-        and path.suffix != ".pyc"
-        and path.name != "_build_identity.py"
-        # The built Studio bundle is a read-only presentation artifact of the
-        # sources under studio-app/; rebuilding it must not change the Harness
-        # identity that Runs record and replay compares.
-        and path.relative_to(package_root).parts[0] != "studio_app"
-        # Structural-gate rules and baselines (docs/design/structural-rules.md)
-        # are repository governance, not runtime code; re-saving a baseline
-        # must not change the Harness identity either.
-        and path.relative_to(package_root).parts[0] != ".sentrux"
-    }
-    return hash_json(files)
+    """Reuse the content digest only while the installed source inventory matches."""
+    root = package_root or Path(__file__).resolve().parent
+    files: dict[str, Any]
+
+    def signature() -> dict[str, Any]:
+        # Give VerifiedReads a fresh snapshot each time, including on its
+        # post-hash check. Directory mtimes alone miss nested adds/removals.
+        nonlocal files
+        files = {}
+        if "__pycache__" in root.parts or not root.is_dir():
+            return files
+        pending = [(root, "")]
+        while pending:
+            directory, prefix = pending.pop()
+            with os.scandir(directory) as children:
+                for child in children:
+                    name = child.name
+                    # The built Studio bundle and structural-gate baselines
+                    # are not runtime inputs. Only exclude them at the root.
+                    if name == "__pycache__" or (
+                        not prefix and name in {"studio_app", ".sentrux"}
+                    ):
+                        continue
+                    relative = prefix + name
+                    if child.is_dir(follow_symlinks=False):
+                        pending.append((Path(child.path), relative + "/"))
+                    elif (
+                        name != "_build_identity.py"
+                        and Path(name).suffix != ".pyc"
+                        and child.is_file(follow_symlinks=False)
+                    ):
+                        # Size and mtime alone miss a same-size edit with a
+                        # restored mtime; the full stamp carries change time.
+                        files[relative] = file_stamp(child.path)
+        return files
+
+    def compute() -> str:
+        return hash_json(
+            {f"autoquant/{name}": hash_file(root / name) for name in files}
+        )
+
+    return _HARNESS_SOURCES.get(str(root.absolute()), signature, compute)[1]
 
 
 def harness_identity() -> dict[str, Any]:
@@ -1831,34 +1859,46 @@ def _studio_run(project, run_id):
 
     signature, data = _VERIFIED_RUNS.get(root, lambda: tree_signature(root), verify)
     context = RunContext(root, *marshal.loads(data))
-    _READ_MEMO.get()[("verified", id(context))] = signature
+    _READ_MEMO.get()[("verified", id(context))] = (
+        signature,
+        hash_json(context.manifest),
+    )
     return context
 
 
-def run_projection(cache, run, options, compute):
-    """Cache only projections of a Run verified in this Studio read scope."""
+def run_projection(cache, run, options, compute, *, peers=()):
+    """Only verified, ordered Run inputs may share a derived value in Studio."""
     memo = _READ_MEMO.get()
-    stamp = memo.get(("verified", id(run))) if memo is not None else None
-    if stamp is None:
+    inputs = (run, *peers)
+    verified = (
+        [memo.get(("verified", id(item))) for item in inputs]
+        if memo is not None
+        else []
+    )
+    if not verified or any(entry is None or entry[0] is None for entry in verified):
         return compute()
 
     def signature():
-        if tree_signature(run.root_dir) != stamp:
-            raise AutoQuantValidationError(
-                [
-                    _issue(
-                        run.root_dir,
-                        "run.tampered",
-                        "Immutable Run files changed during verification",
-                    )
-                ]
-            )
-        return stamp
+        for item, (stamp, _) in zip(inputs, verified):
+            if tree_signature(item.root_dir) != stamp:
+                raise AutoQuantValidationError(
+                    [
+                        _issue(
+                            item.root_dir,
+                            "run.tampered",
+                            "Immutable Run files changed during verification",
+                        )
+                    ]
+                )
+        # The stamps guard verification; the manifests bind the table contents.
+        return tuple(digest for _, digest in verified)
 
-    return cache.get((run.root_dir, options), signature, compute)[1]
+    key = tuple((item.root_dir, digest) for item, (_, digest) in zip(inputs, verified))
+    return cache.get((key, options), signature, compute)[1]
 
 
 def load_run(project: ProjectContext, run_id: str) -> RunContext:
+    observe_runs(project)
     if _READ_MEMO.get() is None:
         return _load_run_uncached(project, run_id)
     return _memoized(
@@ -1868,6 +1908,7 @@ def load_run(project: ProjectContext, run_id: str) -> RunContext:
 
 
 def list_runs(project: ProjectContext, study_id: str | None = None) -> list[RunSummary]:
+    observe_runs(project)
     return list(
         _memoized(
             ("runs", str(project.root_dir), study_id),

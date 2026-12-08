@@ -5,14 +5,17 @@ import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from autoquant import studio as studio_module
+from autoquant.runs import execute_study
 from autoquant.sessions import evaluate_experiment, start_session
 from autoquant.studies import create_study
 from autoquant.studio import create_studio_server
+from autoquant.workspace import create_project
 from tests.study_helpers import make_project, study_definition
 
 
@@ -21,6 +24,7 @@ class StudioSnapshotCacheTests(unittest.TestCase):
         self._directory = tempfile.TemporaryDirectory()
         self.addCleanup(self._directory.cleanup)
         workspace, self.project = make_project(self._directory.name)
+        self.workspace = workspace
         create_study(self.project, study_definition())
         session = start_session(self.project, "factor-quality")
         (session.worktree_project.root_dir / "factors/candidate.py").write_text(
@@ -85,6 +89,89 @@ class StudioSnapshotCacheTests(unittest.TestCase):
             etags = list(pool.map(fetch, range(8)))
         self.assertEqual(len(set(etags)), 1)
         self.assertEqual(self.builds.call_count, 1)
+
+    def test_unrelated_run_keeps_independent_project_observation(self):
+        sibling = create_project(self.workspace.root_dir, "unrelated")
+        with self._get("/api/v1/workspace") as page:
+            before = json.load(page)
+        run = execute_study(self.project, "factor-quality")
+        self.assertEqual(run.result["status"], "succeeded")
+        with mock.patch.object(
+            studio_module, "_project_snapshot", wraps=studio_module._project_snapshot
+        ) as build:
+            with self._get("/api/v1/workspace") as page:
+                after = json.load(page)
+        self.assertEqual(
+            [c.args[0].manifest.id for c in build.call_args_list],
+            [self.project.manifest.id],
+        )
+
+        def other(payload):
+            return next(
+                p for p in payload["projects"] if p["id"] == sibling.manifest.id
+            )
+
+        self.assertEqual(other(before), other(after))
+
+    def test_warm_project_observes_rolling_trial_budget_expiry(self):
+        path = f"/api/v1/project?id={self.project.manifest.id}"
+        with self._get(path) as page:
+            before = json.load(page)
+        future = datetime.now(timezone.utc) + timedelta(days=31)
+        with (
+            mock.patch("autoquant.trial_gate.datetime", wraps=datetime) as clock,
+            mock.patch(
+                "autoquant.studio_snapshot_cache.time.time",
+                return_value=future.timestamp(),
+            ),
+        ):
+            clock.now.return_value = future
+            with self._get(path) as page:
+                after = json.load(page)
+
+        def used(payload):
+            brief = payload["projects"][0]["agentWorkBrief"]
+            return brief["deskResearch"]["trialFamilies"][0]["budget"]["usedInWindow"]
+
+        self.assertGreater(used(before), 0)
+        self.assertEqual(used(after), 0)
+
+    def test_retry_joins_workspace_build_while_another_project_finishes(self):
+        create_project(self.workspace.root_dir, "zzz-other")
+        entered, release = threading.Event(), threading.Event()
+        observe = studio_module._project_snapshot
+
+        def hold_first(project, root):
+            if project.manifest.id == self.project.manifest.id:
+                entered.set()
+                self.assertTrue(release.wait(15))
+            return observe(project, root)
+
+        def fetch(path):
+            with self._get(path) as page:
+                return page.read()
+
+        with (
+            mock.patch.object(
+                studio_module, "_project_snapshot", side_effect=hold_first
+            ) as build,
+            ThreadPoolExecutor(3) as pool,
+        ):
+            first = pool.submit(fetch, "/api/v1/workspace")
+            try:
+                self.assertTrue(entered.wait(10))
+                retry = pool.submit(fetch, "/api/v1/workspace")
+                detail = pool.submit(fetch, "/api/v1/project?id=zzz-other").result(
+                    timeout=10
+                )
+                self.assertEqual(json.loads(detail)["projects"][0]["id"], "zzz-other")
+            finally:
+                release.set()
+            self.assertEqual(first.result(), retry.result())
+            self.assertCountEqual(
+                [c.args[0].manifest.id for c in build.call_args_list],
+                [self.project.manifest.id, "zzz-other"],
+            )
 
     def test_workspace_summary_reuses_the_cached_snapshot(self) -> None:
         with self._get("/api/v1/snapshot") as response:

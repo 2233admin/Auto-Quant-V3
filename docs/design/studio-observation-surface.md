@@ -114,6 +114,24 @@ explorer evidence produces neither figures nor an error. A failure validating
 declared evidence keeps the verified row and reports the Core cause and path
 instead of substituting an empty chart.
 
+Workspace and Project GETs share completed Project observations, after library
+projection and audit gating. Each server retains at most 64 observations and
+32 serialized responses. An edit to a candidate, notebook or Session worktree
+invalidates its own Project. A change to a Run inventory also invalidates
+observations that read that inventory, including for family accounting or peer
+discovery. The cache tracks the next rolling-budget expiry, effective discovery,
+family fingerprints and ledger, dataset manifests, staged package availability,
+and failed preflights. An incomplete file stamp disables reuse. Simultaneous
+requests for the same revision share a build; a Project GET does not wait for
+the Workspace envelope.
+
+Factor projections key on the verified terminal manifest (including all file
+digests) and projection options. Validation redundancy keys on the **ordered**
+target and peer manifests and evaluation mode: target-on-peer residual IC is
+directional. The cache does not choose peers or decide audit visibility. On a
+new comparison Studio batches independent timestamp rows but retains the same
+per-row ranks, Pearson correlation, rank residual and ordered reduction.
+
 The Run's recorded audit and `visible-diagnostic` role govern disclosure on
 cards, history and comparisons. An explicitly hidden Factor audit withholds the
 full explorer, names the Run in `factorExplorerWithheld` and returns the same
