@@ -20,11 +20,6 @@
 .floating-shell .search:hover { color: var(--text); background: var(--hover); }
 .floating-shell .search kbd { color: var(--faint); margin-left: auto; border: 1px solid var(--line-strong); padding: 0 6px; line-height: 16px; }
 .floating-shell .railfoot { min-height: 32px; padding: var(--space-2) var(--space-4) var(--space-4); font: var(--type-micro); letter-spacing: 0.08em; color: var(--faint); }
-.floating-shell .rail.is-narrow { padding-inline: var(--space-2); width: 68px; }
-.floating-shell .rail.is-narrow .brand .icon, .floating-shell .rail.is-narrow .brand svg { display: block; }
-.floating-shell .rail.is-narrow .railhead,
-.floating-shell .rail.is-narrow .rail-new span, .floating-shell .rail.is-narrow .rail-collapse span, .floating-shell .rail.is-narrow .railfoot { display: none; }
-.floating-shell .rail.is-narrow .rail-new { width: 100%; padding: 0; margin-inline: var(--space-2); justify-content: center; }
 
 /* ---- Top bar: flat, one bottom hairline ---- */
 .floating-shell .top { top: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--bg); min-height: 52px; padding: 0 var(--space-6) 0 var(--space-8); }
@@ -68,10 +63,13 @@
 .nav .count:not(.is-alert) { background: transparent; color: var(--faint); font-weight: 400; }
 .floating-shell .rail.mo-hl::before { border-radius: var(--radius-option); background: linear-gradient(var(--text), var(--text)) left / 3px 100% no-repeat, var(--selected); }
 .floating-shell .rail.mo-hl::after { border-radius: var(--radius-option); background: linear-gradient(var(--line-strong), var(--line-strong)) left / 2px 100% no-repeat, var(--hover); }
-.floating-shell .rail.is-narrow .brand { padding: 0; justify-content: center; }
-.floating-shell .rail.is-narrow .brand-text, .floating-shell .rail.is-narrow .search .lang, .floating-shell .rail.is-narrow .search span { display: none; }
-.floating-shell .rail.is-narrow .nav { padding: var(--space-2) 0; }
-.floating-shell .rail.is-narrow .rail-collapse { justify-content: center; padding: 0; }
+.floating-shell .rail.is-narrow { width: 68px; padding-inline: var(--space-2); align-items: center; gap: var(--space-1); }
+.floating-shell .rail.is-narrow nav { display: grid; grid-auto-rows: 36px; justify-items: center; gap: var(--space-1); width: 100%; }
+.floating-shell .rail.is-narrow :is(.nav, .rail-new, .rail-collapse, .search) { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 36px; block-size: 36px; gap: 0; padding: 0; margin: 0; border-radius: var(--radius-option); }
+.floating-shell .rail.is-narrow .rail-collapse { margin-top: auto; }
+.floating-shell .rail.is-narrow .rail-collapse-box { margin: 0; border: 0; }
+.floating-shell .rail.is-narrow .brand { align-self: stretch; justify-content: center; padding: 0; }
+.floating-shell .rail.is-narrow :is(.brand-text, .railhead, .raildirs, .railfoot, .nav-label, .count, .rail-new span, .rail-collapse span, .search span, .search kbd, .search .lang) { display: none; }
 .railitem.is-reserve { display: flex; align-items: center; }
 .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--control); }
 .floating-shell .nav.is-on .icon { color: inherit; }

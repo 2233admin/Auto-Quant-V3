@@ -18,7 +18,7 @@ Presentation only. The top bar, research data, Core verdict authority, route ide
 - [x] Fit tables and label native-backed checkboxes.
 - [x] Use one quiet, keyboard-accessible metric help control.
 - [x] Remove Direction H decoration without deleting evidence.
-- [ ] Center the collapsed rail on a 40px pitch.
+- [x] Center the collapsed rail on a 40px pitch.
 - [ ] Consolidate verdicts, metrics and facts by role.
 - [ ] Verify the six Studio gates, desktop captures, full route snapshot and validation net return.
 

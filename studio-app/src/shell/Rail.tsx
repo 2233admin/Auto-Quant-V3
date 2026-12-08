@@ -52,7 +52,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
   const recentRows = useReservedRows('rail-recent', loading ? null : recentProjects.length, 3, 3)
   return (
     <aside ref={rail} data-measure="sidebar" className={narrow ? 'rail is-narrow mo-hl' : 'rail mo-hl'}>
-      <a className="brand" href={routeHref({ view: 'factors' })} aria-label={narrow ? uiText("AutoQuant Studio") : undefined}>
+      <a className="brand" href={routeHref({ view: 'factors' })} aria-label={narrow ? uiText("AutoQuant Studio") : undefined} title={narrow ? uiText('AutoQuant Studio') : undefined}>
         <Mark />
         <span className="brand-text">
           <b>{uiText("AutoQuant Studio")}</b>
@@ -61,12 +61,11 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
         </span>
       </a>
       <nav aria-label={uiText("Sections")}>
-        {!hosted && <a className={route.view === 'assistant' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'assistant' })} aria-current={route.view === 'assistant' ? 'page' : undefined}>
+        {!hosted && <a className={route.view === 'assistant' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'assistant' })} aria-current={route.view === 'assistant' ? 'page' : undefined} aria-label={t('Assistant', '助手')} title={narrow ? t('Assistant', '助手') : undefined}>
           <Icon name="assistant" />
           <span className="nav-label">{t('Assistant', '助手')}</span>
-          <span className="nav-short">{t('Assistant', '助手')}</span>
         </a>}
-        <Button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></Button>
+        <Button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')} title={narrow ? t('New factor', '新建因子') : undefined}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></Button>
         {recentRows > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
         {(
           <ul className="raildirs" aria-label={uiText("Open recent")}>
@@ -88,32 +87,29 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           </ul>
         )}
         <div className="railhead" aria-hidden="true">{uiText("Workspace")}</div>
-        {LIBRARY_NAV.filter((item) => item.view !== 'assistant').map((item) => (
-          <a key={item.view} className={route.view === item.view ? 'nav is-on' : 'nav'} href={routeHref({ view: item.view })} aria-current={route.view === item.view ? 'page' : undefined}>
-            <Icon name={item.icon} />
-            <span className="nav-label">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库' } as Record<string, string>)[item.view] ?? item.label)}</span>
-            <span className="nav-short">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行', tuning: '调优', research: '课题', knowledge: '资料' } as Record<string, string>)[item.view] ?? item.label)}</span>
+        {LIBRARY_NAV.filter(item => item.view !== 'assistant').map(item => {
+          const label = t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库' })[item.view])
+          return <a key={item.view} className={route.view === item.view ? 'nav is-on' : 'nav'} href={routeHref({ view: item.view })} aria-current={route.view === item.view ? 'page' : undefined} aria-label={label} title={narrow ? label : undefined}>
+            <Icon name={item.icon} /><span className="nav-label">{label}</span>
           </a>
-        ))}
+        })}
       </nav>
-      <Button type="button" variant="ghost" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")} aria-expanded={!narrow} disabled={compact} title={compact ? uiText("The sidebar is compact at this viewport width.") : undefined}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i><span>{uiText("Collapse")}</span></Button>
+      <Button type="button" variant="ghost" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={narrow ? uiText('Expand sidebar') : uiText('Collapse sidebar')} aria-expanded={!narrow} disabled={compact} title={compact ? uiText('The sidebar is compact at this viewport width.') : narrow ? uiText('Expand sidebar') : uiText('Collapse sidebar')}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i><span>{uiText('Collapse')}</span></Button>
       <nav className="railbottom" aria-label={uiText("Workspace")}>
-        <a className={route.view === 'attention' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'attention' })} aria-current={route.view === 'attention' ? 'page' : undefined}>
+        <a className={route.view === 'attention' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'attention' })} aria-current={route.view === 'attention' ? 'page' : undefined} aria-label={narrow ? `${t('Attention', '待处理')} · ${attention}` : undefined} title={narrow ? t('Attention', '待处理') : undefined}>
           <Icon name="attention" />
           <span className="nav-label">{t('Attention', '待处理')}</span>
-          <span className="nav-short">{t('Attention', '待处理')}</span>
           {data.workspace && <span className={attention > 0 ? 'count mono is-alert' : 'count mono'}>{attention}</span>}
         </a>
-        <a className={route.view === 'settings' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'settings' })} aria-current={route.view === 'settings' ? 'page' : undefined}>
+        <a className={route.view === 'settings' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'settings' })} aria-current={route.view === 'settings' ? 'page' : undefined} aria-label={t('Settings', '设置')} title={narrow ? t('Settings', '设置') : undefined}>
           <Icon name="settings" />
           <span className="nav-label">{t('Settings', '设置')}</span>
-          <span className="nav-short">{t('Settings', '设置')}</span>
         </a>
       </nav>
-      <button type="button" className="search" onClick={onSearch} aria-keyshortcuts="Control+K" aria-label={uiText("Search")}>
+      <button type="button" className="search" onClick={onSearch} aria-keyshortcuts="Control+K" aria-label={uiText('Search')} title={narrow ? uiText('Search') : undefined}>
         <Icon name="search" /><span>{t('Search', '搜索')}</span><kbd>{uiText("Ctrl K")}</kbd>
       </button>
-      <button type="button" className="search" onClick={() => setLanguage(language === 'en' ? 'zh' : 'en')} aria-label="Switch language / 切换语言"><Icon name="globe" /><span translate="no">{language === 'en' ? 'English' : '中文'}</span><em className="lang" translate="no">{language === 'en' ? '中文' : 'English'}</em></button>
+      <button type="button" className="search" onClick={() => setLanguage(language === 'en' ? 'zh' : 'en')} aria-label="Switch language / 切换语言" title={narrow ? 'Switch language / 切换语言' : undefined}><Icon name="globe" /><span translate="no">{language === 'en' ? 'English' : '中文'}</span><em className="lang" translate="no">{language === 'en' ? '中文' : 'English'}</em></button>
       <div className="railfoot">
         {/* Always one line: an empty footer that filled in when the snapshot arrived pushed the bottom navigation up. */}
         <span className="mono" translate="no">
