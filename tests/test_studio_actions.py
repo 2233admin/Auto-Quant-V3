@@ -44,6 +44,16 @@ EVALUATE_JSON = json.dumps(
 ).encode()
 
 
+def alter_normalized_volume(asset: Path) -> None:
+    # The first asset in write_intake_inputs starts with one million units.
+    # Change one digit without changing the CSV's size, shape or validity.
+    before = asset.read_bytes()
+    after = before.replace(b",1000000\n", b",1000001\n", 1)
+    if before == after:
+        raise AssertionError(f"Expected the fixture's initial volume in {asset}")
+    asset.write_bytes(after)
+
+
 def guarded_subprocess():
     """Replace the subprocess module seen by studio_actions only."""
     return mock.patch.object(
@@ -1500,6 +1510,54 @@ class StudioActionsTests(unittest.TestCase):
                 self._candidate_path(new).read_bytes(), params["source"].encode()
             )
             self.assertEqual(self._candidate_path(old).read_bytes(), old_bytes)
+
+    def test_session_start_rechecks_normalized_bytes_after_confirmation(self):
+        from autoquant.intake import prepare_project_intake
+        from autoquant.runs import list_runs
+        from autoquant.sessions import list_sessions
+        from autoquant.templates import OHLCV_STUDY_ID
+        from autoquant.workspace import initialize_workspace
+        from tests.intake_helpers import write_intake_inputs
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        workspace = initialize_workspace(root / "desk")
+        request, package = write_intake_inputs(root)
+        project = create_project(
+            workspace.root_dir,
+            "factor-project",
+            template="ohlcv-factor-lab",
+            template_intake=prepare_project_intake(request, package, "ohlcv-factor-lab"),
+        )
+        asset = project.root_dir / "data/ohlcv/AAPL.csv"
+
+        def spawn(argv, env, cwd):
+            # The command is already confirmed: a stale preview cannot cause this failure.
+            alter_normalized_volume(asset)
+            return default_spawn(argv, env, cwd)
+
+        server = self._serve(workspace, spawn=spawn)
+        params = {"study": OHLCV_STUDY_ID}
+        status, preview = self._post(server, "session.start", params)
+        self.assertEqual(status, 200, preview)
+        status, launch = self._post(
+            server,
+            "session.start",
+            params,
+            path="/api/v1/actions",
+            confirm=True,
+            secondConfirm=True,
+            commandHash=preview["data"]["commandHash"],
+        )
+        self.assertEqual(status, 202, launch)
+        job = self._wait(server, launch["data"]["jobId"])
+        self.assertEqual(job["status"], "failed", job)
+        issues = job["result"]["error"]["issues"]
+        self.assertIn(
+            ("intake.data-hash", asset),
+            {(issue["code"], Path(issue["path"])) for issue in issues},
+        )
+        self.assertEqual(list_sessions(project), [])
+        self.assertEqual(list_runs(project), [])
 
     def test_session_start_measures_only_a_fresh_baseline_run(self):
         from autoquant.runs import execute_study, list_runs
