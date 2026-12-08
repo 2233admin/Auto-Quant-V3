@@ -4,19 +4,19 @@ import { Glyph } from '../design/icons'
 import { plural } from '../format'
 import { Notice } from '../Notice'
 import { Empty as EmptyState, type EmptyKind } from '../components/States'
-import type { Verdict } from '../pages/FactorEvidence'
+import type { VerdictState } from '../components/Verdict'
 import '../components/states.css'
 import { loadState, type Loaded } from './data'
 import './library.css'
 
-const VERDICT: Record<Verdict, { word: string; glyph: 'supported' | 'error' | 'inconclusive'; signal: boolean }> = {
+const VERDICT: Record<VerdictState, { word: string; glyph: 'supported' | 'error' | 'inconclusive'; signal: boolean }> = {
   pass: { get word() { return uiText("Supported") }, glyph: 'supported', signal: false },
   fail: { get word() { return uiText("Inconclusive") }, glyph: 'error', signal: true },
   inconclusive: { get word() { return uiText("Inconclusive") }, glyph: 'inconclusive', signal: false },
 }
 
 /** Server verdict as a word and a shape, never colour alone. `none` says why there is no verdict. */
-export function VerdictBadge({ verdict, none, detail }: { verdict: Verdict | null; none?: string; detail?: string }) {
+export function VerdictBadge({ verdict, none, detail }: { verdict: VerdictState | null; none?: string; detail?: string }) {
   if (!verdict) return <span className="faint small">{none ?? uiText("Not published")}</span>
   const v = VERDICT[verdict]
   return (

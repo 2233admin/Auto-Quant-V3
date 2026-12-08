@@ -19,7 +19,8 @@ import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SPLITS } from './factorMath'
 import { FactorVerdict, FoldTable, HorizonTable, QualificationBlock, RunErrors, StabilityTables, VerdictReasons } from './FactorEvidence'
 import { adjustmentOf, coreGroups, wholeRunGroups } from './FactorWorkbench'
-import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatChips, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Stat, type TabDef } from '../components/workbench'
+import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type TabDef } from '../components/workbench'
+import type { MetricTileProps } from '../components/MetricTile'
 import { downloadJson } from '../download'
 import { useActions } from '../actions/ActionsContext'
 import { LoopProgress, LoopResult, type LoopOutcome } from '../actions/LoopProgress'
@@ -27,7 +28,7 @@ import { FactorEditor, lockedFacts } from './FactorEditor'
 import { FactorTitle } from './FactorTitle'
 import { otherLaneOf } from './run/runTypes'
 import { Info } from '../components/Info'
-import { HeadlineMetrics, type HeadlineSplit } from '../components/HeadlineMetrics'
+import { headlineGroups, type HeadlineSplit } from '../components/headlineGroups'
 import { NotPublished } from '../components/NotPublished'
 import { TrialCounter } from '../components/TrialCounter'
 import './factor.css'
@@ -42,7 +43,7 @@ import { pageHandoff, useHandoff } from './assistant/openaliceLink'
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
 /** The Factor page's headline chips: validation numbers only, each tied to its catalogue definition. */
-export function factorStats(validation: RankSummary | undefined, horizon: number, adjustment: ReturnType<typeof adjustmentOf>): Stat[] {
+export function factorStats(validation: RankSummary | undefined, horizon: number, adjustment: ReturnType<typeof adjustmentOf>): MetricTileProps[] {
   if (!validation) return []
   const adjP = adjustment?.statistics?.familywiseAdjustedPValue
   return [
@@ -322,7 +323,7 @@ export function FactorEvidenceSections({ study, project, selectRef }: { study: F
                     <Quantiles study={study} />
                   </Section>
                   <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />}>
-                    <HeadlineMetrics splits={headlineSplits} horizon={study.protocol.primaryHorizon} defs={study.protocol.semantics} />
+                    <MetricGrid groups={headlineGroups(headlineSplits, study.protocol.primaryHorizon, study.protocol.semantics)} />
                   </Section>
                 </>
               ),
@@ -436,7 +437,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               )}
               <div className="answer-strip" data-measure="answer">
                 <FactorVerdict study={study} adjustment={adjustment} />
-                <StatChips label={uiText("Headline numbers of this Run")} scope="Validation · development" stats={stats} />
+                <MetricGrid label={uiText("Headline numbers of this Run")} scope="Validation · development" tiles={stats} />
               </div>
               <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />

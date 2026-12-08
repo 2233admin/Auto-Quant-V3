@@ -5,8 +5,8 @@ import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import type { FactorDiagnostics, FactorIcKind, FactorSplit } from '../api'
 import { num, pct } from '../format'
-import { CompactTile, CompactTileGrid } from '../components/CompactTile'
-import { FigureCard, SegmentedToggle } from '../components/workbench'
+import { MetricTile } from '../components/MetricTile'
+import { FigureCard, MetricGrid, SegmentedToggle } from '../components/workbench'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
 
@@ -58,14 +58,14 @@ export function IcDistribution({ study }: { study: FactorDiagnostics }) {
     <div className="hm">
       {kinds.map(k => <div className="hm-split" key={k.id}>
         <h3 className="hm-title">{k.name} · {splitName(split)} · {tr('primary horizon', '主预测周期')} {dist.horizon}</h3>
-        <CompactTileGrid label={`${k.name} · ${splitName(split)}`}>
-          <CompactTile label={tr('IC mean', 'IC 均值')} value={num(k.data.mean, 4)} metric={k.mean} />
-          <CompactTile label={tr('IC std', 'IC 标准差')} value={num(k.data.standardDeviation, 4)} metric={k.std} />
-          <CompactTile label={tr(`Share above +${threshold}`, `高于 +${threshold} 的占比`)} value={pct(k.data.shareAbove, 1)} metric="icTailShare" />
-          <CompactTile label={tr(`Share below −${threshold}`, `低于 −${threshold} 的占比`)} value={pct(k.data.shareBelow, 1)} metric="icTailShare" />
-          <CompactTile label={tr('Observations', '观测数')} value={int(k.data.observations)} tone={k.data.shortSample ? 'weak' : 'neutral'} toneReason={k.data.shortSample ? 'below min' : undefined}
+        <MetricGrid label={`${k.name} · ${splitName(split)}`}>
+          <MetricTile label={tr('IC mean', 'IC 均值')} value={num(k.data.mean, 4)} metric={k.mean} />
+          <MetricTile label={tr('IC std', 'IC 标准差')} value={num(k.data.standardDeviation, 4)} metric={k.std} />
+          <MetricTile label={tr(`Share above +${threshold}`, `高于 +${threshold} 的占比`)} value={pct(k.data.shareAbove, 1)} metric="icTailShare" />
+          <MetricTile label={tr(`Share below −${threshold}`, `低于 −${threshold} 的占比`)} value={pct(k.data.shareBelow, 1)} metric="icTailShare" />
+          <MetricTile label={tr('Observations', '观测数')} value={int(k.data.observations)} tone={k.data.shortSample ? 'weak' : 'neutral'} toneReason={k.data.shortSample ? 'below min' : undefined}
             info={<p>{tr('Bars with a published IC in this split. Fewer than', '该数据划分内有已发布 IC 的 K 线数。少于')} {dist.minimumSampleBars} {tr('is marked as a short sample.', '时标记为短样本。')}</p>} metric="observations" />
-        </CompactTileGrid>
+        </MetricGrid>
       </div>)}
     </div>
     <FigureCard title={tr('IC histogram', 'IC 分布直方图')} subtitle={scope} label={published} development minHeight={185}

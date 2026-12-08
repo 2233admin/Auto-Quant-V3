@@ -13,6 +13,7 @@ import type { HistoryRun } from '../src/library/runHistoryApi'
 import { BuildStrategyAction } from '../src/actions/BuildStrategyAction'
 import { ConvertStrategyDialog, directionFor, mandateFrom } from '../src/actions/ConvertStrategyDialog'
 import { StrategyOrigin } from '../src/pages/strategy/StrategyOrigin'
+import { metricValues } from './metricMarkup'
 
 const base = { id: 'source', name: 'Caller strategy', description: 'Caller-owned question', studies: [], sessions: [], runs: [], portfolioExplorer: null } as unknown as ProjectSnapshot
 const blocked = { mode: 'blocked', reasonCode: 'no-coordinated-program', reason: 'This Project has no coordinated Factor-to-Portfolio program. Core cannot convert a standalone Factor Lab or bind its evidence into a new Portfolio Project.', display: 'aq project intake workspace sibling --template ohlcv-research-desk --request request.json --dataset package.json --json' } as StrategyRoute
@@ -78,6 +79,31 @@ test('Strategy Backtest cannot expose raw neighborhood ranks through a legacy ta
     const project = { ...base, portfolioExplorer: { parameterNeighborhood: { available: true, validation: { configurations: [{ id: 'raw-best', netSharpe: 98765 }] } } } } as unknown as ProjectSnapshot
     const html = renderToStaticMarkup(<PortfolioPage project={project} embedded />)
     assert.doesNotMatch(html, /raw-best|98765|id="tab-neighborhood"/)
+  } finally { globalThis.window = original }
+})
+
+test('a negative validation return is published evidence, not a failed verdict or permission to show the test split', () => {
+  const original = globalThis.window
+  globalThis.window = { location: { hash: '' } } as Window & typeof globalThis
+  try {
+    const project = { ...base, portfolioExplorer: {
+      selection: { testRole: 'sealed' },
+      strategyViability: {
+        diagnosis: { stage: 'cost-fragile', explanation: 'The edge is sensitive to trading costs.' },
+        validation: { net: { totalReturn: -0.0876, sharpe: -0.41 }, benchmark: { sharpe: null } },
+        test: { net: { totalReturn: 0.9876 }, benchmark: { sharpe: 87.65 } },
+      },
+    } } satisfies ProjectSnapshot
+    const html = renderToStaticMarkup(<PortfolioPage project={project} embedded />)
+    assert.match(html, />\s*Inconclusive\s*</)
+    assert.doesNotMatch(html, />(?:Fail|Failed|Failure|Could not be tested)</)
+    const figures = metricValues(html)
+    for (const [label, value] of [['Net return', '−8.76%'], ['Net Sharpe', '−0.41'], ['Benchmark Sharpe', '—']]) {
+      assert.ok(figures.some(([term, result]) => term === label && result === value), `${label}: ${value}`)
+    }
+    assert.doesNotMatch(html, /98\.76%|87\.65/)
+    assert.match(html, /The edge is sensitive to trading costs\./)
+    assert.match(html, /strategyViability\.diagnosis\.stage = cost-fragile/)
   } finally { globalThis.window = original }
 })
 

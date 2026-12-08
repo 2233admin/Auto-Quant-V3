@@ -1,6 +1,6 @@
 import { uiTemplate, uiText } from '../i18n'
 import { Glyph } from '../design/icons'
-import { VerdictBand, type Reason } from '../components/VerdictBand'
+import { Verdict, type VerdictReason } from '../components/Verdict'
 import type { Direction, LedgerRow, ResearchHypothesis } from './researchApi'
 import { bandOf, fixed, money, rowLabel, rowStateOf, rowThreshold, rowValue, statusOf, vocab } from './words'
 
@@ -73,15 +73,15 @@ export function Ledger({ rows }: { rows: LedgerRow[] }) {
   )
 }
 
-function reasons(h: ResearchHypothesis): Reason[] {
-  const out: Reason[] = [{ tone: 'info', text: h.verdict?.reason ?? '', field: 'verdict.reason' }]
+function reasons(h: ResearchHypothesis): VerdictReason[] {
+  const out: VerdictReason[] = [{ tone: 'info', text: h.verdict?.reason ?? '', field: 'verdict.reason' }]
   if (h.ledger.some((r) => r.id === 'pbo' && r.state === 'not-computed')) out.push({ tone: 'info', text: uiText("PBO was not computed for this experiment; it is not counted as a pass."), field: 'evidence.pbo' })
   if (h.confirmation) out.push({ tone: h.confirmation.passed === false ? 'bad' : 'info', text: h.confirmation.passed === false ? uiText("The one-shot lockbox did not confirm it.") : uiText("The one-shot lockbox confirmed it."), field: 'confirmation.passed' })
   return out
 }
 
 /** The verdict band once a verdict exists; before one, the hypothesis's own best against the noise line now. */
-export function Verdict({ h, d }: { h: ResearchHypothesis; d: Direction }) {
+export function HypothesisVerdict({ h, d }: { h: ResearchHypothesis; d: Direction }) {
   if (!h.verdict) {
     const mine = d.frontier.byHypothesis[h.id]
     return (
@@ -96,7 +96,8 @@ export function Verdict({ h, d }: { h: ResearchHypothesis; d: Direction }) {
   }
   const label = h.confirmation ? h.status : h.verdict.label
   return (
-    <VerdictBand
+    <Verdict
+      variant="band"
       id={`rs-verdict-${h.id}`}
       kicker={h.confirmation ? uiText("Verdict · lockbox opened once") : uiText("Verdict · validation segment · development evidence")}
       verdict={bandOf(label)}

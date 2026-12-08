@@ -30,4 +30,3 @@
 .evidence-content > section { scroll-margin-top: var(--space-4); }
 .evidence-content > section[aria-label='Run result'] { display: grid; gap: var(--space-4); }
 .evidence-content #evidence-figures { display: grid; gap: var(--space-4); }
-.evidence-content .wb-verdict-text { white-space: normal; }

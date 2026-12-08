@@ -5,7 +5,9 @@ import { Glyph } from '../design/icons'
 import { num, plural, when } from '../format'
 import { routeHref } from '../route'
 import { verification } from '../shell/Rail'
-import { buildVerdict, type Verdict } from '../pages/FactorEvidence'
+import { buildVerdict } from '../pages/FactorEvidence'
+import type { VerdictState } from './Verdict'
+import { MetricGrid } from './workbench/MetricGrid'
 import { pickIntegrity } from './TrialCounter'
 import './components.css'
 
@@ -43,7 +45,7 @@ function useDetail(p: ProjectSummary): Detail {
   return detail
 }
 
-const VERDICT: Record<Verdict, { word: string; glyph: 'supported' | 'error' | 'inconclusive'; signal: boolean }> = {
+const VERDICT: Record<VerdictState, { word: string; glyph: 'supported' | 'error' | 'inconclusive'; signal: boolean }> = {
   pass: { get word() { return uiText("Supported") }, glyph: 'supported', signal: false },
   fail: { get word() { return uiText("Inconclusive") }, glyph: 'error', signal: true },
   inconclusive: { get word() { return uiText("Inconclusive") }, glyph: 'inconclusive', signal: false },
@@ -115,15 +117,8 @@ export function ProjectCard({ p }: { p: ProjectSummary }) {
         <p className="muted small">{uiText("No Runs yet. There is no primary metric to show.")}</p>
       ) : latest ? (
         <div className="pc-metric">
-          <div className="mt">
-            <span className="mt-label">
-              <span className="mono" translate="no">{latest.primaryMetric}</span>
-            </span>
-            <span className="mt-value mono">{num(latest.primaryValue, 4)}</span>
-            <span className="faint small">
-              {splitLabel ? uiTemplate("{0} split ·", [splitLabel]) : ''}{plural(values.length, 'valued Run')}
-            </span>
-          </div>
+          <MetricGrid tiles={[{ label: latest.primaryMetric, value: num(latest.primaryValue, 4),
+            note: <>{splitLabel ? uiTemplate('{0} split ·', [splitLabel]) : ''}{plural(values.length, 'valued Run')}</> }]} />
           {values.length > 0 ? (
             <Sparkline values={values} label={uiTemplate("{0} across {1}, oldest to newest; the last point is the latest Run.", [latest.primaryMetric, plural(values.length, 'Run')])} />
           ) : (

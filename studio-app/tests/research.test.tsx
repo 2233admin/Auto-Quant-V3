@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { setLanguage } from '../src/i18n'
 import { parseRoute, routeHref, routeProjectId } from '../src/route'
-import { Ledger, Verdict, Events } from '../src/research/ResearchParts'
+import { Ledger, HypothesisVerdict, Events } from '../src/research/ResearchParts'
 import { ResearchLibrary } from '../src/research/ResearchLibrary'
 import { ResearchResults, comparisonGaps, researchResults } from '../src/research/ResearchResults'
 import { RdAgentCandidates, parseExtractionReceipt } from '../src/research/RdAgentCandidates'
@@ -49,13 +49,18 @@ test('the ledger lays out server states: a missing PBO reads not computed and a 
   assert.equal(rowValue(pending.ledger[0]), '—')
 })
 
-test('the verdict band appears only with a verdict; before it the validation evidence stays withheld', () => {
+test('a judged hypothesis gives the recorded reason and field; before judgment validation evidence stays withheld', () => {
   setLanguage('en')
   const d = direction([judged, pending])
-  assert.match(renderToStaticMarkup(<Verdict h={judged} d={d} />), /verdict--pass/)
-  const before = renderToStaticMarkup(<Verdict h={pending} d={d} />)
-  assert.doesNotMatch(before, /verdict--/)
-  assert.match(before, /No verdict yet/)
+  const after = renderToStaticMarkup(<HypothesisVerdict h={judged} d={d} />)
+  assert.match(after, /Supported/)
+  assert.match(after, /DSR 0\.973 &gt;= 0\.95 over 543 trials/)
+  assert.match(after, /verdict\.reason/)
+  assert.match(after, /PBO was not computed for this experiment; it is not counted as a pass\./)
+  assert.match(after, /evidence\.pbo/)
+  const before = renderToStaticMarkup(<HypothesisVerdict h={pending} d={d} />)
+  assert.match(before, /No verdict yet: validation evidence stays withheld\./)
+  assert.doesNotMatch(before, /Supported|0\.973|verdict\.reason/)
   assert.match(renderToStaticMarkup(<Events d={d} selected="h001" />), /Withheld until this hypothesis has a verdict/)
   assert.equal(bandOf('unconfirmed'), 'fail')
   assert.equal(bandOf('inconclusive'), 'inconclusive')

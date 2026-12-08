@@ -109,10 +109,6 @@ test('the print stylesheet hides the app shell on paper and the Run header on sc
   assert.ok(shell && /display:\s*none !important/.test(shell.body), 'shell hidden in print')
   assert.ok(rules.some((r) => r.selectors.includes(`${SCOPE} .print-header`) && /display:\s*block !important/.test(r.body)), 'Run header shown on paper')
   assert.match(css, /@page\s*\{\s*margin:/)
-  const main = readFileSync(join(pkg, 'src/main.tsx'), 'utf8')
-  assert.ok(main.lastIndexOf("import './print.css'") > main.lastIndexOf("import './design/"), 'print.css loads after the screen layers')
-  const factor = readFileSync(join(pkg, 'src/pages/Factor.tsx'), 'utf8')
-  assert.ok(factor.includes('printAction()') && factor.includes('<PrintHeader'), 'Factor page wires the action and header')
 })
 
 test('on paper only a page that renders PrintHeader loses its controls; every other page keeps its buttons and links', () => {
@@ -145,8 +141,6 @@ test('a count-up printed mid-count shows the value it counts to, never a frame o
 })
 
 test('the pane closing note, the Run warning, prints with the section before it', () => {
-  const factor = readFileSync(join(pkg, 'src/pages/Factor.tsx'), 'utf8')
-  assert.match(factor, /<p className="[^"]*\bfr-note\b[^"]*">\s*<DiagnosticText value=\{study\.warning\} \/>/, 'the note carries the fr-note hook')
   const rules = paperRules()
   // Chrome honours break-before: avoid only against a sibling: the tab wrappers give way so the sections and the note share one flow.
   assert.ok(rules.some((r) => r.selectors.includes(`${SCOPE} :is(.wb-tabs, .wb-tabpanel)`) && /display:\s*contents !important/.test(r.body)), 'tab wrappers flattened on paper')

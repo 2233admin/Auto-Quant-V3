@@ -123,6 +123,8 @@ Only circular help marks use `50%`. Buttons use 12px medium text; single-line fi
 
 `PageHeader` owns the 56px page identity card. Lists keep the icon, heading, one-line description and actions on one line. Details keep navigation, editable identity and source tags in the card; growing diagnostics and filter toolbars belong below it. Embedded views reuse the outer page heading.
 
+`Verdict` displays the lane's published conclusion and reasons, never a grade computed from a return. Bands show reasons immediately; bars and blocks disclose details. `MetricTile` and `MetricGrid` display the caller's permitted split, formatted values and metric definitions. Sign colour belongs to directional figures, not verdict words. `FactChips` keeps source identities, locks and expanded provenance separate from metrics.
+
 ## Direction H (owner decision 2026-11-04)
 
 2026-12-07 起被参照外观取代；微标签、角括号、纹理、hatch 已删除。

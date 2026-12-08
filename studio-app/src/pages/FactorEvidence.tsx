@@ -1,7 +1,6 @@
 import { Info } from '../components/Info'
 import { MetricExplanation } from '../components/MetricExplanation'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import type { ReactNode } from 'react'
 import type { FactorDiagnostics, FactorFold, FactorSplit, RankSummary, RunRow, SelectionIntegrity } from '../api'
 import { Glyph } from '../design/icons'
 import { num, plural } from '../format'
@@ -10,7 +9,7 @@ import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SplitCell, visibleSplits } from './DeclaredCrossSectionPanel'
 import { Empty } from './FactorCharts'
 import type { MetricId } from '../metrics/catalogue'
-import { VerdictBar } from '../components/workbench'
+import { Verdict, type VerdictReason, type VerdictState } from '../components/Verdict'
 
 const int = (v: number) => v.toLocaleString('en-US')
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -19,8 +18,7 @@ const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '0')
 // ---------------------------------------------------------------------------------------------
 // Verdict strip
 
-export type Verdict = 'pass' | 'fail' | 'inconclusive'
-type Reason = { tone: 'good' | 'bad' | 'info'; text: ReactNode; field: string; metric?: MetricId }
+type Reason = VerdictReason & { field: string; metric?: MetricId }
 
 /** diagnosis.stage values that mean "no edge found". Every other unqualified stage means "evidence not yet sufficient". */
 // A failed qualification is not a falsification of the caller's idea.
@@ -32,13 +30,13 @@ type Adjustment = SelectionIntegrity['selectionAdjustment']
  * The development verdict follows the Factor diagnosis, not admission to Portfolio.
  * A declared Run can retain a positive Factor stage while its Portfolio route is closed.
  */
-export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | undefined): { verdict: Verdict; reasons: Reason[] } {
+export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | undefined): { verdict: VerdictState; reasons: Reason[] } {
   const q = study.factorQualification
   const diagnosis = q.diagnosis
   const familywiseFailed = adjustment?.passes === false
   const positive = diagnosis?.qualifiesForPortfolio || (study.portfolioHandoff?.blocked &&
     ['decision-signal-positive', 'factor-qualification-positive', 'known-style-validation-positive'].includes(diagnosis?.stage ?? ''))
-  let verdict: Verdict
+  let verdict: VerdictState
   if (!diagnosis) verdict = 'inconclusive'
   else if (positive) verdict = familywiseFailed ? 'inconclusive' : 'pass'
   else verdict = FAIL_STAGES.has(diagnosis.stage) ? 'fail' : 'inconclusive'
@@ -133,13 +131,13 @@ export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | 
   return { verdict, reasons }
 }
 
-const VERDICT_WORD: Record<Verdict, string> = { pass: 'Supported', fail: 'Inconclusive', inconclusive: 'Inconclusive' }
+const VERDICT_WORD: Record<VerdictState, string> = { pass: 'Supported', fail: 'Inconclusive', inconclusive: 'Inconclusive' }
 
 /**
  * One plain sentence, built only from the server's qualification stage verdict (via buildVerdict) and the
  * published validation numbers and pass line. No new statistic is computed.
  */
-export function verdictSentence(study: FactorDiagnostics, adjustment: Adjustment | undefined, verdict: Verdict): string {
+export function verdictSentence(study: FactorDiagnostics, adjustment: Adjustment | undefined, verdict: VerdictState): string {
   const v = study.summary.validation
   const line = study.factorQualification.semantics?.diagnosticThresholds?.minimumPositiveHacTStatistic
   const lead = uiText(verdict === 'fail' ? 'Qualification not met' : verdict === 'pass' ? 'Qualifies on validation' : 'Not established')
@@ -170,7 +168,7 @@ const ic3 = (v: number) => `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(3)}`
  * The one-line form of the verdict, about 60 characters: the two numbers that decide it and the line they are held to
  * ("Not established: validation rank IC +0.077, HAC t 1.52 < 1.96"). The long explanation is `verdictSentence`.
  */
-export function verdictClause(study: FactorDiagnostics, verdict: Verdict): string {
+export function verdictClause(study: FactorDiagnostics, verdict: VerdictState): string {
   const v = study.summary.validation
   const line = study.factorQualification.semantics?.diagnosticThresholds?.minimumPositiveHacTStatistic
   const lead = uiText(verdict === 'fail' ? 'Qualification not met' : verdict === 'pass' ? 'Qualifies' : 'Not established')
@@ -214,9 +212,9 @@ const KIT_TONE = { pass: 'ok', fail: 'bad', inconclusive: 'warn' } as const
 export function FactorVerdict({ study, adjustment }: { study: FactorDiagnostics; adjustment: Adjustment | undefined }) {
   const { verdict, reasons } = buildVerdict(study, adjustment)
   return (
-    <VerdictBar tone={KIT_TONE[verdict]} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons)} detail={verdictSentence(study, adjustment, verdict)}>
+    <Verdict variant="bar" tone={KIT_TONE[verdict]} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons)} detail={verdictSentence(study, adjustment, verdict)}>
       {verdictClause(study, verdict)}
-    </VerdictBar>
+    </Verdict>
   )
 }
 

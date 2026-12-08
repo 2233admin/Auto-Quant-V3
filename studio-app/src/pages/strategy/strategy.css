@@ -45,8 +45,4 @@
 .strategy-panel .result-pair { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-2); }
 @media (min-width: 1000px) {
 .strategy-panel .result-pair { grid-template-columns: minmax(340px, 480px) minmax(0, 1fr); gap: 0; } }
-.strategy-panel .wb-pane-body .result-pair .wb-metrics .ctg, .strategy-panel .wb-pane-body .result-pair .wb-metrics .has-long .ctg { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0; }
-.strategy-panel .wb-pane-body .result-pair .wb-metrics .ct-pad2 { display: block; }
-.strategy-panel .wb-pane-body .result-pair .wb-metrics .ct-pad3 { display: none; }
-.strategy-panel .wb-metrics .ctg > .ct:nth-child(even) { padding: 0 0 0 var(--space-4); border-left: 1px solid var(--line); }
 .strategy-origin .convert-facts dd.mono { font: var(--type-small-mono); font-size: 11px; }

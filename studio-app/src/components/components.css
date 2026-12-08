@@ -1,16 +1,8 @@
 /* Shared headline components. Colours and type come from design/tokens.css. */
-.mt { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
-.mt-label { font: var(--type-small); color: var(--muted); display: flex; align-items: center; gap: var(--space-1); }
-.mt-value { margin: 0; font: var(--type-value-focal); }
-.mt-delta { color: var(--muted); }
-.mt-tone { display: inline-flex; align-items: center; gap: var(--space-1); }
-.mt-note { overflow-wrap: anywhere; }
-
 .hm { display: grid; gap: var(--space-6); }
 .hm-split { display: grid; gap: var(--space-2); }
 .hm-split + .hm-split { padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .hm-title { margin: 0; font: var(--type-label); color: var(--muted); }
-.hm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-4); margin: 0; }
 
 .trial { margin: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0 var(--space-1) var(--space-3); border: 0; border-left: 2px solid var(--warn); background: transparent; font: var(--type-small); }
 .trial.is-pass { border-left-color: var(--ok); }
@@ -33,7 +25,6 @@
 .pc-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pc-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; font: var(--type-small); font-weight: 600; }
 .pc-metric { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-.pc-metric .mt-value { font-size: var(--size-page-title); line-height: 26px; }
 .pc-spark { color: var(--stroke); flex: none; }
 .pc-spark path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .pc-spark .last { fill: var(--accent); stroke: var(--raised); stroke-width: 1.5; }

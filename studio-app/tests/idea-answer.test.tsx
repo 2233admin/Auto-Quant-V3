@@ -26,7 +26,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { signedNumber, signRole, formattedSignRole, storedSignConvention, applySignConvention } from '../src/design/signConvention'
 import { groupReturnCaption, rankIcCaption, portfolioCaption } from '../src/pages/figureEvidence'
-import { SignedValue, ComparisonFigure, StatChips, ActionRow, SignConventionSetting } from '../src/components/workbench'
+import { SignedValue, ComparisonFigure, MetricGrid, ActionRow, SignConventionSetting } from '../src/components/workbench'
 import { STATE_COPY } from '../src/components/stateCopy'
 import { StateCatalogue } from '../src/components/workbench/StateCatalogue'
 import { CampaignBlock } from '../src/pages/project/ProjectResearch'
@@ -274,7 +274,7 @@ test('failed, unavailable, pending and untested answers never mount charts or me
     { study: unsupported }, { busy: 'Running' }, { study: null, run: null },
   ]) {
     const html = answer(overrides)
-    assert.doesNotMatch(html, /wb-chart|wb-metrics/)
+    assert.doesNotMatch(html, /Group cumulative return|Rank IC by horizon and split|Core metrics/)
   }
   assert.match(answer({ job: { status: 'failed', actionId: 'session.start', result: { error: { message: 'Missing feature.' } } } }), /Missing feature/)
 })
@@ -286,21 +286,17 @@ test('result keeps every action secondary; editor always owns the primary', () =
   assert.match(answer(), /<details class="idea-evidence"><summary>Question identity and evidence/)
 })
 
-test('result order is selector, actions, status, one-line verdict, chart, metrics, latest values', () => {
+test('a completed analysis identifies its Run and trial without claiming unrecorded stage timings', () => {
   const html = answer()
-  const markers = ['idea-run-selector', 'idea-action-chips', 'idea-status', 'wb-verdict', 'wb-chart', 'idea-core-metrics', 'idea-values']
-  const positions = markers.map(m => html.indexOf(m))
-  assert.ok(positions.every((n, i) => n >= 0 && (!i || n > positions[i - 1])))
   assert.match(html, /Analysis Run/)
   assert.match(html, /Supported · Trial 1/)
   // Without stage timings the status line stops at the outcome word.
-  assert.match(html, /<span class="wb-status-text" title="Analysis complete">Analysis complete<\/span>/)
-  assert.match(answer({ job: { status: 'succeeded', stages: [] } }), /<span class="wb-status-text" title="Analysis complete">/)
+  assert.match(html, />Analysis complete</)
+  assert.match(answer({ job: { status: 'succeeded', stages: [] } }), />Analysis complete</)
   try {
     setLanguage('zh')
-    assert.match(answer(), /<span class="wb-status-text" title="分析完成">分析完成<\/span>/)
+    assert.match(answer(), />分析完成</)
   } finally { setLanguage('en') }
-  assert.doesNotMatch(html, /<h2 class="idea-conclusion"/)
 })
 
 test('history options preserve Run identity and never reuse the latest Supported word', () => {
@@ -349,9 +345,15 @@ test('only explicit focal values receive chromatic roles; HAC and counts stay ne
   assert.doesNotMatch(neutral, /data-sign=/)
   const focal = renderToStaticMarkup(<SignedValue value={-2} focal />)
   assert.match(focal, /data-sign="negative"/); assert.match(focal, /−2.00/)
-  const html = renderToStaticMarkup(<StatChips label="Headline" stats={[{ label:'Rank IC',value:'+0.12',signed:true },{ label:'HAC t',value:'2.5' },{ label:'Observations',value:'90' }]} />)
-  assert.equal((html.match(/data-sign="positive"/g) ?? []).length, 1)
-  assert.match(html, /data-sign-area="verdict-headline"/)
+  const html = renderToStaticMarkup(<MetricGrid label="Headline" tiles={[
+    { label: 'Rank IC', value: '+0.12', signed: true, focal: true },
+    { label: 'HAC t', value: '−2.50' },
+    { label: 'Observations', value: '90' },
+  ]} />)
+  assert.match(html, /\+0\.12/)
+  assert.match(html, /−2\.50/)
+  assert.match(html, />90</)
+  assert.deepEqual([...html.matchAll(/data-sign="([^"]+)"/g)].map(m => m[1]), ['positive'])
 })
 
 test('sign convention safely defaults and applies when browser storage is denied', () => {

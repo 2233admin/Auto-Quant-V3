@@ -5,16 +5,16 @@ import { uiText } from '../../i18n'
 import { STATE_COPY as copy } from '../stateCopy'
 import { Empty, Loading } from '../States'
 import { Notice } from '../../Notice'
-import { VerdictBar } from './VerdictBar'
+import { Verdict } from '../Verdict'
 import { SignConventionSetting } from './SignConventionSetting'
 
 /** Review-only kit catalogue, never a fabricated research result. */
 export function StateCatalogue() {
   const [refreshed,setRefreshed] = useState(false)
   return <div><PageHeader title={uiText("State catalogue · component examples")} /><div className="state-catalogue">
-    <section><VerdictBar tone="ok" word={copy.supported}>{uiText("Development evidence only.")}</VerdictBar></section>
-    <section><VerdictBar tone="warn" word={copy.inconclusive}>{uiText("The evidence does not establish this claim.")}</VerdictBar></section>
-    <section><VerdictBar tone="bad" word={copy.couldNotTest}>{uiText("The required protocol was unavailable.")}</VerdictBar></section>
+    <section><Verdict variant="bar" tone="ok" word={copy.supported}>{uiText("Development evidence only.")}</Verdict></section>
+    <section><Verdict variant="bar" tone="warn" word={copy.inconclusive}>{uiText("The evidence does not establish this claim.")}</Verdict></section>
+    <section><Verdict variant="bar" tone="bad" word={copy.couldNotTest}>{uiText("The required protocol was unavailable.")}</Verdict></section>
     <section><h2>{copy.notTested}</h2><p>{uiText("Run study from the factor editor to produce evidence.")}</p></section>
     <section><h2>{copy.stale}</h2><p>{refreshed ? uiText('Example view refreshed.') : copy.staleReason}</p><Button onClick={() => setRefreshed(true)}>{copy.refresh}</Button></section>
     <section><h2>{copy.readOnly}</h2><SignConventionSetting readOnly /></section>

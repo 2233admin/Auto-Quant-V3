@@ -5,8 +5,9 @@ import type { ProjectSnapshot } from '../../api'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Info } from '../../components/Info'
 import { MetricTile } from '../../components/MetricTile'
+import { MetricGrid } from '../../components/workbench/MetricGrid'
 import { HeroLine, HeroTiles, type HeroTile } from '../hero'
-import { VerdictBand, type Reason, type Verdict } from '../../components/VerdictBand'
+import { Verdict, type VerdictReason, type VerdictState } from '../../components/Verdict'
 import { Section, SectionNav } from '../../design/layout'
 import { routeHref } from '../../route'
 import { Block, day, finite, fn, Kv, NA, SplitToggle, sn, sp, up } from '../portfolio/pfmt'
@@ -22,7 +23,7 @@ const words = coreWord
 const label = (t: { fold: string; seed: number }) => `${t.fold.replace('fold-', 'F')} · s${t.seed}`
 
 /** The server's own boolean: did RL add value over the best validation baseline? Nothing else decides the word. */
-function verdictOf(r: RlDiagnostics): { verdict: Verdict; word: string } {
+function verdictOf(r: RlDiagnostics): { verdict: VerdictState; word: string } {
   const v = r.summary?.rlAddedValidationValue
   if (v === true) return { verdict: 'pass', word: uiText("Value added") }
   if (v === false) return { verdict: 'fail', word: uiText("No value added") }
@@ -41,7 +42,7 @@ function Tiles({ r, split }: { r: RlDiagnostics; split: Split }) {
   const advC = split === 'validation' ? fusion?.meanValidationAdvantageVsCandidateFactor : fusion?.meanTestAdvantageVsCandidateFactor
   const candUse = diag?.candidateFactor?.selectedFrequency ?? (split === 'validation' ? fusion?.meanValidationCandidateActionFrequency : undefined)
   return (
-    <dl className="hm-grid">
+    <MetricGrid label={uiTemplate("Core numbers, {0} split", [uiText(split)])}>
       <MetricTile label={uiText("RL value-add")} value={sn(adv, 2)} note={uiText("net Sharpe versus the baseline selected on validation, mean over trials")} tone={finite(adv) && adv < 0 ? 'weak' : 'neutral'} toneReason={finite(adv) && adv < 0 ? 'RL trails its baseline' : undefined} />
       <MetricTile label={uiText("Versus candidate factor")} value={fusion?.available ? sn(advC, 2) : '—'} note={fusion?.available ? uiText("net Sharpe versus the content-locked candidate sleeve") : <NA why="factor fusion is not published for this Run" />} />
       <MetricTile label={uiText("Net Sharpe, mean")} value={fn(stat?.mean, 2)} note={uiTemplate("min {0} · max {1} · std {2}", [fn(stat?.minimum, 2), fn(stat?.maximum, 2), fn(stat?.standardDeviation, 2)])} delta={stat?.observations !== undefined ? `${stat.observations} trials` : undefined} />
@@ -52,7 +53,7 @@ function Tiles({ r, split }: { r: RlDiagnostics; split: Split }) {
       <MetricTile label={uiText("Mean cost drag")} value={split === 'validation' ? up(s.meanValidationCostDrag, 2) : '—'} note={split === 'validation' ? uiTemplate("at {0} bps", [fn(r.protocol?.configuration?.costBps, 1)]) : <NA why="the summary publishes cost drag for validation only" />} />
       <MetricTile label={uiText("Seed spread, max std")} value={fn(stab?.maximumStandardDeviation, 2)} note={uiTemplate("{0} of {1} folds with identical actions across seeds", [stab?.exactConsensusFolds ?? '—', stab?.folds ?? '—'])} />
       <MetricTile label={uiText("Seed action mismatch")} value={up(stab?.meanPairwiseActionMismatch, 1)} note={uiTemplate("max {0} pairwise", [up(stab?.maximumPairwiseActionMismatch, 1)])} />
-    </dl>
+    </MetricGrid>
   )
 }
 
@@ -213,7 +214,7 @@ export function RlPage({ project }: { project: ProjectSnapshot }) {
   const actions = r.protocol?.actions ?? []
   const lc = r.protocol?.configuration?.learningContract
 
-  const reasons: Reason[] = []
+  const reasons: VerdictReason[] = []
   reasons.push(
     d?.available && d.diagnosis
       ? { tone: verdict === 'fail' ? 'bad' : 'info', text: d.diagnosis.explanation ?? words(d.diagnosis.stage), field: `factorFusionDiagnosis.diagnosis.stage = ${d.diagnosis.stage}` }
@@ -321,7 +322,8 @@ export function RlPage({ project }: { project: ProjectSnapshot }) {
       <div className="band">
         <Section title={uiText("Verdict and metrics")} id="rl-summary" caption={uiTemplate("{0} fold/seed trials over {1} folds; {2}.", [s?.trialCount ?? '—', folds.length, lc ? 'train-only frozen learner' : 'legacy learner'])}>
           <div className="vstack">
-            <VerdictBand
+            <Verdict
+              variant="band"
               id="rl-verdict-word"
               kicker="Verdict · validation split · RL value-add"
               verdict={verdict}

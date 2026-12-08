@@ -1,52 +1,25 @@
-import { uiTemplate, uiValue } from '../../i18n'
 import type { ReactNode } from 'react'
-import { CompactTile, CompactTileGrid } from '../CompactTile'
-import { Info } from '../Info'
+import { uiTemplate, uiValue } from '../../i18n'
 import { SectionBar } from '../../design/marks'
-import './workbench.css'
+import { Info } from '../Info'
+import { MetricTile, type MetricTileProps } from '../MetricTile'
 
-/** A group with a label longer than this gets wider columns, so the label wraps at words and never one letter per line. */
-const LONG_LABEL = 16
+export type MetricGroup = { heading: string; label?: string; info?: ReactNode; infoLabel?: string; tiles: MetricTileProps[] }
+type Props = { groups: MetricGroup[]; hiddenNote?: ReactNode } | ({ label?: string; scope?: ReactNode; className?: string } & ({ tiles: MetricTileProps[] } | { children: ReactNode }))
 
-const pad = (n: number, cols: number) => (cols - (n % cols)) % cols
-
-/** `info` adds a "?" next to the heading (accessible name `infoLabel`, default "About <heading>"). */
-export type MetricGroup = { heading: string; label?: string; info?: ReactNode; infoLabel?: string; tiles: Parameters<typeof CompactTile>[0][] }
-
-/**
- * Metric groups (heading + CompactTileGrid). Fixed columns: 3 from 1280px viewport width, 2 below, last row padded. Put
- * short hints ("two-sided", "min 20") in a tile's `info`, not in a `note` beside the value. Tile labels wrap, never truncate. `hiddenNote` is the slot for
- * the "test split hidden" note and renders under the groups.
- */
-export function MetricGrid({ groups, hiddenNote }: { groups: MetricGroup[]; hiddenNote?: ReactNode }) {
-  return (
-    <div className="wb-metrics">
-      {groups.map((g) => (
-        <div key={g.heading} className={`wb-metric-group${g.tiles.some((t) => t.label.length > LONG_LABEL) ? ' has-long' : ''}`}>
-          <SectionBar as="h3" icon="analysis" className="wb-metric-h">
-            {uiValue(g.heading)}
-            {g.info && (
-              <>
-                {' '}
-                <Info label={g.infoLabel ?? uiTemplate("About {0}", [g.heading])}>{g.info}</Info>
-              </>
-            )}
-          </SectionBar>
-          <CompactTileGrid label={g.label ?? g.heading}>
-            {g.tiles.map((t) => (
-              <CompactTile key={t.label} {...t} />
-            ))}
-            {/* Empty cells close the last row, so there is no orphan tile at 2 or 3 columns (CSS shows the set that fits). */}
-            {Array.from({ length: pad(g.tiles.length, 3) }, (_, i) => (
-              <div key={`p3-${i}`} className="ct ct-pad ct-pad3" aria-hidden="true" />
-            ))}
-            {Array.from({ length: pad(g.tiles.length, 2) }, (_, i) => (
-              <div key={`p2-${i}`} className="ct ct-pad ct-pad2" aria-hidden="true" />
-            ))}
-          </CompactTileGrid>
-        </div>
-      ))}
-      {hiddenNote && <p className="wb-metric-note faint small">{hiddenNote}</p>}
-    </div>
-  )
+export function MetricGrid(props: Props) {
+  if ('groups' in props) return <div className="metric-groups">
+    {props.groups.map(g => <div key={g.heading} className="metric-group">
+      <SectionBar as="h3" icon="analysis" className="metric-heading">{uiValue(g.heading)}{g.info && <Info label={g.infoLabel ?? uiTemplate('About {0}', [g.heading])}>{g.info}</Info>}</SectionBar>
+      <MetricGrid label={g.label ?? g.heading} tiles={g.tiles} />
+    </div>)}
+    {props.hiddenNote && <p className="metric-note faint small">{props.hiddenNote}</p>}
+  </div>
+  if ('tiles' in props && !props.tiles.length) return null
+  return <>
+    {props.scope && <p className="metric-scope">{uiValue(props.scope)}</p>}
+    <dl className={`metric-grid ${props.className ?? ''}`.trimEnd()} aria-label={props.label} data-sign-area={'tiles' in props && props.tiles.some(t => t.signed) ? 'verdict-headline' : undefined}>
+      {'tiles' in props ? props.tiles.map(t => <MetricTile key={t.label} {...t} />) : props.children}
+    </dl>
+  </>
 }

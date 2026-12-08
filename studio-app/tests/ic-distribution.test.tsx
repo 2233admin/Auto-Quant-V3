@@ -7,13 +7,13 @@ import { IcDistribution } from '../src/pages/IcDistribution'
 import { wholeRunGroups } from '../src/pages/FactorWorkbench'
 import { MetricGrid } from '../src/components/workbench'
 import { icStudy } from './tearSheetFixture'
+import { metricValues } from './metricMarkup'
 
-const tiles = (html: string) => [...html.matchAll(/<dt class="ct-label"><span class="ct-label-text">([^<]*)<\/span>[\s\S]*?<\/dt><dd class="ct-right">([\s\S]*?)<\/dd>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '').trim()])
 const HIDDEN = /0\.9877|98\.8%|3\.9506/
 
 test('IC distribution draws the published tiles for both IC kinds on validation by default', () => {
   const html = renderToStaticMarkup(<IcDistribution study={icStudy()} />)
-  const drawn = tiles(html)
+  const drawn = metricValues(html)
   assert.deepEqual(drawn.map(t => t[0]), [...Array(2)].flatMap(() => ['IC mean', 'IC std', 'Share above +0.02', 'Share below −0.02', 'Observations']))
   // Rank IC, then Pearson IC: mean, population standard deviation, the two tail shares and the bar count, as published.
   assert.deepEqual(drawn.slice(0, 5).map(t => t[1]), ['0.0310', '0.1240', '55.0%', '30.0%', '40'])
@@ -88,7 +88,7 @@ test('a Core that publishes no IC distribution or turnover draws nothing', () =>
 
 test('mean rank turnover is a whole-Run tile with its definition', () => {
   const html = renderToStaticMarkup(<MetricGrid groups={wholeRunGroups(icStudy())} />)
-  assert.deepEqual(tiles(html), [['Mean rank turnover', '0.123']])
+  assert.deepEqual(metricValues(html), [['Mean rank turnover', '0.123']])
   assert.match(html, /Factor values · whole Run/)
   assert.match(html, /data-metric="meanRankTurnover"/)
 })

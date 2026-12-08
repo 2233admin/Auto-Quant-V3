@@ -1,4 +1,5 @@
 {
+  "Loss locator": "亏损来源",
   "Fingerprint: {0}": "指纹：{0}",
   "The whole dataset is used with no exclusions.": "使用整个数据集，不做剔除。",
   "No exclusions in this window.": "所选区间不做剔除。",

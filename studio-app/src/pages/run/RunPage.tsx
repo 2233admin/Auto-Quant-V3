@@ -10,10 +10,11 @@ import { num, plural, when } from '../../format'
 import { Section } from '../../design/layout'
 import { LaunchedLabel } from '../../actions/LaunchedLabel'
 import { Notice } from '../../Notice'
-import { HeadlineMetrics, type HeadlineSplit } from '../../components/HeadlineMetrics'
+import { headlineGroups, type HeadlineSplit } from '../../components/headlineGroups'
 import { NotPublished } from '../../components/NotPublished'
 import { pickIntegrity, TrialCounter } from '../../components/TrialCounter'
-import { FactChips, MetricGrid, Tabs, useHashTab, VerdictBar, type Fact, type MetricGroup, type TabDef } from '../../components/workbench'
+import { FactChips, MetricGrid, Tabs, useHashTab, type Fact, type MetricGroup, type TabDef } from '../../components/workbench'
+import { Verdict } from '../../components/Verdict'
 import { routeHref } from '../../route'
 import { buildVerdict, QualificationBlock, topReasons, VerdictReasons, verdictClause, verdictSentence } from '../FactorEvidence'
 import { adjustmentOf } from '../FactorWorkbench'
@@ -143,9 +144,9 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
   ]
   return (
     <>
-      <section id="evidence-verdict"><VerdictBar tone={verdict === 'fail' ? 'bad' : verdict === 'pass' ? 'ok' : 'warn'} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons).map((r) => ({ tone: r.tone === 'bad' ? 'bad' : 'info', text: r.text, field: r.field }))} detail={verdictSentence(fe, adjustment, verdict)}>
+      <section id="evidence-verdict"><Verdict variant="bar" tone={verdict === 'fail' ? 'bad' : verdict === 'pass' ? 'ok' : 'warn'} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons).map((r) => ({ tone: r.tone === 'bad' ? 'bad' : 'info', text: r.text, field: r.field }))} detail={verdictSentence(fe, adjustment, verdict)}>
         {verdictClause(fe, verdict)}
-      </VerdictBar></section>
+      </Verdict></section>
       <section id="evidence-figures"><IcByHorizonCard study={fe} table={false} /><FactorComparisons study={fe} runs={project.runs.filter(r => r.studyId === fe.run.studyId)} projectId={project.id} /></section>
       <section id="evidence-strength"><MetricGrid groups={runMetricGroups(fe, project, showTest)} hiddenNote={showTest ? undefined : uiText(TEST_HIDDEN_NOTE)} /></section>
       <TrialCounter project={project} />
@@ -220,7 +221,7 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
                   </>
                 }
               >
-                <HeadlineMetrics splits={headlineSplits} horizon={fe.protocol.primaryHorizon} defs={fe.protocol.semantics} />
+                <MetricGrid groups={headlineGroups(headlineSplits, fe.protocol.primaryHorizon, fe.protocol.semantics)} />
               </Section>
             </>
           ),

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, FactorSummary, ProjectSnapshot, ProjectSummary, RunRow, SessionSnapshot, SessionTrialRow, SessionTrials, ValidationSpread, WorkspaceSummary } from '../src/api'
 import type { Idea } from '../src/actions/ideaApi'
 import { ActionsProvider } from '../src/actions/ActionsContext'
-import { MetricGrid } from '../src/components/workbench/MetricGrid'
+import { MetricGrid } from '../src/components/workbench'
 import { setLanguage } from '../src/i18n'
 import { FactorLibrary } from '../src/library/FactorLibrary'
 import { runColumns } from '../src/library/runColumns'
@@ -18,6 +18,8 @@ import { IdeaVerdict } from '../src/pages/IdeaVerdict'
 import { runEvidence } from '../src/pages/IdeaWorkbench'
 import { Projects } from '../src/pages/Projects'
 import { syntheticFactors, syntheticWorkspace } from './libraryFixture'
+import { metricValues } from './metricMarkup'
+import { combobox } from './choiceMarkup'
 
 const noop = () => {}
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
@@ -187,20 +189,21 @@ function study(sum: Partial<NonNullable<FactorDiagnostics['spreadSummary']>> = {
     horizonProfile: [],
   } as unknown as FactorDiagnostics
 }
-const chips = (page: string) => /<dl [^>]*class="wb-stats"[\s\S]*?<\/dl>/.exec(page)?.[0] ?? ''
 
 test('B and C: the Factor header and tiles name the groups Core publishes and title a null annualized figure with Core\'s reason; older Cores keep today\'s', () => {
   const named = study({ groups: 3, long: 'Q3', short: 'Q1', annualization: { status: 'not-declared' } })
   const hero = html(<FactorHero study={named} />)
   assert.match(hero, /Long-short Q3−Q1 · validation · development/)
   assert.doesNotMatch(hero, /Long-short · validation · development/)
-  // The null annualized chips are listed because Core says why they are null.
-  assert.match(chips(hero), /title="Annualized return: Bars per year not declared"/)
-  assert.match(chips(hero), /title="Annualized Sharpe: Bars per year not declared"/)
+  // A missing annualized figure carries Core's reason; it never borrows the per-bar figure.
+  const missing = [['Annualized return', '—'], ['Annualized Sharpe', '—']]
+  assert.deepEqual(metricValues(hero).filter(([label]) => label.startsWith('Annualized')), missing)
+  assert.match(hero, /Bars per year not declared/)
   const groups = spreadGroups(named, false)
   assert.equal(groups[0].heading, 'Long-short Q3−Q1 · validation')
   const grid = html(<MetricGrid groups={groups} />)
-  assert.equal(count(grid, /<dd class="ct-right" title="Bars per year not declared">/g), 2)
+  assert.deepEqual(metricValues(grid).filter(([label]) => label.startsWith('Annualized')), missing)
+  assert.match(grid, /Bars per year not declared/)
   // A declared clock titles published annualized figures with it.
   const declared = spreadGroups(study({ annualization: { status: 'declared', periodsPerYear: 252 } }, { annualizedReturn: 0.3, annualizedSharpe: 1.1 }), false)
   assert.deepEqual(declared[0].tiles.filter(t => t.title).map(t => [t.label, t.title]), [['Annualized return', '252 bars per year'], ['Annualized Sharpe', '252 bars per year']])
@@ -211,7 +214,9 @@ test('B and C: the Factor header and tiles name the groups Core publishes and ti
   assert.doesNotMatch(oldHero, /Annualized/)
   assert.equal(spreadGroups(older, false)[0].heading, 'Long-short · validation')
   assert.ok(spreadGroups(older, false)[0].tiles.every(t => !t.title && !/Annualized/.test(t.label)))
-  assert.match(inChinese(() => html(<FactorHero study={named} />)), /多空 Q3−Q1 · 验证集 · 开发[\s\S]*title="年化收益: 未声明每年 K 线数"/)
+  const zh = inChinese(() => html(<FactorHero study={named} />))
+  assert.match(zh, /多空 Q3−Q1 · 验证集 · 开发/)
+  assert.match(zh, /未声明每年 K 线数/)
   assert.equal(inChinese(() => spreadGroups(named, false)[0].heading), '多空 Q3−Q1 · 验证集')
 })
 
@@ -307,9 +312,10 @@ const verdict = (extra: Record<string, unknown> = {}) => html(<IdeaVerdict proje
 test('G: a withheld Run\'s answer is the audit-withheld line, as on the Factor page; without it the answer is today\'s', () => {
   const page = verdict({ withheld: WITHHELD })
   assert.match(page, /Audit withheld for Run run-a\./)
-  assert.match(page, /<p class="mono small" translate="no">studio\.audit-withheld<\/p>/)
-  assert.doesNotMatch(page, /answer-strip/)
-  assert.match(verdict(), /answer-strip/)
-  assert.doesNotMatch(verdict(), /Audit withheld/)
+  assert.match(page, /studio\.audit-withheld/)
+  assert.equal(combobox(page, 'Analysis Run').text, 'run-a · Completed · Trial 1')
+  const missing = verdict()
+  assert.equal(combobox(missing, 'Analysis Run').text, 'run-a · Could not be tested · Trial 1')
+  assert.doesNotMatch(missing, /Audit withheld/)
   assert.match(inChinese(() => verdict({ withheld: WITHHELD })), /运行 run-a 的审计已隐去。/)
 })

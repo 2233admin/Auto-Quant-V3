@@ -85,7 +85,6 @@
 .assistant-result-head strong { font-weight: 600; }
 .assistant-result-head code { overflow-wrap: anywhere; color: var(--muted); font: var(--type-label-mono); }
 .assistant-result-status { margin-left: auto; color: var(--muted); font: var(--type-label); }
-.assistant-result .ct-note { max-width: none; }
 .assistant-result .wb-chart { height: auto; }
 .assistant-result .wb-chart-body { flex: none; height: 220px; }
 .assistant-result-link { justify-self: start; }

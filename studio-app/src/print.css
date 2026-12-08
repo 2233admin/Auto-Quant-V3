@@ -54,8 +54,8 @@
   .tbl thead th, .lib-tbl thead th { white-space: normal !important; }
 
   /* ---- Pagination: keep figures, tables and their headings together where a page allows ---- */
-  figure, .wb-chart, .chart, svg, tr, .answer-strip, .print-header, .trial, .kv, .empty, .notice, .ct { break-inside: avoid; }
-  h1, h2, h3, h4, .sec-bar, .wb-chart-head, .wb-metric-h, .sec-cap, .figure-subtitle, .wb-tablist { break-after: avoid; }
+  figure, .wb-chart, .chart, svg, tr, .answer-strip, .print-header, .trial, .kv, .empty, .notice, .evidence-verdict, .metric-tile { break-inside: avoid; }
+  h1, h2, h3, h4, .sec-bar, .wb-chart-head, .metric-heading, .sec-cap, .figure-subtitle, .wb-tablist { break-after: avoid; }
 
   /* ==== A result page that opted in (it renders PrintHeader). Every rule below starts with this scope. ==== */
 
@@ -74,9 +74,7 @@
   /* Headline figure above its numbers, not beside them: the number list is longer than the figure. */
   .wb-shell:has(.print-header) .result-pair { display: block !important; }
   .wb-shell:has(.print-header) .result-pair > * + * { margin-top: 4mm; }
-  .wb-shell:has(.print-header) .result-pair .wb-metrics :is(.ctg, .has-long .ctg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 6mm !important; }
-  .wb-shell:has(.print-header) .result-pair .wb-metrics .ct-pad2 { display: block !important; }
-  .wb-shell:has(.print-header) .result-pair .wb-metrics .ct-pad3 { display: none !important; }
+  .wb-shell:has(.print-header) .result-pair .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6mm; }
 
   /* Chrome left a section heading alone at a page foot despite break-after: a section card that fits a page starts
      on a new one instead; a longer one (tear sheet) still breaks inside. */

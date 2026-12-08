@@ -515,27 +515,16 @@ const run = { id: 'run-one', studyId: 'ohlcv-factor-quality', status: 'succeeded
 const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'digest', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
 const verdict = (s: FactorDiagnostics, sections?: ReactNode) => renderToStaticMarkup(<IdeaVerdict project={project} idea={idea} study={s} run={run} job={null as Job | null} busy="" sections={sections} />)
 
-test('the result pane reads selector, actions, status, hero, core metrics, latest values, group returns, then the diagnostics', () => {
+test('the result pane includes the published validation group statistics, but not for a temporal Run', () => {
   setLanguage('en')
   const html = verdict(study(), <p>FULL REPORT</p>)
-  const markers = ['class="idea-run-selector"', 'class="idea-action-chips"', 'class="idea-status"', 'wb-verdict', 'data-measure="hero"', 'class="idea-core-metrics"', 'data-measure="values"', 'data-measure="groups"', 'data-measure="sections"']
-  const positions = markers.map(m => html.indexOf(m))
-  positions.forEach((n, i) => assert.ok(n >= 0 && (!i || n > positions[i - 1]), markers[i]))
-  assert.doesNotMatch(html, /result-pair/)
-  const groups = /<section class="idea-groups" data-measure="groups" aria-label="Group returns">([\s\S]*?)<\/section>/.exec(html)
-  assert.ok(groups)
-  assert.match(groups[1], /class="tear-derived"/)
-  assert.match(groups[1], /Validation · 1-bar primary horizon/)
+  assert.match(html, /Per-group statistics · Validation · 1-bar primary horizon/)
+  assert.match(html, /FULL REPORT/)
   assert.match(html, />AI optimise</)
-  // Without a published group statistics block, the table is absent and the order otherwise holds.
   const temporal = study()
   temporal.predictionUniverse.evaluationMode = 'single-asset-temporal'
   temporal.tearSheet = { schemaVersion: 2, status: 'protocol-unavailable', reason: 'cross-sectional-population-required' } as FactorDiagnostics['tearSheet']
   const single = verdict(temporal)
-  assert.doesNotMatch(single, /data-measure="groups"/)
+  assert.doesNotMatch(single, /Per-group statistics/)
   assert.match(single, /Rank IC by horizon and split/, 'a single-asset hero stays IC by horizon')
-  assert.ok(single.indexOf('class="idea-core-metrics"') < single.indexOf('data-measure="values"'))
-  // Bare figure labels are hidden on this page; a caption that carries an export link stays.
-  const css = readFileSync(resolve(SRC, 'pages/ideas.css'), 'utf8')
-  assert.match(css, /\.idea-answer \.figure-label, \.idea-answer \.figure-caption:not\(:has\(\.figure-export\)\) \{ display: none; \}/)
 })

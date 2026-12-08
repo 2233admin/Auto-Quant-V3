@@ -3,6 +3,7 @@ import { coreWord, uiTemplate, uiText } from '../../i18n'
 import type { ProjectSnapshot } from '../../api'
 import { Info } from '../../components/Info'
 import { MetricTile } from '../../components/MetricTile'
+import { MetricGrid } from '../../components/workbench/MetricGrid'
 import { HeroLine, HeroTiles, type HeroTile } from '../hero'
 import { Section, SectionNav } from '../../design/layout'
 import { Block, day, finite, fn, Kv, sn, sp, up } from '../portfolio/pfmt'
@@ -41,7 +42,7 @@ function Tiles({ x }: { x: BookRiskDiagnostics }) {
   const first = x.reductionPriority?.[0]
   const holdings = Object.keys(x.positionSnapshot.weights ?? {}).length
   return (
-    <dl className="lane-tiles">
+    <MetricGrid label={uiText("All metrics")}>
       <MetricTile label={uiText("Annualized volatility")} value={up(c.annualizedVolatility, 2)} note={uiTemplate("{0} aligned returns", [n0(c.observations)])} definition="Volatility of the reported book under the historical covariance of the primary window." />
       <MetricTile label={uiText("Effective risk bets")} value={fn(c.effectiveRiskBets)} note={uiTemplate("{0} reported holdings", [holdings])} definition="The server's count of independent risk bets implied by the component-risk concentration. Fewer than the holding count means risk is concentrated." />
       <MetricTile label={uiText("First principal component")} value={up(c.firstPrincipalComponentVarianceShare, 1)} note={uiText("correlation crowding")} definition="Share of return variance carried by the single largest common factor of the holdings." />
@@ -52,7 +53,7 @@ function Tiles({ x }: { x: BookRiskDiagnostics }) {
       <MetricTile label={uiText("Cash weight")} value={up(c.cashWeight, 1)} note={x.positionSnapshot.baseCurrency} />
       <MetricTile label={uiText("Max drawdown")} value={sp(c.maximumDrawdown, 2)} note={uiTemplate("constant weights, {0} → {1}", [day(x.drawdown?.peakTimestamp), day(x.drawdown?.troughTimestamp)])} definition="Close-to-close research path of the reported weights held constant. Not the account's own history." />
       <MetricTile label={uiText("Primary window")} value={`${n0(c.lookbackBars)} bars`} note={uiText("all headline numbers use it")} />
-    </dl>
+    </MetricGrid>
   )
 }
 
@@ -350,7 +351,7 @@ function SizingBlock({ sizing }: { sizing: Sizing | undefined }) {
   const r = sizing.result
   return (
     <div className="vstack">
-      <dl className="lane-tiles">
+      <MetricGrid label={uiText("Caller-bounded sizing")}>
         <MetricTile label={uiText("Status")} value={words(sizing.status)} note={words(sizing.resultMeaning)} />
         <MetricTile label={uiText("Allowed leg")} value={r?.asset ?? p?.asset ?? '—'} note={uiTemplate("{0} against cash only", [p?.direction ?? '—'])} />
         <MetricTile label={uiText("Weight")} value={`${up(r?.startingWeight, 1)} → ${up(r?.resultingWeight, 1)}`} note={uiTemplate("{0} holding change", [sp(r?.weightChange, 1)])} />
@@ -363,7 +364,7 @@ function SizingBlock({ sizing }: { sizing: Sizing | undefined }) {
           tone={r?.ceilingSatisfied ? 'neutral' : 'weak'}
           toneReason={r?.ceilingSatisfied ? undefined : 'weight bound blocks it'}
         />
-      </dl>
+      </MetricGrid>
       <p className="muted small lane-note">
         {finite(p?.minimumWeight) ? uiTemplate("Weight bound: minimum {0}", [up(p?.minimumWeight, 1)]) : finite(p?.maximumWeight) ? uiTemplate("Weight bound: maximum {0}", [up(p?.maximumWeight, 1)]) : uiText("Weight bound not published")}.
         <Info label={uiText("About this sizing")}>

@@ -4,7 +4,8 @@ import { StateCatalogue } from './StateCatalogue'
 import { PageHeader } from '../ui/PageHeader'
 import { Swatch } from '../../pages/FactorCharts'
 import { MotionDemos } from '../motion/MotionDemos'
-import { ActionRow, ChartCard, FactChips, MetricGrid, PaneCard, SegmentedToggle, StatusLine, TabList, VerdictBar, WorkbenchShell, useHashTab, type StatusState } from '.'
+import { Verdict } from '../Verdict'
+import { ActionRow, ChartCard, FactChips, MetricGrid, PaneCard, SegmentedToggle, StatusLine, TabList, WorkbenchShell, useHashTab, type StatusState } from '.'
 
 type Left = 'inputs' | 'status' | 'motion'
 type Right = 'chart' | 'metrics'
@@ -69,14 +70,15 @@ export function WorkbenchGallery() {
         <MotionDemos />
       ) : left === 'inputs' ? (
         <>
-          <VerdictBar
+          <Verdict
+            variant="bar"
             tone="bad"
             word={uiText("Inconclusive")}
             reasons={[
               { tone: 'bad', text: uiText("Validation HAC p is above 0.05."), field: 'summary.hacNormalPValue' },
               { tone: 'info', text: uiText("Test split is hidden by the protocol."), field: 'protocol.splits.testVisible' },
             ]}
-          >{uiText("Validation mean rank IC is 0.0042 with HAC t 0.91, so the factor does not beat the selection-adjusted noise frontier at this horizon.")}</VerdictBar>
+          >{uiText("Validation mean rank IC is 0.0042 with HAC t 0.91, so the factor does not beat the selection-adjusted noise frontier at this horizon.")}</Verdict>
           <FactChips
             label={uiText("Study parameters")}
             locked
@@ -107,8 +109,8 @@ export function WorkbenchGallery() {
             options={[{ id: 'idle', label: uiText("Idle") }, { id: 'running', label: uiText("Running") }, { id: 'indeterminate', label: uiText("Unmeasured") }, { id: 'failed', label: uiText("Failed") }]}
           />
           <ActionRow primary={{ label: uiText("Save"), disabled: true, disabledReason: uiText("Fix the 2 validation errors in the candidate before saving; this sentence is long on purpose to show truncation with a tooltip.") }} />
-          <VerdictBar tone="ok" word={uiText("Supported")}>{uiText("Mean rank IC and the HAC t clear the noise frontier on the validation split.")}</VerdictBar>
-          <VerdictBar tone="warn" word={uiText("Inconclusive")}>{uiText("Too few observations to decide.")}</VerdictBar>
+          <Verdict variant="bar" tone="ok" word={uiText("Supported")}>{uiText("Mean rank IC and the HAC t clear the noise frontier on the validation split.")}</Verdict>
+          <Verdict variant="bar" tone="warn" word={uiText("Inconclusive")}>{uiText("Too few observations to decide.")}</Verdict>
         </>
       )}
     </PaneCard>

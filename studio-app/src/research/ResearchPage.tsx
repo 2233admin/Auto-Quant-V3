@@ -8,7 +8,7 @@ import { Loading } from '../components/States'
 import { HeroLine, HeroTiles } from '../pages/hero'
 import { routeHref } from '../route'
 import { researchUrl, useResearchJson, type Direction, type ProjectResearch, type ResearchHypothesis } from './researchApi'
-import { Claim, Criteria, Events, Experiments, Ledger, Lockbox, Status, Verdict } from './ResearchParts'
+import { Claim, Criteria, Events, Experiments, HypothesisVerdict, Ledger, Lockbox, Status } from './ResearchParts'
 import { TrialFrontier } from './TrialFrontier'
 import { ResearchResults } from './ResearchResults'
 import { fixed, lockboxWord, money, vocab } from './words'
@@ -80,7 +80,7 @@ function Body({ id, d, h, synthetic, go }: { id: string; d: Direction; h: Resear
         </Section>
         <Section title={uiText("Verdict")} id="rs-verdict" icon={<Icon name="check" />}>
           <div className="vstack">
-            <Verdict h={h} d={d} />
+            <HypothesisVerdict h={h} d={d} />
             <h3 className="pj-sub">{uiText("Lockbox")}</h3>
             <Lockbox h={h} d={d} />
           </div>

@@ -8,10 +8,10 @@ import { routeHref } from '../../route'
 import { PathTable, PortfolioChart, PortfolioChartInfo, type SplitWindow } from './PortfolioChart'
 import { BookBlock, EpisodesTable, NeighborhoodBlock, TransitionsTable, ViabilityBlock } from './PortfolioBlocks'
 import type { PerfSummary, PortfolioDiagnostics } from './portfolioTypes'
-import type { VerdictStat } from '../../components/workbench'
+import { Verdict, type VerdictReason, type VerdictStat } from '../../components/Verdict'
 import { Block, day, finite, fn, Kv, NA, SplitToggle, sp, up } from './pfmt'
 import { Icon } from '../../design/icons'
-import { ActionRow, FigureCard, RunTools, FactChips, FactsDialog, MetricGrid, PaneCard, StatusLine, Tabs, useHashTab, VerdictBlock, WorkbenchShell, type ActionButton, type Fact, type MetricGroup, type TabDef, type VerdictReason } from '../../components/workbench'
+import { ActionRow, FigureCard, RunTools, FactChips, FactsDialog, MetricGrid, PaneCard, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Fact, type MetricGroup, type TabDef } from '../../components/workbench'
 import { downloadJson } from '../../download'
 import { signedNumber } from '../../design/signConvention'
 import { portfolioCaption } from '../figureEvidence'
@@ -24,7 +24,7 @@ import { Empty } from '../../components/States'
 import { pageHandoff, useHandoff } from '../assistant/openaliceLink'
 
 type Split = 'validation' | 'test'
-type Verdict = 'fail' | 'inconclusive'
+type PortfolioVerdict = 'fail' | 'inconclusive'
 
 /**
  * The server's own stage enum, nothing derived. The three non-positive stages are a fail. The one positive stage,
@@ -32,25 +32,25 @@ type Verdict = 'fail' | 'inconclusive'
  * external holdout, so this lane has no "pass" state to show.
  */
 const FAIL_STAGES = new Set(['factor-edge-absent', 'factor-not-monetized', 'cost-fragile'])
-const WORD: Record<Verdict, string> = { fail: 'Inconclusive', inconclusive: 'Inconclusive' }
+const WORD: Record<PortfolioVerdict, string> = { fail: 'Inconclusive', inconclusive: 'Inconclusive' }
 
-function verdictOf(pf: PortfolioDiagnostics): Verdict {
+function verdictOf(pf: PortfolioDiagnostics): PortfolioVerdict {
   const stage = pf.strategyViability?.diagnosis?.stage
   return stage && FAIL_STAGES.has(stage) ? 'fail' : 'inconclusive'
 }
 
-type Metric = { key: keyof PerfSummary; metric: MetricId; label: string; kind: 'pct' | 'num'; vsBench: boolean; gross: boolean }
+type Metric = { key: keyof PerfSummary; metric: MetricId; label: string; kind: 'pct' | 'num'; signed?: boolean; vsBench: boolean; gross: boolean }
 const METRICS: Metric[] = [
-  { key: 'totalReturn', metric: 'netTotalReturn', get label() { return uiText("Net total return") }, kind: 'pct', vsBench: true, gross: true },
-  { key: 'annualReturn', metric: 'netAnnualReturn', get label() { return uiText("Net annualized return") }, kind: 'pct', vsBench: true, gross: true },
+  { key: 'totalReturn', metric: 'netTotalReturn', get label() { return uiText("Net total return") }, kind: 'pct', signed: true, vsBench: true, gross: true },
+  { key: 'annualReturn', metric: 'netAnnualReturn', get label() { return uiText("Net annualized return") }, kind: 'pct', signed: true, vsBench: true, gross: true },
   { key: 'sharpe', metric: 'netSharpe', get label() { return uiText("Net Sharpe") }, kind: 'num', vsBench: true, gross: true },
   { key: 'sortino', metric: 'netSortino', get label() { return uiText("Net Sortino") }, kind: 'num', vsBench: true, gross: true },
-  { key: 'maximumDrawdown', metric: 'maxDrawdown', get label() { return uiText("Max drawdown") }, kind: 'pct', vsBench: true, gross: true },
+  { key: 'maximumDrawdown', metric: 'maxDrawdown', get label() { return uiText("Max drawdown") }, kind: 'pct', signed: true, vsBench: true, gross: true },
   { key: 'calmar', metric: 'calmar', get label() { return uiText("Calmar ratio") }, kind: 'num', vsBench: true, gross: false },
   { key: 'annualVolatility', metric: 'annualVolatility', get label() { return uiText("Annualized volatility") }, kind: 'pct', vsBench: true, gross: false },
   { key: 'expectedShortfall95', metric: 'expectedShortfall95', get label() { return uiText("Expected shortfall 95%") }, kind: 'pct', vsBench: true, gross: false },
   { key: 'positiveRate', metric: 'positiveRate', get label() { return uiText("Positive-day rate") }, kind: 'pct', vsBench: true, gross: false },
-  { key: 'activeAnnualReturn', metric: 'activeReturn', get label() { return uiText("Active return vs benchmark") }, kind: 'pct', vsBench: false, gross: false },
+  { key: 'activeAnnualReturn', metric: 'activeReturn', get label() { return uiText("Active return vs benchmark") }, kind: 'pct', signed: true, vsBench: false, gross: false },
   { key: 'informationRatio', metric: 'informationRatio', get label() { return uiText("Information ratio") }, kind: 'num', vsBench: false, gross: false },
 ]
 
@@ -69,7 +69,7 @@ const SHORT: Record<string, string> = {
 }
 
 
-const fmtMetric = (m: Metric, x: number | null | undefined) => (m.kind === 'pct' ? (m.key === 'maximumDrawdown' || m.key.endsWith('Return') ? sp(x) : up(x, 1)) : fn(x))
+const fmtMetric = (m: Metric, x: number | null | undefined) => (m.kind === 'pct' ? (m.signed ? sp(x) : up(x, 1)) : fn(x))
 
 /** The published headline metrics (Calmar and expected shortfall included) as compact tiles; the benchmark value is in each tile's "?". */
 export function portfolioMetricGroups(pf: PortfolioDiagnostics, split: Split): MetricGroup[] | null {
@@ -87,6 +87,7 @@ export function portfolioMetricGroups(pf: PortfolioDiagnostics, split: Split): M
           return {
             label: SHORT[m.key] ?? m.label,
             value: fmtMetric(m, v.net?.[m.key]),
+            signed: m.signed,
             info: m.vsBench && finite(bench) ? <p>{uiValue(m.label)}{uiText(". Benchmark value: ")}{fmtMetric(m, bench)}.</p> : m.label,
             metric: m.metric,
           }
@@ -98,18 +99,15 @@ export function portfolioMetricGroups(pf: PortfolioDiagnostics, split: Split): M
   ]
 }
 
-/**
- * The verdict block's numbers for the shown split: net Sharpe is the focal number (the one that takes sign colour), the
- * neighbours are plain. Values arrive formatted from Core; nothing is recomputed.
- */
+/** The verdict figures for the shown split, formatted from Core without recomputing returns. */
 export function portfolioVerdictStats(netSplit: PerfSummary | null | undefined, benchSharpe: number | null | undefined, effective: Split): { focal?: VerdictStat; stats: VerdictStat[] } {
   if (!netSplit) return { stats: [] }
   return {
     focal: { label: uiText("Net Sharpe"), metric: 'netSharpe', value: signedNumber(netSplit.sharpe), signed: true, hint: uiTemplate("{0} split, after costs", [uiText(effective)]) },
     stats: [
-      { label: uiText("Net return"), metric: 'netTotalReturn', value: signedNumber(netSplit.totalReturn == null ? null : netSplit.totalReturn * 100, 2, '%'), hint: uiTemplate("Total return, {0} split, after costs", [uiText(effective)]) },
-      { label: uiText("Max drawdown"), metric: 'maxDrawdown', value: signedNumber(netSplit.maximumDrawdown == null ? null : netSplit.maximumDrawdown * 100, 2, '%'), hint: uiTemplate("{0} split", [uiText(effective)]) },
-      { label: uiText("Benchmark Sharpe"), metric: 'netSharpe', value: signedNumber(benchSharpe), hint: uiTemplate("Benchmark, {0} split", [uiText(effective)]) },
+      { label: uiText("Net return"), metric: 'netTotalReturn', value: signedNumber(netSplit.totalReturn == null ? null : netSplit.totalReturn * 100, 2, '%'), signed: true, hint: uiTemplate("Total return, {0} split, after costs", [uiText(effective)]) },
+      { label: uiText("Max drawdown"), metric: 'maxDrawdown', value: signedNumber(netSplit.maximumDrawdown == null ? null : netSplit.maximumDrawdown * 100, 2, '%'), signed: true, hint: uiTemplate("{0} split", [uiText(effective)]) },
+      { label: uiText("Benchmark Sharpe"), metric: 'netSharpe', value: signedNumber(benchSharpe), signed: true, hint: uiTemplate("Benchmark, {0} split", [uiText(effective)]) },
     ],
   }
 }
@@ -339,7 +337,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       {handoff.error && <p className="small sig" role="alert">{handoff.error}</p>}
       {run?.id && <RunTools projectId={project.id} runId={run.id} report />}
       <div className="answer-strip" data-measure="answer">
-        <VerdictBlock tone="warn" word={WORD[verdict]} reasons={reasons.map((r) => ({ tone: r.tone, text: r.text, field: r.field }))} detail={sentence} clause={clause} focal={focal} stats={stats} />
+        <Verdict variant="block" tone="warn" word={WORD[verdict]} reasons={reasons} detail={sentence} clause={clause} focal={focal} stats={stats} />
       </div>
       <div className="result-pair">
         <div className="rp-left">

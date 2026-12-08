@@ -2,8 +2,8 @@ import { ButtonLink } from '../../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage, getLanguage } from '../../i18n'
 import type { FactorCumulativePoint } from '../../api'
 import { routeHref } from '../../route'
-import { CompactTile, CompactTileGrid } from '../../components/CompactTile'
-import { ChartCard } from '../../components/workbench'
+import { MetricTile } from '../../components/MetricTile'
+import { ChartCard, MetricGrid } from '../../components/workbench'
 import { DiagnosticText } from '../../components/DiagnosticText'
 import { curveSign, SignedCurve, type CurvePoint } from '../../components/SignedCurve'
 import { GroupLegend, GroupPlot, GroupTable, groupCurvePoints } from '../GroupReturn'
@@ -194,9 +194,9 @@ export function ResultCardView({ project, run, state, table }: { project: string
           {data.metrics.length > 0 && (
             <>
               <p className="assistant-subtle assistant-result-scope">{data.scope}</p>
-              <CompactTileGrid label={t('Result metrics', '结果指标')}>
+              <MetricGrid label={t('Result metrics', '结果指标')}>
                 {data.metrics.map((metric) => (
-                  <CompactTile
+                  <MetricTile
                     key={metric.id}
                     label={metric.label}
                     value={metric.value ?? '—'}
@@ -204,7 +204,7 @@ export function ResultCardView({ project, run, state, table }: { project: string
                     note={metric.value === null ? uiText('Not published') : metric.note}
                   />
                 ))}
-              </CompactTileGrid>
+              </MetricGrid>
             </>
           )}
           {data.note && <p className="assistant-subtle">{data.note}</p>}

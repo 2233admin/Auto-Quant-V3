@@ -1,4 +1,4 @@
-import { Button } from '../ui'
+import { Button, Chip } from '../ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useId, useState, type ReactNode } from 'react'
 import { Icon } from '../../design/icons'
@@ -13,7 +13,7 @@ function Facts({ facts, label, compact }: { facts: Fact[]; label: string; compac
       {facts.map((f) => (
         <div key={f.label} className="wb-fact" title={compact && (typeof f.value === 'string' || typeof f.value === 'number') ? `${f.label}: ${f.value}` : undefined}>
           <dt>{uiValue(f.label)}</dt>
-          <dd className={f.mono ? 'mono' : undefined} translate={f.mono ? 'no' : undefined}>{f.value}</dd>
+          <dd className={f.mono ? 'mono' : undefined} translate={f.mono ? 'no' : undefined}><Chip size="wrap">{f.value}</Chip></dd>
         </div>
       ))}
     </dl>
@@ -80,7 +80,7 @@ export function FactChips({
           {facts.map((f) => (
             <div key={f.label} className="wb-chip">
               <dt>{uiValue(f.label)}</dt>
-              <dd className={f.mono ? 'mono' : undefined} translate={f.mono ? 'no' : undefined}>{f.value}</dd>
+              <dd className={f.mono ? 'mono' : undefined} translate={f.mono ? 'no' : undefined}><Chip size="wrap">{f.value}</Chip></dd>
             </div>
           ))}
         </dl>

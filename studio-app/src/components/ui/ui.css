@@ -15,7 +15,7 @@
 }
 .ui-button, .ui-icon-button, .ui-select, .ui-segment { cursor: pointer; }
 .ui-button { padding: 0 var(--space-3); font-weight: 500; text-decoration: none; white-space: nowrap; }
-.ui-button--sm, .ui-icon-button, .ui-segment, .ui-chip { height: var(--control-sm); }
+.ui-button--sm, .ui-icon-button, .ui-segment, .ui-chip--sm { height: var(--control-sm); }
 .ui-button--quiet, .ui-button--ghost { background: transparent; border-color: transparent; padding-inline: var(--space-2); }
 .ui-button--quiet { color: var(--muted); }
 .ui-button--danger { color: var(--err); border-color: currentColor; }
@@ -51,6 +51,7 @@
 .ui-segment:disabled { cursor: not-allowed; }
 .ui-chip { padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--muted); background: var(--control); white-space: nowrap; }
 .ui-chip--xs { height: var(--control-xs); }
+.ui-chip--wrap { min-height: var(--control-xs); white-space: normal; }
 .ui-checkbox { appearance: none; display: inline-grid; place-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; vertical-align: middle; border: 1px solid var(--stroke); border-radius: var(--radius-checkbox); color: var(--seg-on-text); background: var(--control); cursor: pointer; }
 .ui-checkbox:checked { background: var(--seg-on); border-color: var(--seg-on); }
 .ui-checkbox:checked::after { content: ''; width: 7px; height: 4px; border-left: 2px solid; border-bottom: 2px solid; transform: translateY(-1px) rotate(-45deg); }

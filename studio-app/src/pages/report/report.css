@@ -2,12 +2,6 @@
 .rpt-page .rpt-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: end; margin-top: var(--space-3); }
 .rpt-page .rpt-controls > * { min-width: 0; max-width: 100%; }
 .rpt-page .rpt-controls .runsel .ui-select { width: 100%; min-width: 0; }
-/* Stat strips: label above value on an aligned grid, so a wrap starts a new row of columns instead of one stray chip. */
-.rpt-page .wb-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); align-items: end; gap: var(--space-2) var(--space-4); }
-.rpt-page .wb-stats-scope { grid-column: 1 / -1; }
-.rpt-page .wb-stat { display: grid; gap: 2px; min-width: 0; }
-.rpt-page .wb-stat + .wb-stat { padding-left: 0; border-left: 0; }
-.rpt-page .wb-stat:has(.type-value-focal) { grid-column: span 2; grid-row: span 2; align-self: center; }
 .rpt-split { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-small); color: var(--muted); }
 .rpt-stack { display: grid; gap: var(--space-4); min-width: 0; }
 .rpt-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }

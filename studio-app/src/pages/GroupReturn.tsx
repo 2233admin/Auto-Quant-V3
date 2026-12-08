@@ -1,7 +1,7 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { FactorCumulativePoint, FactorDiagnostics, FactorSpreadSplit } from '../api'
-import { FigureCard, SegmentedToggle, StatChips, type MetricGroup } from '../components/workbench'
+import { FigureCard, MetricGrid, SegmentedToggle, type MetricGroup } from '../components/workbench'
 import { signedNumber, signRole } from '../design/signConvention'
 import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
 import { annualizationNote, partitionLabel } from '../components/spreadBasis'
@@ -272,7 +272,7 @@ export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostic
   ) : undefined
   const sum = study.spreadSummary
   const basis = annualizationNote(sum?.annualization)
-  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(sum?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }, ...(sum && annualizedListed(s, sum) ? [{ label: "Annualized return", value: signedNumber(s.annualizedReturn == null ? null : s.annualizedReturn * 100, 1, "%"), signed: true, metric: 'spreadAnnualizedReturn' as const, hint: basis }, { label: "Annualized Sharpe", value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const, hint: basis }] : [])])} />
+  const headline = (scope: string) => <MetricGrid label={uiText("Long-short headline")} scope={scope} tiles={(sum?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }, ...(sum && annualizedListed(s, sum) ? [{ label: "Annualized return", value: signedNumber(s.annualizedReturn == null ? null : s.annualizedReturn * 100, 1, "%"), signed: true, metric: 'spreadAnnualizedReturn' as const, hint: basis }, { label: "Annualized Sharpe", value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const, hint: basis }] : [])])} />
   // The chips are Core's long-short headline, named by the groups Core publishes for it ("Q5−Q1"). An older Core names
   // none: its headline is the high-minus-low tertile spread, which the scope says beside an N-group chart.
   const scope = (fallback: string) => spreadScope(sum, 'Long-short {0} · validation · development', fallback)

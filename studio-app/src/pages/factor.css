@@ -71,12 +71,6 @@
 .ic-distribution > p { margin: 0; }
 .ic-distribution-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 
-/* Verdict reasons list (Checks tab) */
-.verdict-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font: var(--type-small); }
-.verdict-reasons li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-2); align-items: start; color: var(--muted); }
-.verdict-reasons li > svg { margin-top: var(--space-1); }
-.verdict-field { overflow-wrap: anywhere; margin: 0; }
-
 /* The tab panel spaces its own cards; nested result sections keep the pane rhythm. */
 .wb-pane .sec--bar:not(:where(.wb-tabpanel > section)) { margin-top: var(--space-8); }
 .wb-pane .sec--bar:not(:where(.wb-tabpanel > section)):first-child { margin-top: var(--space-4); }

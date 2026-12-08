@@ -4,10 +4,10 @@ import { useRef, useState } from 'react'
 import { CopyButton } from '../../actions/CopyButton'
 import { SegmentedToggle } from '../workbench/SegmentedToggle'
 import { TabList } from '../workbench/Tabs'
-import { CompactTile, CompactTileGrid } from '../CompactTile'
-import { StatChips } from '../workbench/StatChips'
+import { MetricTile } from '../MetricTile'
+import { MetricGrid } from '../workbench/MetricGrid'
 import { StatusLine } from '../workbench/StatusLine'
-import { VerdictBar } from '../workbench/VerdictBar'
+import { Verdict } from '../Verdict'
 import { AnimatedDetails } from './AnimatedDetails'
 import { AutoHeight, Collapse } from './Collapse'
 import { Progress } from './Progress'
@@ -63,16 +63,16 @@ export function MotionDemos() {
       <section aria-label={uiText("Counting numbers")}>
         <h4 className="mo-demo-sub">{uiText("Counting numbers")}</h4>
         <Button type="button" id="mo-change-values" onClick={() => setV((n) => n + 1)}>{uiText("Change values")}</Button>
-        <StatChips label={uiText("Demo stats")} stats={[{ label: uiText("Mean IC"), value: val.mean }, { label: uiText("HAC t"), value: val.t }, { label: uiText("Obs"), value: val.n }]} />
-        <CompactTileGrid label={uiText("Demo tiles")}>
-          <CompactTile label={uiText("Mean rank IC")} value={val.mean} />
-          <CompactTile label={uiText("Top minus bottom")} value={val.spread} />
-        </CompactTileGrid>
+        <MetricGrid label={uiText("Demo stats")} tiles={[{ label: uiText("Mean IC"), value: val.mean }, { label: uiText("HAC t"), value: val.t }, { label: uiText("Obs"), value: val.n }]} />
+        <MetricGrid label={uiText("Demo tiles")}>
+          <MetricTile label={uiText("Mean rank IC")} value={val.mean} />
+          <MetricTile label={uiText("Top minus bottom")} value={val.spread} />
+        </MetricGrid>
       </section>
 
       <section aria-label={uiText("Collapsible and auto height")}>
         <h4 className="mo-demo-sub">{uiText("Height: collapse, details, auto height")}</h4>
-        <VerdictBar tone="warn" word={uiText("Inconclusive")} detail={uiText("Detail text eases open instead of jumping.")}>{uiText("Too few observations to decide.")}</VerdictBar>
+        <Verdict variant="bar" tone="warn" word={uiText("Inconclusive")} detail={uiText("Detail text eases open instead of jumping.")}>{uiText("Too few observations to decide.")}</Verdict>
         <Button type="button" variant="ghost" size="sm" className="wb-link" aria-expanded={open} aria-controls="mo-demo-collapse" onClick={() => setOpen((x) => !x)}>{open ? uiText("Hide") : uiText("Show")}{uiText(" the collapsible")}</Button>
         <Collapse open={open} id="mo-demo-collapse" className="small mo-demo-pad">
           <p>{uiText("Closed content is inert: it leaves the tab order and the accessibility tree.")}</p>

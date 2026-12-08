@@ -1,5 +1,4 @@
 /* Book Risk and path stress lane pages. Tokens only; chart frames and legends come from factor.css. */
-.lane-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--space-3); margin: 0; }
 .lane-chart { max-width: none; margin: 0; }
 .lane-plot { touch-action: pan-y; cursor: crosshair; }
 .lane-plot:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }

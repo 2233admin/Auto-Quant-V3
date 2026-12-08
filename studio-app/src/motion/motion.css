@@ -8,9 +8,9 @@ html[data-fx='1'] .nav .icon { transition: transform 140ms var(--ease-out); }
 html[data-fx='1'] .nav:hover .icon { transform: translateX(2px); }
 
 /* ---- Entrances ---- */
-html[data-fx='1'] .library-row, html[data-fx='1'] .ct, html[data-fx='1'] .wb-actions-row > :is(button, a),
+html[data-fx='1'] .library-row, html[data-fx='1'] .metric-tile, html[data-fx='1'] .wb-actions-row > :is(button, a),
 html[data-fx='1'] .strategy-origin .convert-facts > *, html[data-fx='1'] .rp-right .wb-chart-head ~ * { animation: fx-rise 260ms var(--ease-out) backwards; }
-html[data-fx='1'] .verd { animation: fx-rise 260ms var(--ease-out) 80ms backwards; }
+html[data-fx='1'] .evidence-verdict[data-variant='block'] { animation: fx-rise 260ms var(--ease-out) 80ms backwards; }
 html[data-fx='1'] .fx-draw { stroke-dasharray: 1; animation: fx-draw 700ms var(--ease-out) 150ms backwards; }
 html[data-fx='1'] .fx-draw.fx-late { animation-delay: 300ms; }
 html[data-fx='1'] .fx-reveal { transform-box: fill-box; transform-origin: left center; animation: fx-reveal 700ms var(--ease-out) 270ms backwards; }
@@ -30,22 +30,22 @@ html[data-fx='1'] .library-row:nth-child(9) { animation-delay: 400ms; }
 html[data-fx='1'] .library-row:nth-child(10) { animation-delay: 440ms; }
 html[data-fx='1'] .library-row:nth-child(11) { animation-delay: 480ms; }
 html[data-fx='1'] .library-row:nth-child(12) { animation-delay: 520ms; }
-html[data-fx='1'] .ct:nth-child(1) { animation-delay: 260ms; }
-html[data-fx='1'] .ct:nth-child(2) { animation-delay: 285ms; }
-html[data-fx='1'] .ct:nth-child(3) { animation-delay: 310ms; }
-html[data-fx='1'] .ct:nth-child(4) { animation-delay: 335ms; }
-html[data-fx='1'] .ct:nth-child(5) { animation-delay: 360ms; }
-html[data-fx='1'] .ct:nth-child(6) { animation-delay: 385ms; }
-html[data-fx='1'] .ct:nth-child(7) { animation-delay: 410ms; }
-html[data-fx='1'] .ct:nth-child(8) { animation-delay: 435ms; }
-html[data-fx='1'] .ct:nth-child(9) { animation-delay: 460ms; }
-html[data-fx='1'] .ct:nth-child(10) { animation-delay: 485ms; }
-html[data-fx='1'] .ct:nth-child(11) { animation-delay: 510ms; }
-html[data-fx='1'] .ct:nth-child(12) { animation-delay: 535ms; }
-html[data-fx='1'] .ct:nth-child(13) { animation-delay: 560ms; }
-html[data-fx='1'] .ct:nth-child(14) { animation-delay: 585ms; }
-html[data-fx='1'] .ct:nth-child(15) { animation-delay: 610ms; }
-html[data-fx='1'] .ct:nth-child(16) { animation-delay: 635ms; }
+html[data-fx='1'] .metric-tile:nth-child(1) { animation-delay: 260ms; }
+html[data-fx='1'] .metric-tile:nth-child(2) { animation-delay: 285ms; }
+html[data-fx='1'] .metric-tile:nth-child(3) { animation-delay: 310ms; }
+html[data-fx='1'] .metric-tile:nth-child(4) { animation-delay: 335ms; }
+html[data-fx='1'] .metric-tile:nth-child(5) { animation-delay: 360ms; }
+html[data-fx='1'] .metric-tile:nth-child(6) { animation-delay: 385ms; }
+html[data-fx='1'] .metric-tile:nth-child(7) { animation-delay: 410ms; }
+html[data-fx='1'] .metric-tile:nth-child(8) { animation-delay: 435ms; }
+html[data-fx='1'] .metric-tile:nth-child(9) { animation-delay: 460ms; }
+html[data-fx='1'] .metric-tile:nth-child(10) { animation-delay: 485ms; }
+html[data-fx='1'] .metric-tile:nth-child(11) { animation-delay: 510ms; }
+html[data-fx='1'] .metric-tile:nth-child(12) { animation-delay: 535ms; }
+html[data-fx='1'] .metric-tile:nth-child(13) { animation-delay: 560ms; }
+html[data-fx='1'] .metric-tile:nth-child(14) { animation-delay: 585ms; }
+html[data-fx='1'] .metric-tile:nth-child(15) { animation-delay: 610ms; }
+html[data-fx='1'] .metric-tile:nth-child(16) { animation-delay: 635ms; }
 html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(1) { animation-delay: 140ms; }
 html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(2) { animation-delay: 180ms; }
 html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(3) { animation-delay: 220ms; }

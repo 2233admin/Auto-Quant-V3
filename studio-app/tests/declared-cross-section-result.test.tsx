@@ -6,7 +6,7 @@ import type { ProjectSnapshot } from '../src/api'
 import { setLanguage } from '../src/i18n'
 import { DeclaredCrossSectionPanel, RunBuildStrategy } from '../src/pages/DeclaredCrossSectionPanel'
 import { FactorPage } from '../src/pages/Factor'
-import { buildVerdict } from '../src/pages/FactorEvidence'
+import { buildVerdict, FactorVerdict } from '../src/pages/FactorEvidence'
 import { declaredCrossSectionStudy } from './declaredCrossSectionFixture'
 
 for (const language of ['en', 'zh'] as const) {
@@ -70,6 +70,16 @@ test('closing Portfolio transfer does not downgrade the positive Factor diagnosi
   assert.equal(buildVerdict(base, { passes: false } as Parameters<typeof buildVerdict>[1]).verdict, 'inconclusive')
   const risk = { ...base.factorQualification.diagnosis, stage: 'risk-forecast-positive' }
   assert.equal(buildVerdict({ ...base, factorQualification: { available: true, diagnosis: risk } }, undefined).verdict, 'inconclusive')
+})
+
+test('a Factor verdict without a published diagnosis explains what is missing and names its source field', () => {
+  const study = { ...declaredCrossSectionStudy(), factorQualification: { available: false } }
+  const html = renderToStaticMarkup(<FactorVerdict study={study} adjustment={undefined} />)
+  assert.match(html, /Inconclusive/)
+  assert.match(html, /no validation summary published/)
+  assert.match(html, /no Factor qualification, so there is no server verdict/)
+  assert.match(html, /factorQualification\.diagnosis/)
+  assert.doesNotMatch(html, />Supported<|rank IC [+-]?0\.000/)
 })
 
 test('the inline Factor page retains the specific evidence-reader failure', () => {

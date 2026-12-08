@@ -1,6 +1,6 @@
 # Studio page and evidence components
 
-- Status: `active`
+- Status: `completed`
 - Updated: `2026-12-09`
 - Related design: [[docs/design/studio-design/DESIGN]], [[docs/design/pandaai-frontend-study]]
 
@@ -19,9 +19,13 @@ Presentation only. The top bar, research data, Core verdict authority, route ide
 - [x] Use one quiet, keyboard-accessible metric help control.
 - [x] Remove Direction H decoration without deleting evidence.
 - [x] Center the collapsed rail on a 40px pitch.
-- [ ] Consolidate verdicts, metrics and facts by role.
-- [ ] Verify the six Studio gates, desktop captures, full route snapshot and validation net return.
+- [x] Consolidate verdicts, metrics and facts by role.
+- [x] Verify the six Studio gates, desktop captures, full route snapshot and validation net return.
 
 ## Verification
 
-Compare with the B1 snapshot of 72 routes in both themes. Check the ten acceptance routes in a read-only workspace, including table bounds and one 56px header. Record commands and any exceptions in the B2 status file.
+The six Studio commands passed, including 523 UI tests and 24 smoke routes. The populated read-only workspace passed 22 browser cases: ten routes in both themes plus collapsed navigation at 1440 and 800px. Every page header measured 56px. The Strategy and Run tables measured 33px headers and 37px rows, with their final columns inside the card. The selected validation split still showed −8.27% net return.
+
+Two instances of the 14-column per-group Factor statistics matrix retain local scrolling. Their 1498px of published data can be inspected in 621px and 587px panes. Both exposed the final turnover column and returned to the starting position without document overflow.
+
+The B1 comparison retained all 144 theme/route destinations, 190 tables, 5594 table rows and 146 figures. The three optional Run columns account for the reduction in table cells. The 23 PNGs, geometry report, full snapshot and classified differences are recorded in the local B2 evidence directory and status file.

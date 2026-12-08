@@ -1,7 +1,8 @@
 import { uiValue } from '../i18n'
 import type { ReactNode } from 'react'
 import { Glyph, type GlyphKind } from '../design/icons'
-import { CompactTile, CompactTileGrid } from '../components/CompactTile'
+import { MetricTile } from '../components/MetricTile'
+import { MetricGrid } from '../components/workbench/MetricGrid'
 import './hero.css'
 
 export type HeroTone = 'bad' | 'ok' | 'warn'
@@ -37,11 +38,11 @@ export function HeroTiles({ items, label }: { items: HeroTile[]; label: string }
   const shown = items.slice(0, 12)
   return (
     <div className="hero-tiles" style={{ ['--hc' as string]: columnsFor(shown.length), ['--hc2' as string]: shown.length % 3 === 0 ? 3 : shown.length % 2 === 0 ? 2 : 1 }}>
-      <CompactTileGrid label={label}>
+      <MetricGrid label={label}>
         {shown.map((t) => (
-          <CompactTile key={t.label} label={t.label} value={t.value} note={t.note} />
+          <MetricTile key={t.label} label={t.label} value={t.value} note={t.note} />
         ))}
-      </CompactTileGrid>
+      </MetricGrid>
     </div>
   )
 }
