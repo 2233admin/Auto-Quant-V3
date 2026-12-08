@@ -1,3 +1,4 @@
+import { Chip } from '../../components/ui'
 import type { ReactNode } from 'react'
 import { uiTemplate, uiText } from '../../i18n'
 import { num } from '../../format'
@@ -44,7 +45,7 @@ function MetricTable({ rows, count, info }: { rows: MetricRow[]; count: number; 
         const delta = count === 2 && r.values[0] !== null && r.values[1] !== null ? r.values[1] - r.values[0] : null
         return <tr key={`${r.scope}/${r.metric}`} data-core-metric={r.metric}>
           <th scope="row">{uiText(r.scopeLabel)} · {bi(metricEntry(r.id).label)} <MetricInfo id={r.id} /><span className="cmp-direction small muted">{directionText(r.direction)}</span></th>
-          {runs.map(i => <td key={i} className="r num">{num(r.values[i] ?? null, 4)}{r.best.includes(i) && <span className="cmp-mark" data-mark="best">{uiText('best')}</span>}{r.worst.includes(i) && <span className="cmp-mark" data-mark="worst">{uiText('worst')}</span>}</td>)}
+          {runs.map(i => <td key={i} className="r num">{num(r.values[i] ?? null, 4)}{r.best.includes(i) && <Chip className="cmp-mark" data-mark="best" size="xs">{uiText('best')}</Chip>}{r.worst.includes(i) && <Chip className="cmp-mark" data-mark="worst" size="xs">{uiText('worst')}</Chip>}</td>)}
           {count === 2 && <td className="r num"><span className={r.focal ? 'signed-value type-value-focal' : undefined} data-sign={r.focal ? signRole(delta) : undefined}>{deltaText(delta)}</span></td>}
         </tr>
       })}</tbody>

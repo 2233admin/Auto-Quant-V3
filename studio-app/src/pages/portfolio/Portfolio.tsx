@@ -314,10 +314,10 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       <span className="mono small faint">{run?.id?.replace(/^run-/, '') ?? '—'}</span>
     )
   const splitControl = (
-    <span className="wb-split">
+    <div className="wb-split">
       <span>{uiText("Split:")}</span>
       {toggle}
-    </span>
+    </div>
   )
   const chips: Fact[] = facts.filter((f) => ['Project', 'Run', 'Study', 'Universe'].map(uiText).includes(f.label))
   const more: Fact[] = facts.filter((f) => !['Project', 'Run', 'Study', 'Universe'].map(uiText).includes(f.label))

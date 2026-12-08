@@ -1,3 +1,4 @@
+import { Chip } from '../../components/ui'
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import { useState, type ReactNode } from 'react'
 import type { ProjectSnapshot } from '../../api'
@@ -130,7 +131,7 @@ function BaselineMatrix({ r, split }: { r: RlDiagnostics; split: Split }) {
                 return (
                   <td className={`r${c?.selectedOnValidation ? ' rl-sel' : ''}`} key={f}>
                     {c ? fn(c[split]?.netSharpe, 2) : '—'}
-                    {c?.selectedOnValidation && <span className="badge">{uiText("selected")}</span>}
+                    {c?.selectedOnValidation && <Chip size="xs" className="badge">{uiText("selected")}</Chip>}
                   </td>
                 )
               })}

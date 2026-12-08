@@ -1,3 +1,4 @@
+import { ButtonLink } from '../../components/ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useState } from 'react'
 import type { ProjectSnapshot } from '../../api'
@@ -23,7 +24,7 @@ export function RunList({ project }: { project: ProjectSnapshot }) {
       <div className="runlist-bar">
         <span className="muted small">{plural(runs.length, 'Run')}{uiText(". Tick two to compare.")}</span>
         {a && b ? (
-          <a className="btn" href={routeHref({ view: 'compare', id: project.id, a, b })}>{uiText("Compare 2 Runs")}</a>
+          <ButtonLink href={routeHref({ view: 'compare', id: project.id, a, b })}>{uiText("Compare 2 Runs")}</ButtonLink>
         ) : (
           <span className="faint small">{picked.length}{uiText("/2 selected")}</span>
         )}

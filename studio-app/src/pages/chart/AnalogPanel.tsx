@@ -1,3 +1,4 @@
+import { Button, DateField, DateTimeField, Select } from '../../components/ui'
 import { useEffect, useRef } from 'react'
 import { uiTemplate, uiText } from '../../i18n'
 import { Info } from '../../components/Info'
@@ -56,7 +57,7 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
   const times = chart.bars.time
   const basis = chart.dataset.timeBasis
   const last = Math.min(times.length - 1, cursor ?? times.length - 1)
-  const inputType = basis === 'date' ? 'date' : 'datetime-local'
+  const BoundField = basis === 'date' ? DateField : DateTimeField
   const value = (i: number | undefined) => (i === undefined || !times.length ? '' : basis === 'date' ? formatTime(times[i], 'date') : new Date(times[i]).toISOString().slice(0, 16))
   const parse = (text: string) => { const t = Date.parse(text + (basis === 'date' ? 'T00:00:00Z' : ':00Z')); return Number.isFinite(t) ? Math.max(0, Math.min(last, indexAtOrBefore(times, t))) : null }
   const setBound = (which: 'i0' | 'i1', text: string) => {
@@ -81,14 +82,17 @@ export function AnalogPanel({ chart, brush, params, load, active, cursor, onBrus
         <p>{uiText('Lower distance means a closer shape. Click a match to show it on the chart.')}</p>
       </Info></h2>
       <form className="an-form" onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
-        <label className="an-wide">{uiText('Start (UTC)')}<input type={inputType} value={value(brush?.i0)} max={value(last)} onChange={(event) => setBound('i0', event.target.value)} /></label>
-        <label className="an-wide">{uiText('End (UTC)')}<input type={inputType} value={value(brush?.i1)} max={value(last)} onChange={(event) => setBound('i1', event.target.value)} /></label>
-        <label>{uiText('Matches')}<select value={params.k} onChange={(event) => onParams({ ...params, k: Number(event.target.value) })}>{K_CHOICES.map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
-        <label>{uiText('Bars after')}<select value={params.forwardBars} onChange={(event) => onParams({ ...params, forwardBars: Number(event.target.value) })}>{FORWARD_CHOICES.map((h) => <option key={h} value={h}>{h}</option>)}</select></label>
-        <label className="an-wide">{uiText('Distance')}<select value={params.distance} onChange={(event) => onParams({ ...params, distance: event.target.value as AnalogParams['distance'] })}>{ANALOG_DISTANCES.map((d) => <option key={d} value={d}>{uiText(DISTANCE_LABEL[d])}</option>)}</select></label>
+        <label className="an-wide">{uiText('Start (UTC)')}<BoundField aria-label={uiText('Start (UTC)')} value={value(brush?.i0)} max={value(last)} onChange={event => setBound('i0', event.target.value)} /></label>
+        <label className="an-wide">{uiText('End (UTC)')}<BoundField aria-label={uiText('End (UTC)')} value={value(brush?.i1)} max={value(last)} onChange={event => setBound('i1', event.target.value)} /></label>
+        <label>{uiText('Matches')}<Select value={String(params.k)} onChange={next => onParams({ ...params, k: Number(next) })}
+          options={K_CHOICES.map(k => ({ value: String(k), label: String(k) }))} /></label>
+        <label>{uiText('Bars after')}<Select value={String(params.forwardBars)} onChange={next => onParams({ ...params, forwardBars: Number(next) })}
+          options={FORWARD_CHOICES.map(h => ({ value: String(h), label: String(h) }))} /></label>
+        <label className="an-wide">{uiText('Distance')}<Select value={params.distance} onChange={next => onParams({ ...params, distance: next as AnalogParams['distance'] })}
+          options={ANALOG_DISTANCES.map(d => ({ value: d, label: uiText(DISTANCE_LABEL[d]) }))} /></label>
         <div className="an-actions an-wide">
-          <button type="submit" className="abtn" disabled={!brush || brush.i1 <= brush.i0 || load.state === 'loading'}>{uiText('Find similar windows')}</button>
-          {brush && <button type="button" className="abtn" onClick={onClear}>{uiText('Clear')}</button>}
+          <Button type="submit" disabled={!brush || brush.i1 <= brush.i0 || load.state === 'loading'}>{uiText('Find similar windows')}</Button>
+          {brush && <Button type="button" onClick={onClear}>{uiText('Clear')}</Button>}
         </div>
       </form>
       {brush && <p className="small muted" translate="no">{uiTemplate('{0} to {1} · {2} bars', [formatTime(times[brush.i0], basis), formatTime(times[brush.i1], basis), brush.i1 - brush.i0 + 1])}</p>}

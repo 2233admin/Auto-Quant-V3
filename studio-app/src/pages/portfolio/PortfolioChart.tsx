@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { niceTicks } from '../factorMath'
@@ -227,9 +228,9 @@ export function PortfolioChart({
       <div className="pf-embed-bar">
         <span className="legend" role="group" aria-label={uiText("Series")}>
           {legend.map((l) => (
-            <button
+            <Button
               key={l.key}
-              type="button"
+              size="sm"
               className="pf-toggle"
               aria-pressed={l.avail && on[l.key]}
               disabled={!l.avail}
@@ -238,7 +239,7 @@ export function PortfolioChart({
             >
               <Swatch kind={l.key} />
               {uiValue(l.label)}
-            </button>
+            </Button>
           ))}
           <span className="legend-item">
             <Swatch kind="dd" />{uiText("Drawdown")}</span>

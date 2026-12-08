@@ -1,3 +1,4 @@
+import { Button, ButtonLink } from '../../components/ui'
 import { useState } from 'react'
 import type { ProjectSnapshot } from '../../api'
 import { uiText, uiValue } from '../../i18n'
@@ -76,10 +77,10 @@ export function NextMoveAction({ project, action }: { project: ProjectSnapshot; 
       )}
       <p className="pj-next-go">
         {target.kind === 'link' ? (
-          <a className="abtn abtn--primary" href={target.href}>{target.label}</a>
+          <ButtonLink variant="primary" href={target.href}>{target.label}</ButtonLink>
         ) : (
           <>
-            <button type="button" className="abtn abtn--primary" disabled={!bootstrap} onClick={() => setOpen(true)}>{target.label}</button>
+            <Button type="button" variant="primary" disabled={!bootstrap} onClick={() => setOpen(true)}>{target.label}</Button>
             {actions?.state.mode === 'off' && <span className="small muted"> {uiText('Read-only session: actions are off.')}</span>}
           </>
         )}

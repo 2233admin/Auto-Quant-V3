@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
@@ -79,11 +80,11 @@ export function FeatureSpacePage({ project, runId, bar, go }: { project: Project
         <>
           <div className="fs-toolbar">
             <div role="group" aria-label={uiText('Camera')} className="fs-presets">
-              {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((key) => <button key={key} type="button" className="abtn" aria-pressed={preset === key} onClick={() => setPreset(key)}>{uiText(PRESETS[key])}</button>)}
+              {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((key) => <Button key={key} type="button" aria-pressed={preset === key} onClick={() => setPreset(key)}>{uiText(PRESETS[key])}</Button>)}
             </div>
             <form className="fs-bar" onSubmit={(event) => { event.preventDefault(); const value = Number(new FormData(event.currentTarget).get('bar')); if (Number.isInteger(value) && value >= 0 && value < space.points.count) pickBar(value) }}>
               <label>{uiText('Bar')} <input name="bar" type="number" min={0} max={space.points.count - 1} defaultValue={space.query.index} key={space.query.index} /></label>
-              <button type="submit" className="abtn">{uiText('Show neighbours')}</button>
+              <Button type="submit">{uiText('Show neighbours')}</Button>
             </form>
             <p className="small muted">{uiTemplate('{0} points · placement {1} · k = {2} · label horizon {3} bars', [space.points.count.toLocaleString('en-US'), space.placement.method, space.neighbourSearch.k, space.label.horizonBars])}</p>
           </div>

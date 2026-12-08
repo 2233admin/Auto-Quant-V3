@@ -1,3 +1,4 @@
+import { Chip } from '../../components/ui'
 import { coreWord, uiTemplate, uiText } from '../../i18n'
 import type { ProjectSnapshot } from '../../api'
 import { Info } from '../../components/Info'
@@ -162,7 +163,7 @@ function Windows({ x }: { x: BookRiskDiagnostics }) {
             return (
               <tr key={r.lookbackBars} className={primary ? 'pf-selected' : undefined}>
                 <td className="mono">
-                  {n0(r.lookbackBars)}{uiText(" bars")}{primary && <span className="badge">{uiText("primary")}</span>}
+                  {n0(r.lookbackBars)}{uiText(" bars")}{primary && <Chip size="xs" className="badge">{uiText("primary")}</Chip>}
                 </td>
                 <td className="r">{n0(r.observations)}</td>
                 <td className="r">{up(r.annualizedVolatility, 2)}</td>
@@ -384,7 +385,7 @@ function SizingBlock({ sizing }: { sizing: Sizing | undefined }) {
           <tbody>
             {(sizing.lookbacks ?? []).map((l) => (
               <tr key={l.lookbackBars} className={l.governing ? 'pf-selected' : undefined}>
-                <td className="mono">{n0(l.lookbackBars)}{uiText(" bars")}{l.governing && <span className="badge">{uiText("governing")}</span>}</td>
+                <td className="mono">{n0(l.lookbackBars)}{uiText(" bars")}{l.governing && <Chip size="xs" className="badge">{uiText("governing")}</Chip>}</td>
                 <td className="r">{up(l.annualizedVolatility, 2)}</td>
                 <td className="r">{sp(l.annualizedVolatilityDelta, 2)}</td>
                 <td>{l.ceilingSatisfied ? uiText("satisfied") : uiText("not satisfied")}</td>

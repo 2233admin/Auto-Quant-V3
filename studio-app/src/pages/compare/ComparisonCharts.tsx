@@ -1,3 +1,4 @@
+import { Select } from '../../components/ui'
 import { useState } from 'react'
 import { FigureCard, ComparisonFigure } from '../../components/workbench/FigureCard'
 import { MetricInfo } from '../../components/MetricInfo'
@@ -26,7 +27,8 @@ export function ComparisonCharts({ comparison: c }: { comparison: Comparison }) 
     {gated && <FigureCard title={uiText('Paired group cumulative curve')} subtitle={uiText('Published cumulative group growth; gross of costs.')} label={uiText('FIG B')} development
       caption={uiText('Grey is baseline; accent is subject. Overlapping forward returns can overstate compounded growth; this is not an executed portfolio.')}
       info={<MetricInfo id="spreadTotalReturn" />} minHeight={220}
-      toggle={<label>{uiText('Group')} <select aria-label={uiText('Group')} value={group} onChange={e => setGroup(e.target.value)}>{['spread', 'low', 'middle', 'high'].map(g => <option key={g} value={g}>{uiText(g)}</option>)}</select></label>}
+      toggle={<label>{uiText('Group')} <Select aria-label={uiText('Group')} value={group} onChange={setGroup}
+        options={['spread', 'low', 'middle', 'high'].map(value => ({ value, label: uiText(value) }))} /></label>}
       legend={<span>{c.runs.map((_, i) => runLabel(i) + (i > 1 ? ` (${uiText(i === 2 ? 'dashed' : 'dotted')})` : '')).join(' · ')}</span>}>
       {({ width, height }) => <PairedCurve series={gated} group={group} width={width} height={height} />}
     </FigureCard>}

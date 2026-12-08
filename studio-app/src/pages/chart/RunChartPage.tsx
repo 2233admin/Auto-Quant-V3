@@ -1,3 +1,4 @@
+import { Button, DateField, DateTimeField, IconButton, Select } from '../../components/ui'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
@@ -85,26 +86,24 @@ export function ReplayBar({ chart, replay, onChange, motion }: { chart: RunChart
   const last = times.length - 1
   const at = times[replay.cursor]
   const basis = chart.dataset.timeBasis
+  const CursorField = basis === 'date' ? DateField : DateTimeField
   const value = basis === 'date' ? formatTime(at, 'date') : new Date(at).toISOString().slice(0, 16)
   const step = (delta: number) => onChange({ ...replay, playing: false, cursor: Math.max(0, Math.min(last, replay.cursor + delta)) })
   return (
     <div className="pc-replay" role="group" aria-label={uiText('Bar replay')}>
       <label>{uiText('Start bar (UTC)')}{' '}
-        <input type={basis === 'date' ? 'date' : 'datetime-local'} value={value} min={formatTime(times[0], basis).replace(' ', 'T')} max={formatTime(times[last], basis).replace(' ', 'T')}
+        <CursorField aria-label={uiText('Start bar (UTC)')} value={value} min={formatTime(times[0], basis).replace(' ', 'T')} max={formatTime(times[last], basis).replace(' ', 'T')}
           onChange={(event) => { const t = Date.parse(event.target.value + (basis === 'date' ? 'T00:00:00Z' : ':00Z')); if (Number.isFinite(t)) onChange({ ...replay, playing: false, cursor: Math.max(0, indexAtOrBefore(times, t)) }) }} />
       </label>
-      <button type="button" className="abtn" onClick={() => step(-1)} disabled={replay.cursor <= 0} aria-label={uiText('Step back one bar')}>‹</button>
-      <button type="button" className="abtn" onClick={() => onChange({ ...replay, playing: !replay.playing })} disabled={!motion || replay.cursor >= last} aria-pressed={replay.playing}>
-        {uiText(replay.playing ? 'Pause' : 'Play')}
-      </button>
-      <button type="button" className="abtn" onClick={() => step(1)} disabled={replay.cursor >= last} aria-label={uiText('Step forward one bar')}>›</button>
+      <IconButton onClick={() => step(-1)} disabled={replay.cursor <= 0} aria-label={uiText('Step back one bar')}>‹</IconButton>
+      <Button type="button" onClick={() => onChange({ ...replay, playing: !replay.playing })} disabled={!motion || replay.cursor >= last} aria-pressed={replay.playing}>{uiText(replay.playing ? 'Pause' : 'Play')}</Button>
+      <IconButton onClick={() => step(1)} disabled={replay.cursor >= last} aria-label={uiText('Step forward one bar')}>›</IconButton>
       <label>{uiText('Speed')}{' '}
-        <select value={replay.speed} onChange={(event) => onChange({ ...replay, speed: Number(event.target.value) })}>
-          {SPEEDS.map((s) => <option key={s} value={s}>{uiTemplate('{0} bars/s', [s])}</option>)}
-        </select>
+        <Select value={String(replay.speed)} onChange={next => onChange({ ...replay, speed: Number(next) })}
+          options={SPEEDS.map(s => ({ value: String(s), label: uiTemplate('{0} bars/s', [s]) }))} />
       </label>
       <span className="mono small" aria-live="polite" translate="no">{formatTime(at, basis)} · {replay.cursor + 1}/{times.length}</span>
-      <button type="button" className="abtn" onClick={() => onChange(null)}>{uiText('Exit replay')}</button>
+      <Button type="button" onClick={() => onChange(null)}>{uiText('Exit replay')}</Button>
       {!motion && <p className="small muted">{uiText('Reduced motion is on, so playback is step by step. Use the step buttons.')}</p>}
     </div>
   )
@@ -205,10 +204,11 @@ export function RunChartPage({ project, runId, b, asset, at, to, go }: { project
           <RunSelect bar allowEmpty label={uiText('Side by side with')} runs={project.runs} value={b} onChange={(id) => set({ b: id || undefined })} />
           {lead && lead.assets.length > 1 && (
             <label>{uiText('Asset')}{' '}
-              <select value={lead.asset} onChange={(event) => set({ asset: event.target.value })}>{lead.assets.map((a) => <option key={a} value={a} translate="no">{a}</option>)}</select>
+              <Select translate="no" value={lead.asset} onChange={next => set({ asset: next })}
+                options={lead.assets.map(asset => ({ value: asset, label: asset }))} />
             </label>
           )}
-          {lead && !replay && <button type="button" className="abtn" onClick={() => setReplay({ cursor: Math.min(lead.bars.time.length - 1, 60), playing: false, speed: 4 })}>{uiText('Replay bars')}</button>}
+          {lead && !replay && <Button type="button" onClick={() => setReplay({ cursor: Math.min(lead.bars.time.length - 1, 60), playing: false, speed: 4 })}>{uiText('Replay bars')}</Button>}
         </div>
         <nav className="rp-links" aria-label={uiText('Related pages')}>
           <a href={routeHref({ view: 'run', id: project.id, run: runId })}>{uiText('Run')}</a>

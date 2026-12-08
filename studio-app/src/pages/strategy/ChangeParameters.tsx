@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui'
 import { useState } from 'react'
 import { getJson, type ProjectResponse, type StrategyConversion, type StrategyLineage } from '../../api'
 import { uiText, uiValue } from '../../i18n'
@@ -39,7 +40,7 @@ export function ChangeParameters({ projectId, lineage }: { projectId: string; li
   }
   const title = uiText('Change parameters: new strategy')
   return <div className="strategy-build">
-    <div><button type="button" className="abtn" disabled={!!reason} onClick={() => void start()}>{uiText('Change parameters')}</button></div>
+    <div><Button type="button" disabled={!!reason} onClick={() => void start()}>{uiText('Change parameters')}</Button></div>
     {reason && <p className="small muted strategy-reason" role="status">{reason}</p>}
     <Modal open={open} onClose={() => setOpen(false)} label={title} className="adialog">
       {load.state === 'ready' && bootstrap && source
@@ -47,7 +48,7 @@ export function ChangeParameters({ projectId, lineage }: { projectId: string; li
             onClose={() => setOpen(false)} onDone={(href) => { setOpen(false); actions?.go(href) }} />
         : <div className="adialog-body"><header className="adialog-head"><h2>{title}</h2></header>
           <div className="adialog-scroll"><p role={load.state === 'blocked' ? 'alert' : 'status'}>{load.state === 'blocked' ? uiValue(load.reason) : uiText('Loading…')}</p></div>
-          <footer className="adialog-foot"><button type="button" className="abtn" onClick={() => setOpen(false)}>{uiText('Cancel')}</button></footer></div>}
+          <footer className="adialog-foot"><Button type="button" onClick={() => setOpen(false)}>{uiText('Cancel')}</Button></footer></div>}
     </Modal>
   </div>
 }

@@ -1,3 +1,4 @@
+import { Button, ButtonLink, Select } from '../../components/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText } from '../../i18n'
@@ -312,9 +313,8 @@ function Periodic({ s, period, onPeriod }: { s: SplitReport; period: Period; onP
     <div className="rpt-stack">
       <StatChips stats={bench} label={uiText('Benchmark comparison')} scope={uiText('Benchmark')} />
       <label className="rpt-select">{uiText('Period')}{' '}
-        <select value={period} onChange={(event) => onPeriod(event.target.value as Period)}>
-          {PERIODS.map((p) => <option key={p} value={p}>{uiText(p[0].toUpperCase() + p.slice(1))}</option>)}
-        </select>
+        <Select value={period} onChange={next => onPeriod(next as Period)}
+          options={PERIODS.map(p => ({ value: p, label: uiText(p[0].toUpperCase() + p.slice(1)) }))} />
       </label>
       <StatChips stats={stats} label={uiText('Periodic returns')} scope={uiText(period[0].toUpperCase() + period.slice(1))} />
       {t.benchmarkCorrelation === null && <p className="small muted">{uiText('Correlation needs at least three periods with variance; Core publishes none here.')}</p>}
@@ -338,13 +338,14 @@ function TradeList({ report, projectId, runId, split, onPage, onPageSize }: { re
   return (
     <div className="rpt-stack">
       <div className="rpt-pager" role="group" aria-label={uiText('Trade list pages')}>
-        <button type="button" className="abtn" disabled={e.page <= 1} onClick={() => onPage(e.page - 1)}>{uiText('Previous')}</button>
+        <Button type="button" disabled={e.page <= 1} onClick={() => onPage(e.page - 1)}>{uiText('Previous')}</Button>
         <span className="mono small" aria-live="polite">{uiTemplate('Page {0} of {1} · {2} episodes', [e.page, e.pages, e.totalRows])}</span>
-        <button type="button" className="abtn" disabled={e.page >= e.pages} onClick={() => onPage(e.page + 1)}>{uiText('Next')}</button>
+        <Button type="button" disabled={e.page >= e.pages} onClick={() => onPage(e.page + 1)}>{uiText('Next')}</Button>
         <label className="small">{uiText('Rows per page')}{' '}
-          <select value={e.pageSize} onChange={(event) => onPageSize(Number(event.target.value))}>{PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          <Select value={String(e.pageSize)} onChange={next => onPageSize(Number(next))}
+            options={PAGE_SIZES.map(n => ({ value: String(n), label: String(n) }))} />
         </label>
-        <a className="btn" href={csv} download={`${runId}-${split}-episodes.csv`} data-href="episodes-csv">{uiText('Export CSV')}</a>
+        <ButtonLink href={csv} download={`${runId}-${split}-episodes.csv`} data-href="episodes-csv">{uiText('Export CSV')}</ButtonLink>
       </div>
       <p className="small muted">{uiText('The CSV holds the verified position-episode rows of this split, byte for byte what this command writes:')} <code translate="no">aq run report --episodes-csv</code></p>
       <div className="tablewrap">

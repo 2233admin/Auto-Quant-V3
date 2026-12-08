@@ -1,3 +1,4 @@
+import { Chip } from '../../components/ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useMemo, useState } from 'react'
 import { Glyph } from '../../design/icons'
@@ -280,7 +281,7 @@ export function NeighborhoodBlock({ pf, split }: { pf: PortfolioDiagnostics; spl
                           <Glyph kind={!finite(v) || Number(v.toFixed(2)) === 0 ? 'empty' : v > 0 ? 'supported' : 'error'} />
                           {sn(v)}
                         </span>
-                        {isBase && <span className="pf-cell-tag">{uiText("selected (base)")}</span>}
+                        {isBase && <Chip size="xs" className="pf-cell-tag">{uiText("selected (base)")}</Chip>}
                       </td>
                     )
                   })}
@@ -304,7 +305,7 @@ export function NeighborhoodBlock({ pf, split }: { pf: PortfolioDiagnostics; spl
                 <tr key={c.id} className={c.isBase ? 'pf-selected' : undefined}>
                   <th scope="row">
                     <span className="mono nowrap">{c.id}</span>
-                    {c.isBase && <span className="badge">{uiText("selected (base)")}</span>}
+                    {c.isBase && <Chip size="xs" className="badge">{uiText("selected (base)")}</Chip>}
                   </th>
                   {COLS.map((col) => (
                     <td key={col.key} className="r">{col.f(c)}</td>
