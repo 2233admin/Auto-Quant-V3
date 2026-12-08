@@ -1,3 +1,4 @@
+import { Chip } from '../../components/ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useId } from 'react'
 import type { ProjectSnapshot, ReportRow, SessionSnapshot, TrialRow } from '../../api'
@@ -66,9 +67,7 @@ export function runHref(projectId: string, runId: string): string {
 
 function Verdict({ v }: { v: string }) {
   return (
-    <span className="chip" data-v={v}>
-      {v}
-    </span>
+    <Chip size="xs" data-v={v}>{v}</Chip>
   )
 }
 
@@ -627,9 +626,7 @@ export function NextMoveBlock({ project }: { project: ProjectSnapshot }) {
     <>
       {review?.label && (
         <p>
-          <span className="chip" data-v={review.status === 'blocked' ? 'CRASH' : 'BASELINE'}>
-            {uiValue(review.label)}
-          </span>
+          <Chip size="xs" data-v={review.status === 'blocked' ? 'CRASH' : 'BASELINE'}>{uiValue(review.label)}</Chip>
         </p>
       )}
       {action?.description ? (

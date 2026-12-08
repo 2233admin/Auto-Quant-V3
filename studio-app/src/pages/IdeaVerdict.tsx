@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { measuredStageText, StagePipeline } from '../actions/StagePipeline'
@@ -7,7 +8,8 @@ import { printAction } from '../components/PrintAction'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
 import { jobError, type Idea, type IdeaBinding } from '../actions/ideaApi'
 import { isTerminal, type Job } from '../actions/types'
-import { ActionRow, MetricGrid, PaneCard, RunTools, VerdictBar, StatusLine, StatChips, type LockedParam } from '../components/workbench'
+import { ActionRow, MetricGrid, PaneCard, RunTools, StatusLine, type LockedParam } from '../components/workbench'
+import { Verdict } from '../components/Verdict'
 import { RunParametersDialog } from './RunParametersDialog'
 import { routeHref } from '../route'
 import { testVisible, TEST_HIDDEN_NOTE } from './testGate'
@@ -95,7 +97,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   }
   const answered = !pending && hasAttempt
   const build = <RunBuildStrategy handoff={study?.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={run?.id} />
-  const runFacts = <StatChips label={uiText("Run facts")} scope="development" stats={[
+  const runFacts = <MetricGrid label={uiText("Run facts")} scope="development" tiles={[
     ...(showEvidence && !pending && study.summary.validation ? [{ label: uiText("Rank IC"), value: signedNumber(study.summary.validation.meanRankIc, 4), signed: true, focal: true, metric: 'meanRankIc' as const }] : []),
     { label: uiText("Trials"), value: String(count), metric: 'trialsCounted' },
   ]} />
@@ -105,10 +107,15 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     <div className="idea-answer">
       {/* Reference order: run selector, run actions, one-line stage status, then the evidence. */}
       <div className="idea-run-selector" data-measure="selector">
-        <select aria-label={uiText("Analysis Run")} value={run?.id ?? ''} onChange={e => onSelectRun?.(e.target.value)}>
-          {!runs.length && <option value="">{uiText(word)}</option>}
-          {runs.map((r, i) => <option key={r.id} value={r.id}>{r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id} · {r.id === run?.id && !loading ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested")}{uiText(" · Trial ")}{runs.length - i}</option>)}
-        </select>
+        <Select aria-label={uiText("Analysis Run")} value={run?.id ?? ''} onChange={next => onSelectRun?.(next)}
+          options={[
+            ...(!runs.length ? [{ value: '', label: uiText(word) }] : []),
+            ...runs.map((r, i) => ({
+              value: r.id, label: (r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id) + ' · '
+                + (r.id === run?.id && !loading ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested"))
+                + uiText(" · Trial ") + (runs.length - i),
+            })),
+          ]} />
         {!answered && runFacts}
       </div>
       <div className="idea-action-chips" data-measure="chips"><ActionRow align="start" secondary={[
@@ -126,7 +133,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       : loading ? <div className="idea-empty" aria-busy="true"><p className="small muted">{uiText('Loading this Run’s evidence…')}</p></div>
       : !hasAttempt ? <div className="idea-empty"><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p></div>
       : withheld && !failedRun && !failedJob ? <AuditWithheld withheld={withheld} />
-      : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} children={status === 'Supported' ? uiText('Development evidence only') : undefined} detail={uiText(sentence)}
+      : <><div className="answer-strip" data-measure="answer"><Verdict variant="bar" tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} children={status === 'Supported' ? uiText('Development evidence only') : undefined} detail={uiText(sentence)}
           reasons={readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map(text => ({ tone: 'info' as const, text }))} />{runFacts}</div>
         {showEvidence && <>
           <div className="idea-hero result-figure" data-measure="hero"><FactorHero key={study.run.id} study={study} minHeight={200} /></div>

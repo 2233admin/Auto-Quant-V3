@@ -1,8 +1,10 @@
+import { Info } from '../components/Info'
+import { MetricExplanation, type MetricId } from '../components/MetricExplanation'
+import { Select } from '../components/ui'
 import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import { SectionBar } from '../design/marks'
 import type { FactorDiagnostics, FactorSplit } from '../api'
-import { MetricExplanation, MetricInfo, type MetricId } from '../components/MetricInfo'
 import { FigureCard } from '../components/workbench/FigureCard'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
@@ -31,10 +33,10 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const sheet = study.tearSheet
   const title = tr('Full factor tear sheet', '完整因子报告')
   if (!sheet || sheet.status === 'not-published') return <section className="tear-sheet" aria-label={title}>
-    <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title}</SectionBar><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p>
+    <SectionBar as="h2" icon="analysis">{title}</SectionBar><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p>
   </section>
   if (sheet.status !== 'available') return <section className="tear-sheet" aria-label={title}>
-    <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title}</SectionBar><p>{tr('Cross-sectional groups and rank persistence are unavailable for temporal evaluation.', '时间序列评估不提供横截面分组与秩持续性证据。')}</p>
+    <SectionBar as="h2" icon="analysis">{title}</SectionBar><p>{tr('Cross-sectional groups and rank persistence are unavailable for temporal evaluation.', '时间序列评估不提供横截面分组与秩持续性证据。')}</p>
   </section>
   const allowed = gatedSplits(study, ['train', 'validation', 'test'] as const)
   const split = allowed.includes(chosen) ? chosen : 'validation'
@@ -44,7 +46,10 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const splitName = (s: FactorSplit) => s === 'validation' ? tr('Validation', '验证集') : s === 'train' ? tr('Train', '训练集') : tr('Test audit', '测试审计')
   const scope = `${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${sheet.primaryHorizon} ${tr('bars', '根 K 线')}`
   type Column = { name: string; values: (number | null)[]; format?: (v: number | null | undefined) => string }
-  const table = (labels: string[], series: Column[]) => <table className="data-table"><thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name}>{s.name}</th>)}</tr></thead><tbody>{labels.map((label, i) => <tr key={i}><th>{label}</th>{series.map(s => <td key={s.name}>{(s.format ?? value)(s.values[i])}</td>)}</tr>)}</tbody></table>
+  const table = (labels: string[], series: Column[]) => <table className="tbl">
+    <thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name} className="r">{s.name}</th>)}</tr></thead>
+    <tbody>{labels.map((label, i) => <tr key={i}><th scope="row">{label}</th>{series.map(s => <td key={s.name} className="r">{(s.format ?? value)(s.values[i])}</td>)}</tr>)}</tbody>
+  </table>
   // `tableOnly` columns go to the data table but are not drawn (observation counts beside the plotted values).
   const figure = (id: MetricId, heading: string, caption: string, labels: string[], series: { name: string; values: (number | null)[] }[], bars = false, percent = false, baseline = 0, tableOnly: Column[] = []) => <FigureCard key={id} title={heading} subtitle={scope} label={tr('Published diagnostics', '已发布的诊断')} caption={caption} development
     info={<MetricExplanation id={id} />} table={table(labels, [...series, ...tableOnly])} minHeight={185}
@@ -70,12 +75,11 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const pearson = pearsonByHorizon(study, split)
   const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort || !!delays?.some(p => p.shortSample)
   return <section className="tear-sheet" aria-label={title}>
-    <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <MetricInfo id="tearQuantiles" /></SectionBar>
-    <label>{tr('Evidence split', '证据划分')} <select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={e => setChosen(e.target.value as FactorSplit)}>
-      {allowed.map(s => <option key={s} value={s}>{splitName(s)}</option>)}
-    </select></label>
+    <SectionBar as="h2" icon="analysis">{title} <Info metric="tearQuantiles" /></SectionBar>
+    <label>{tr('Evidence split', '证据划分')} <Select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={next => setChosen(next as FactorSplit)}
+      options={allowed.map(s => ({ value: s, label: splitName(s) }))} /></label>
     {!studyTestVisible(study) && <p className="muted small">{TEST_HIDDEN_NOTE}</p>}
-    {warning && <p role="status">{tr('Short sample: one or more statistics have fewer than', '短样本：至少一项统计的有效观测少于')} {sheet.minimumSampleBars} {tr('bars.', '根 K 线。')} <MetricInfo id="tearSample" /></p>}
+    {warning && <p role="status">{tr('Short sample: one or more statistics have fewer than', '短样本：至少一项统计的有效观测少于')} {sheet.minimumSampleBars} {tr('bars.', '根 K 线。')} <Info metric="tearSample" /></p>}
     {!!data.refusedBars && <p>{tr('Bars refused for insufficient breadth or distinct scores:', '因标的或不同因子值不足而拒绝分组的 K 线数：')} {data.refusedBars}</p>}
     {risk ? <p>{tr('Risk outcome: group levels are forward realized volatility; return curves and long-short returns do not apply.', '风险结果：分组水平是前瞻已实现波动率；收益曲线与多空收益不适用。')}</p> : <p className="small muted">{sheet.costModel ? `${tr('Linear target-change cost, bps:', '线性目标变动成本，基点：')} ${sheet.costModel.baseCostBps}` : noCost}</p>}
     {figure('tearQuantileMean', tr('Mean outcome by quantile', '各分组平均前瞻结果'), `${tr('Top / bottom mean:', '最高 / 最低分组均值：')} ${pct(data.quantileMeans.at(-1)?.value)} / ${pct(data.quantileMeans[0]?.value)}.`, names, [{ name: tr('Mean outcome', '平均结果'), values: data.quantileMeans.map(q => q.value) }], true, true)}
@@ -92,7 +96,7 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     </FigureCard>}
     {delays && delayCaption
       ? figure('tearSignalDelay', delayTitle, delayCaption, delays.map(p => String(p.delay)), [{ name: tr('Rank IC', '秩 IC'), values: delays.map(p => p.value) }], false, false, 0, [{ name: tr('Bars observed', '观测 K 线数'), values: delays.map(p => p.observations), format: count }])
-      : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <MetricInfo id="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
+      : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <Info metric="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
     {figure('tearAutocorrelation', tr('Rank autocorrelation', '因子秩自相关'), `${tr('Persistence at lag 1 / H:', '滞后 1 / H 的持续性：')} ${value(data.autocorrelation[0]?.value)} / ${value(data.autocorrelation.at(-1)?.value)}.`, data.autocorrelation.map(p => String(p.lag)), [{ name: tr('Rank autocorrelation', '秩自相关'), values: data.autocorrelation.map(p => p.value) }])}
     <TearCrossSection cross={sheet.latestCrossSection} />
   </section>

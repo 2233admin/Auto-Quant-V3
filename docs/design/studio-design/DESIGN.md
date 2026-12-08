@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: AutoQuant Studio
-description: Black / white / grey instrument research workbench (direction H); white is the contrast device, square corners with 8px chamfers on marked surfaces, sign colour only on focal numbers.
+description: Black / white / grey research workbench with rounded surfaces, pill controls and sign colour on focal numbers.
 colors:
   bg: "#080808"
   rail: "#0d0d0d"
@@ -83,9 +83,11 @@ typography:
     fontWeight: 400
     lineHeight: 36px
 rounded:
-  radius-control: 0px
-  radius-float: 0px
-  chamfer: 8px
+  radius-card: 16px
+  radius-tile: 12px
+  radius-option: 8px
+  radius-icon: 6px
+  radius-pill: 999px
 spacing:
   space-1: 4px
   space-2: 8px
@@ -99,11 +101,33 @@ spacing:
 
 Status: DECIDED for type, spacing and lines. On 2026-11-04 the owner chose visual direction B ("dense terminal, clear layers", one of three rendered directions compared for issue #22) and asked for it one size step smaller; the type scale, spacing scale and line rules below replace the DRAFT values. Colour, sign option C and the Settings convention switch are unchanged. The values live in `design-system/tokens.json`; the usage rules live in `design-system/README.md`. This file holds product identity, hierarchy, templates and wording, and points at the package instead of repeating it.
 
-## Panda alignment layer (2026-12-01)
+## Component appearance
 
-The owner named PandaAI (QUBE) as the visual reference for components and Chinese typesetting, with the OpenAlice host UI as a second reference. `studio-app/src/design/panda-align.css` is loaded last; only the look follows Panda, never its features, page structure or flows (measured values: `docs/design/pandaai-frontend-study.md` section 2). Owner decisions 2026-12-01: corners stay square with the 8px chamfer (Panda's rounded containers and pill controls are not adopted; only sizes, borders, type and density follow Panda), and headings are upright Noto Sans SC 600 (see Fonts below). The layer also hides the uppercase micro-labels, barcode, hatch strip, row and nav indices, turns section bars into plain card titles with one hairline, gives segmented controls one bordered group with a light active item, gives tables a 12px header and row hairlines, and puts the library list, dialogs and popovers on a card surface with a 10 percent border.
+PandaAI (QUBE) is the visual reference for components and Chinese typesetting, not for features or page structure (see `docs/design/pandaai-frontend-study.md`, section 2). The final theme values live in `studio-app/src/design/tokens.css`; each component or page owns its final CSS, including the rounded surfaces adopted on 2026-12-07.
+
+The following scale supersedes the historical shape rules below. `src/components/ui` owns the interactive faces; feature CSS owns their placement. Use `pnpm run check:styles` from `studio-app` to check the boundary.
+
+| Token | Size | Role |
+| --- | --- | --- |
+| `--radius-card` | 16px | Shell cards, panes, table containers, dialogs and popups |
+| `--radius-tile` | 12px | Metric tiles, code blocks and inner surfaces |
+| `--radius-option` | 8px | Menu items and listbox options |
+| `--radius-icon` | 6px | Small square icon actions |
+| `--radius-checkbox` | 4px | 16px selection and confirmation checkboxes |
+| `--radius-pill` | 999px | Text actions, inputs, comboboxes, segmented groups/items and chips |
+| `--control-xs` | 20px | Read-only kind chips within cards, never a click target |
+| `--control-sm` | 24px | Compact actions, icon buttons, segments and chips |
+| `--control-md` | 32px | Default actions, inputs, select triggers/options and segmented frames |
+
+Only circular help marks use `50%`. Buttons use 12px medium text; single-line fields and table cells use 12px, with muted regular-weight column headings. Use `ButtonLink` for navigation and `Button` for actions. Selects commit only a different enabled value. Keyboard exploration is cancellable and does not modify the form. A popup is portalled to the body or, inside a native modal, directly to the open dialog so that options remain interactive. Calendar fields use the browser's native value and validity rules; they do not convert dates or time zones.
+
+`PageHeader` owns the 56px page identity card. Lists keep the icon, heading, one-line description and actions on one line. Details keep navigation, editable identity and source tags in the card; growing diagnostics and filter toolbars belong below it. Embedded views reuse the outer page heading.
+
+`Verdict` displays the lane's published conclusion and reasons, never a grade computed from a return. Bands show reasons immediately; bars and blocks disclose details. `MetricTile` and `MetricGrid` display the caller's permitted split, formatted values and metric definitions. Sign colour belongs to directional figures, not verdict words. `FactChips` keeps source identities, locks and expanded provenance separate from metrics.
 
 ## Direction H (owner decision 2026-11-04)
+
+2026-12-07 起被参照外观取代；微标签、角括号、纹理、hatch 已删除。
 
 DECIDED (owner, 2026-11-04, after comparing rendered mock-ups A to H and reviewing `result.html` of direction H: "good, just change the fonts"). Direction H supersedes direction B's VISUAL layer only; every structural decision of direction B stays: flat rail with one right hairline, aligned library rows, a Factor library that lists only Factor Projects, the answer strip first on result pages with provenance below, no box in a box, the 4 / 8 / 12 / 16 / 24 / 32 spacing scale.
 

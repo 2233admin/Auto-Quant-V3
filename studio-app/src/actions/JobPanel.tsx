@@ -1,3 +1,4 @@
+import { Button, ButtonLink, Chip } from '../components/ui'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, type ProjectResponse } from '../api'
@@ -128,9 +129,9 @@ function Result({ job }: { job: Job }) {
           </>
         )}{uiText(". It counts as one trial and cannot be removed.")}</p>
       <p className="jr-links">
-        <a className="abtn abtn--primary" href={runHref}>{uiText("Open the new Run")}</a>
+        <ButtonLink variant="primary" href={runHref}>{uiText("Open the new Run")}</ButtonLink>
         {previous.state === 'ready' ? (
-          <a className="abtn" href={routeHref({ view: 'compare', id: job.project, a: previous.id, b: runId })}>{uiText("Compare with previous Run")}</a>
+          <ButtonLink href={routeHref({ view: 'compare', id: job.project, a: previous.id, b: runId })}>{uiText("Compare with previous Run")}</ButtonLink>
         ) : (
           <span className="small muted">{previous.state === 'loading' ? uiText("Looking for the previous Run…") : uiText("No earlier Run on this Study to compare with.")}</span>
         )}
@@ -198,17 +199,15 @@ export function JobPanel({ jobId, bootstrap }: { jobId: string; bootstrap: Actio
             <span className="muted small">{error ? uiText("Not loaded") : uiText("Loading job…")}</span>
           )}
         </div>
-        <button type="button" className="abtn abtn--quiet" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed}>
-          {collapsed ? uiText("Expand") : uiText("Collapse")}
-        </button>
+        <Button type="button" variant="quiet" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed}>{collapsed ? uiText("Expand") : uiText("Collapse")}</Button>
         {(done || stuck) && (
-          <button type="button" className="abtn abtn--quiet" onClick={() => setActiveJobId(null)} aria-label={uiText("Close the job panel")}>{uiText("Close")}</button>
+          <Button type="button" variant="quiet" onClick={() => setActiveJobId(null)} aria-label={uiText("Close the job panel")}>{uiText("Close")}</Button>
         )}
       </header>
       {!collapsed && (
         <div className="jobdock-body">
           <p className="small muted jobdock-origin">
-            <span className="alabel">{uiText("launched from Studio")}</span>{uiText(" job ")}<span className="mono" translate="no">{jobId}</span>
+            <Chip size="xs" className="alabel">{uiText("launched from Studio")}</Chip>{uiText(" job ")}<span className="mono" translate="no">{jobId}</span>
           </p>
 
           {error && copy && (
@@ -250,9 +249,7 @@ export function JobPanel({ jobId, bootstrap }: { jobId: string; bootstrap: Actio
 
           {!done && !stuck && (
             <div className="jobdock-actions">
-              <button type="button" className="abtn" onClick={requestCancel} disabled={cancel.state === 'busy' || !job} title={uiText("Stops the process. A Run the command already wrote is kept.")}>
-                {cancel.state === 'busy' ? uiText("Cancelling…") : uiText("Cancel job")}
-              </button>
+              <Button type="button" onClick={requestCancel} disabled={cancel.state === 'busy' || !job} title={uiText("Stops the process. A Run the command already wrote is kept.")}>{cancel.state === 'busy' ? uiText("Cancelling…") : uiText("Cancel job")}</Button>
             </div>
           )}
           {cancel.state === 'error' && <p className="small sig" role="alert">{cancel.message}</p>}

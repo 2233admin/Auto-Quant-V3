@@ -22,7 +22,6 @@ export function FactorAnalysisHistory({ project, shownRunId }: { project: Projec
       title={tr('Analysis history', '分析历史')}
       id="sec-analyses"
       icon={<Icon name="runs" />}
-      micro="ANALYSES"
     >
       {runs.length === 0 ? (
         <p className="small muted">{tr('This Project has no Factor Run yet.', '本项目还没有因子运行。')}</p>

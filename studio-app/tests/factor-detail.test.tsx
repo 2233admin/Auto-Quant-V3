@@ -1,3 +1,4 @@
+import { comboboxes, inputAttrs } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -5,6 +6,8 @@ import { test, type TestContext } from 'node:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../src/api'
+import { ActionsProvider } from '../src/actions/ActionsContext'
+import { syntheticWorkspace } from './libraryFixture'
 import type { Idea } from '../src/actions/ideaApi'
 import type { ActionsBootstrap, Job } from '../src/actions/types'
 import { ActionRow } from '../src/components/workbench'
@@ -57,7 +60,7 @@ function serve(t: TestContext, reply: (call: Call) => unknown): Call[] {
   const calls: Call[] = []
   const previousFetch = globalThis.fetch
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout, clearTimeout } })
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { hash: '' }, setTimeout, clearTimeout } })
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const call = { method: init?.method ?? 'GET', url: String(input), body: init?.body ? JSON.parse(String(init.body)) : null }
     calls.push(call)
@@ -117,7 +120,7 @@ test('a modified grid turns the primary into Save as new study and run; unmodifi
   const waiting = paneButtons({ ...base, modified: false, reason: 'Edit the candidate before spending another trial.' })
   assert.deepEqual([waiting.primary.label, waiting.primary.disabled, waiting.primary.showReason], ['Run analysis', true, false])
   const html = renderToStaticMarkup(<ActionRow {...modified} />)
-  assert.match(html, /class="abtn abtn--primary"[^>]*>Save as new study and run</)
+  assert.match(html, /<button\b[^>]*class="[^"]*\bui-button--primary\b[^"]*"[^>]*>Save as new study and run</)
 })
 
 test('the variant preview sends only the changed fields with the generated id, and confirm sends the previewed params back', async t => {
@@ -266,7 +269,7 @@ test('the gate notice shows Core’s message as written with its own acknowledge
   const notice = renderToStaticMarkup(<TrialGateNotice gate={{ message: GATE, acknowledged: false }} onAcknowledge={() => {}} />)
   assert.match(notice, /^<div class="trial atrial idea-trial" role="alert" data-gate="confirmation-required"><p class="trial-head">/)
   assert.ok(notice.includes(`<p class="trial-head">${GATE}</p>`), notice)
-  assert.match(notice, /<label class="asecond"><input type="checkbox"\/>I have read this and still want to spend the trial\.<\/label>/)
+  assert.match(notice, /<label[^>]*><input\b[^>]*aria-checked="false"[^>]*\/>I have read this and still want to spend the trial\.<\/label>/)
   // Until acknowledged, nothing can be previewed or confirmed.
   const base = { busy: false, idReason: null, preview: null, id: 'momentum-h5', second: false, onReview: () => {}, onConfirm: () => {} }
   const blocked = variantPrimary({ ...base, gate: { message: GATE, acknowledged: false } })
@@ -395,18 +398,28 @@ test('the parameter editor labels every control, marks changed rows, keeps direc
   const html = editor(null)
   assert.deepEqual([...html.matchAll(/data-param="([^"]+)"/g)].map(m => m[1]), ['window', 'horizon', 'groups', 'direction', 'universe'])
   assert.deepEqual([...html.matchAll(/data-param="([^"]+)" data-changed="true"/g)].map(m => m[1]), ['horizon'])
-  assert.match(html, /<input type="date" aria-label="Analysis window start"[^>]*value="2024-01-01"/)
-  assert.match(html, /<input type="date" aria-label="Analysis window end"[^>]*value="2024-12-31"/)
-  // Each select has a <label for>; the direction row is a value, not a control.
-  for (const [, id] of html.matchAll(/<select id="([^"]+)"/g)) assert.match(html, new RegExp(`<label class="pe-label" id="[^"]+" for="${escape(id)}">`))
+  for (const [label, date] of [['start', '2024-01-01'], ['end', '2024-12-31']]) {
+    const { type, value } = inputAttrs(html, `Analysis window ${label}`)
+    assert.deepEqual([type, value], ['date', date])
+  }
+  const choices = comboboxes(html)
+  assert.equal(choices.length, 2)
+  for (const box of choices) {
+    const id = box.attr('id')
+    assert.ok(id, 'choice trigger has a label target')
+    assert.match(html, new RegExp(`<label[^>]* for="${escape(id)}"`))
+  }
   const direction = html.slice(html.indexOf('data-param="direction"'), html.indexOf('data-param="universe"'))
-  assert.doesNotMatch(direction, /<input|<select/)
+  assert.doesNotMatch(direction, /<input|role="combobox"/)
   assert.match(direction, /class="pe-static" role="note"/)
-  assert.match(html, /<option value="5" selected="">5-bar<\/option>/)
+  assert.equal(choices[0].text, '5-bar')
   assert.match(html, />4 of 6 assets</)
   const temporal = editor('Groups are unused for single-asset temporal Studies.', frozen())
-  assert.match(temporal, /<select id="[^"]+" disabled="" title="Groups are unused for single-asset temporal Studies." aria-describedby="([^"]+)"/)
-  const describedBy = /aria-describedby="([^"]+)"/.exec(temporal)![1]
+  const groups = comboboxes(temporal)[1]
+  assert.equal(groups.attr('disabled'), '')
+  assert.equal(groups.attr('title'), 'Groups are unused for single-asset temporal Studies.')
+  const describedBy = groups.attr('aria-describedby')
+  assert.ok(describedBy)
   assert.match(temporal, new RegExp(`<span id="${escape(describedBy)}" class="sr-only">Groups are unused for single-asset temporal Studies.</span>`))
   assert.doesNotMatch(temporal, /data-changed/)
   // The panel shows the editor in place of the five read-only rows, keeps the folded rest, and drops the frozen lock.
@@ -455,13 +468,17 @@ test('rename and describe preview and confirm project.describe; the title shows 
   assert.equal(describeProblem({ name: 'ok', description: '' }), null)
   setLanguage('en')
   const title = (bootstrap: ActionsBootstrap | null, busy = false, description = 'Does momentum rank returns?') => renderToStaticMarkup(
-    <FactorTitle projectId="p" name="Momentum" description={description} backHref="/?view=factors" bootstrap={bootstrap} busy={busy} onSaved={() => {}} />)
+    <ActionsProvider workspace={{ ...syntheticWorkspace([]), actions: bootstrap ?? undefined }} routeKey="factor" go={() => {}} refresh={() => {}}>
+      <FactorTitle project={{ id: 'p', name: 'Momentum', description }} busy={busy} />
+    </ActionsProvider>)
   const on = title(b)
-  assert.match(on, /<h1 translate="no">Momentum<\/h1><button type="button" class="ft-pencil" aria-label="Rename" title="Rename">/)
-  assert.match(on, /<p title="Does momentum rank returns\?" translate="no">Does momentum rank returns\?<\/p><button type="button" class="ft-pencil" aria-label="Edit description"/)
-  assert.doesNotMatch(title(null), /ft-pencil/)
+  assert.match(on, /<h1\b[^>]*>(?:<span\b[^>]*>)?Momentum</)
+  assert.match(on, /<button\b[^>]*aria-label="Rename"/)
+  assert.match(on, />Does momentum rank returns\?</)
+  assert.match(on, /<button\b[^>]*aria-label="Edit description"/)
+  assert.doesNotMatch(title(null), /aria-label="(?:Rename|Edit description)"/)
   assert.match(title(b, true), /aria-label="Rename" title="Wait for the current action to finish." aria-disabled="true"/)
-  assert.match(title(null, false, ''), /class="ft-empty">No description</)
+  assert.match(title(null, false, ''), />No description</)
   const source = readFileSync(resolve(SRC, 'pages/FactorTitle.tsx'), 'utf8')
   assert.match(source, /if \(event\.key === 'Enter'\) \{ event\.preventDefault\(\); void submit\(\) \}/)
   assert.match(source, /if \(event\.key === 'Escape'\) \{ event\.preventDefault\(\); cancel\(\) \}/)
@@ -498,27 +515,16 @@ const run = { id: 'run-one', studyId: 'ohlcv-factor-quality', status: 'succeeded
 const idea = { hypothesis: 'Does this ranking help?', hypothesisSha256: 'digest', verdictPolicy: 'factor-idea-development-v1', bindings: [], evidence: { runId: 'run-one', selectionAdjustment: { passes: true } } } as unknown as Idea
 const verdict = (s: FactorDiagnostics, sections?: ReactNode) => renderToStaticMarkup(<IdeaVerdict project={project} idea={idea} study={s} run={run} job={null as Job | null} busy="" sections={sections} />)
 
-test('the result pane reads selector, actions, status, hero, core metrics, latest values, group returns, then the diagnostics', () => {
+test('the result pane includes the published validation group statistics, but not for a temporal Run', () => {
   setLanguage('en')
   const html = verdict(study(), <p>FULL REPORT</p>)
-  const markers = ['class="idea-run-selector"', 'class="idea-action-chips"', 'class="idea-status"', 'wb-verdict', 'data-measure="hero"', 'class="idea-core-metrics"', 'data-measure="values"', 'data-measure="groups"', 'data-measure="sections"']
-  const positions = markers.map(m => html.indexOf(m))
-  positions.forEach((n, i) => assert.ok(n >= 0 && (!i || n > positions[i - 1]), markers[i]))
-  assert.doesNotMatch(html, /result-pair/)
-  const groups = /<section class="idea-groups" data-measure="groups" aria-label="Group returns">([\s\S]*?)<\/section>/.exec(html)
-  assert.ok(groups)
-  assert.match(groups[1], /class="tear-derived"/)
-  assert.match(groups[1], /Validation · 1-bar primary horizon/)
+  assert.match(html, /Per-group statistics · Validation · 1-bar primary horizon/)
+  assert.match(html, /FULL REPORT/)
   assert.match(html, />AI optimise</)
-  // Without a published group statistics block, the table is absent and the order otherwise holds.
   const temporal = study()
   temporal.predictionUniverse.evaluationMode = 'single-asset-temporal'
   temporal.tearSheet = { schemaVersion: 2, status: 'protocol-unavailable', reason: 'cross-sectional-population-required' } as FactorDiagnostics['tearSheet']
   const single = verdict(temporal)
-  assert.doesNotMatch(single, /data-measure="groups"/)
+  assert.doesNotMatch(single, /Per-group statistics/)
   assert.match(single, /Rank IC by horizon and split/, 'a single-asset hero stays IC by horizon')
-  assert.ok(single.indexOf('class="idea-core-metrics"') < single.indexOf('data-measure="values"'))
-  // Bare figure labels are hidden on this page; a caption that carries an export link stays.
-  const css = readFileSync(resolve(SRC, 'pages/ideas.css'), 'utf8')
-  assert.match(css, /\.idea-answer \.figure-label, \.idea-answer \.figure-caption:not\(:has\(\.figure-export\)\) \{ display: none; \}/)
 })

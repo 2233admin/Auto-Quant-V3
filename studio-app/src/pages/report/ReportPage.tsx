@@ -1,9 +1,12 @@
+import { Button, ButtonLink, Select } from '../../components/ui'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText } from '../../i18n'
 import { Notice } from '../../Notice'
 import { routeHref } from '../../route'
-import { ChartCard, SegmentedToggle, StatChips, Tabs, useHashTab, type Stat, type TabDef } from '../../components/workbench'
+import { ChartCard, MetricGrid, SegmentedToggle, Tabs, useHashTab, type TabDef } from '../../components/workbench'
+import type { MetricTileProps } from '../../components/MetricTile'
 import { RunSelect } from '../run/RunSelect'
 import { otherLaneOf } from '../run/runTypes'
 import { ExcursionBars, fmtMoney, fmtNum, fmtPct, ReportCurve, TradeHistogram, type Scale } from './ReportCharts'
@@ -54,7 +57,7 @@ const n3 = (v: number | null | undefined) => fmtNum(v, 3)
 const int = (v: number | null | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-US') : '—')
 const rate = (v: number | null | undefined) => fmtPct(v, 1).replace(/^\+/, '')
 
-function splitStats(s: SplitReport): Stat[] {
+function splitStats(s: SplitReport): MetricTileProps[] {
   const net = s.performance.net
   const dsr = s.metrics.deflatedSharpe
   return [
@@ -144,7 +147,7 @@ function Performance({ report, s, episodes, scale, onScale }: { report: Strategy
   const rows = episodes?.rows ?? []
   return (
     <div className="rpt-stack">
-      <StatChips stats={splitStats(s)} label={uiText('Headline report numbers')} />
+      <MetricGrid tiles={splitStats(s)} label={uiText('Headline report numbers')} />
       {isUnavailable(s.metrics.deflatedSharpe) && <Unavailable what={uiText('Deflated Sharpe')} reason={s.metrics.deflatedSharpe.reason} />}
       <ChartCard
         title={uiText('Cumulative P&L')}
@@ -222,7 +225,7 @@ function Trades({ s }: { s: SplitReport }) {
   const ta = s.tradeAnalysis
   if (isUnavailable(ta)) return <Unavailable what={uiText('Trade analysis')} reason={ta.reason} />
   const all = ta.columns.all
-  const outcome: Stat[] = [
+  const outcome: MetricTileProps[] = [
     { label: uiText('Wins'), value: `${int(all.wins)} · ${rate(all.winRate)}` },
     { label: uiText('Losses'), value: `${int(all.losses)} · ${rate(all.lossRate)}` },
     { label: uiText('Flat (zero net)'), value: `${int(all.flats)} · ${rate(all.flatRate)}` },
@@ -233,7 +236,7 @@ function Trades({ s }: { s: SplitReport }) {
   return (
     <div className="rpt-stack">
       {ta.status === 'no-positions' && <p className="muted">{uiText('No positions were held in this split.')}</p>}
-      <StatChips stats={outcome} label={uiText('Win, loss and flat')} scope={uiText('Complete episodes')} />
+      <MetricGrid tiles={outcome} label={uiText('Win, loss and flat')} scope={uiText('Complete episodes')} />
       <ChartCard title={uiText('Net contribution per complete episode')} subtitle={uiTemplate('{0} bins; dashed line is the mean, dotted line the median.', [ta.histogram.binCount])} minHeight={220} icon="analysis">
         {({ width, height }) => <TradeHistogram histogram={ta.histogram} width={width} height={height} />}
       </ChartCard>
@@ -260,7 +263,7 @@ function Trades({ s }: { s: SplitReport }) {
 }
 
 function ExtremeTableView({ title, t }: { title: string; t: ExtremeTable }) {
-  const summary: Stat[] = [
+  const summary: MetricTileProps[] = [
     { label: uiText('Episodes'), value: int(t.count) },
     { label: uiText('Recovered'), value: int(t.recovered) },
     { label: uiText('Deepest'), value: pc(t.maximumDepth) },
@@ -270,7 +273,7 @@ function ExtremeTableView({ title, t }: { title: string; t: ExtremeTable }) {
   return (
     <section className="rpt-stack" aria-label={title}>
       <h2 className="rpt-h3">{title}</h2>
-      <StatChips stats={summary} label={title} />
+      <MetricGrid tiles={summary} label={title} />
       <div className="tablewrap">
         <table className="tbl rpt-tbl">
           <thead><tr><th scope="col">{uiText('Start')}</th><th scope="col">{uiText('Extreme')}</th><th scope="col">{uiText('Recovered on')}</th><th scope="col" className="r">{uiText('Depth')}</th><th scope="col" className="r">{uiText('Bars to extreme')}</th><th scope="col" className="r">{uiText('Bars to recovery')}</th><th scope="col" className="r">{uiText('Duration (bars)')}</th></tr></thead>
@@ -292,7 +295,7 @@ function ExtremeTableView({ title, t }: { title: string; t: ExtremeTable }) {
 function Periodic({ s, period, onPeriod }: { s: SplitReport; period: Period; onPeriod: (p: Period) => void }) {
   const t = s.periodicReturns[period]
   const b = s.benchmark
-  const stats: Stat[] = [
+  const stats: MetricTileProps[] = [
     { label: uiText('Periods'), value: int(t.periods) },
     { label: uiText('Mean return'), value: pc(t.meanReturn), signed: true },
     { label: uiText('Positive periods'), value: rate(t.positiveRate) },
@@ -300,7 +303,7 @@ function Periodic({ s, period, onPeriod }: { s: SplitReport; period: Period; onP
     { label: uiText('Worst'), value: t.worst ? `${pc(t.worst.return)} · ${t.worst.period}` : '—' },
     { label: uiText('Benchmark correlation'), value: n2(t.benchmarkCorrelation) },
   ]
-  const bench: Stat[] = [
+  const bench: MetricTileProps[] = [
     { label: uiText('Benchmark total return'), value: pc(b.totalReturn), signed: true },
     { label: uiText('Daily correlation'), value: n2(b.dailyCorrelation) },
     { label: uiText('Beta'), value: n2(b.beta) },
@@ -310,13 +313,12 @@ function Periodic({ s, period, onPeriod }: { s: SplitReport; period: Period; onP
   ]
   return (
     <div className="rpt-stack">
-      <StatChips stats={bench} label={uiText('Benchmark comparison')} scope={uiText('Benchmark')} />
+      <MetricGrid tiles={bench} label={uiText('Benchmark comparison')} scope={uiText('Benchmark')} />
       <label className="rpt-select">{uiText('Period')}{' '}
-        <select value={period} onChange={(event) => onPeriod(event.target.value as Period)}>
-          {PERIODS.map((p) => <option key={p} value={p}>{uiText(p[0].toUpperCase() + p.slice(1))}</option>)}
-        </select>
+        <Select value={period} onChange={next => onPeriod(next as Period)}
+          options={PERIODS.map(p => ({ value: p, label: uiText(p[0].toUpperCase() + p.slice(1)) }))} />
       </label>
-      <StatChips stats={stats} label={uiText('Periodic returns')} scope={uiText(period[0].toUpperCase() + period.slice(1))} />
+      <MetricGrid tiles={stats} label={uiText('Periodic returns')} scope={uiText(period[0].toUpperCase() + period.slice(1))} />
       {t.benchmarkCorrelation === null && <p className="small muted">{uiText('Correlation needs at least three periods with variance; Core publishes none here.')}</p>}
       <div className="tablewrap rpt-tall">
         <table className="tbl rpt-tbl rpt-compact" data-period={period}>
@@ -338,13 +340,14 @@ function TradeList({ report, projectId, runId, split, onPage, onPageSize }: { re
   return (
     <div className="rpt-stack">
       <div className="rpt-pager" role="group" aria-label={uiText('Trade list pages')}>
-        <button type="button" className="abtn" disabled={e.page <= 1} onClick={() => onPage(e.page - 1)}>{uiText('Previous')}</button>
+        <Button type="button" disabled={e.page <= 1} onClick={() => onPage(e.page - 1)}>{uiText('Previous')}</Button>
         <span className="mono small" aria-live="polite">{uiTemplate('Page {0} of {1} · {2} episodes', [e.page, e.pages, e.totalRows])}</span>
-        <button type="button" className="abtn" disabled={e.page >= e.pages} onClick={() => onPage(e.page + 1)}>{uiText('Next')}</button>
+        <Button type="button" disabled={e.page >= e.pages} onClick={() => onPage(e.page + 1)}>{uiText('Next')}</Button>
         <label className="small">{uiText('Rows per page')}{' '}
-          <select value={e.pageSize} onChange={(event) => onPageSize(Number(event.target.value))}>{PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          <Select value={String(e.pageSize)} onChange={next => onPageSize(Number(next))}
+            options={PAGE_SIZES.map(n => ({ value: String(n), label: String(n) }))} />
         </label>
-        <a className="btn" href={csv} download={`${runId}-${split}-episodes.csv`} data-href="episodes-csv">{uiText('Export CSV')}</a>
+        <ButtonLink href={csv} download={`${runId}-${split}-episodes.csv`} data-href="episodes-csv">{uiText('Export CSV')}</ButtonLink>
       </div>
       <p className="small muted">{uiText('The CSV holds the verified position-episode rows of this split, byte for byte what this command writes:')} <code translate="no">aq run report --episodes-csv</code></p>
       <div className="tablewrap">
@@ -450,20 +453,20 @@ export function ReportPage({ project, runId, split, go }: { project: ProjectSnap
   const goSplit = (next: Split) => { setPage(1); go(routeHref({ view: 'report', id: project.id, run: runId, split: next }) + window.location.hash) }
   return (
     <div className="pg rpt-page">
-      <header className="pg-head">
-        <h1>{uiText('Strategy report')}</h1>
-        <div className="rpt-controls">
-          <RunSelect bar label={uiText('Portfolio Run')} runs={portfolioRuns.length ? portfolioRuns : project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'report', id: project.id, run: id, split: active }))} />
-          <span className="rpt-split"><span>{uiText('Split:')}</span><SegmentedToggle label={uiText('Split')} options={splitOptions} value={active} onChange={goSplit} /></span>
-        </div>
-        <nav className="rp-links" aria-label={uiText('Related pages')}>
-          <a href={routeHref({ view: 'portfolio', id: project.id })}>{uiText('Portfolio')}</a>
-          <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
-          <a href={routeHref({ view: 'compare', id: project.id, a: runId })}>{uiText('Compare')}</a>
-        </nav>
-        {report && <ReportHead report={report} />}
-        {report && !visible && <p className="small muted">{uiText('Test-split evidence is withheld until the Run publishes a visible test audit.')}</p>}
-      </header>
+      <PageHeader
+        title={uiText('Strategy report')}
+        back={{ label: uiText('Portfolio'), href: routeHref({ view: 'portfolio', id: project.id }) }}
+      />
+      <div className="rpt-controls">
+        <RunSelect bar label={uiText('Portfolio Run')} runs={portfolioRuns.length ? portfolioRuns : project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'report', id: project.id, run: id, split: active }))} />
+        <span className="rpt-split"><span>{uiText('Split:')}</span><SegmentedToggle label={uiText('Split')} options={splitOptions} value={active} onChange={goSplit} /></span>
+      </div>
+      <nav className="rp-links" aria-label={uiText('Related pages')}>
+        <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
+        <a href={routeHref({ view: 'compare', id: project.id, a: runId })}>{uiText('Compare')}</a>
+      </nav>
+      {report && <ReportHead report={report} />}
+      {report && !visible && <p className="small muted">{uiText('Test-split evidence is withheld until the Run publishes a visible test audit.')}</p>}
       {load.state === 'loading' && <p className="muted" aria-live="polite">{uiText('Loading…')}</p>}
       {load.state === 'error' && <Notice kind="error" label={uiText('Error')} title={uiText('Could not load the strategy report')} subtitle={load.message} />}
       {report && (

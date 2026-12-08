@@ -1,3 +1,5 @@
+import { Button } from '../../components/ui'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
@@ -65,13 +67,15 @@ export function FeatureSpacePage({ project, runId, bar, go }: { project: Project
   const pickBar = (index: number) => go(routeHref({ view: 'features', id: project.id, run: runId, bar: index }))
   return (
     <div className="pg fs-page">
-      <header className="pg-head">
-        <h1>{uiText('Feature space')}<Info label={uiText('About the feature space')}>{uiText('Each point is one bar placed by its feature vector and coloured by the label that followed it. The highlighted points are the neighbours Core chose for the selected bar.')}</Info></h1>
-        <div className="pc-controls">
-          <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'features', id: project.id, run: id }))} />
-          <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
-        </div>
-      </header>
+      <PageHeader
+        title={uiText('Feature space')}
+        back={{ label: uiText('Run'), href: routeHref({ view: 'run', id: project.id, run: runId }) }}
+        titleAction={<Info label={uiText('About the feature space')}>{uiText('Each point is one bar placed by its feature vector and coloured by the label that followed it. The highlighted points are the neighbours Core chose for the selected bar.')}</Info>}
+      />
+      <div className="pc-controls">
+        <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'features', id: project.id, run: id }))} />
+        <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
+      </div>
       {load.state === 'loading' && <p className="muted">{uiText('Loading…')}</p>}
       {load.state === 'error' && <Notice kind="error" label={uiText('Error')} title={uiText('Could not load the feature space')} subtitle={load.message} />}
       {space?.status === 'not-published' && <Notice kind="info" label={uiText('Info')} title={uiText('This Run publishes no feature vectors.')} subtitle={uiValue(space.reason)} />}
@@ -79,11 +83,11 @@ export function FeatureSpacePage({ project, runId, bar, go }: { project: Project
         <>
           <div className="fs-toolbar">
             <div role="group" aria-label={uiText('Camera')} className="fs-presets">
-              {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((key) => <button key={key} type="button" className="abtn" aria-pressed={preset === key} onClick={() => setPreset(key)}>{uiText(PRESETS[key])}</button>)}
+              {(Object.keys(CAMERA_PRESETS) as CameraPreset[]).map((key) => <Button key={key} type="button" aria-pressed={preset === key} onClick={() => setPreset(key)}>{uiText(PRESETS[key])}</Button>)}
             </div>
             <form className="fs-bar" onSubmit={(event) => { event.preventDefault(); const value = Number(new FormData(event.currentTarget).get('bar')); if (Number.isInteger(value) && value >= 0 && value < space.points.count) pickBar(value) }}>
               <label>{uiText('Bar')} <input name="bar" type="number" min={0} max={space.points.count - 1} defaultValue={space.query.index} key={space.query.index} /></label>
-              <button type="submit" className="abtn">{uiText('Show neighbours')}</button>
+              <Button type="submit">{uiText('Show neighbours')}</Button>
             </form>
             <p className="small muted">{uiTemplate('{0} points · placement {1} · k = {2} · label horizon {3} bars', [space.points.count.toLocaleString('en-US'), space.placement.method, space.neighbourSearch.k, space.label.horizonBars])}</p>
           </div>

@@ -8,7 +8,7 @@ import type { Catalog, CatalogAction } from '../actions/types'
 import { Loading } from '../components/States'
 import { useReservedRows } from '../components/reserve'
 import { Glyph } from '../design/icons'
-import { PageHead } from '../library/parts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Notice } from '../Notice'
 import { SectionBar, SignConventionSetting } from '../components/workbench'
 import { STATE_COPY } from '../components/stateCopy'
@@ -62,7 +62,7 @@ function ActionsSection({ workspace }: { workspace: WorkspaceSummary }) {
   const root = workspace.source.rootDir
   return (
     <section className="set-sec" aria-labelledby="set-actions">
-      <SectionBar as="h2" id="set-actions" icon="lock" micro="ACTIONS">{t('Actions', '操作权限')}</SectionBar>
+      <SectionBar as="h2" id="set-actions" icon="lock">{t('Actions', '操作权限')}</SectionBar>
       <p>
         <Glyph kind={on ? 'supported' : 'empty'} /> {on ? t('On: Studio can start local jobs from the Project pages.', '已开启：Studio 可以从项目页面启动本地任务。') : STATE_COPY.readOnlyReason}
       </p>
@@ -111,7 +111,7 @@ function WorkspaceSection({ workspace }: { workspace: WorkspaceSummary }) {
   const ws = workspace.source.workspace
   return (
     <section className="set-sec" aria-labelledby="set-workspace">
-      <SectionBar as="h2" id="set-workspace" icon="folder" micro="WORKSPACE">{t('Workspace', '工作区')}</SectionBar>
+      <SectionBar as="h2" id="set-workspace" icon="folder">{t('Workspace', '工作区')}</SectionBar>
       <KV
         rows={[
           [t('Path', '路径'), workspace.source.rootDir, true],
@@ -139,11 +139,12 @@ const RULES = [
 export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null }) {
   const language = useLanguage()
   const t = (en: string, zh: string) => translate(language, en, zh)
+  const head = <PageHeader icon="settings" title={t('Settings', '设置')} description={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
   if (!workspace) {
     return (
       // The loaded page's container and head, so neither the width nor the title moves when the workspace arrives.
       <div className="settings-page">
-        <PageHead icon="settings" micro="SETTINGS" title={t('Settings', '设置')} lede={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
+        {head}
         <Loading label={uiText("Loading…")} minHeight={640} />
       </div>
     )
@@ -152,12 +153,12 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
   const version = `AQ ${h.version}${h.commit ? `@${h.commit.slice(0, 7)}` : ''}${h.dirty ? '+dirty' : ''}`
   return (
     <div className="settings-page">
-          <PageHead icon="settings" micro="SETTINGS" title={t('Settings', '设置')} lede={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
+          {head}
           <SignConventionSetting readOnly={!workspace.actions?.enabled} />
           <ActionsSection workspace={workspace} />
           <WorkspaceSection workspace={workspace} />
           <section className="set-sec" aria-labelledby="set-rules">
-            <SectionBar as="h2" id="set-rules" icon="check" micro="RULES">{t('Research rules', '研究规则')}</SectionBar>
+            <SectionBar as="h2" id="set-rules" icon="check">{t('Research rules', '研究规则')}</SectionBar>
             <ul>
               {RULES.map((r, i) => (
                 <li key={r}>{language === 'zh' ? ['试验按研究族计数，记录不会删除。', '封存的留出集只能打开一次。', '审计完成前不显示测试数字。', '判决由固定判定器产生。'][i] : r}</li>
@@ -165,7 +166,7 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
             </ul>
           </section>
           <section className="set-sec" aria-labelledby="set-about">
-            <SectionBar as="h2" id="set-about" icon="doc" micro="ABOUT">{t('About', '关于')}</SectionBar>
+            <SectionBar as="h2" id="set-about" icon="doc">{t('About', '关于')}</SectionBar>
             <KV rows={[['Studio', version, true]]} />
             <p className="small">
               <a href="/legacy">{t('Open Legacy Studio', '打开旧版 Studio')}</a>

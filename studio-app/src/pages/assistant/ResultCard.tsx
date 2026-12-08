@@ -1,8 +1,9 @@
+import { ButtonLink } from '../../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage, getLanguage } from '../../i18n'
 import type { FactorCumulativePoint } from '../../api'
 import { routeHref } from '../../route'
-import { CompactTile, CompactTileGrid } from '../../components/CompactTile'
-import { ChartCard } from '../../components/workbench'
+import { MetricTile } from '../../components/MetricTile'
+import { ChartCard, MetricGrid } from '../../components/workbench'
 import { DiagnosticText } from '../../components/DiagnosticText'
 import { curveSign, SignedCurve, type CurvePoint } from '../../components/SignedCurve'
 import { GroupLegend, GroupPlot, GroupTable, groupCurvePoints } from '../GroupReturn'
@@ -180,9 +181,8 @@ export function ResultCardView({ project, run, state, table }: { project: string
   const t = (en: string, zh: string) => translate(language, en, zh)
   const data = state.kind === 'ready' ? state.data : null
   return (
-    <article className="assistant-result ch" aria-live="off" aria-label={t(`Result card for Run ${run}`, `运行 ${run} 的结果卡`)}>
+    <article className="assistant-result" aria-live="off" aria-label={t(`Result card for Run ${run}`, `运行 ${run} 的结果卡`)}>
       <header className="assistant-result-head">
-        <span className="mk" translate="no">RESULT</span>
         {data && <strong>{data.laneWord}</strong>}
         <code className="mono" translate="no">{run}</code>
         {data?.status && <span className="assistant-result-status">{uiValue(data.status)}</span>}
@@ -194,9 +194,9 @@ export function ResultCardView({ project, run, state, table }: { project: string
           {data.metrics.length > 0 && (
             <>
               <p className="assistant-subtle assistant-result-scope">{data.scope}</p>
-              <CompactTileGrid label={t('Result metrics', '结果指标')}>
+              <MetricGrid label={t('Result metrics', '结果指标')}>
                 {data.metrics.map((metric) => (
-                  <CompactTile
+                  <MetricTile
                     key={metric.id}
                     label={metric.label}
                     value={metric.value ?? '—'}
@@ -204,7 +204,7 @@ export function ResultCardView({ project, run, state, table }: { project: string
                     note={metric.value === null ? uiText('Not published') : metric.note}
                   />
                 ))}
-              </CompactTileGrid>
+              </MetricGrid>
             </>
           )}
           {data.note && <p className="assistant-subtle">{data.note}</p>}
@@ -212,7 +212,7 @@ export function ResultCardView({ project, run, state, table }: { project: string
         </>
       )}
       {table && <BeforeAfterView table={table} />}
-      <a className="abtn abtn--primary assistant-result-link" href={routeHref({ view: 'run', id: project, run })}>{t('Open full evidence', '打开完整证据')}</a>
+      <ButtonLink variant="primary" className="assistant-result-link" href={routeHref({ view: 'run', id: project, run })}>{t('Open full evidence', '打开完整证据')}</ButtonLink>
     </article>
   )
 }

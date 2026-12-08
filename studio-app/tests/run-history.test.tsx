@@ -1,3 +1,4 @@
+import { combobox, comboboxes } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -27,6 +28,17 @@ const strategy = (id: string, lane = 'Portfolio') => run(id, { objectKind: 'stra
 const rows = [run('f-1'), run('f-2', { verdict: 'REVERT' }), strategy('p-1'), strategy('b-1', 'Book Risk'), strategy('c-1', 'validation_custom')]
 const noop = () => {}
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
+
+function assertFilterToggle(page: string, active: number) {
+  const toggles = [...page.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)].filter(([, tag]) => tag.includes(' aria-controls="run-filters"'))
+  assert.equal(toggles.length, 1, 'one toggle controls the Run filters')
+  const [, tag, label] = toggles[0]
+  assert.match(tag, active ? / aria-expanded="true"/ : / aria-expanded="false"/)
+  assert.equal(label.replace(/<[^>]+>/g, ''), active ? `Filter${active}` : 'Filter')
+  const panel = /<div\b[^>]* id="run-filters"[^>]*>/.exec(page)?.[0]
+  assert.ok(panel, 'the controlled filter panel exists')
+  assert.equal(panel.includes(' hidden=""'), !active)
+}
 
 test('the basis preview carries exactly Core\'s comparability fields and required set', () => {
   const source = readFileSync(resolve(process.cwd(), 'autoquant/run_compare.py'), 'utf8')
@@ -61,8 +73,7 @@ test('basis gaps mirror Core: exact field reasons, key order ignored, candidate 
 
 test('the Lane select lists Core lane order then custom lanes; the kind filter intersects with every other filter', () => {
   assert.deepEqual(orderedLanes(['validation_custom', 'Book Risk', 'Portfolio', 'Factor', 'Factor']), ['Factor', 'Portfolio', 'Book Risk', 'validation_custom'])
-  const lanes = /aria-label="Lane">([\s\S]*?)<\/select>/.exec(html(<RunFilters rows={rows} value={emptyFilters} onChange={noop} objectList />))?.[1] ?? ''
-  assert.deepEqual([...lanes.matchAll(/<option value="([^"]*)"/g)].map(m => m[1]), ['', 'Factor', 'Portfolio', 'Book Risk', 'validation_custom'])
+  assert.equal(combobox(html(<RunFilters rows={rows} value={emptyFilters} onChange={noop} objectList />), 'Lane').text, 'All lanes')
   assert.deepEqual(rows.filter(r => matchesRun(r, { ...emptyFilters, object: 'strategy' })).map(r => r.id), ['p-1', 'b-1', 'c-1'])
   assert.deepEqual(rows.filter(r => matchesRun(r, { ...emptyFilters, object: 'factor', verdict: 'REVERT' })).map(r => r.id), ['f-2'])
   // The panel's count leaves out what the object list owns (the object and its kind).
@@ -103,11 +114,10 @@ test('the workspace page: the kind segment heads the object list, the filters fo
   const pane = /<nav class="run-objects" aria-label="Objects">([\s\S]*?)<\/nav>/.exec(out)?.[1] ?? ''
   assert.ok(pane.indexOf('role="radiogroup" aria-label="Object kind"') >= 0 && pane.indexOf('role="radiogroup"') < pane.indexOf('aria-label="Search objects"') && pane.indexOf('aria-label="Search objects"') < pane.indexOf('<ul>'), pane)
   // One Filter button with the folded filters (asset class, outcome, dates) beside the always visible Compare.
-  assert.match(out, /<button type="button" class="abtn abtn--quiet run-filter-toggle" aria-expanded="false" aria-controls="run-filters">Filter<\/button>/)
-  assert.match(out, /<div id="run-filters" class="run-filters" hidden=""><div class="lib-filters">/)
+  assertFilterToggle(out, 0)
   assert.ok(out.indexOf('run-filter-toggle') < out.indexOf('Select two to four Runs to compare.'))
   assert.match(out, /aria-label="Lane"/)
-  assert.doesNotMatch(out, /aria-label="Object kind"><option|aria-label="Project"/)
+  assert.ok(comboboxes(out).every(box => !['Project', 'Object kind'].includes(box.attr('aria-label') ?? '')))
   assert.match(out, /5 of 5 Runs/)
   assert.equal(out.match(/aria-label="Select [^"]+ for comparison"/g)?.length, rows.length)
   for (const r of rows) assert.ok(out.includes(`href="/?view=run&amp;project=desk&amp;id=${r.id}"`), r.id)
@@ -116,23 +126,25 @@ test('the workspace page: the kind segment heads the object list, the filters fo
   assert.match(versions, /aria-label="Lane"/)
   assert.match(versions, /1 of 1 Runs/)
   // A set filter opens the panel and counts on the button.
-  assert.match(html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ filters: { ...emptyFilters, verdict: 'KEEP' } }} />), /aria-expanded="true" aria-controls="run-filters">Filter<span class="mono run-filter-count">1<\/span><\/button>/)
+  assertFilterToggle(html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ filters: { ...emptyFilters, verdict: 'KEEP' } }} />), 1)
 })
 
-test('history columns follow the reference order with published figures, a dash where none is published, and optional columns in the chooser', () => {
+test('history cells retain published figures, full titles and a dash where a fact is missing', () => {
   const spread = run('s-1', { validationSpread: { totalReturn: 0.0523, annualizedSharpe: 1.234, maximumDrawdown: -0.081, annualizedReturn: 0.2 }, splitWindows: { validation: { start: '2026-03-24', end: '2026-09-23T00:00:00' } }, curveKind: 'long-short-growth', points: [{ split: 'train', value: 1 }, { split: 'validation', value: 1.05 }, { split: 'test', value: 2 }] })
   const temporal = run('t-1', { curveKind: 'rank-ic-by-horizon', points: [{ horizon: 1, split: 'validation', meanRankIc: 0.04 }, { horizon: 5, split: 'validation', meanRankIc: -0.01 }] })
   const net = strategy('n-1')
   net.validationHeadlines = { netTotalReturn: -0.12, maxDrawdown: -0.2 }
   net.primaryValue = 0.8
   const cols = runColumns([], noop)
-  assert.deepEqual(cols.map(c => c.id), ['pick', 'project', 'window', 'return', 'sharpe', 'drawdown', 'turnover', 'status', 'metric', 'curve', 'started', 'ended', 'object', 'dataset', 'duration', 'run'])
   assert.deepEqual(cols.filter(c => c.sort && ['return', 'sharpe', 'drawdown', 'metric'].includes(c.id)).map(c => c.align), ['r', 'r', 'r', 'r'])
   const cell = (id: string, r: HistoryRun) => html(<>{cols.find(c => c.id === id)!.render(r)}</>)
   assert.equal(cell('return', spread), '<span class="run-figure" data-sign="positive">+5.23%</span>')
   assert.equal(cell('sharpe', spread), '<span class="run-figure" data-sign="positive">+1.23</span>')
   assert.equal(cell('drawdown', spread), '<span class="run-figure">−8.10%</span>')
-  assert.match(cell('window', spread), /^<a class="run-window" href="\/\?view=run&amp;project=desk&amp;id=s-1" title="Validation window · s-1"><span class="mono">2026-03-24 – 2026-09-23<\/span><\/a>$/)
+  assert.match(cell('window', spread), /href="\/\?view=run&amp;project=desk&amp;id=s-1"/)
+  assert.match(cell('window', spread), /title="Validation window: 2026-03-24 – 2026-09-23T00:00:00 · s-1"/)
+  assert.match(cell('window', spread), />2026-03-24 – 2026-09-23</)
+  assert.match(cell('started', spread), /title="2026-11-01T12:00:00Z">11-01 12:00</)
   // The test split stays hidden without a visible audit.
   assert.match(cell('curve', spread), /data-curve="long-short-growth"/)
   assert.equal(/points="([^"]+)"/.exec(cell('curve', spread).replace(/<polygon[^>]*>/, ''))?.[1].split(' ').length, 2)
@@ -142,14 +154,14 @@ test('history columns follow the reference order with published figures, a dash 
   assert.match(cell('metric', temporal), /<span class="run-value" data-sign="positive">\+0\.1000<\/span>/)
   // Without a top-level window the protocol's is read; without any, the Run id is the link text.
   assert.match(cell('window', temporal), /<span class="mono">2024-07-01 – 2024-12-31<\/span>/)
-  assert.match(cell('window', run('w', {}, { splitWindows: null })), /<span class="mono" translate="no">w<\/span>/)
+  assert.match(cell('window', run('full-id-without-window', {}, { splitWindows: null })), /title="full-id-without-window"><span[^>]*>full-id-without-window</)
   assert.equal(cell('curve', run('none')), '<span class="run-none">—</span>')
   // Strategy rows read the net headlines and the net Sharpe objective.
   assert.deepEqual(runFigures(net), { totalReturn: -0.12, sharpe: 0.8, maxDrawdown: -0.2 })
   assert.deepEqual(runFigures(strategy('b-2', 'Book Risk')), { totalReturn: null, sharpe: 0.1, maxDrawdown: null })
   // Another objective publishes no Sharpe: every figure is a dash.
   assert.deepEqual(runFigures({ ...strategy('b-3', 'Book Risk'), primaryMetric: 'validation_custom' }), { totalReturn: null, sharpe: null, maxDrawdown: null })
-  assert.match(cell('status', run('k')), /<span class="run-status" data-state="ok" title="succeeded">KEEP<\/span>/)
+  assert.match(cell('status', run('k')), /<span[^>]*data-state="ok"[^>]*title="succeeded"[^>]*>KEEP<\/span>/)
   assert.match(cell('status', run('x', { status: 'failed', verdict: 'failed' })), /data-state="failed"[^>]*>failed</)
   assert.deepEqual(validationWindow(run('v')), { start: '2024-07-01', end: '2024-12-31' })
   // A row without a protocol block reads the top-level windows, or has none; it never throws.
@@ -157,14 +169,38 @@ test('history columns follow the reference order with published figures, a dash 
   assert.equal(validationWindow(bare({})), null)
   assert.deepEqual(validationWindow(bare({ splitWindows: { validation: { start: '2024-07-01' } } })), { start: '2024-07-01', end: null })
   assert.match(cell('window', bare({})), /<span class="mono" translate="no">bare<\/span>/)
-  // The page hides the optional columns behind the chooser; each is one checkbox away.
-  const page = html(<RunHistoryView history={{ rows: [spread, temporal, net], loading: false }} go={noop} />)
-  const header = /<thead>([\s\S]*?)<\/thead>/.exec(page)?.[1] ?? ''
-  assert.deepEqual([...header.matchAll(/<th scope="col"[^>]*>(?:<button[^>]*>)?([^<]+)/g)].map(m => m[1]), ['Select', 'Window', 'Total return', 'Sharpe', 'Max drawdown', 'Status', 'Validation metric', 'Curve', 'Started (UTC)'])
-  assert.match(page, /<summary>Columns<\/summary><div class="lib-more-panel" role="group" aria-label="Columns"><label class="small"><input type="checkbox"\/> Object kind<\/label><label class="small"><input type="checkbox"\/> Dataset<\/label><label class="small"><input type="checkbox"\/> Duration<\/label><label class="small"><input type="checkbox"\/> Run id<\/label>/)
-  const chosen = html(<RunHistoryView history={{ rows: [spread], loading: false }} go={noop} initial={{ columns: ['run', 'dataset'] }} />)
-  assert.match(chosen, /class="lib-sort">Dataset<span[\s\S]*class="lib-sort">Run id<span/)
-  assert.match(chosen, /<summary>Columns<span class="mono"> 2<\/span><\/summary>/)
+})
+
+test('the default table shows outcomes; secondary facts are opt-in and unpublished Ended and Turnover cannot be enabled', () => {
+  const published = run('f-1', { annualizedOneWayTurnover: 0, endedAt: '2026-11-01T12:05:30Z' })
+  const page = (r: HistoryRun, object: string, columns: string[] = []) => html(<RunHistoryView history={{ rows: [r], loading: false }} go={noop} initial={{ object, columns }} />)
+  const headers = (out: string) => [...(out.match(/<thead>([\s\S]*?)<\/thead>/)?.[1] ?? '').matchAll(/<th scope="col"[^>]*>(?:<button[^>]*>)?([^<]+)/g)].map(m => m[1])
+  const choices = (out: string) => [...(out.match(/<details class="lib-more run-columns">([\s\S]*?)<\/details>/)?.[1] ?? '').matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)].filter(([, body]) => /<input\b[^>]*type="checkbox"/.test(body)).map(([, body]) => body.replace(/<[^>]+>/g, '').trim())
+  const outcomes = ['Window', 'Total return', 'Sharpe', 'Max drawdown', 'Status', 'Validation metric', 'Started (UTC)']
+  const secondary = ['Turnover / yr', 'Curve', 'Ended (UTC)', 'Object kind', 'Dataset', 'Duration', 'Run id']
+  for (const object of ['desk', '']) {
+    const prefix = object ? ['Select'] : ['Select', 'Project']
+    const compact = page(published, object)
+    assert.deepEqual(headers(compact), [...prefix, ...outcomes])
+    assert.deepEqual(choices(compact), secondary)
+    const expanded = page(published, object, ['turnover', 'curve', 'ended', 'object', 'dataset', 'duration', 'run'])
+    assert.deepEqual(headers(expanded), [...prefix, 'Window', 'Total return', 'Sharpe', 'Max drawdown', 'Turnover / yr', 'Status', 'Validation metric', 'Curve', 'Started (UTC)', 'Ended (UTC)', 'Object kind', 'Dataset', 'Duration', 'Run id'])
+    assert.match(expanded, /<summary>Columns<span[^>]*> 7<\/span>/)
+    const unavailable = page(run('older'), object, ['ended', 'turnover'])
+    assert.deepEqual(headers(unavailable), [...prefix, ...outcomes])
+    assert.deepEqual(choices(unavailable), ['Curve', 'Object kind', 'Dataset', 'Duration', 'Run id'])
+    assert.match(unavailable, /<summary>Columns<\/summary>/)
+  }
+  // Publication is independent for each field. Zero turnover is published, but not an end timestamp.
+  const onlyTurnover = page(run('zero', { annualizedOneWayTurnover: 0 }), 'desk', ['ended', 'turnover'])
+  assert.deepEqual(headers(onlyTurnover), ['Select', 'Window', 'Total return', 'Sharpe', 'Max drawdown', 'Turnover / yr', 'Status', 'Validation metric', 'Started (UTC)'])
+  assert.ok(!choices(onlyTurnover).includes('Ended (UTC)'))
+  setLanguage('zh')
+  try {
+    const endedOnly = page(run('ended', { endedAt: published.endedAt }), '', ['ended', 'turnover'])
+    assert.deepEqual(headers(endedOnly), ['选择', '项目', '窗口', '总收益', '夏普', '最大回撤', '状态', '验证集指标', '开始时间 (UTC)', '结束时间 (UTC)'])
+    assert.ok(!choices(endedOnly).includes('年换手率'))
+  } finally { setLanguage('en') }
 })
 
 test('empty states say whether nothing exists yet (naming the lane or kind) or the filters hide everything, in both languages', () => {
@@ -214,9 +250,17 @@ test('the pick column letters the selection, marks a Run off A\'s baseline with 
     const expected = `${language === 'en' ? 'Not on A’s evaluation baseline: ' : '与 A 的评估基线不一致或缺失：'}${fieldLabel('datasetHash')} (${reasonLabel('different')}), ${fieldLabel('horizon')} (${reasonLabel('missing')})`
     const marked = html(<>{pick.render(other)}</>)
     // A button (Tab, Enter) named by the note, opening the same note as visible text; not a hover-only title.
-    assert.match(marked, /<span class="run-basis"><span class="info"><button type="button" class="info-btn" aria-expanded="false" aria-controls="[^"]+" aria-label="([^"]+)"><span aria-hidden="true">≠<\/span><\/button>/)
-    assert.equal(/aria-label="([^"]+)"><span aria-hidden="true">≠/.exec(marked)?.[1], expected)
-    assert.ok(marked.includes(`<p>${expected}</p>`), marked)
+    const trigger = /(<button\b[^>]*>)<span aria-hidden="true">≠<\/span><\/button>/.exec(marked)?.[1] ?? ''
+    assert.match(trigger, / aria-expanded="false"/)
+    assert.doesNotMatch(trigger, / disabled=| tabindex="-1"/i)
+    assert.equal(/ aria-label="([^"]+)"/.exec(trigger)?.[1], expected)
+    const controls = / aria-controls="([^"]+)"/.exec(trigger)?.[1]
+    assert.ok(controls, 'the note button must identify its panel')
+    const region = /(<span\b[^>]* role="region"[^>]*>)<p>([^<]*)<\/p>/.exec(marked)
+    assert.ok(region, 'the baseline note has a text region')
+    assert.equal(/ id="([^"]+)"/.exec(region[1])?.[1], controls)
+    assert.match(region[1], / hidden=""/)
+    assert.equal(region[2], expected)
     assert.doesNotMatch(marked, /title=/)
   }
   setLanguage('en')
@@ -242,14 +286,14 @@ test('letters, the list, the reference and the limit follow only the picks still
   const live = rows[2]
   const one = html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ picked: ['desk/gone', runKey(live)] }} />)
   assert.equal(one.match(/class="run-pick-letter"/g)?.length, 1)
-  assert.match(one, new RegExp(`aria-label="Select ${live.id} for comparison" checked=""/><span class="run-pick-letter">A</span>`))
+  assert.match(one, new RegExp(`aria-label="Select ${live.id} for comparison"[^>]*aria-checked="true"[^>]*><span class="run-pick-letter">A</span>`))
   assert.ok(one.includes(`<li><span class="run-pick-role">${runLabel(0)}</span><span class="run-pick-project" translate="no">${live.project.name}</span><a class="mono small" href="/?view=run&amp;project=desk&amp;id=${live.id}">`))
   assert.equal(one.match(/<li><span class="run-pick-role">/g)?.length, 1)
   assert.equal(one.match(/is-picked/g)?.length, 1)
   assert.match(one, /Clear selection/)
   // Four vanished picks never fill the selection or leave a row without its letter.
   const stale = html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ picked: ['x/1', 'x/2', 'x/3', 'x/4', runKey(rows[0])] }} />)
-  assert.match(stale, new RegExp(`aria-label="Select ${rows[0].id} for comparison" checked=""/><span class="run-pick-letter">A</span>`))
+  assert.match(stale, new RegExp(`aria-label="Select ${rows[0].id} for comparison"[^>]*aria-checked="true"[^>]*><span class="run-pick-letter">A</span>`))
   assert.doesNotMatch(stale, /disabled=""[^>]*aria-describedby="run-pick-limit"|id="run-pick-limit"/)
   assert.doesNotMatch(html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ picked: ['desk/gone'] }} />), /Clear selection|class="run-picks"/)
 })
@@ -353,8 +397,10 @@ test('the asset class filter lists the published classes and intersects with the
   assert.deepEqual(clearedFilters({ ...crypto, lane: 'Factor' }, true), { ...emptyFilters, lane: 'Factor' })
   for (const [language, label, all, cryptoLabel, equityLabel] of [['en', 'Asset class', 'All asset classes', 'Crypto', 'Equity'], ['zh', '资产类别', '全部资产类别', '加密资产', '股票']] as const) {
     setLanguage(language)
-    const out = html(<RunFilters rows={classed} value={emptyFilters} onChange={noop} laneTabs />)
-    assert.ok(out.includes(`<span>${label}</span><select aria-label="${label}"><option value="" selected="">${all}</option><option value="crypto">${cryptoLabel}</option><option value="equity">${equityLabel}</option></select>`), out)
+    for (const [assetClass, word] of [['', all], ['crypto', cryptoLabel], ['equity', equityLabel]]) {
+      const out = html(<RunFilters rows={classed} value={{ ...emptyFilters, assetClass }} onChange={noop} laneTabs />)
+      assert.equal(combobox(out, label).text, word)
+    }
   }
   setLanguage('en')
   // The classes come only from the payload: no select while no row publishes one.
@@ -362,15 +408,14 @@ test('the asset class filter lists the published classes and intersects with the
   const page = html(<RunHistoryView history={{ rows: classed, loading: false }} go={noop} initial={{ filters: crypto }} />)
   assert.match(page, /2 of 4 Runs/)
   // The object card counts the Runs the table lists for it under the filter; the filter panel opens on its own.
-  assert.match(page, /title="Momentum desk"><span class="run-object-name" translate="no">Momentum desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · 2 Runs<\/span>/)
-  assert.match(page, /aria-expanded="true" aria-controls="run-filters">Filter<span class="mono run-filter-count">1<\/span>/)
+  assert.match(page, /title="Momentum desk"><span class="run-object-name" translate="no">Momentum desk<\/span><span class="run-object-meta"><span[^>]*>factor<\/span> · 2 Runs<\/span>/)
+  assertFilterToggle(page, 1)
 })
 
 test('an active class absent from refreshed rows stays selected and can be cleared', () => {
   setLanguage('en')
   const out = html(<RunHistoryView history={{ rows: [run('equity-only')], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, assetClass: 'commodity' } }} />)
-  assert.match(out, /<option value="commodity" selected="">commodity<\/option>/)
-  assert.match(out, /<option value="equity">Equity<\/option>/)
+  assert.equal(combobox(out, 'Asset class').text, 'commodity')
   assert.match(out, /0 of 1 Runs/)
   assert.match(out, />Clear filters<\/button>/)
 })
@@ -401,10 +446,10 @@ test('the object list replaces the Project filter and drops the Project column o
   assert.match(all, /<th scope="row"><span class="run-project"/)
   // One object: its card is filled, the header names it, the window is the row header and the link to the Run.
   const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
-  assert.match(one, /<button type="button" aria-current="true" title="Other desk"><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><span class="run-object-tags"><span class="run-object-tag" data-tag="asset-class">Equity<\/span><\/span><\/button>/)
-  assert.match(one, /<p class="muted small"><span translate="no">Other desk<\/span> · 1 Runs<\/p>/)
+  assert.match(one, /<button[^>]*aria-current="true"[^>]*title="Other desk"[^>]*><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span[^>]*>factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><span class="run-object-tags"><span[^>]*data-tag="asset-class"[^>]*>Equity<\/span><\/span><\/button>/)
+  assert.match(one.split('</header>')[0], /<span translate="no">Other desk<\/span> · 1 Runs/)
   assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
-  assert.match(one, /<th scope="row"><a class="run-window" href="\/\?view=run&amp;project=other&amp;id=o-1"/)
+  assert.match(one, /<th scope="row"[^>]*><a class="run-window" href="\/\?view=run&amp;project=other&amp;id=o-1"/)
   // A Project's own page is one object already: no list, and the column stays.
   assert.doesNotMatch(html(<RunHistoryView history={{ rows, loading: false }} go={noop} projectId="desk" lane="Portfolio" />), /run-objects/)
 })

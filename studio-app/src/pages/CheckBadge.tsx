@@ -1,3 +1,4 @@
+import { Chip } from '../components/ui'
 import { translate, uiText, useLanguage } from '../i18n'
 import { Info } from '../components/Info'
 import type { JobStatus } from '../actions/types'
@@ -61,7 +62,7 @@ export function CheckBadge({ state }: { state: CheckState }) {
   const [label, meaning] = checkCopy(state, tr)
   return (
     <span className="ck-box">
-      <span className={`ck ck--${state}`} role="status">{label}</span>
+      <Chip size="xs" className={`ck ck--${state}`} role="status">{label}</Chip>
       <Info label={tr('What this check state means', '此检查状态的含义')}>
         <p>{meaning}</p>
       </Info>

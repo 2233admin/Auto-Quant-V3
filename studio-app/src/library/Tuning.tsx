@@ -1,3 +1,4 @@
+import { Button, Chip, Select } from '../components/ui'
 import { coreWord, getLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { LiveTrial, ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
@@ -18,7 +19,8 @@ import { Modal } from '../shell/Modal'
 import { loadState, sessionOf, useAllProjects, type Loaded } from './data'
 import { DataTable, type Col } from './DataTable'
 import { libraryKind } from './LibraryCards'
-import { Empty, LoadNote, PageHead } from './parts'
+import { Empty, LoadNote } from './parts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { RunKindSegment, type RunKind } from './RunFilters'
 import { searchObjects, type RunObject } from './RunHistory'
 import { useRead } from './runHistoryApi'
@@ -72,7 +74,7 @@ export function TuningObjectList({ objects, selected, onSelect, kind, onKind, qu
     <ul>
       {listed.map((o) => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
         <span className="run-object-name" translate="no">{o.name}</span>
-        <span className="run-object-meta">{o.kind && <><span className="run-object-kind">{uiText(o.kind)}</span> · </>}{uiTemplate('{0} tuning tasks', [o.count])}</span>
+        <span className="run-object-meta">{o.kind && <><Chip size="xs" className="run-object-kind">{uiText(o.kind)}</Chip> · </>}{uiTemplate('{0} tuning tasks', [o.count])}</span>
         <span className="run-object-time mono">{when(o.latestAt)}</span>
       </button></li>)}
     </ul>
@@ -126,7 +128,7 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
   const lede = project ? <><span translate="no">{project.name}</span> · {uiTemplate('{0} tuning tasks', [project.sessions.length])}</> : undefined
   return (
     <div className="pg tuning">
-      <PageHead icon="tuning" micro="TUNING" title={uiText('Tuning tasks')} lede={lede} />
+      <PageHeader icon="tuning" title={uiText('Tuning tasks')} description={lede} />
       <LoadNote all={all} />
       {missing && <p className="small muted" role="status">{uiText('This Project has no Session.')}</p>}
       {everything.length === 0 && loading > 0 ? (
@@ -198,10 +200,10 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds, 
   return (
     <>
       <div className="tn-taskbar">
-        {session && <select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid} onChange={(e) => { const next = e.target.value; state.update((h) => ({ ...h, session: { ...h.session, [project.id]: next } })) }}>
-          {sessions.map((s) => <option key={sessionOf(s).id} value={sessionOf(s).id}>{taskLabel(s)}</option>)}
-        </select>}
-        <button type="button" className="abtn tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</button>
+        {session && <Select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid}
+          onChange={next => state.update(h => ({ ...h, session: { ...h.session, [project.id]: next } }))}
+          options={sessions.map(s => ({ value: sessionOf(s).id, label: taskLabel(s) }))} />}
+        <Button type="button" className="tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</Button>
         {!!restartReason && !session && <span className="small muted">{restartReason}</span>}
       </div>
       {failure && <pre className="cmd small" role="alert">{failure}</pre>}
@@ -254,7 +256,7 @@ const none = <span className="run-none">—</span>
 export function LiveTrialRow({ live, span }: { live: LiveTrial; span: number }) {
   return (
     <tr className="tn-live" data-state={live.status}>
-      <th scope="row"><span className="tn-live-status">{uiText(live.status)}</span></th>
+      <th scope="row"><Chip size="xs" className="tn-live-status">{uiText(live.status)}</Chip></th>
       <td colSpan={Math.max(1, span - 1)}>
         {live.hypothesis && <><span className="lib-hyp" title={live.hypothesis}>{hypothesisText(live.hypothesis)}</span> · </>}
         <span className="mono small" translate="no" title={uiText('Job')}>{live.jobId}</span>
@@ -317,7 +319,7 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
   if (rows.some((r) => isFactorTrial(r, family))) {
     cols.push({
       id: 'apply', label: uiText('Action'), render: (r) => isFactorTrial(r, family)
-        ? <button type="button" className="abtn tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</button>
+        ? <Button type="button" size="sm" className="tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</Button>
         : null,
     })
   }

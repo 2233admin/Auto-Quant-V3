@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, FactorSummary, ProjectSnapshot, ProjectSummary, RunRow, SessionSnapshot, SessionTrialRow, SessionTrials, ValidationSpread, WorkspaceSummary } from '../src/api'
 import type { Idea } from '../src/actions/ideaApi'
 import { ActionsProvider } from '../src/actions/ActionsContext'
-import { MetricGrid } from '../src/components/workbench/MetricGrid'
+import { MetricGrid } from '../src/components/workbench'
 import { setLanguage } from '../src/i18n'
 import { FactorLibrary } from '../src/library/FactorLibrary'
 import { runColumns } from '../src/library/runColumns'
@@ -18,6 +18,8 @@ import { IdeaVerdict } from '../src/pages/IdeaVerdict'
 import { runEvidence } from '../src/pages/IdeaWorkbench'
 import { Projects } from '../src/pages/Projects'
 import { syntheticFactors, syntheticWorkspace } from './libraryFixture'
+import { metricValues } from './metricMarkup'
+import { combobox } from './choiceMarkup'
 
 const noop = () => {}
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
@@ -160,14 +162,14 @@ test('B and C: a Factor history row names its spread and draws its curve split b
 
 test('D: a history row badges the Run\'s current role only; an attempt\'s own role at the time is never shown as today\'s', () => {
   const lead = run('lead', { role: 'latest', roleScope: 'attempt', currentRole: 'leader' })
-  assert.match(cell('status', lead), /<span class="run-status" data-state="ok" title="succeeded">KEEP<\/span> <span class="run-role" data-role="leader">leader<\/span>/)
+  assert.match(cell('status', lead), /<span[^>]*data-state="ok"[^>]*title="succeeded"[^>]*>KEEP<\/span> <span[^>]*data-role="leader"[^>]*>leader<\/span>/)
   // Superseded: it was the latest attempt when it ran, and is nothing today.
   const superseded = run('old', { role: 'latest', roleScope: 'attempt', currentRole: null })
   assert.doesNotMatch(cell('status', superseded), /run-role|latest/)
   // Without the attempt scope the role is not today's; older Cores publish neither.
   assert.doesNotMatch(cell('status', run('unscoped', { role: 'latest', currentRole: 'latest' })), /run-role/)
   assert.doesNotMatch(cell('status', run('plain')), /run-role/)
-  assert.match(inChinese(() => cell('status', run('base', { roleScope: 'attempt', currentRole: 'baseline' }))), /<span class="run-role" data-role="baseline">基线<\/span>/)
+  assert.match(inChinese(() => cell('status', run('base', { roleScope: 'attempt', currentRole: 'baseline' }))), /<span[^>]*data-role="baseline"[^>]*>基线<\/span>/)
 })
 
 // ------------------------------------------------------------------- the Factor page header and long-short tiles
@@ -187,20 +189,21 @@ function study(sum: Partial<NonNullable<FactorDiagnostics['spreadSummary']>> = {
     horizonProfile: [],
   } as unknown as FactorDiagnostics
 }
-const chips = (page: string) => /<dl [^>]*class="wb-stats"[\s\S]*?<\/dl>/.exec(page)?.[0] ?? ''
 
 test('B and C: the Factor header and tiles name the groups Core publishes and title a null annualized figure with Core\'s reason; older Cores keep today\'s', () => {
   const named = study({ groups: 3, long: 'Q3', short: 'Q1', annualization: { status: 'not-declared' } })
   const hero = html(<FactorHero study={named} />)
   assert.match(hero, /Long-short Q3−Q1 · validation · development/)
   assert.doesNotMatch(hero, /Long-short · validation · development/)
-  // The null annualized chips are listed because Core says why they are null.
-  assert.match(chips(hero), /title="Annualized return: Bars per year not declared"/)
-  assert.match(chips(hero), /title="Annualized Sharpe: Bars per year not declared"/)
+  // A missing annualized figure carries Core's reason; it never borrows the per-bar figure.
+  const missing = [['Annualized return', '—'], ['Annualized Sharpe', '—']]
+  assert.deepEqual(metricValues(hero).filter(([label]) => label.startsWith('Annualized')), missing)
+  assert.match(hero, /Bars per year not declared/)
   const groups = spreadGroups(named, false)
   assert.equal(groups[0].heading, 'Long-short Q3−Q1 · validation')
   const grid = html(<MetricGrid groups={groups} />)
-  assert.equal(count(grid, /<dd class="ct-right" title="Bars per year not declared">/g), 2)
+  assert.deepEqual(metricValues(grid).filter(([label]) => label.startsWith('Annualized')), missing)
+  assert.match(grid, /Bars per year not declared/)
   // A declared clock titles published annualized figures with it.
   const declared = spreadGroups(study({ annualization: { status: 'declared', periodsPerYear: 252 } }, { annualizedReturn: 0.3, annualizedSharpe: 1.1 }), false)
   assert.deepEqual(declared[0].tiles.filter(t => t.title).map(t => [t.label, t.title]), [['Annualized return', '252 bars per year'], ['Annualized Sharpe', '252 bars per year']])
@@ -211,7 +214,9 @@ test('B and C: the Factor header and tiles name the groups Core publishes and ti
   assert.doesNotMatch(oldHero, /Annualized/)
   assert.equal(spreadGroups(older, false)[0].heading, 'Long-short · validation')
   assert.ok(spreadGroups(older, false)[0].tiles.every(t => !t.title && !/Annualized/.test(t.label)))
-  assert.match(inChinese(() => html(<FactorHero study={named} />)), /多空 Q3−Q1 · 验证集 · 开发[\s\S]*title="年化收益: 未声明每年 K 线数"/)
+  const zh = inChinese(() => html(<FactorHero study={named} />))
+  assert.match(zh, /多空 Q3−Q1 · 验证集 · 开发/)
+  assert.match(zh, /未声明每年 K 线数/)
   assert.equal(inChinese(() => spreadGroups(named, false)[0].heading), '多空 Q3−Q1 · 验证集')
 })
 
@@ -256,7 +261,7 @@ test('E: a compared Run whose evidence is invalid carries the badge with its cau
   const page = html(<RunIdentities runs={[invalid, run('good'), run('gone', { diagnostic: { code: 'studio.run-evidence-unavailable', path: 'run-y' } })]} />)
   const blocks = [...page.matchAll(/<div><strong>[\s\S]*?<\/div>/g)].map(m => m[0])
   assert.equal(blocks.length, 3)
-  assert.match(blocks[0], /<p><span class="run-evidence-invalid" data-code="studio.run-evidence-invalid" title="runs\/bad\/explorer.json">Evidence invalid · <code translate="no">factor\.points<\/code><\/span><\/p>/)
+  assert.match(blocks[0], /<p><span[^>]*data-code="studio.run-evidence-invalid"[^>]*title="runs\/bad\/explorer.json"[^>]*>Evidence invalid · <code translate="no">factor\.points<\/code><\/span><\/p>/)
   assert.doesNotMatch(blocks[1], /run-evidence-invalid/)
   assert.doesNotMatch(blocks[2], /run-evidence-invalid/)
   assert.match(inChinese(() => html(<RunIdentities runs={[invalid]} />)), /证据无效 · <code translate="no">factor\.points<\/code>/)
@@ -264,17 +269,17 @@ test('E: a compared Run whose evidence is invalid carries the badge with its cau
 
 // ------------------------------------------------------------------- manifest only on list rows and Projects
 
-const MANIFEST = '<div class="data-check"><span class="data-check-tag">Manifest only</span><button type="button" class="abtn abtn--quiet data-check-run">Verify bytes</button></div>'
+const MANIFEST = /<div class="data-check"><span[^>]*>Manifest only<\/span><button[^>]*>Verify bytes<\/button><\/div>/
 
 test('F: a recorded-manifest Project shows Manifest only and Verify bytes on its library list row and on the Projects page; absent shows nothing', () => {
   const page = library('list', [factorProject('manifest', {}, { marketData: { verification: 'recorded-manifest' } }), factorProject('plain')])
-  assert.ok(rowOf(page, 'manifest').includes(`</span>${MANIFEST}`), 'after the split line')
+  assert.match(rowOf(page, 'manifest'), MANIFEST)
   assert.ok(rowOf(page, 'plain'))
   assert.doesNotMatch(rowOf(page, 'plain'), /data-check/)
   const workspace = { ...syntheticWorkspace([factorProject('manifest', {}, { marketData: { verification: 'recorded-manifest' } }), factorProject('plain', {}, { marketData: { verification: 'bytes' } }), factorProject('older')]) } as WorkspaceSummary
   const projects = withWindow(() => html(<ActionsProvider workspace={workspace} routeKey="projects" go={noop} refresh={noop}><Projects workspace={workspace} freshness={<span>fresh</span>} error={null} go={noop} /></ActionsProvider>))
   const projectRow = (id: string) => new RegExp(`<tr(?:(?!<tr)[\\s\\S])*?id=${id}[\\s\\S]*?</tr>`).exec(projects)?.[0] ?? ''
-  assert.ok(projectRow('manifest').includes(MANIFEST))
+  assert.match(projectRow('manifest'), MANIFEST)
   for (const id of ['plain', 'older']) {
     assert.ok(projectRow(id), id)
     assert.doesNotMatch(projectRow(id), /data-check/, id)
@@ -307,9 +312,10 @@ const verdict = (extra: Record<string, unknown> = {}) => html(<IdeaVerdict proje
 test('G: a withheld Run\'s answer is the audit-withheld line, as on the Factor page; without it the answer is today\'s', () => {
   const page = verdict({ withheld: WITHHELD })
   assert.match(page, /Audit withheld for Run run-a\./)
-  assert.match(page, /<p class="mono small" translate="no">studio\.audit-withheld<\/p>/)
-  assert.doesNotMatch(page, /answer-strip/)
-  assert.match(verdict(), /answer-strip/)
-  assert.doesNotMatch(verdict(), /Audit withheld/)
+  assert.match(page, /studio\.audit-withheld/)
+  assert.equal(combobox(page, 'Analysis Run').text, 'run-a · Completed · Trial 1')
+  const missing = verdict()
+  assert.equal(combobox(missing, 'Analysis Run').text, 'run-a · Could not be tested · Trial 1')
+  assert.doesNotMatch(missing, /Audit withheld/)
   assert.match(inChinese(() => verdict({ withheld: WITHHELD })), /运行 run-a 的审计已隐去。/)
 })

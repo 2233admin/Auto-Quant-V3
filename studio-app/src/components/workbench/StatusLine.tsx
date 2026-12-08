@@ -1,3 +1,4 @@
+import { Button } from '../ui'
 import { uiText, uiValue } from '../../i18n'
 import type { ReactNode } from 'react'
 import { Glyph, type GlyphKind } from '../../design/icons'
@@ -40,7 +41,7 @@ export function StatusLine({
         {bar && <span className="wb-status-pct mono">{pct === null ? '—' : `${pct}%`}</span>}
         {elapsed && <span className="wb-status-time mono faint">{elapsed}</span>}
         {onCancel && state === 'running' && (
-          <button type="button" className="abtn abtn--quiet" onClick={onCancel}>{uiText("Cancel")}</button>
+          <Button type="button" variant="quiet" size="sm" onClick={onCancel}>{uiText("Cancel")}</Button>
         )}
       </div>
       {details && (

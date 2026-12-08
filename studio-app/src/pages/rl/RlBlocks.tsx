@@ -1,6 +1,7 @@
 import { coreWord, uiTemplate, uiText } from '../../i18n'
 import type { ReactNode } from 'react'
 import { MetricTile } from '../../components/MetricTile'
+import { MetricGrid } from '../../components/workbench/MetricGrid'
 import { day, finite, fn, NA, sn, sp, up } from '../portfolio/pfmt'
 import { ActionSwatch } from './RlCharts'
 import type { FusionSplit, RlDiagnostics } from './rlTypes'
@@ -56,27 +57,27 @@ export function RlFusion({ r, testVisible }: { r: RlDiagnostics; testVisible: bo
         <Chain n="04" title={uiText("Incremental cost")} value={sp(tr?.meanTrialIncrementalCost, 2)} sub={`${up(tr?.policySwitchRate, 0)} policy switches`} good={finite(tr?.meanTrialIncrementalCost) ? tr.meanTrialIncrementalCost <= 0 : null} />
         <Chain n="05" title={uiText("Stable net adaptive value")} value={sp(tr?.meanTrialNetActiveReturn, 1)} sub={`Sharpe ${sn(tr?.meanSharpeAdvantageVsSelectedBaseline, 2)} · ${up(stab?.positiveNetTrialRate, 0)} positive trials`} good={finite(tr?.meanTrialNetActiveReturn) && finite(tr?.meanSharpeAdvantageVsSelectedBaseline) ? tr.meanTrialNetActiveReturn > 0 && tr.meanSharpeAdvantageVsSelectedBaseline > 0 : null} />
       </ol>
-      <dl className="hm-grid">
+      <MetricGrid label={uiText("Factor-fusion diagnosis")}>
         <MetricTile label={uiText("Selected equals local best")} value={up(v?.policySelection?.oracleHitRate, 1)} note={uiTemplate("mean selected rank {0}", [fn(v?.policySelection?.meanSelectedRank, 2)])} />
         <MetricTile label={uiText("Mean one-step regret")} value={fn(v?.policySelection?.meanOneStepRealizedRegret, 4)} />
         <MetricTile label={uiText("Active-day win rate")} value={up(tr?.conditionalActiveWinRate, 1)} note={uiTemplate("{0} active days", [up(tr?.activeDecisionRate, 1)])} />
-      </dl>
-      <dl className="hm-grid rl-wide">
+      </MetricGrid>
+      <MetricGrid label={uiText("Loss locator")}>
         <MetricTile label={uiText("Worst causal regime")} value={loss?.worstRegime?.key ?? '—'} note={uiTemplate("{0} decisions · {1} net active", [loss?.worstRegime?.decisions ?? '—', sp(loss?.worstRegime?.totalNetActiveReturn, 1)])} />
         <MetricTile label={uiText("Worst action pair")} value={loss?.worstActionPair?.key ?? '—'} note={uiTemplate("{0} decisions · {1} net active", [loss?.worstActionPair?.decisions ?? '—', sp(loss?.worstActionPair?.totalNetActiveReturn, 1)])} />
         <MetricTile label={uiText("Worst switch state")} value={loss?.worstSwitchState?.key ?? '—'} note={uiTemplate("{0} decisions · {1} net active", [loss?.worstSwitchState?.decisions ?? '—', sp(loss?.worstSwitchState?.totalNetActiveReturn, 1)])} />
         <MetricTile label={uiText("Worst asset")} value={loss?.worstAssetGrossContribution?.asset ?? '—'} note={uiTemplate("gross contribution {0}", [sp(loss?.worstAssetGrossContribution?.totalGrossActiveContribution, 1)])} />
         <MetricTile label={uiText("Worst trial")} value={stab?.worstTrial ? label({ fold: stab.worstTrial.fold ?? '', seed: stab.worstTrial.seed ?? 0 }) : '—'} note={uiTemplate("net active {0} · Sharpe {1}", [sp(stab?.worstTrial?.netActiveReturn, 1), sn(stab?.worstTrial?.sharpeAdvantage, 1)])} />
-      </dl>
+      </MetricGrid>
       {t ? (
         <div className="rl-audit">
           <p className="h-small">{uiText("Test · visible audit only · never enters the diagnosis")}</p>
-          <dl className="hm-grid">
+          <MetricGrid label={uiText("Test · visible audit only · never enters the diagnosis")}>
             <MetricTile label={uiText("Candidate Sharpe vs balanced")} value={sn(t.candidateFactor?.fixedSleeveSharpeDeltaVsBalanced, 2)} />
             <MetricTile label={uiText("Gross to net active")} value={`${sp(t.adaptiveTransmission?.meanTrialGrossActiveReturn, 1)} to ${sp(t.adaptiveTransmission?.meanTrialNetActiveReturn, 1)}`} />
             <MetricTile label={uiText("Sharpe advantage")} value={sn(t.adaptiveTransmission?.meanSharpeAdvantageVsSelectedBaseline, 2)} />
             <MetricTile label={uiText("Positive net trials")} value={up(t.stability?.positiveNetTrialRate, 0)} />
-          </dl>
+          </MetricGrid>
         </div>
       ) : (
         <p className="small muted"><NA why="no test audit is published for this Run, so no test figure is drawn here" /></p>
@@ -98,7 +99,7 @@ export function RlIncremental({ r, split }: { r: RlDiagnostics; split: Split }) 
   const switches = [...(s.bySwitchState ?? [])].sort((x, y) => x.key.localeCompare(y.key))
   return (
     <div className="vstack">
-      <dl className="hm-grid">
+      <MetricGrid label={uiText("Incremental attribution")}>
         <MetricTile label={uiText("Gross selection edge")} value={sp(s.meanTrialTotalGrossActiveReturn, 1)} note={uiText("mean trial path")} />
         <MetricTile label={uiText("Incremental cost")} value={sp(s.meanTrialTotalIncrementalCost, 2)} note={uiText("mean trial path")} />
         <MetricTile label={uiText("Net active return")} value={sp(s.meanTrialTotalNetActiveReturn, 1)} note={uiText("mean trial path")} />
@@ -107,7 +108,7 @@ export function RlIncremental({ r, split }: { r: RlDiagnostics; split: Split }) 
         <MetricTile label={uiText("Relative max drawdown")} value={sp(s.relativeMaximumDrawdown, 1)} note={uiTemplate("relative total return {0}", [sp(s.relativeTotalReturn, 1)])} />
         <MetricTile label={uiText("Daily net active, p05 / median / p95")} value={`${sp(s.p05NetActiveReturn, 2)} / ${sp(s.medianNetActiveReturn, 2)} / ${sp(s.p95NetActiveReturn, 2)}`} note={uiTemplate("worst {0} · best {1}", [sp(s.worstNetActiveReturn, 2), sp(s.bestNetActiveReturn, 2)])} />
         <MetricTile label={uiText("Policy / baseline switch rate")} value={`${up(s.policySwitchRate, 0)} / ${up(s.baselineSwitchRate, 0)}`} note={uiTemplate("actions differ on {0} of days", [up(s.actionsDifferRate, 0)])} />
-      </dl>
+      </MetricGrid>
       <div className="cols">
         <div>
           <h3 className="h-small">{uiText("Where the active return appears")}</h3>
@@ -183,14 +184,14 @@ export function RlBehavior({ r, split }: { r: RlDiagnostics; split: Split }) {
   const reps = decisions.length > 6 ? [...decisions.slice(0, 3).map((d) => ({ d, k: 'Low margin' })), ...decisions.slice(-3).map((d) => ({ d, k: 'High margin' }))] : decisions.map((d) => ({ d, k: 'Representative' }))
   return (
     <div className="vstack">
-      <dl className="hm-grid">
+      <MetricGrid label={uiText("Policy behavior")}>
         <MetricTile label={uiText("Mean action run")} value={`${fn(s.meanActionRunLength, 2)} bars`} note={uiTemplate("longest {0}", [s.maximumActionRunLength ?? '—'])} />
         <MetricTile label={uiText("Transition / retention")} value={`${up(s.transitionRate, 0)} / ${up(s.retentionRate, 0)}`} />
         <MetricTile label={uiText("Single-bar runs")} value={up(s.singleBarRunRate, 0)} />
         <MetricTile label={uiText("Median Q margin")} value={fn(s.medianActionMargin, 4)} note={uiText("uncalibrated linear score, not a probability")} />
         <MetricTile label={uiText("Q ties")} value={up(s.tieRate, 1)} />
         <MetricTile label={uiText("Evidence coverage")} value={`${s.decisions ?? '—'} decisions`} note={uiTemplate("{0} trial paths", [s.trialPaths ?? '—'])} />
-      </dl>
+      </MetricGrid>
       <div className="cols">
         <div>
           <h3 className="h-small">{uiText("Action sleeves")}</h3>
@@ -267,14 +268,14 @@ export function RlOpportunity({ r, split }: { r: RlDiagnostics; split: Split }) 
   const c = s.candidate
   return (
     <div className="vstack">
-      <dl className="hm-grid">
+      <MetricGrid label={uiText("Factor opportunity")}>
         <MetricTile label={uiText("Selected equals local best")} value={up(s.oracleHitRate, 1)} />
         <MetricTile label={uiText("Mean selected rank")} value={`${fn(s.meanSelectedRank, 2)} / ${actions.length || '—'}`} />
         <MetricTile label={uiText("Mean one-step regret")} value={fn(s.meanRealizedRegret, 4)} note={uiTemplate("positive on {0} of decisions", [up(s.positiveRegretRate, 0)])} />
         <MetricTile label={uiText("P90 / max regret")} value={`${fn(s.p90RealizedRegret, 4)} / ${fn(s.maximumRealizedRegret, 4)}`} />
         <MetricTile label={uiText("Candidate locally best")} value={up(c?.oracleFrequency, 1)} note={uiTemplate("captured {0} · missed {1}", [up(c?.oracleCaptureRate, 1), up(c?.missedOpportunityRate, 1)])} />
         <MetricTile label={uiText("Candidate vs balanced")} value={up(c?.winRateVsBalanced, 1)} note={uiTemplate("mean reward delta {0} (vs selected {1})", [sn(c?.meanVsBalancedReward, 4), sn(c?.meanVsSelectedReward, 4)])} />
-      </dl>
+      </MetricGrid>
       <div>
         <h3 className="h-small">{uiText("Selected mix against the ex-post local-best mix")}</h3>
         <div className="tablewrap">

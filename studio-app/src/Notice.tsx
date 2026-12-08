@@ -1,3 +1,4 @@
+import { Button } from './components/ui'
 import { DiagnosticText } from './components/DiagnosticText'
 import { uiText } from './i18n'
 import type { ReactNode } from 'react'
@@ -31,7 +32,7 @@ export function Notice({ kind, label, title, subtitle, children }: Props) {
           <div className="notice-title">{loadError ? uiText('Could not load this Project') : title}</div>
           {subtitle && <div className="notice-sub"><DiagnosticText value={subtitle} error={kind === 'error'} /></div>}
           {children}
-          {loadError && <button className="wb-link" onClick={() => window.location.reload()}>{uiText('Retry')}</button>}
+          {loadError && <Button variant="ghost" size="sm" className="wb-link" onClick={() => window.location.reload()}>{uiText('Retry')}</Button>}
         </div>
       </div>
     </div>

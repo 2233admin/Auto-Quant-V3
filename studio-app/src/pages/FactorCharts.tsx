@@ -1,3 +1,4 @@
+import { Chip, Segmented } from '../components/ui'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import type { FactorDiagnostics, FactorQuantileRow, FactorSplit } from '../api'
@@ -382,9 +383,9 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
   const { icPath } = study
   const name = measure === 'rank' ? uiText('Rank IC') : uiText('Pearson IC')
   const measures = pearson
-    ? <div className="seg" role="group" aria-label={uiText('IC measure')}>
-        {(['rank', 'pearson'] as const).map((m) => <button key={m} type="button" aria-pressed={m === measure} onClick={() => setMeasure(m)}>{m === 'rank' ? uiText('Rank IC') : uiText('Pearson IC')}</button>)}
-      </div>
+    ? <Segmented role="group" aria-label={uiText('IC measure')}>
+        {(['rank', 'pearson'] as const).map(m => <button key={m} className="ui-segment" type="button" aria-pressed={m === measure} onClick={() => setMeasure(m)}>{m === 'rank' ? uiText('Rank IC') : uiText('Pearson IC')}</button>)}
+      </Segmented>
     : null
   if (points.length < 2) {
     return <Empty title={uiTemplate("{0} over time", [name])} controls={measures} reason={uiTemplate("The Run publishes no per-timestamp IC path ({0} points), so the series cannot be drawn.", [points.length])} />
@@ -421,15 +422,15 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
       short={uiTemplate("Sampled {0}; dashed lines are each split's published mean.", [name])}
       desc={uiTemplate("Sampled per-timestamp {0} ({1} timestamps). Dashed lines are each split's published mean over all of its timestamps.", [name, testShown ? `${icPath.sampledRows} of ${int(icPath.totalRows)}` : points.length])}
       controls={<>
-        <div className="seg" role="group" aria-label={uiText("Forward horizon")}>
+        <Segmented role="group" aria-label={uiText("Forward horizon")}>
           {[...study.protocol.horizons]
             .sort((a, b) => a - b)
             .map((h) => (
-              <button key={h} type="button" aria-pressed={h === horizon} onClick={() => setHorizon(h)}>
+              <button key={h} className="ui-segment" type="button" aria-pressed={h === horizon} onClick={() => setHorizon(h)}>
                 {h}{uiText("-bar")}{h === primary ? uiText(" · primary") : ''}
               </button>
             ))}
-        </div>
+        </Segmented>
         {measures}
       </>}
       legend={
@@ -670,7 +671,7 @@ export function Empty({ title, reason, code, controls }: { title: string; reason
       </figcaption>
       {controls && <div className="chart-bar">{controls}</div>}
       <div className="empty" role="status">
-        <span className="badge">{uiText("Not available")}</span>
+        <Chip size="xs" className="badge">{uiText("Not available")}</Chip>
         <p>{uiValue(reason)}</p>
         {code && <p className="faint small mono">{code}</p>}
       </div>

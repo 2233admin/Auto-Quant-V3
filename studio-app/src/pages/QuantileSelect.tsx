@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { Info } from '../components/Info'
 import { DEFAULT_QUANTILES, QUANTILE_CHOICES } from './ideaEditor'
@@ -12,9 +13,8 @@ export function QuantileSelect({ value, onChange, choices, reason }: { value: nu
   return (
     <>
       <label className="afield"><span>{uiText("Tear-sheet groups")}<Info label={uiText("About tear-sheet groups")}><p>{uiText("Frozen with the Study. Needs at least one prediction asset per group.")}</p></Info></span>
-        <select aria-label={uiText("Tear-sheet groups")} className="fe-input" value={value} disabled={!!reason} onChange={(e) => onChange(Number(e.target.value))}>
-          {counts.map((count) => <option key={count} value={count}>{uiTemplate(count === DEFAULT_QUANTILES ? '{0} groups (default)' : '{0} groups', [count])}</option>)}
-        </select>
+        <Select aria-label={uiText("Tear-sheet groups")} value={String(value)} disabled={!!reason} onChange={next => onChange(Number(next))}
+          options={counts.map(count => ({ value: String(count), label: uiTemplate(count === DEFAULT_QUANTILES ? '{0} groups (default)' : '{0} groups', [count]) }))} />
         {reason && <small className="muted">{reason}</small>}
       </label>
     </>

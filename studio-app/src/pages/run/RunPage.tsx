@@ -1,4 +1,6 @@
+import { Info } from '../../components/Info'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { EvidenceNavigation } from '../../components/workbench/EvidenceNavigation'
 import { MetadataTree } from '../../components/workbench/MetadataTree'
 import { FactorComparisons } from '../FactorComparisons'
@@ -8,12 +10,11 @@ import { num, plural, when } from '../../format'
 import { Section } from '../../design/layout'
 import { LaunchedLabel } from '../../actions/LaunchedLabel'
 import { Notice } from '../../Notice'
-import { HeadlineMetrics, type HeadlineSplit } from '../../components/HeadlineMetrics'
-import { Info } from '../../components/Info'
-import { MetricInfo } from '../../components/MetricInfo'
+import { headlineGroups, type HeadlineSplit } from '../../components/headlineGroups'
 import { NotPublished } from '../../components/NotPublished'
 import { pickIntegrity, TrialCounter } from '../../components/TrialCounter'
-import { FactChips, MetricGrid, Tabs, useHashTab, VerdictBar, type Fact, type MetricGroup, type TabDef } from '../../components/workbench'
+import { FactChips, MetricGrid, Tabs, useHashTab, type Fact, type MetricGroup, type TabDef } from '../../components/workbench'
+import { Verdict } from '../../components/Verdict'
 import { routeHref } from '../../route'
 import { buildVerdict, QualificationBlock, topReasons, VerdictReasons, verdictClause, verdictSentence } from '../FactorEvidence'
 import { adjustmentOf } from '../FactorWorkbench'
@@ -143,9 +144,9 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
   ]
   return (
     <>
-      <section id="evidence-verdict"><VerdictBar tone={verdict === 'fail' ? 'bad' : verdict === 'pass' ? 'ok' : 'warn'} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons).map((r) => ({ tone: r.tone === 'bad' ? 'bad' : 'info', text: r.text, field: r.field }))} detail={verdictSentence(fe, adjustment, verdict)}>
+      <section id="evidence-verdict"><Verdict variant="bar" tone={verdict === 'fail' ? 'bad' : verdict === 'pass' ? 'ok' : 'warn'} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons).map((r) => ({ tone: r.tone === 'bad' ? 'bad' : 'info', text: r.text, field: r.field }))} detail={verdictSentence(fe, adjustment, verdict)}>
         {verdictClause(fe, verdict)}
-      </VerdictBar></section>
+      </Verdict></section>
       <section id="evidence-figures"><IcByHorizonCard study={fe} table={false} /><FactorComparisons study={fe} runs={project.runs.filter(r => r.studyId === fe.run.studyId)} projectId={project.id} /></section>
       <section id="evidence-strength"><MetricGrid groups={runMetricGroups(fe, project, showTest)} hiddenNote={showTest ? undefined : uiText(TEST_HIDDEN_NOTE)} /></section>
       <TrialCounter project={project} />
@@ -168,12 +169,12 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
                     <thead>
                       <tr>
                         <th scope="col">{uiText("Split")}</th>
-                        <th scope="col" className="r">{uiText("Mean rank IC")} <MetricInfo id="meanRankIc" align="end" /></th>
-                        <th scope="col" className="r">{uiText("IC IR")} <MetricInfo id="rankIcir" align="end" /></th>
-                        <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-                        <th scope="col" className="r">p <MetricInfo id="hacP" align="end" /></th>
-                        <th scope="col" className="r">{uiText("Hit rate")} <MetricInfo id="rankHitRate" align="end" /></th>
-                        <th scope="col" className="r">{uiText("Obs.")} <MetricInfo id="observations" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Mean rank IC")} <Info metric="meanRankIc" align="end" /></th>
+                        <th scope="col" className="r">{uiText("IC IR")} <Info metric="rankIcir" align="end" /></th>
+                        <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+                        <th scope="col" className="r">p <Info metric="hacP" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Hit rate")} <Info metric="rankHitRate" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Obs.")} <Info metric="observations" align="end" /></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -189,10 +190,10 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
                     <thead>
                       <tr>
                         <th scope="col">{uiText("Horizon (bars)")}</th>
-                        <th scope="col" className="r">{uiText("Mean rank IC")} <MetricInfo id="meanRankIc" align="end" /></th>
-                        <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-                        <th scope="col" className="r">p <MetricInfo id="hacP" align="end" /></th>
-                        <th scope="col" className="r">{uiText("Obs.")} <MetricInfo id="observations" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Mean rank IC")} <Info metric="meanRankIc" align="end" /></th>
+                        <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+                        <th scope="col" className="r">p <Info metric="hacP" align="end" /></th>
+                        <th scope="col" className="r">{uiText("Obs.")} <Info metric="observations" align="end" /></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -220,7 +221,7 @@ function Body({ fe, project }: { fe: RunDiagnostics; project: ProjectSnapshot })
                   </>
                 }
               >
-                <HeadlineMetrics splits={headlineSplits} horizon={fe.protocol.primaryHorizon} defs={fe.protocol.semantics} />
+                <MetricGrid groups={headlineGroups(headlineSplits, fe.protocol.primaryHorizon, fe.protocol.semantics)} />
               </Section>
             </>
           ),
@@ -296,13 +297,12 @@ export function RunPage({ project, runId, go }: { project: ProjectSnapshot; runI
   const runLabelId = runId.replace(/^run-/, '')
   const left = (
     <section id="evidence-metadata">
-      <header className="rp-lhead">
-        <h1>{uiText("Run ")}<span className="mono" translate="no">{runLabelId}</span>
-        </h1>
-        <p className="muted small">
-          {plural(project.runs.length, 'Run')}{uiText(" in this Project. ")}<LaunchedLabel runId={runId} />
-        </p>
-      </header>
+      <PageHeader
+        title={<>{uiText("Run ")}<span className="mono" translate="no">{runLabelId}</span></>}
+        back={{ label: uiText("Run history"), href: routeHref({ view: 'runs' }) }}
+        description={<>{plural(project.runs.length, 'Run')}{uiText(" in this Project. ")}</>}
+        descriptionAction={<LaunchedLabel runId={runId} />}
+      />
       <RunSelect bar label={uiText("Run")} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'run', id: project.id, run: id }))} />
       <nav className="rp-links" aria-label={uiText("Related pages")}>
         <a href={factorHref}>{uiText("Full Factor evidence")}</a>

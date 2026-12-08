@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui'
 import { useState } from 'react'
 import type { ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
@@ -26,7 +27,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
   const benchmark = !b ? '—' : b.kind === 'cash' ? uiText('Cash') : b.kind === 'asset' ? b.symbol : uiTemplate('Fixed weights: {0}', [Object.entries(b.weights).map(([s, w]) => `${s} ${pct(w)}`).join(', ')])
   const firstRun = strategy?.state === 'Defined' && !!strategy.studyId
   return <section className="strategy-origin" aria-label={uiText('Strategy origin')}>
-    <SectionBar as="h2" icon="factors" micro="PROVENANCE">{uiText('Built from a standalone Factor')}</SectionBar>
+    <SectionBar as="h2" icon="factors">{uiText('Built from a standalone Factor')}</SectionBar>
     <dl className="convert-facts">
       <dt>{uiText('Source Factor Project')}</dt><dd><a href={routeHref({ view: 'factor', id: lineage.sourceProjectId ?? '' })} translate="no">{lineage.sourceProjectId}</a></dd>
       <dt>{uiText('Source Factor Run')}</dt><dd className="mono" translate="no">{lineage.sourceRunId}</dd>
@@ -42,7 +43,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
     {!lineage.rlLaneSufficient && <p className="small muted">{uiTemplate('Governed RL needs {0} daily bars; this data has {1}, so the RL lane cannot run here.', [lineage.rlRequiredObservations ?? 240, lineage.observations ?? 0])}</p>}
     <ChangeParameters projectId={project.id} lineage={lineage} />
     {firstRun && <div className="strategy-build">
-      <button type="button" className="abtn abtn--primary" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
+      <Button type="button" variant="primary" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</Button>
       {!bootstrap && <p className="small muted">{uiText('Read-only session: actions are off.')}</p>}
     </div>}
     <Modal open={open} onClose={() => setOpen(false)} label={uiText('Confirm Start session')} className="adialog">

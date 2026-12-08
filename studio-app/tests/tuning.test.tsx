@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -118,22 +119,22 @@ test('the list holds Projects with a Session, newest update first, and the first
   assert.match(html, /<nav class="run-objects tn-objects" aria-label="Projects"><input class="run-object-search" type="search"/)
   assert.equal(count(html, /<li><button type="button"(?: aria-current="true")? title=/g), 2)
   assert.doesNotMatch(html, />Idle</)
-  assert.match(html, /<button type="button" aria-current="true" title="Rotation desk"><span class="run-object-name" translate="no">Rotation desk<\/span><span class="run-object-meta"><span class="run-object-kind">strategy<\/span> · 2 tuning tasks<\/span><span class="run-object-time mono">2026-11-05 09:30<\/span>/)
+  assert.match(html, /<button[^>]*aria-current="true"[^>]*title="Rotation desk"[^>]*><span class="run-object-name" translate="no">Rotation desk<\/span><span class="run-object-meta"><span[^>]*>strategy<\/span> · 2 tuning tasks<\/span><span class="run-object-time mono">2026-11-05 09:30<\/span>/)
   assert.match(html, /<button type="button" title="Momentum">/)
   // The right pane is the first card's: its tasks fill the dropdown.
-  assert.match(html, /<option value="session-new" selected="">2026-11-05 09:30 · ohlcv-factor-quality · validation_net_sharpe<\/option><option value="session-old">/)
+  assert.equal(combobox(html, 'Tuning task').text, '2026-11-05 09:30 · ohlcv-factor-quality · validation_net_sharpe')
   // The kind switch narrows the list and the selection follows.
   const factors = page({ kind: 'factor' })
   assert.equal(count(factors, /<li><button type="button"(?: aria-current="true")? title=/g), 1)
   assert.match(factors, /aria-current="true" title="Momentum"/)
-  assert.match(factors, /<option value="session-m" selected="">/)
+  assert.equal(combobox(factors, 'Tuning task').attr('title'), 'session-m')
   // A route to a Project picks its card; one without a Session says so once and falls back to the first card.
   assert.match(page({ project: 'momentum' }), /aria-current="true" title="Momentum"/)
   const missing = page({ project: 'idle' })
   assert.equal(count(missing, /This Project has no Session\./g), 1)
   assert.match(missing, /aria-current="true" title="Rotation desk"/)
   assert.match(page(undefined, [loaded('idle', 'Idle', 'factor', [])]), /No Session in this Workspace\./)
-  assert.match(inChinese(() => page()), /<span class="run-object-kind">策略<\/span> · 2 个调优任务/)
+  assert.match(inChinese(() => page()), /<span[^>]*>策略<\/span> · 2 个调优任务/)
 })
 
 test('the task dropdown lists Sessions newest first and the chosen Session drives the page', () => {
@@ -142,15 +143,16 @@ test('the task dropdown lists Sessions newest first and the chosen Session drive
   assert.equal(taskLabel(p.sessions[0]), '2026-11-01 00:00 · ohlcv-factor-quality · validation_net_sharpe')
   const render = (initial?: TuningInitial) => renderToStaticMarkup(<ProjectTuning project={p} go={() => {}} initial={initial} />)
   const first = render()
-  assert.match(first, /<select class="tn-task" aria-label="Tuning task" title="session-new">/)
+  assert.equal(combobox(first, 'Tuning task').attr('title'), 'session-new')
   assert.match(first, /<span class="mono" translate="no">session-new<\/span>/)
   const switched = render({ session: 'session-old' })
-  assert.match(switched, /<option value="session-new">[^<]*<\/option><option value="session-old" selected="">/)
-  assert.match(switched, /title="session-old"/)
+  const chosen = combobox(switched, 'Tuning task')
+  assert.equal(chosen.text, '2026-11-01 00:00 · ohlcv-factor-quality · validation_net_sharpe')
+  assert.equal(chosen.attr('title'), 'session-old')
   assert.match(switched, /<span class="mono" translate="no">session-old<\/span>/)
   assert.doesNotMatch(switched, /translate="no">session-new<\/span>/)
   // An unknown Session id falls back to the newest.
-  assert.match(render({ session: 'gone' }), /<option value="session-new" selected="">/)
+  assert.equal(combobox(render({ session: 'gone' }), 'Tuning task').attr('title'), 'session-new')
 })
 
 // ------------------------------------------------------------------- status card
@@ -243,7 +245,7 @@ test('Apply on a Factor row opens the variant dialog with that trial reference a
   assert.match(html, /<dialog class="adialog" aria-label="Save as new study and run">[\s\S]*<h2>Save as new study and run<\/h2>/)
   assert.match(html, /<dt>Trial<\/dt><dd><span class="mono" translate="no" data-trial-session="session-a">run-3<\/span><\/dd>/)
   assert.match(html, /value="proj-variant"/)
-  assert.equal(count(html, /<button type="button" class="abtn tn-apply" title="Creates a new Project from this trial: preview, then confirm\.">Apply these parameters<\/button>/g), 6)
+  assert.equal(count(html, /<button(?![^>]*disabled)[^>]*title="Creates a new Project from this trial: preview, then confirm\."[^>]*>Apply these parameters<\/button>/g), 6)
   // The preview carries the exact trial reference, no changes and no working Session.
   assert.deepEqual(variantParams('ohlcv-factor-quality', 'proj-variant', undefined, 'session-a', rows[3].trial), { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' } })
   const sent: unknown[] = []
@@ -270,13 +272,15 @@ test('Portfolio rows have no Apply and show net figures with Sortino', () => {
 test('read-only: Apply and Restart are disabled with the reason as their title; with actions on Restart opens session.start', (t) => {
   withWindow(t)
   const html = renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)
-  assert.match(html, /<button type="button" class="abtn tn-restart" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
-  assert.equal(count(html, /<button type="button" class="abtn tn-apply" disabled="" title="Read-only session: actions are off\.">Apply these parameters<\/button>/g), 6)
+  assert.match(html, /<button[^>]* disabled=""[^>]*title="Read-only session: actions are off\."[^>]*>Restart<\/button>/)
+  assert.equal(count(html, /<button[^>]* disabled=""[^>]*title="Read-only session: actions are off\."[^>]*>Apply these parameters<\/button>/g), 6)
   assert.doesNotMatch(html, /<dialog[^>]*>[^<]/)
   const on = actionsOn(<ProjectTuning project={project(session())} go={() => {}} initial={{ restart: true, trials: { data: trials() } }} />)
-  assert.match(on, /<button type="button" class="abtn tn-restart" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
+  assert.match(on, /<button(?![^>]*disabled)[^>]*title="Start a new Session for this Study: preview, then confirm\."[^>]*>Restart<\/button>/)
   assert.match(on, /<dialog class="adialog" aria-label="Confirm Start session"><form class="adialog-body"[\s\S]*<h2[^>]*>Start session<\/h2>[\s\S]*ohlcv-factor-quality/)
-  assert.match(inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)), /title="只读会话：操作已关闭。">重新发起<\/button>[\s\S]*>应用此参数<\/button>/)
+  const zh = inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />))
+  assert.match(zh, /<button\b(?=[^>]* disabled="")(?=[^>]* title="只读会话：操作已关闭。")[^>]*>重新发起<\/button>/)
+  assert.equal(count(zh, /<button\b(?=[^>]* disabled="")(?=[^>]* title="只读会话：操作已关闭。")[^>]*>应用此参数<\/button>/g), 6)
 })
 
 // ------------------------------------------------------------------- fallback
@@ -605,9 +609,8 @@ test('every attempt cell keeps a visible keyboard focus ring, the leader include
   assert.ok(offset >= 4, `leader focus ring offset ${offset}px must clear the 2px leader ring`)
 })
 
-test('the tuning page reuses the run history list pane, which collapses at narrow widths, and adds no phone rule of its own', () => {
+test('the tuning page reuses the desktop run history list pane instead of adding a phone layout', () => {
   const css = readFileSync(join(pkg, 'src/library/tuning.css'), 'utf8')
   assert.doesNotMatch(css, /@media/)
-  assert.match(readFileSync(join(pkg, 'src/library/runHistory.css'), 'utf8'), /@media \(max-width: 900px\) \{\s*\.run-split \{ grid-template-columns: minmax\(0, 1fr\); \}/)
   assert.match(page(), /<div class="run-split tn-split"><nav class="run-objects tn-objects"/)
 })

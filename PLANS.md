@@ -75,6 +75,9 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/studio-page-evidence-components]] | Unify Studio page headers, tables and evidence displays while retaining Core semantics. | 2026-12-09 |
+| [[plans/studio-control-scale]] | Unify Studio control geometry and interactions and reject legacy controls in CI. | 2026-12-09 |
+| [[plans/studio-component-style-ownership]] | Preserve computed styles while moving seven Studio override sheets into component and token owners. | 2026-12-09 |
 | [[plans/studio-function-gaps]] | Bind new Factor windows on timestamped bars, repair failed first candidates, and hand verified evidence identifiers to the host. | 2026-12-08 |
 | [[plans/studio-factor-package-parity]] | Bind strict Factor packages in Studio, advertise editable parameters, and expose compact Strategy and frozen candidate evidence. | 2026-12-08 |
 <<<<<<< HEAD

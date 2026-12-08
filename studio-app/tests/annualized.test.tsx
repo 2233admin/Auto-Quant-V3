@@ -7,6 +7,7 @@ import { BarsPerYearField, parseBarsPerYear, PERIODS_PER_YEAR_MAXIMUM, PERIODS_P
 import { FactorHero, spreadGroups } from '../src/pages/GroupReturn'
 import { TearGroupStats } from '../src/pages/TearGroupStats'
 import { declareBarsPerYear, tearDerived, tearStudy } from './tearSheetFixture'
+import { metricValues } from './metricMarkup'
 
 const rowsOf = (html: string) => [...html.matchAll(/<tr data-row="([a-z0-9]+)">([\s\S]*?)<\/tr>/g)].map(m => ({ key: m[1], cells: [...m[2].matchAll(/<td class="r"[^>]*>([^<]*)<\/td>/g)].map(c => c[1]) }))
 const headers = (html: string) => [...html.matchAll(/<th scope="col" class="r">([^<]*)/g)].map(m => m[1].trim())
@@ -89,12 +90,11 @@ function heroStudy(splits: FactorSpreadSplit[], periodsPerYear: number | null): 
     spreadSummary: { status: 'available', horizon: 1, basis: 'Gross per-bar spread.', reasonCode: null, periodsPerYear, splits },
   } as unknown as FactorDiagnostics
 }
-const chips = (html: string) => [...html.matchAll(/<div class="wb-stat"[^>]*><dt>([^<]*)[\s\S]*?<dd[^>]*>([\s\S]*?)<\/dd>/g)].map(m => [m[1].trim(), m[2].replace(/<[^>]+>/g, '')])
 
 test('long-short headline and tiles add annualized return and Sharpe only when Core publishes them', () => {
   setLanguage('en')
   const plain = renderToStaticMarkup(<FactorHero study={heroStudy(spread(), null)} />)
-  assert.deepEqual(chips(plain).map(c => c[0]), ['Total return', 'Max drawdown'])
+  assert.deepEqual(metricValues(plain), [['Total return', '+20.0%'], ['Max drawdown', '−10.0%']])
   assert.deepEqual(spreadGroups(heroStudy(spread(), null), false)[0].tiles.map(t => t.metric), ['spreadTotalReturn', 'spreadMaxDrawdown', 'spreadSharpePerBar', 'spreadHitRate', 'spreadMeanPerBar', 'spreadObservations'])
   const older = spread()
   for (const key of ['annualizedReturn', 'annualizedVolatility', 'annualizedSharpe'] as const) delete older[0][key]
@@ -102,7 +102,7 @@ test('long-short headline and tiles add annualized return and Sharpe only when C
 
   const declared = heroStudy(spread({ annualizedReturn: 0.252, annualizedVolatility: 0.1, annualizedSharpe: 2.52 }), 252)
   const html = renderToStaticMarkup(<FactorHero study={declared} />)
-  assert.deepEqual(chips(html), [['Total return', '+20.0%'], ['Max drawdown', '−10.0%'], ['Annualized return', '+25.2%'], ['Annualized Sharpe', '2.52']])
+  assert.deepEqual(metricValues(html), [['Total return', '+20.0%'], ['Max drawdown', '−10.0%'], ['Annualized return', '+25.2%'], ['Annualized Sharpe', '2.52']])
   const group = spreadGroups(declared, false)[0]
   assert.deepEqual(group.tiles.map(t => t.metric), ['spreadTotalReturn', 'spreadMaxDrawdown', 'spreadSharpePerBar', 'spreadAnnualizedReturn', 'spreadAnnualizedSharpe', 'spreadHitRate', 'spreadMeanPerBar', 'spreadObservations'])
   assert.deepEqual(group.tiles.slice(3, 5).map(t => t.value), ['+25.2%', '2.52'])
@@ -114,7 +114,7 @@ test('long-short drawdown has the same unsigned zero, negative sign and missing 
   setLanguage('en')
   for (const [maximumDrawdown, expected] of [[0, '0.0%'], [-0, '0.0%'], [-0.0001, '0.0%'], [-0.1, '−10.0%'], [null, '—']] as const) {
     const study = heroStudy(spread({ maximumDrawdown }), null)
-    assert.equal(chips(renderToStaticMarkup(<FactorHero study={study} />)).find(([label]) => label === 'Max drawdown')?.[1], expected)
+    assert.equal(metricValues(renderToStaticMarkup(<FactorHero study={study} />)).find(([label]) => label === 'Max drawdown')?.[1], expected)
     assert.equal(spreadGroups(study, false)[0].tiles.find(t => t.metric === 'spreadMaxDrawdown')?.value, expected)
   }
 })

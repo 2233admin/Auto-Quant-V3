@@ -1,6 +1,7 @@
 import { uiTemplate, uiText } from '../i18n'
 import { useState } from 'react'
-import { Icon, PageMark, SectionBar } from '../design/marks'
+import { SectionBar } from '../design/marks'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Notice } from '../Notice'
 import { Loading } from '../components/States'
 import { LIBRARY_URL, useResearchJson, type KnowledgeLibrary as Library, type ResearchLibrary } from './researchApi'
@@ -17,7 +18,7 @@ function Pages({ lib, open, onOpen }: { lib: Library; open: string; onOpen: (pag
             <li key={p.name}>
               <button type="button" className={p.name === open ? 'rs-page-btn is-on' : 'rs-page-btn'} aria-pressed={p.name === open} onClick={() => onOpen(p.name)}>
                 <span className="mono small" translate="no">{p.name}</span>
-                {findings.has(p.name) && <span className="mk small">{uiText("finding")}</span>}
+                {findings.has(p.name) && <span className="small">{uiText("finding")}</span>}
               </button>
             </li>
           ))}
@@ -43,15 +44,15 @@ function Body({ lib }: { lib: Library }) {
       <p className="small muted">
         {uiTemplate("{0} wiki pages, {1} findings, {2} raw sources not compiled yet; {3} sources added by the agent, {4} by people.", [lib.pages.length, lib.findings.length, lib.pending.length, lib.sources.agent, lib.sources.human])}
       </p>
-      <section aria-labelledby="kl-wiki"><SectionBar as="h2" id="kl-wiki" icon="doc" micro="WIKI">{uiText("Wiki")}</SectionBar><Pages lib={lib} open={open} onOpen={show} /></section>
+      <section aria-labelledby="kl-wiki"><SectionBar as="h2" id="kl-wiki" icon="doc">{uiText("Wiki")}</SectionBar><Pages lib={lib} open={open} onOpen={show} /></section>
       <div className="cols">
-        <section aria-labelledby="kl-index"><SectionBar as="h2" id="kl-index" icon="folder" micro="INDEX.MD">{uiText("Index")}</SectionBar><Markdown text={lib.index} onWiki={show} /></section>
+        <section aria-labelledby="kl-index"><SectionBar as="h2" id="kl-index" icon="folder">{uiText("Index")}</SectionBar><Markdown text={lib.index} onWiki={show} /></section>
         <section aria-labelledby="kl-raw">
-          <SectionBar as="h2" id="kl-raw" icon="download" micro="RAW">{uiText("Raw sources not compiled")}</SectionBar>
+          <SectionBar as="h2" id="kl-raw" icon="download">{uiText("Raw sources not compiled")}</SectionBar>
           {lib.pending.length ? <ul className="plain mono small" translate="no">{lib.pending.map((r) => <li key={r}>{r}</li>)}</ul> : <p className="muted small">{uiText("Every raw source is compiled.")}</p>}
         </section>
       </div>
-      <section aria-labelledby="kl-log"><SectionBar as="h2" id="kl-log" icon="versions" micro="LOG.MD">{uiText("Library log")}</SectionBar><Markdown text={lib.log} onWiki={show} /></section>
+      <section aria-labelledby="kl-log"><SectionBar as="h2" id="kl-log" icon="versions">{uiText("Library log")}</SectionBar><Markdown text={lib.log} onWiki={show} /></section>
     </div>
   )
 }
@@ -59,7 +60,7 @@ function Body({ lib }: { lib: Library }) {
 /** The Workspace knowledge library (raw sources compiled into a wiki, with its log), read-only. */
 export function KnowledgeLibrary({ tick }: { tick: Date | null }) {
   const load = useResearchJson<ResearchLibrary>(LIBRARY_URL, tick)
-  const head = <header className="library-title sec-bar"><Icon name="folder" /><h1>{uiText("Knowledge library")}</h1><p>{uiText("Research sources and findings")}</p><PageMark kind="barcode" micro="LIBRARY / RAW → WIKI → LOG" /></header>
+  const head = <PageHeader icon="folder" title={uiText("Knowledge library")} description={uiText("Research sources and findings")} />
   let body
   if (load.state === 'loading') body = <Loading label={uiText("Loading…")} minHeight={240} />
   else if (load.state === 'error') body = <Notice kind="error" label={uiText("Error")} title={uiText("Could not load the knowledge library.")} subtitle={load.message} />

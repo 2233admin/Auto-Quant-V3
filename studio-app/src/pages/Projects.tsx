@@ -1,3 +1,5 @@
+import { Button } from '../components/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import { uiTemplate, uiText } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot, ProjectSummary, WorkspaceSummary } from '../api'
@@ -101,15 +103,10 @@ export function Projects({ workspace, freshness, error, go }: { workspace: Works
 
   return (
     <div className="pg">
-      <header className="pg-head idea-head">
-        <h1>{uiText("Projects")}</h1>
-        <p className="muted small">
-          {workspace.source.workspace ? <span translate="no">{workspace.source.workspace.name}</span> : <span>{uiText("Single Project")}</span>}
-          {' · '}
-          {freshness}
-        </p>
-        <button type="button" className="abtn abtn--primary idea-new" aria-haspopup="dialog" onClick={() => setCreating(true)}>{uiText("New idea")}</button>
-      </header>
+      <PageHeader icon="folder" title={uiText('Projects')}
+        description={workspace.source.workspace ? <span translate="no">{workspace.source.workspace.name}</span> : uiText('Single Project')}
+        actions={<Button type="button" variant="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>{uiText('New idea')}</Button>} />
+      <div>{freshness}</div>
       {error && <Notice kind="error" label={uiText("Error")} title={uiText("Could not refresh.")} subtitle={error} />}
       {projects.length === 0 ? (
         <Empty kind="message" title={uiText("What would you like to test?")}>{uiText("Choose New idea to write your first question.")}</Empty>

@@ -112,7 +112,7 @@ export function DataTable<T>({
                 <tr className={`${href ? 'is-open' : ''}${selected?.(row) ? ' is-picked' : ''}`} data-edge={edge?.(row)} onClick={(e) => open(e, row)}>
                   {cols.map((c) =>
                     c.rowHeader ? (
-                      <th key={c.id} scope="row" className={c.align}>{c.render(row)}</th>
+                      <th key={c.id} scope="row" className={[c.align, c.className].filter(Boolean).join(' ') || undefined}>{c.render(row)}</th>
                     ) : (
                       <td key={c.id} className={[c.align === 'r' ? 'r num' : '', c.className ?? ''].filter(Boolean).join(' ') || undefined}>{c.render(row)}</td>
                     ),

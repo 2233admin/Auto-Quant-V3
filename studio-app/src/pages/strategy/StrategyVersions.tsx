@@ -20,6 +20,6 @@ export function StrategyVersions({ project, go, initial = 'code' }: { project: P
       ? <FactorVersions project={project} studyId={studyId} shownRunId={project.portfolioExplorer?.run?.id ?? ''} others={false}
           runHref={(run) => routeHref({ view: 'run', id: project.id, run })} />
       : <Empty title={uiText('No evidence in this Project')}><p>{uiText('This Project has no Portfolio Study.')}</p></Empty>)
-      : <RunHistory workspace={null} go={go} projectId={project.id} lane="Portfolio" revision={project.library?.strategy?.updatedAt ?? ''} />}
+      : <RunHistory embedded workspace={null} go={go} projectId={project.id} lane="Portfolio" revision={project.library?.strategy?.updatedAt ?? ''} />}
   </div>
 }

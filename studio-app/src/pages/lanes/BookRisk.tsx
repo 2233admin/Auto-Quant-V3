@@ -1,7 +1,9 @@
+import { Chip } from '../../components/ui'
 import { coreWord, uiTemplate, uiText } from '../../i18n'
 import type { ProjectSnapshot } from '../../api'
 import { Info } from '../../components/Info'
 import { MetricTile } from '../../components/MetricTile'
+import { MetricGrid } from '../../components/workbench/MetricGrid'
 import { HeroLine, HeroTiles, type HeroTile } from '../hero'
 import { Section, SectionNav } from '../../design/layout'
 import { Block, day, finite, fn, Kv, sn, sp, up } from '../portfolio/pfmt'
@@ -40,7 +42,7 @@ function Tiles({ x }: { x: BookRiskDiagnostics }) {
   const first = x.reductionPriority?.[0]
   const holdings = Object.keys(x.positionSnapshot.weights ?? {}).length
   return (
-    <dl className="lane-tiles">
+    <MetricGrid label={uiText("All metrics")}>
       <MetricTile label={uiText("Annualized volatility")} value={up(c.annualizedVolatility, 2)} note={uiTemplate("{0} aligned returns", [n0(c.observations)])} definition="Volatility of the reported book under the historical covariance of the primary window." />
       <MetricTile label={uiText("Effective risk bets")} value={fn(c.effectiveRiskBets)} note={uiTemplate("{0} reported holdings", [holdings])} definition="The server's count of independent risk bets implied by the component-risk concentration. Fewer than the holding count means risk is concentrated." />
       <MetricTile label={uiText("First principal component")} value={up(c.firstPrincipalComponentVarianceShare, 1)} note={uiText("correlation crowding")} definition="Share of return variance carried by the single largest common factor of the holdings." />
@@ -51,7 +53,7 @@ function Tiles({ x }: { x: BookRiskDiagnostics }) {
       <MetricTile label={uiText("Cash weight")} value={up(c.cashWeight, 1)} note={x.positionSnapshot.baseCurrency} />
       <MetricTile label={uiText("Max drawdown")} value={sp(c.maximumDrawdown, 2)} note={uiTemplate("constant weights, {0} → {1}", [day(x.drawdown?.peakTimestamp), day(x.drawdown?.troughTimestamp)])} definition="Close-to-close research path of the reported weights held constant. Not the account's own history." />
       <MetricTile label={uiText("Primary window")} value={`${n0(c.lookbackBars)} bars`} note={uiText("all headline numbers use it")} />
-    </dl>
+    </MetricGrid>
   )
 }
 
@@ -162,7 +164,7 @@ function Windows({ x }: { x: BookRiskDiagnostics }) {
             return (
               <tr key={r.lookbackBars} className={primary ? 'pf-selected' : undefined}>
                 <td className="mono">
-                  {n0(r.lookbackBars)}{uiText(" bars")}{primary && <span className="badge">{uiText("primary")}</span>}
+                  {n0(r.lookbackBars)}{uiText(" bars")}{primary && <Chip size="xs" className="badge">{uiText("primary")}</Chip>}
                 </td>
                 <td className="r">{n0(r.observations)}</td>
                 <td className="r">{up(r.annualizedVolatility, 2)}</td>
@@ -190,34 +192,36 @@ function Correlations({ x }: { x: BookRiskDiagnostics }) {
   const byStrength = pairs.slice().sort((l, r) => Math.abs(r.correlation ?? 0) - Math.abs(l.correlation ?? 0))
   return (
     <div className="vstack">
-      <table className="lane-corr">
-        <caption className="sr-only">{uiText("Correlation")}</caption>
-        <thead>
-          <tr>
-            <th scope="col"><span className="sr-only">{uiText("Asset")}</span></th>
-            {assets.map((a) => (
-              <th key={a} scope="col">{a}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {assets.map((row) => (
-            <tr key={row}>
-              <th scope="row">{row}</th>
-              {assets.map((col) => {
-                if (row === col) return <td key={col} className="self">—</td>
-                const c = get(row, col)
-                const shade = finite(c) ? Math.min(100, Math.abs(c) * 80) : 0
-                return (
-                  <td key={col} style={{ background: `color-mix(in srgb, var(--stroke) ${shade}%, transparent)` }}>
-                    {sn(c, 2)}
-                  </td>
-                )
-              })}
+      <div className="tablewrap" role="region" aria-label={uiText("Correlation")} tabIndex={0}>
+        <table className="tbl lane-corr">
+          <caption className="sr-only">{uiText("Correlation")}</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span className="sr-only">{uiText("Asset")}</span></th>
+              {assets.map((a) => (
+                <th key={a} scope="col">{a}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {assets.map((row) => (
+              <tr key={row}>
+                <th scope="row">{row}</th>
+                {assets.map((col) => {
+                  if (row === col) return <td key={col} className="self">—</td>
+                  const c = get(row, col)
+                  const shade = finite(c) ? Math.min(100, Math.abs(c) * 80) : 0
+                  return (
+                    <td key={col} style={{ background: `color-mix(in srgb, var(--stroke) ${shade}%, transparent)` }}>
+                      {sn(c, 2)}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <details className="datatable">
         <summary>{uiText("Pairs by absolute correlation")}</summary>
         <div className="tablewrap lane-narrow">
@@ -347,7 +351,7 @@ function SizingBlock({ sizing }: { sizing: Sizing | undefined }) {
   const r = sizing.result
   return (
     <div className="vstack">
-      <dl className="lane-tiles">
+      <MetricGrid label={uiText("Caller-bounded sizing")}>
         <MetricTile label={uiText("Status")} value={words(sizing.status)} note={words(sizing.resultMeaning)} />
         <MetricTile label={uiText("Allowed leg")} value={r?.asset ?? p?.asset ?? '—'} note={uiTemplate("{0} against cash only", [p?.direction ?? '—'])} />
         <MetricTile label={uiText("Weight")} value={`${up(r?.startingWeight, 1)} → ${up(r?.resultingWeight, 1)}`} note={uiTemplate("{0} holding change", [sp(r?.weightChange, 1)])} />
@@ -360,7 +364,7 @@ function SizingBlock({ sizing }: { sizing: Sizing | undefined }) {
           tone={r?.ceilingSatisfied ? 'neutral' : 'weak'}
           toneReason={r?.ceilingSatisfied ? undefined : 'weight bound blocks it'}
         />
-      </dl>
+      </MetricGrid>
       <p className="muted small lane-note">
         {finite(p?.minimumWeight) ? uiTemplate("Weight bound: minimum {0}", [up(p?.minimumWeight, 1)]) : finite(p?.maximumWeight) ? uiTemplate("Weight bound: maximum {0}", [up(p?.maximumWeight, 1)]) : uiText("Weight bound not published")}.
         <Info label={uiText("About this sizing")}>
@@ -384,7 +388,7 @@ function SizingBlock({ sizing }: { sizing: Sizing | undefined }) {
           <tbody>
             {(sizing.lookbacks ?? []).map((l) => (
               <tr key={l.lookbackBars} className={l.governing ? 'pf-selected' : undefined}>
-                <td className="mono">{n0(l.lookbackBars)}{uiText(" bars")}{l.governing && <span className="badge">{uiText("governing")}</span>}</td>
+                <td className="mono">{n0(l.lookbackBars)}{uiText(" bars")}{l.governing && <Chip size="xs" className="badge">{uiText("governing")}</Chip>}</td>
                 <td className="r">{up(l.annualizedVolatility, 2)}</td>
                 <td className="r">{sp(l.annualizedVolatilityDelta, 2)}</td>
                 <td>{l.ceilingSatisfied ? uiText("satisfied") : uiText("not satisfied")}</td>

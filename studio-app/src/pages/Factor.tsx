@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -18,14 +19,16 @@ import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SPLITS } from './factorMath'
 import { FactorVerdict, FoldTable, HorizonTable, QualificationBlock, RunErrors, StabilityTables, VerdictReasons } from './FactorEvidence'
 import { adjustmentOf, coreGroups, wholeRunGroups } from './FactorWorkbench'
-import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatChips, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type Stat, type TabDef } from '../components/workbench'
+import { ActionRow, FactsDialog, MetricGrid, PaneCard, RunTools, StatusLine, Tabs, useHashTab, WorkbenchShell, type ActionButton, type TabDef } from '../components/workbench'
+import type { MetricTileProps } from '../components/MetricTile'
 import { downloadJson } from '../download'
 import { useActions } from '../actions/ActionsContext'
 import { LoopProgress, LoopResult, type LoopOutcome } from '../actions/LoopProgress'
 import { FactorEditor, lockedFacts } from './FactorEditor'
+import { FactorTitle } from './FactorTitle'
 import { otherLaneOf } from './run/runTypes'
 import { Info } from '../components/Info'
-import { HeadlineMetrics, type HeadlineSplit } from '../components/HeadlineMetrics'
+import { headlineGroups, type HeadlineSplit } from '../components/headlineGroups'
 import { NotPublished } from '../components/NotPublished'
 import { TrialCounter } from '../components/TrialCounter'
 import './factor.css'
@@ -40,7 +43,7 @@ import { pageHandoff, useHandoff } from './assistant/openaliceLink'
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
 /** The Factor page's headline chips: validation numbers only, each tied to its catalogue definition. */
-export function factorStats(validation: RankSummary | undefined, horizon: number, adjustment: ReturnType<typeof adjustmentOf>): Stat[] {
+export function factorStats(validation: RankSummary | undefined, horizon: number, adjustment: ReturnType<typeof adjustmentOf>): MetricTileProps[] {
   if (!validation) return []
   const adjP = adjustment?.statistics?.familywiseAdjustedPValue
   return [
@@ -213,19 +216,15 @@ function RunSelector({ project, shown, loading, go }: { project: ProjectSnapshot
   return (
     <label className="runsel runsel--bar">
       <span className="sr-only">{uiText("Factor Run")}</span>
-      <select
-        value={runs.some((r) => r.id === shown) ? shown : ''}
-        onChange={(event) => go(routeHref({ view: 'factor', id: project.id, run: event.target.value }))}
-      >
-        {!runs.some((r) => r.id === shown) && <option value="">{uiText("Choose a Run…")}</option>}
-        {runs.map((r) => (
-          <option key={r.id} value={r.id} disabled={r.status !== 'succeeded'}>
-            {when(r.startedAt)}{uiText(" UTC · ")}{uiValue(r.status)}
-            {r.id === latest ? uiText(" · latest") : ''}
-            {r.id === shown && loading ? uiText(" · loading") : ''}
-          </option>
-        ))}
-      </select>
+      <Select aria-label={uiText("Factor Run")} value={runs.some((r) => r.id === shown) ? shown : ''} onChange={next => go(routeHref({ view: 'factor', id: project.id, run: next }))}
+        options={[
+          ...(!runs.some(r => r.id === shown) ? [{ value: '', label: uiText("Choose a Run…") }] : []),
+          ...runs.map(r => ({
+            value: r.id, disabled: r.status !== 'succeeded',
+            label: when(r.startedAt) + uiText(" UTC · ") + uiValue(r.status)
+              + (r.id === latest ? uiText(" · latest") : '') + (r.id === shown && loading ? uiText(" · loading") : ''),
+          })),
+        ]} />
     </label>
   )
 }
@@ -309,65 +308,65 @@ export function FactorEvidenceSections({ study, project, selectRef }: { study: F
                 <>
                   <RedundancyTable projectId={project.id} redundancy={study.redundancy} />
                   <FactorTearSheet study={study} />
-                  <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />} micro="IC / TIME">
+                  <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />}>
                     <IcOverTime study={study} />
                   </Section>
                   {study.icDistribution && (
-                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />} micro="IC / DISTRIBUTION">
+                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />}>
                       <IcDistribution study={study} />
                     </Section>
                   )}
-                  <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
+                  <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />}>
                     <NoiseSection frontier={frontier} runIc={runIc} runId={study.run.id} />
                   </Section>
-                  <Section title={tr('Quantile returns', '分组收益')} id="sec-quantiles" icon={<Icon name="strategies" />} micro="QUANTILES">
+                  <Section title={tr('Quantile returns', '分组收益')} id="sec-quantiles" icon={<Icon name="strategies" />}>
                     <Quantiles study={study} />
                   </Section>
-                  <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />} micro="HEADLINE">
-                    <HeadlineMetrics splits={headlineSplits} horizon={study.protocol.primaryHorizon} defs={study.protocol.semantics} />
+                  <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />}>
+                    <MetricGrid groups={headlineGroups(headlineSplits, study.protocol.primaryHorizon, study.protocol.semantics)} />
                   </Section>
                 </>
               ),
               checks: (
                 <>
-                  <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />} micro="REASONS">
+                  <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />}>
                     <VerdictReasons study={study} adjustment={adjustment} />
                   </Section>
-                  <Section title={tr('Check ledger', '检查记录')} id="sec-ledger" icon={<Icon name="check" />} micro="LEDGER">
+                  <Section title={tr('Check ledger', '检查记录')} id="sec-ledger" icon={<Icon name="check" />}>
                     <Ledger checks={checks} />
                   </Section>
-                  <Section title={tr('Qualification diagnosis', '资格诊断')} id="sec-qualification" icon={<Icon name="doc" />} micro="QUALIFICATION">
+                  <Section title={tr('Qualification diagnosis', '资格诊断')} id="sec-qualification" icon={<Icon name="doc" />}>
                     <QualificationBlock study={study} />
                   </Section>
                 </>
               ),
               stability: (
                 <>
-                  <Section title={tr('Chronological folds', '时间分折')} id="sec-folds" icon={<Icon name="versions" />} micro="FOLDS">
+                  <Section title={tr('Chronological folds', '时间分折')} id="sec-folds" icon={<Icon name="versions" />}>
                     <FoldTable study={study} />
                   </Section>
-                  <Section title={tr('Horizon profile', '预测周期概览')} id="sec-horizons" icon={<Icon name="runs" />} micro="HORIZONS">
+                  <Section title={tr('Horizon profile', '预测周期概览')} id="sec-horizons" icon={<Icon name="runs" />}>
                     <HorizonTable study={study} />
                   </Section>
-                  <Section title={tr('Stability: regime, asset, style', '稳定性：市场状态、资产与风格')} id="sec-stability" icon={<Icon name="params" />} micro="STABILITY">
+                  <Section title={tr('Stability: regime, asset, style', '稳定性：市场状态、资产与风格')} id="sec-stability" icon={<Icon name="params" />}>
                     <StabilityTables study={study} />
                   </Section>
-                  <Section title={tr('Data coverage', '数据覆盖')} id="sec-coverage" icon={<Icon name="folder" />} micro="COVERAGE">
+                  <Section title={tr('Data coverage', '数据覆盖')} id="sec-coverage" icon={<Icon name="folder" />}>
                     <CoverageTable study={study} />
                   </Section>
                 </>
               ),
               provenance: (
                 <>
-                  <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />} micro="PROTOCOL">
+                  <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />}>
                     <DeclaredCrossSectionPanel study={study} />
                     {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}
                     <ProtocolBox study={study} />
                   </Section>
-                  <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />} micro="PROVENANCE">
+                  <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />}>
                     <ProvenanceBox study={study} row={runRow} />
                   </Section>
-                  <Section title={tr('Run errors', '运行错误')} id="sec-errors" icon={<Icon name="warn" />} micro="ERRORS">
+                  <Section title={tr('Run errors', '运行错误')} id="sec-errors" icon={<Icon name="warn" />}>
                     <RunErrors row={runRow} />
                   </Section>
                   <NotPublished />
@@ -438,7 +437,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               )}
               <div className="answer-strip" data-measure="answer">
                 <FactorVerdict study={study} adjustment={adjustment} />
-                <StatChips label={uiText("Headline numbers of this Run")} scope="Validation · development" stats={stats} />
+                <MetricGrid label={uiText("Headline numbers of this Run")} scope="Validation · development" tiles={stats} />
               </div>
               <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />
@@ -447,7 +446,6 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
             </div>
           }
         >
-          <h1 className="sr-only">{uiText("Factor evidence ")}<span translate="no">{study.run.id}</span></h1>
           <div className="result-pair">
             <div className="result-figure"><FactorHero study={study} /></div>
             {validation ? (
@@ -532,12 +530,15 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
   const protocolError = !wanted && project.diagnostics?.find(issue => issue.code === 'factor.cross-section' && issue.category?.startsWith('factor-explorer:'))
   // The latest Factor Run exists, but Core withholds its explorer because the hidden audit is withheld.
   const withheld = !wanted && !inline ? project.factorExplorerWithheld ?? null : null
-  if (explorer && !mismatch) return <Content study={explorer} project={project} loadingRun={pending} go={navigate} loop={loop} />
+  const shownRunId = other || mismatch ? null : wanted ?? explorer?.run.id ?? withheld?.runId
+  const title = <FactorTitle key={project.id} project={project} runStatus={shownRunId ? project.runs.find(r => r.id === shownRunId)?.status : undefined} />
+  if (explorer && !mismatch) return <div className="factor-workbench">
+    {title}
+    <Content study={explorer} project={project} loadingRun={pending} go={navigate} loop={loop} />
+  </div>
   return (
     <div className="pg">
-      <header className="pg-head">
-        <h1>{tr('Factor evidence', '因子证据')}</h1>
-      </header>
+      {title}
       <RunSelector project={project} shown={wanted ?? inline?.run.id ?? ''} loading={pending} go={navigate} />
       <LoopStatus loop={loop} project={project} />
       {other && otherHref ? (

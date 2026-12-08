@@ -1,3 +1,4 @@
+import { Button, Segmented } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { useState } from 'react'
 import { DataTable, type Col } from '../library/DataTable'
@@ -34,7 +35,7 @@ export function PromptTree({ run, prompts, tick }: { run: RunKey; prompts: Promp
           <tbody>
             {order.map((p) => (
               <tr key={p.id} className={p.id === open ? 'is-picked' : undefined}>
-                <th scope="row" style={{ paddingLeft: `${(depth.get(p.id) ?? 0) * 14 + 4}px` }}><button type="button" className="wb-link mono" onClick={() => setOpen(p.id)} translate="no">{p.name ?? p.id.slice(0, 8)}</button></th>
+                <th scope="row" style={{ paddingLeft: `${(depth.get(p.id) ?? 0) * 14 + 4}px` }}><Button type="button" variant="ghost" size="sm" className="wb-link mono" onClick={() => setOpen(p.id)} translate="no">{p.name ?? p.id.slice(0, 8)}</Button></th>
                 <td className="r mono">{p.program_count ?? '—'}</td>
                 <td className="r mono">{p.correct_program_count ?? '—'}</td>
                 <td className="r mono">{fixed(p.fitness)}</td>
@@ -55,9 +56,9 @@ export function MetaNotes({ run, files, tick }: { run: RunKey; files: number[]; 
   if (files.length === 0) return <p className="muted small">{uiText("No meta-analysis note was written.")}</p>
   return (
     <div className="vstack">
-      <div className="library-filter" role="group" aria-label={uiText("Meta-analysis notes")}>
-        {[...files].reverse().map((n) => <button key={n} type="button" aria-pressed={n === open} onClick={() => setOpen(n)}>{uiTemplate("after {0} programs", [n])}</button>)}
-      </div>
+      <Segmented className="library-filter" role="group" aria-label={uiText("Meta-analysis notes")}>
+        {[...files].reverse().map((n) => <button key={n} className="ui-segment" type="button" aria-pressed={n === open} onClick={() => setOpen(n)}>{uiTemplate("after {0} programs", [n])}</button>)}
+      </Segmented>
       {note.state === 'ready' ? <pre className="rs-pre" translate="no">{note.data.meta?.text ?? ''}</pre> : <p className="muted small">{uiText("Loading…")}</p>}
     </div>
   )
@@ -98,7 +99,7 @@ export function ProgramsTable({ rows, href, go, selected }: { rows: EvoProgram[]
   return (
     <>
       <DataTable rows={shown} cols={cols} rowKey={(p) => p.id} href={href} go={go} initial={{ id: 'score', dir: -1 }} caption={uiText("Programs of this run")} selected={(p) => p.id === selected} />
-      {rows.length > LIMIT && <button type="button" className="wb-link small" onClick={() => setAll(!all)}>{all ? uiTemplate("Show the {0} best only", [LIMIT]) : uiTemplate("Show all {0} programs", [rows.length])}</button>}
+      {rows.length > LIMIT && <Button type="button" variant="ghost" size="sm" className="wb-link small" onClick={() => setAll(!all)}>{all ? uiTemplate("Show the {0} best only", [LIMIT]) : uiTemplate("Show all {0} programs", [rows.length])}</Button>}
     </>
   )
 }

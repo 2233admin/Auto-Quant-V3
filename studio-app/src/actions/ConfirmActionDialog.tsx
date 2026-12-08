@@ -1,3 +1,4 @@
+import { Checkbox, Button, Select } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
@@ -176,14 +177,9 @@ export function ConfirmActionDialog({
         <div className="afield">
           <label htmlFor={ids.session}>{uiText("Session")}</label>
           {sessions.length > 1 ? (
-            <select id={ids.session} value={session} onChange={(e) => setSession(e.target.value)}>
-              {sessions.map((s) => (
-                <option key={s.session} value={s.session} disabled={!s.available}>
-                  {s.session}
-                  {s.available ? '' : uiText(" (blocked)")}
-                </option>
-              ))}
-            </select>
+            <Select id={ids.session} value={session} onChange={setSession} options={sessions.map(s => ({
+              value: s.session, label: s.available ? s.session : s.session + uiText(" (blocked)"), disabled: !s.available,
+            }))} />
           ) : (
             <p id={ids.session} className="mono small" translate="no">{session}</p>
           )}
@@ -264,16 +260,14 @@ export function ConfirmActionDialog({
           {launch.state === 'error' && <Notice kind="error" label={uiText("Error")} title={launch.copy.title} subtitle={launch.copy.detail} />}
       {ready && action.requiresSecondConfirm && (
         <div className="asecond">
-          <input id={ids.second} type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} />
+          <Checkbox id={ids.second} checked={second} onChange={(e) => setSecond(e.target.checked)} />
           <label htmlFor={ids.second}>{uiText('I understand this permanently records a candidate attempt and shows test audit values.')}</label>
         </div>
       )}
       </div>
       <footer className="adialog-foot">
-        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><button type="submit" className="abtn abtn--primary" disabled={!canConfirm} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">
-          {launch.state === 'busy' ? uiText("Starting…") : uiText("Confirm and run")}
-        </button>
-        <button type="button" className="abtn" onClick={onClose}>{uiText("Cancel")}</button>
+        <span id="confirm-reason" className="sr-only">{!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : ''}</span><Button type="submit" variant="primary" disabled={!canConfirm} title={!ready ? uiText("Confirm unlocks after the command is shown.") : !second ? uiText("Tick the acknowledgment to enable Confirm.") : undefined} aria-describedby="confirm-reason">{launch.state === 'busy' ? uiText("Starting…") : uiText("Confirm and run")}</Button>
+        <Button type="button" onClick={onClose}>{uiText("Cancel")}</Button>
       </footer>
     </form>
   )

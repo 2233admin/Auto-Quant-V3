@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -24,8 +25,8 @@ test('signal-delay figure draws the published delays and quotes delay 0 and the 
   // Validation marker 0.0123: delay 0 is 0.9x, delay 1 is 0.4x of it.
   assert.ok(html.includes('Rank IC with the signal 0 / 1 bars late: 0.0111 (42 bars) / 0.0049 (41 bars).'), 'takeaway line')
   // The data table lists every delay with its value and observation count; the counts are not drawn.
-  assert.match(html, /<th>Bars observed<\/th>/)
-  assert.match(html, /<tr><th>0<\/th><td>0\.0111<\/td><td>42<\/td><\/tr><tr><th>1<\/th><td>0\.0049<\/td><td>41<\/td><\/tr>/)
+  assert.match(html, /<th\b[^>]*>Bars observed<\/th>/)
+  assert.match(html, /<tr><th\b[^>]*>0<\/th><td\b[^>]*>0\.0111<\/td><td\b[^>]*>42<\/td><\/tr><tr><th\b[^>]*>1<\/th><td\b[^>]*>0\.0049<\/td><td\b[^>]*>41<\/td><\/tr>/)
   assert.ok(html.includes('data-metric="tearSignalDelay"'))
   assert.ok(html.includes('signal delay holds the horizon fixed and uses an older signal'), 'help explains the difference from horizon decay')
   // It sits right after the horizon IC decay figure.
@@ -65,7 +66,7 @@ test('signal-delay test numbers stay behind the test-audit gate', () => {
   const visible = tearStudy()
   visible.protocol.testRole = 'visible-diagnostic'
   const html = renderToStaticMarkup(<FactorTearSheet study={visible} />)
-  assert.match(html, /value="test"/)
+  assert.equal(combobox(html, 'Tear sheet split').text, 'Validation')
   // Validation stays the default even when the test audit may be shown.
   assert.doesNotMatch(html, /0\.8889|0\.3951/)
 })
@@ -79,7 +80,7 @@ test('a long cross-section shows the top and bottom ten around a labelled gap, w
   assert.deepEqual(rows.at(-1)!.cells, ['25', 'A25', '0.1000', 'Q1'])
   assert.match(html, /<tr class="tear-cross-gap" data-gap="5"><td colSpan="4" class="small muted">… 5 assets between rank 10 and rank 16 not shown …<\/td><\/tr>/)
   assert.ok(html.indexOf('data-gap') > html.indexOf('data-asset="A10"') && html.indexOf('data-gap') < html.indexOf('data-asset="A16"'))
-  assert.match(html, /<button type="button" class="wb-link" aria-expanded="false">Show all 25 listed assets<\/button>/)
+  assert.match(html, /<button\b[^>]* aria-expanded="false"[^>]*>Show all 25 listed assets<\/button>/)
   // Core's offset-less bar time is the UTC bar; the counts are the published ones, and a complete list carries no cap note.
   assert.match(html, /Bar \(UTC\) <span class="mono">2024-03-29 00:00<\/span> · in the validation split · 25 of 25 ranked assets listed · 5 groups/)
   assert.doesNotMatch(html, /data-note="cross-section-cap"/)
@@ -92,7 +93,7 @@ test('a long cross-section shows the top and bottom ten around a labelled gap, w
   const all = view(true)
   assert.deepEqual(assetsOf(all).map(r => r.asset), Array.from({ length: 25 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`))
   assert.doesNotMatch(all, /data-gap|not shown/)
-  assert.match(all, /aria-expanded="true">Show the first and last 10 listed only<\/button>/)
+  assert.match(all, /<button\b[^>]* aria-expanded="true"[^>]*>Show the first and last 10 listed only<\/button>/)
 })
 
 test('a capped list says how many were ranked, and an older Run without the count does not claim completeness', () => {

@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import type { ReactNode } from 'react'
 
 /**
@@ -14,7 +15,7 @@ function inline(text: string, onWiki?: (page: string) => void): ReactNode[] {
     if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>
     if (part.startsWith('[[')) {
       const page = part.slice(2, -2).split('|')[0].trim()
-      return onWiki ? <button key={i} type="button" className="wb-link md-wiki" onClick={() => onWiki(page)}>{page}</button> : <span key={i} className="md-wiki">{page}</span>
+      return onWiki ? <Button key={i} type="button" variant="ghost" size="sm" className="wb-link md-wiki" onClick={() => onWiki(page)}>{page}</Button> : <span key={i} className="md-wiki">{page}</span>
     }
     const link = /^\[([^\]]+)\]\((.+)\)$/.exec(part)
     const href = link ? link[2] : part

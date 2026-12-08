@@ -308,10 +308,10 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
       {mode && lines.length > 0 && (
         <details className="tn-curve-table">
           <summary>{uiText('Data table')}</summary>
-          <table className="tbl">
+          <div className="tablewrap"><table className="tbl">
             <thead><tr><th scope="col">{uiText('Trial')}</th>{hypotheses && <th scope="col">{uiText('Hypothesis')}</th>}<th scope="col">{uiText('Points drawn')}</th><th scope="col">{uiText('Last drawn value')}</th></tr></thead>
             <tbody>{lines.map((l) => <tr key={l.run} data-run={l.run}><th scope="row">{l.label}</th>{hypotheses && <td>{l.hypothesis ? hypothesisText(l.hypothesis) : '—'}</td>}<td className="mono">{l.points.length}</td><td className="mono">{num(l.points.at(-1)?.y, 4)}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </details>
       )}
     </section>

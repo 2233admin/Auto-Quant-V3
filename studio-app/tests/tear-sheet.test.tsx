@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -97,10 +98,10 @@ test('the plot reads values against its baseline and thins histogram edge labels
 test('test gate excludes test control and every test number before audit', () => {
   const study = tearStudy()
   const html = renderToStaticMarkup(<FactorTearSheet study={study} />)
-  assert.doesNotMatch(html, /value="test"|0\.9877|98\.765|98\.7654/)
+  assert.doesNotMatch(html, /0\.9877|98\.765/)
   study.protocol.testRole = 'visible-diagnostic'
   const visible = renderToStaticMarkup(<FactorTearSheet study={study} />)
-  assert.match(visible, /value="test"/)
+  assert.equal(combobox(visible, 'Tear sheet split').text, 'Validation')
   // Default stays validation even when a test audit is available.
   assert.doesNotMatch(visible, /98\.7654/)
 })

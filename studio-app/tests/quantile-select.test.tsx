@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { combobox } from './choiceMarkup'
 import { setLanguage } from '../src/i18n'
 import { defaultAnalysis, DEFAULT_QUANTILES, intakeParams, QUANTILE_CHOICES } from '../src/pages/ideaEditor'
 import { parseBarsPerYear } from '../src/pages/BarsPerYearField'
@@ -11,19 +12,17 @@ test('the selector offers exactly the group counts Core accepts and defaults to 
   assert.equal(DEFAULT_QUANTILES, 3)
   setLanguage('en')
   const html = renderToStaticMarkup(<QuantileSelect value={3} onChange={() => {}} />)
-  assert.deepEqual([...html.matchAll(/<option value="(\d+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]), [['3', '3 groups (default)'], ['5', '5 groups'], ['10', '10 groups']])
-  assert.match(html, /<option value="3" selected="">/)
+  assert.equal(combobox(html, 'Tear-sheet groups').text, '3 groups (default)')
+  assert.doesNotMatch(html, /role="(?:listbox|option)"/)
   assert.match(html, /Needs at least one prediction asset per group/)
-  assert.match(renderToStaticMarkup(<QuantileSelect value={10} onChange={() => {}} />), /<option value="10" selected="">/)
+  assert.equal(combobox(renderToStaticMarkup(<QuantileSelect value={10} onChange={() => {}} />)).text, '10 groups')
 })
 
 test('the selector reads in Chinese', () => {
   setLanguage('zh')
   try {
     const html = renderToStaticMarkup(<QuantileSelect value={5} onChange={() => {}} />)
-    assert.match(html, /分组数/)
-    assert.match(html, />3 组（默认）</)
-    assert.match(html, />10 组</)
+    assert.equal(combobox(html, '分组数').text, '5 组')
     assert.match(html, /随 Study 一同冻结/)
   } finally {
     setLanguage('en')

@@ -1,5 +1,6 @@
+import { Info } from '../components/Info'
+import { MetricExplanation } from '../components/MetricExplanation'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import type { ReactNode } from 'react'
 import type { FactorDiagnostics, FactorFold, FactorSplit, RankSummary, RunRow, SelectionIntegrity } from '../api'
 import { Glyph } from '../design/icons'
 import { num, plural } from '../format'
@@ -7,10 +8,8 @@ import { SPLIT_LABEL, SPLITS } from './factorMath'
 import { studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { SplitCell, visibleSplits } from './DeclaredCrossSectionPanel'
 import { Empty } from './FactorCharts'
-import { Info } from '../components/Info'
-import { MetricExplanation, MetricInfo } from '../components/MetricInfo'
 import type { MetricId } from '../metrics/catalogue'
-import { VerdictBar } from '../components/workbench'
+import { Verdict, type VerdictReason, type VerdictState } from '../components/Verdict'
 
 const int = (v: number) => v.toLocaleString('en-US')
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -19,8 +18,7 @@ const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '0')
 // ---------------------------------------------------------------------------------------------
 // Verdict strip
 
-export type Verdict = 'pass' | 'fail' | 'inconclusive'
-type Reason = { tone: 'good' | 'bad' | 'info'; text: ReactNode; field: string; metric?: MetricId }
+type Reason = VerdictReason & { field: string; metric?: MetricId }
 
 /** diagnosis.stage values that mean "no edge found". Every other unqualified stage means "evidence not yet sufficient". */
 // A failed qualification is not a falsification of the caller's idea.
@@ -32,13 +30,13 @@ type Adjustment = SelectionIntegrity['selectionAdjustment']
  * The development verdict follows the Factor diagnosis, not admission to Portfolio.
  * A declared Run can retain a positive Factor stage while its Portfolio route is closed.
  */
-export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | undefined): { verdict: Verdict; reasons: Reason[] } {
+export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | undefined): { verdict: VerdictState; reasons: Reason[] } {
   const q = study.factorQualification
   const diagnosis = q.diagnosis
   const familywiseFailed = adjustment?.passes === false
   const positive = diagnosis?.qualifiesForPortfolio || (study.portfolioHandoff?.blocked &&
     ['decision-signal-positive', 'factor-qualification-positive', 'known-style-validation-positive'].includes(diagnosis?.stage ?? ''))
-  let verdict: Verdict
+  let verdict: VerdictState
   if (!diagnosis) verdict = 'inconclusive'
   else if (positive) verdict = familywiseFailed ? 'inconclusive' : 'pass'
   else verdict = FAIL_STAGES.has(diagnosis.stage) ? 'fail' : 'inconclusive'
@@ -133,13 +131,13 @@ export function buildVerdict(study: FactorDiagnostics, adjustment: Adjustment | 
   return { verdict, reasons }
 }
 
-const VERDICT_WORD: Record<Verdict, string> = { pass: 'Supported', fail: 'Inconclusive', inconclusive: 'Inconclusive' }
+const VERDICT_WORD: Record<VerdictState, string> = { pass: 'Supported', fail: 'Inconclusive', inconclusive: 'Inconclusive' }
 
 /**
  * One plain sentence, built only from the server's qualification stage verdict (via buildVerdict) and the
  * published validation numbers and pass line. No new statistic is computed.
  */
-export function verdictSentence(study: FactorDiagnostics, adjustment: Adjustment | undefined, verdict: Verdict): string {
+export function verdictSentence(study: FactorDiagnostics, adjustment: Adjustment | undefined, verdict: VerdictState): string {
   const v = study.summary.validation
   const line = study.factorQualification.semantics?.diagnosticThresholds?.minimumPositiveHacTStatistic
   const lead = uiText(verdict === 'fail' ? 'Qualification not met' : verdict === 'pass' ? 'Qualifies on validation' : 'Not established')
@@ -170,7 +168,7 @@ const ic3 = (v: number) => `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(3)}`
  * The one-line form of the verdict, about 60 characters: the two numbers that decide it and the line they are held to
  * ("Not established: validation rank IC +0.077, HAC t 1.52 < 1.96"). The long explanation is `verdictSentence`.
  */
-export function verdictClause(study: FactorDiagnostics, verdict: Verdict): string {
+export function verdictClause(study: FactorDiagnostics, verdict: VerdictState): string {
   const v = study.summary.validation
   const line = study.factorQualification.semantics?.diagnosticThresholds?.minimumPositiveHacTStatistic
   const lead = uiText(verdict === 'fail' ? 'Qualification not met' : verdict === 'pass' ? 'Qualifies' : 'Not established')
@@ -214,9 +212,9 @@ const KIT_TONE = { pass: 'ok', fail: 'bad', inconclusive: 'warn' } as const
 export function FactorVerdict({ study, adjustment }: { study: FactorDiagnostics; adjustment: Adjustment | undefined }) {
   const { verdict, reasons } = buildVerdict(study, adjustment)
   return (
-    <VerdictBar tone={KIT_TONE[verdict]} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons)} detail={verdictSentence(study, adjustment, verdict)}>
+    <Verdict variant="bar" tone={KIT_TONE[verdict]} word={VERDICT_WORD[verdict]} reasons={topReasons(reasons)} detail={verdictSentence(study, adjustment, verdict)}>
       {verdictClause(study, verdict)}
-    </VerdictBar>
+    </Verdict>
   )
 }
 
@@ -250,12 +248,12 @@ export function FoldTable({ study }: { study: FactorDiagnostics }) {
           <tr>
             <th scope="col">{t('Fold', '分折')}</th>
             <th scope="col">{t('Split', '数据划分')}</th>
-            <th scope="col" className="r">{t('Observations', '观测数')} <MetricInfo id="observations" align="end" /></th>
-            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <MetricInfo id="meanRankIc" align="end" /></th>
-            <th scope="col" className="r">{uiText("IC IR")} <MetricInfo id="rankIcir" align="end" /></th>
-            <th scope="col" className="r">{t('Hit rate', '命中率')} <MetricInfo id="rankHitRate" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+            <th scope="col" className="r">{t('Observations', '观测数')} <Info metric="observations" align="end" /></th>
+            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <Info metric="meanRankIc" align="end" /></th>
+            <th scope="col" className="r">{uiText("IC IR")} <Info metric="rankIcir" align="end" /></th>
+            <th scope="col" className="r">{t('Hit rate', '命中率')} <Info metric="rankHitRate" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
           </tr>
         </thead>
         <tbody>
@@ -351,9 +349,9 @@ export function QualificationBlock({ study }: { study: FactorDiagnostics }) {
             <tr>
               <th scope="col">{t('Variant', '变体')}</th>
               <th scope="col">{t('Split', '数据划分')}</th>
-              <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <MetricInfo id="meanRankIc" align="end" /></th>
-              <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-              <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+              <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <Info metric="meanRankIc" align="end" /></th>
+              <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+              <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
               <th scope="col">{t('Against the line', '是否达到阈值')}</th>
             </tr>
           </thead>
@@ -394,7 +392,7 @@ export function QualificationBlock({ study }: { study: FactorDiagnostics }) {
         <dl className="kv">
           {INCREMENTAL.map(([key, label]) => (
             <div key={key} className="kv-row">
-              <dt>{uiValue(label)} <MetricInfo id={key} label={uiValue(label)} /></dt>
+              <dt>{uiValue(label)} <Info metric={key} label={uiValue(label)} /></dt>
               <dd className="mono">{num(q.validation?.incremental[key], 4)}</dd>
             </div>
           ))}
@@ -423,11 +421,11 @@ export function HorizonTable({ study }: { study: FactorDiagnostics }) {
           <tr>
             <th scope="col">{t('Horizon', '预测周期')}</th>
             <th scope="col">{t('Split', '数据划分')}</th>
-            <th scope="col" className="r">{t('Observations', '观测数')} <MetricInfo id="observations" align="end" /></th>
-            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <MetricInfo id="meanRankIc" align="end" /></th>
-            <th scope="col" className="r">{t('Mean Pearson IC', '平均 Pearson IC')} <MetricInfo id="meanPearsonIc" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-            <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+            <th scope="col" className="r">{t('Observations', '观测数')} <Info metric="observations" align="end" /></th>
+            <th scope="col" className="r">{t('Mean rank IC', '平均秩 IC')} <Info metric="meanRankIc" align="end" /></th>
+            <th scope="col" className="r">{t('Mean Pearson IC', '平均 Pearson IC')} <Info metric="meanPearsonIc" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+            <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
           </tr>
         </thead>
         <tbody>
@@ -482,10 +480,10 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
               <tr>
                 <th scope="col">{uiText("Regime")}</th>
                 <th scope="col">{uiText("Split")}</th>
-                <th scope="col" className="r">{uiText("Observations")} <MetricInfo id="observations" align="end" /></th>
-                <th scope="col" className="r">{uiText("Mean rank IC")} <MetricInfo id="meanRankIc" align="end" /></th>
-                <th scope="col" className="r">{uiText("HAC t")} <MetricInfo id="hacT" align="end" /></th>
-                <th scope="col" className="r">{uiText("HAC p")} <MetricInfo id="hacP" align="end" /></th>
+                <th scope="col" className="r">{uiText("Observations")} <Info metric="observations" align="end" /></th>
+                <th scope="col" className="r">{uiText("Mean rank IC")} <Info metric="meanRankIc" align="end" /></th>
+                <th scope="col" className="r">{uiText("HAC t")} <Info metric="hacT" align="end" /></th>
+                <th scope="col" className="r">{uiText("HAC p")} <Info metric="hacP" align="end" /></th>
               </tr>
             </thead>
             <tbody>
@@ -516,8 +514,8 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
               <tr>
                 <th scope="col">{uiText("Asset")}</th>
                 <th scope="col">{uiText("Split")}</th>
-                <th scope="col" className="r">{uiText("Observations")} <MetricInfo id="observations" align="end" /></th>
-                <th scope="col" className="r">{uiText("Rank correlation")} <MetricInfo id="assetRankCorrelation" align="end" /></th>
+                <th scope="col" className="r">{uiText("Observations")} <Info metric="observations" align="end" /></th>
+                <th scope="col" className="r">{uiText("Rank correlation")} <Info metric="assetRankCorrelation" align="end" /></th>
               </tr>
             </thead>
             <tbody>
@@ -543,9 +541,9 @@ export function StabilityTables({ study }: { study: FactorDiagnostics }) {
               <tr>
                 <th scope="col">{uiText("Style")}</th>
                 <th scope="col">{uiText("Split")}</th>
-                <th scope="col" className="r">{uiText("Observations")} <MetricInfo id="observations" align="end" /></th>
-                <th scope="col" className="r">{uiText("Mean rank correlation")} <MetricInfo id="styleMeanRankCorrelation" align="end" /></th>
-                <th scope="col" className="r">{uiText("Mean |rank correlation|")} <MetricInfo id="styleMeanAbsRankCorrelation" align="end" /></th>
+                <th scope="col" className="r">{uiText("Observations")} <Info metric="observations" align="end" /></th>
+                <th scope="col" className="r">{uiText("Mean rank correlation")} <Info metric="styleMeanRankCorrelation" align="end" /></th>
+                <th scope="col" className="r">{uiText("Mean |rank correlation|")} <Info metric="styleMeanAbsRankCorrelation" align="end" /></th>
               </tr>
             </thead>
             <tbody>

@@ -1,9 +1,10 @@
+import { MetricExplanation } from '../components/MetricExplanation'
+import { Select } from '../components/ui'
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { translate, uiText, useLanguage } from '../i18n'
 import type { FactorDiagnostics, FactorSplit } from '../api'
 import type { TearPoint } from './tearSheetTypes'
 import { FigureCard } from '../components/workbench'
-import { MetricExplanation } from '../components/MetricInfo'
 import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
 import { signRole } from '../design/signConvention'
 import { chartTextWidth, niceTicks, SPLIT_LABEL } from './factorMath'
@@ -250,9 +251,8 @@ export function TearGroupHero({ study, splits, toggle, minHeight }: { study: Fac
     <span className="legend">
       <label className="legend-item">
         {tr('Evidence split', '证据划分')}{' '}
-        <select aria-label={tr('Hero chart split', '主图的数据划分')} value={split} onChange={(e) => setChosen(e.target.value as FactorSplit)}>
-          {splits.map((s) => <option key={s} value={s}>{splitName(s)}</option>)}
-        </select>
+        <Select aria-label={tr('Hero chart split', '主图的数据划分')} value={split} onChange={next => setChosen(next as FactorSplit)}
+          options={splits.map(s => ({ value: s, label: splitName(s) }))} />
       </label>
       {series.map((s) => (
         <span key={s.name} className="legend-item">

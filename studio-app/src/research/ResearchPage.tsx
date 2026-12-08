@@ -3,11 +3,12 @@ import { Section, SectionNav } from '../design/layout'
 import { Icon } from '../design/icons'
 import { DataTable, type Col } from '../library/DataTable'
 import { Notice } from '../Notice'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Loading } from '../components/States'
 import { HeroLine, HeroTiles } from '../pages/hero'
 import { routeHref } from '../route'
 import { researchUrl, useResearchJson, type Direction, type ProjectResearch, type ResearchHypothesis } from './researchApi'
-import { Claim, Criteria, Events, Experiments, Ledger, Lockbox, Status, Verdict } from './ResearchParts'
+import { Claim, Criteria, Events, Experiments, HypothesisVerdict, Ledger, Lockbox, Status } from './ResearchParts'
 import { TrialFrontier } from './TrialFrontier'
 import { ResearchResults } from './ResearchResults'
 import { fixed, lockboxWord, money, vocab } from './words'
@@ -62,36 +63,36 @@ function Body({ id, d, h, synthetic, go }: { id: string; d: Direction; h: Resear
         </HeroLine>
         <HeroTiles items={tiles(d)} label={uiText("Direction numbers")} />
       </div>
-      <Section title={uiText("Research results")} id="rs-results" icon={<Icon name="runs" />} micro="RESEARCH RESULTS">
+      <Section title={uiText("Research results")} id="rs-results" icon={<Icon name="runs" />}>
         <ResearchResults key={id} id={id} direction={d} synthetic={synthetic} />
       </Section>
-      <Section title={uiText("Hypotheses")} id="rs-hyp" icon={<Icon name="doc" />} micro="HYPOTHESES">
+      <Section title={uiText("Hypotheses")} id="rs-hyp" icon={<Icon name="doc" />}>
         <DataTable rows={d.hypotheses} cols={hypothesisCols(d)} rowKey={(row) => row.id} href={hrefOf} go={go} caption={uiText("Hypotheses of this direction")} selected={(row) => row.id === h.id} />
       </Section>
-      <Section title={uiText("Trials and noise frontier")} id="rs-trials" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
+      <Section title={uiText("Trials and noise frontier")} id="rs-trials" icon={<Icon name="tuning" />}>
         {d.trial_points.length ? <TrialFrontier points={d.trial_points} frontier={d.frontier} selected={h.id} /> : <p className="muted">{uiText("No evaluated program yet.")}</p>}
       </Section>
       <div className="cols cols--3-2">
-        <Section title={uiTemplate("Claim · {0}", [h.id])} id="rs-claim" icon={<Icon name="doc" />} micro="CLAIM">
+        <Section title={uiTemplate("Claim · {0}", [h.id])} id="rs-claim" icon={<Icon name="doc" />}>
           <Claim h={h} />
           <h3 className="pj-sub">{uiText("Frozen before the trials")}</h3>
           <Criteria h={h} />
         </Section>
-        <Section title={uiText("Verdict")} id="rs-verdict" icon={<Icon name="check" />} micro="VERDICT">
+        <Section title={uiText("Verdict")} id="rs-verdict" icon={<Icon name="check" />}>
           <div className="vstack">
-            <Verdict h={h} d={d} />
+            <HypothesisVerdict h={h} d={d} />
             <h3 className="pj-sub">{uiText("Lockbox")}</h3>
             <Lockbox h={h} d={d} />
           </div>
         </Section>
       </div>
-      <Section title={uiTemplate("Check ledger · {0}", [h.id])} id="rs-ledger" icon={<Icon name="analysis" />} micro="LEDGER">
+      <Section title={uiTemplate("Check ledger · {0}", [h.id])} id="rs-ledger" icon={<Icon name="analysis" />}>
         <Ledger rows={h.ledger} />
       </Section>
-      <Section title={uiText("Experiments")} id="rs-exp" icon={<Icon name="runs" />} micro="EXPERIMENTS">
+      <Section title={uiText("Experiments")} id="rs-exp" icon={<Icon name="runs" />}>
         <Experiments h={h} runHref={(eid) => routeHref({ view: 'research', id, h: h.id, e: eid })} />
       </Section>
-      <Section title={uiText("Results ledger")} id="rs-events" icon={<Icon name="versions" />} micro="RESULTS.TSV" fold caption={uiTemplate("{0} recent events; agent rounds {1}.", [d.events.length, vocab(d.rounds.state)])}>
+      <Section title={uiText("Results ledger")} id="rs-events" icon={<Icon name="versions" />} fold caption={uiTemplate("{0} recent events; agent rounds {1}.", [d.events.length, vocab(d.rounds.state)])}>
         <Events d={d} selected={h.id} />
       </Section>
     </>
@@ -106,18 +107,22 @@ function Unavailable({ data }: { data: ProjectResearch }) {
 /** A Project's Shinka research direction: hypotheses, trials against the noise frontier, claim, ledger and verdict. */
 export function ResearchPage({ id, h, name, tick, go }: { id: string; h?: string; name: string; tick: Date | null; go: (href: string) => void }) {
   const load = useResearchJson<ProjectResearch>(researchUrl(id), tick)
-  if (load.state === 'loading') return <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
-  if (load.state === 'error') return <div className="pg"><Notice kind="error" label={uiText("Error")} title={uiText("Could not load this research direction.")} subtitle={load.message} /></div>
+  const head = (
+    <PageHeader
+      title={<span translate="no">{name}</span>}
+      description={<span translate="no">{(load.state === 'ready' && load.data.research?.direction) || id}</span>}
+      back={{ label: uiText("Research directions"), href: routeHref({ view: 'research' }) }}
+      actions={<a href={routeHref({ view: 'project', id })}>{uiText("Open the Project page")}</a>}
+    />
+  )
+  if (load.state === 'loading') return <div className="pg rs-page">{head}<Loading label={uiText("Loading…")} minHeight={240} /></div>
+  if (load.state === 'error') return <div className="pg rs-page">{head}<Notice kind="error" label={uiText("Error")} title={uiText("Could not load this research direction.")} subtitle={load.message} /></div>
   const data = load.data
   const d = data.research
   const current = h ? d?.hypotheses.find((x) => x.id === h) : d?.hypotheses[0]
   return (
     <div className="pg rs-page">
-      <header className="pg-head">
-        <h1 translate="no">{name}</h1>
-        <p className="muted small" translate="no">{d?.direction ?? id}</p>
-        <p className="small"><a href={routeHref({ view: 'project', id })}>{uiText("Open the Project page")}</a></p>
-      </header>
+      {head}
       <DemoNotice demo={data.demo} />
       {d && current ? (
         <>

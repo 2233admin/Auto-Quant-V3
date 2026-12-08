@@ -1,3 +1,4 @@
+import { comboboxes } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -91,8 +92,10 @@ test('baseline and subject pickers show localized candidate kinds and metric nam
     for (const language of ['en', 'zh'] as const) {
       setLanguage(language)
       const page = renderToStaticMarkup(<ComparePage project={{ id: 'p', runs } as ProjectSnapshot} a="run-a" b="run-b" go={() => {}} />)
-      const selected = [...page.matchAll(/<option value="run-[ab]" selected="">([^<]+)<\/option>/g)].map(m => m[1])
-      assert.equal(selected.length, 2)
+      const selected = comboboxes(page).map(box => box.text)
+      // The third, optional picker is empty until a further Run is chosen.
+      assert.equal(selected.length, 3)
+      assert.equal(selected[2], language === 'en' ? 'Choose a Run…' : '选择运行…')
       assert.ok(selected[0].includes(language === 'en' ? 'Candidate factor · Mean rank IC 0.8940' : '候选因子 · 平均秩 IC 0.8940'))
       assert.ok(selected[1].includes(language === 'en' ? 'Candidate model · Net Sharpe -1.2500' : '候选模型 · 净夏普 -1.2500'))
       assert.doesNotMatch(page, /candidate-factor|rl-state-encoder|validation_mean_ic|validation_net_sharpe/)

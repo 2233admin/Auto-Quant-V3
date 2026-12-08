@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { uiText, uiValue } from '../i18n'
 import { useRef, useState } from 'react'
 import { CopyIcon } from '../components/motion/CopyIcon'
@@ -33,10 +34,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }
   return (
     <>
-      <button type="button" className="abtn" onClick={copy}>
-        <CopyIcon copied={state === 'copied'} />
-        {uiValue(label)}
-      </button>
+      <Button type="button" icon={<CopyIcon copied={state === 'copied'} />} onClick={copy}>{uiValue(label)}</Button>
       <span className="small muted" role="status" aria-live="polite">
         {state === 'copied' ? uiText("Copied.") : state === 'failed' ? uiText("Copy failed; select the command and copy it by hand.") : ''}
       </span>

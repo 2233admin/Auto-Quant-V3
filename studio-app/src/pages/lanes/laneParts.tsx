@@ -1,6 +1,7 @@
 import { uiText, uiValue } from '../../i18n'
 import type { ReactNode } from 'react'
 import { Glyph, type GlyphKind } from '../../design/icons'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { Info } from '../../components/Info'
 import { routeHref } from '../../route'
 import { finite, up } from '../portfolio/pfmt'
@@ -11,18 +12,16 @@ import { Empty } from '../../components/States'
 /** Page title block shared by both lane pages. */
 export function LaneHead({ title, projectId, projectName, lines }: { title: string; projectId: string; projectName: string; lines: ReactNode[] }) {
   return (
-    <header className="pg-head">
-      <h1>{title}</h1>
-      <p className="muted small">{uiText("Project ")}<a href={routeHref({ view: 'project', id: projectId })}>{projectName}</a> · {uiValue(lines[0])}
-        {lines.length > 1 && (
-          <Info label={uiText("About this page")}>
-            {lines.slice(1).map((line, i) => (
-              <p key={i}>{uiValue(line)}</p>
-            ))}
-          </Info>
-        )}
-      </p>
-    </header>
+    <PageHeader
+      title={title}
+      back={{ label: uiText("Back to the Project"), href: routeHref({ view: 'project', id: projectId }) }}
+      description={<>{uiText("Project ")}<span translate="no">{projectName}</span> · {uiValue(lines[0])}</>}
+      descriptionAction={lines.length > 1 && (
+        <Info label={uiText("About this page")}>
+          {lines.slice(1).map((line, i) => <p key={i}>{uiValue(line)}</p>)}
+        </Info>
+      )}
+    />
   )
 }
 
@@ -33,9 +32,6 @@ export function LaneEmpty({ title, projectId, projectName, what }: { title: stri
       <LaneHead title={title} projectId={projectId} projectName={projectName} lines={['Research diagnostics; no trading authority.']} />
       <Empty title={uiText("No evidence in this Project")}>
         <p>{uiText("This Project has no ")}{uiText(what)}{uiText(" Run.")}</p>
-        <p className="small">
-          <a href={routeHref({ view: 'project', id: projectId })}>{uiText("Back to the Project")}</a>
-        </p>
       </Empty>
     </div>
   )
@@ -128,7 +124,7 @@ export function ShareBars({ rows, label, markLabel, fillLabel }: { rows: ShareRo
             <span className="nm">{r.name}</span>
             <span className="tr" aria-hidden>
               <span className="fl" style={{ width: pct(r.share) }} />
-              {finite(r.mark) && <span className="mk" style={{ left: pct(r.mark) }} />}
+              {finite(r.mark) && <span className="share-marker" style={{ left: pct(r.mark) }} />}
             </span>
             <span className="vl">{uiValue(r.text)}</span>
           </li>

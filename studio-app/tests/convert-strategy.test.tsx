@@ -1,3 +1,4 @@
+import { combobox, comboboxes } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -28,7 +29,7 @@ const policy: Policy = { grossLimit: '1', maxAbsWeight: '0.3', annualizedVolatil
 const form = (over: Partial<MandateForm> = {}): MandateForm => ({ newId: 'source-strategy', question: 'Does it survive costs?', roles: { AAPL: 'long-only', MSFT: 'long-only', SPY: 'long-only' }, benchmark: 'equal-weight', policy, extras: NO_EXTRAS, ...over })
 const only = (over: Partial<MandateForm>) => validateMandate(form(over))
 /** The opening tag of the control with this id. */
-const control = (html: string, id: string) => html.match(new RegExp(`<(?:input|select|textarea)\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? ''
+const control = (html: string, id: string) => html.match(new RegExp(`<(?:input|button|textarea)\\b[^>]*\\bid="${id}"[^>]*>`))?.[0] ?? ''
 const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1]
 const assetInput = (html: string, label: string) => (html.match(/<input\b[^>]*>/g) ?? []).find(tag => attr(tag, 'aria-label') === label) ?? ''
 const plain = (markup: string) => markup.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
@@ -145,10 +146,11 @@ test('the dialog shows every field with unit, Core bound and help, and starts wi
     setLanguage(language)
     const html = dialog()
     for (const text of language === 'en'
-      ? [/Decision schedule/, /Cadence anchor/, /Session start \(intraday\)/, /Calendar month end/, /Position cap/, /Fixed weights you set/, /maximum weight per asset/, /Reference NAV for capacity evidence/, /bps/, /Core bound:/, /0 ≤ x ≤ 1,000/, /0 &lt; x ≤ 1,000,000,000,000/, /1 ≤ x ≤ 252/, /no top-N selection, weighting scheme, minimum holding period or stop rule/]
-      : [/决策时间表/, /频率锚点/, /持仓上限/, /自定义固定权重/, /容量证据的参考净值/, /Core 范围：/, /没有前 N 名选股、加权方式、最短持有期或止损规则/]) assert.match(html, text)
+      ? [/Decision schedule/, /Cadence anchor/, /Position cap/, /maximum weight per asset/, /Reference NAV for capacity evidence/, /bps/, /Core bound:/, /0 ≤ x ≤ 1,000/, /0 &lt; x ≤ 1,000,000,000,000/, /1 ≤ x ≤ 252/, /no top-N selection, weighting scheme, minimum holding period or stop rule/]
+      : [/决策时间表/, /频率锚点/, /持仓上限/, /容量证据的参考净值/, /Core 范围：/, /没有前 N 名选股、加权方式、最短持有期或止损规则/]) assert.match(html, text)
     assert.doesNotMatch(html, /aria-invalid/)
-    assert.match(html, /disabled="">(Preview command|预览命令)/)
+    const previewLabel = language === 'en' ? 'Preview command' : '预览命令'
+    assert.match(html, new RegExp(`<button\\b[^>]* disabled=""[^>]*>${previewLabel}</button>`))
     // The quality-gate facts stay in front of the form; the source may be intraday, so no bar frequency is claimed.
     assert.ok(html.indexOf('run-anchor') < html.indexOf('<fieldset'))
     assert.match(html, language === 'en' ? /260 bars, proven identical by hash/ : /260 根 K 线，哈希证明完全相同/)
@@ -163,7 +165,10 @@ test('the dialog shows every field with unit, Core bound and help, and starts wi
     assert.match(bad, language === 'en' ? /Per-asset caps must be positive and no greater than maxAbsWeight/ : /单资产上限必须为正且不超过 maxAbsWeight/)
     assert.match(bad, language === 'en' ? /2 field\(s\) must be corrected before the preview/ : /还有 2 处需要修正才能预览/)
     const custom = dialog({ ...defaults, benchmarkPolicy: { kind: 'fixed-weights', weights: { SPY: 0.6, AAPL: 0.4 } }, portfolioPolicy: { ...defaults.portfolioPolicy, decisionSchedule: { kind: 'calendar-month-end' } } })
-    assert.match(custom, /<option value="fixed-weights" selected="">/)
+    assert.equal(comboboxes(custom).find(box => box.attr('id') === 'convert-field-benchmark')?.text, language === 'en' ? 'Fixed weights you set' : '自定义固定权重')
+    assert.equal(comboboxes(custom).find(box => box.attr('id') === 'convert-field-scheduleKind')?.text, language === 'en' ? 'Calendar month end' : '每个自然月末')
+    const intraday = dialog({ ...defaults, portfolioPolicy: { ...defaults.portfolioPolicy, decisionSchedule: { kind: 'every-bars', bars: 1, anchor: 'session-start' } } })
+    assert.equal(comboboxes(intraday).find(box => box.attr('id') === 'convert-field-anchor')?.text, language === 'en' ? 'Session start (intraday)' : '交易时段开盘（日内）')
     assert.match(custom, language === 'en' ? /Benchmark weight/ : /基准权重/)
     // Core's displayed starting weights prefill the matching weight inputs.
     const weight = (symbol: string) => custom.match(new RegExp(`<input[^>]*aria-label="${symbol} ${language === 'en' ? 'benchmark weight' : '基准权重'}"[^>]*>`))?.[0] ?? ''
@@ -240,7 +245,7 @@ test('direction and benchmark-sum refusals mark and describe the controls they c
     setLanguage(language)
     const untradable = dialog({ ...defaults, positionRoles: { AAPL: 'context-only', MSFT: 'context-only', SPY: 'context-only' } })
     for (const symbol of ASSETS) {
-      const role = untradable.match(new RegExp(`<select aria-label="${symbol}"[^>]*>`))?.[0] ?? ''
+      const role = combobox(untradable, symbol).tag
       assert.equal(attr(role, 'aria-invalid'), 'true', `${symbol} role`)
       assert.equal(attr(role, 'aria-describedby'), 'convert-err-direction', `${symbol} role`)
     }
@@ -310,7 +315,7 @@ test('the confirm step renders the sent mandate, its JSON and the SHA-256 Core r
     assert.ok(html.includes(`<pre class="cmd mono" translate="no">${escapeHtml(preview.display)}</pre>`), 'the exact command')
     assert.ok(html.includes('c'.repeat(64)), 'the command hash')
     assert.match(html, language === 'en' ? /continues 3 counted source trials; its first Portfolio evaluation will be trial 4\./ : /延续 3 次已计数的源码试验；其首次组合评估将是第 4 次试验/)
-    assert.match(html, /<input type="checkbox"\/>/)
+    assert.match(html, /<input\b[^>]*type="checkbox"[^>]*aria-checked="false"/)
   }
   setLanguage('en')
 })

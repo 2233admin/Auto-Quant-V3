@@ -1,24 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { combobox } from './choiceMarkup'
 import { setLanguage } from '../src/i18n'
 import { IcDistribution } from '../src/pages/IcDistribution'
 import { wholeRunGroups } from '../src/pages/FactorWorkbench'
 import { MetricGrid } from '../src/components/workbench'
 import { icStudy } from './tearSheetFixture'
+import { metricValues } from './metricMarkup'
 
-const tiles = (html: string) => [...html.matchAll(/<dt class="ct-label"><span class="ct-label-text">([^<]*)<\/span>[\s\S]*?<\/dt><dd class="ct-right">([\s\S]*?)<\/dd>/g)].map(m => [m[1], m[2].replace(/<[^>]+>/g, '').trim()])
 const HIDDEN = /0\.9877|98\.8%|3\.9506/
 
 test('IC distribution draws the published tiles for both IC kinds on validation by default', () => {
   const html = renderToStaticMarkup(<IcDistribution study={icStudy()} />)
-  const drawn = tiles(html)
+  const drawn = metricValues(html)
   assert.deepEqual(drawn.map(t => t[0]), [...Array(2)].flatMap(() => ['IC mean', 'IC std', 'Share above +0.02', 'Share below −0.02', 'Observations']))
   // Rank IC, then Pearson IC: mean, population standard deviation, the two tail shares and the bar count, as published.
   assert.deepEqual(drawn.slice(0, 5).map(t => t[1]), ['0.0310', '0.1240', '55.0%', '30.0%', '40'])
   assert.deepEqual(drawn.slice(5).map(t => t[1]), ['0.0270', '0.1080', '55.0%', '30.0%', '40'])
   for (const id of ['meanRankIc', 'rankIcStd', 'meanPearsonIc', 'pearsonIcStd', 'icTailShare', 'observations', 'icHistogram', 'icAutocorrelation']) assert.ok(html.includes(`data-metric="${id}"`), id)
-  assert.match(html, /<option value="validation" selected="">Validation<\/option>/)
+  assert.equal(combobox(html, 'IC distribution split').text, 'Validation')
   assert.match(html, /role="radio"[^>]*aria-checked="true"[^>]*>Rank IC</)
   assert.match(html, /role="radio"[^>]*aria-checked="false"[^>]*>Pearson IC</)
   assert.doesNotMatch(html, /annuali[sz]ed (IC|return)/i)
@@ -28,7 +29,9 @@ test('histogram and autocorrelation list every published bin and lag, with a das
   const html = renderToStaticMarkup(<IcDistribution study={icStudy()} />)
   assert.equal((html.match(/class="wb-chart"/g) ?? []).length, 2)
   for (const title of ['IC histogram', 'IC autocorrelation']) assert.ok(html.includes(`<strong>${title}</strong>`), title)
-  const [histogram, lags] = [...html.matchAll(/<table class="data-table">([\s\S]*?)<\/table>/g)].map(m => [...m[1].matchAll(/<tr><th>([^<]*)<\/th>((?:<td>[^<]*<\/td>)+)<\/tr>/g)].map(r => [r[1], ...[...r[2].matchAll(/<td>([^<]*)<\/td>/g)].map(c => c[1])]))
+  const [histogram, lags] = [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].map(([, body]) =>
+    [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+      [...row.matchAll(/<t[hd]\b[^>]*>([^<]*)<\/t[hd]>/g)].map(([, text]) => text)))
   assert.equal(histogram.length, 20)
   assert.deepEqual(histogram[0], ['[-0.100, -0.090)', '1'])
   assert.deepEqual(histogram[10], ['[0, 0.010)', '1'])
@@ -61,11 +64,11 @@ test('short samples are disclosed and marked on the tile', () => {
 test('test-split IC numbers stay hidden until the audit is visible', () => {
   const study = icStudy()
   const sealed = renderToStaticMarkup(<IcDistribution study={study} />)
-  assert.doesNotMatch(sealed, /value="test"/)
+  assert.equal(combobox(sealed, 'IC distribution split').text, 'Validation')
   assert.doesNotMatch(sealed, HIDDEN)
   study.protocol.testRole = 'visible-diagnostic'
   const visible = renderToStaticMarkup(<IcDistribution study={study} />)
-  assert.match(visible, /value="test"/)
+  assert.equal(combobox(visible, 'IC distribution split').text, 'Validation')
   // Validation stays the default even when the test audit may be drawn.
   assert.doesNotMatch(visible, HIDDEN)
 })
@@ -85,7 +88,7 @@ test('a Core that publishes no IC distribution or turnover draws nothing', () =>
 
 test('mean rank turnover is a whole-Run tile with its definition', () => {
   const html = renderToStaticMarkup(<MetricGrid groups={wholeRunGroups(icStudy())} />)
-  assert.deepEqual(tiles(html), [['Mean rank turnover', '0.123']])
+  assert.deepEqual(metricValues(html), [['Mean rank turnover', '0.123']])
   assert.match(html, /Factor values · whole Run/)
   assert.match(html, /data-metric="meanRankTurnover"/)
 })

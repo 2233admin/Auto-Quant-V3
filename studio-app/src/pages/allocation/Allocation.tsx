@@ -1,10 +1,12 @@
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import { useState, type ReactNode } from 'react'
 import type { ProjectSnapshot } from '../../api'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { Info } from '../../components/Info'
 import { MetricTile } from '../../components/MetricTile'
+import { MetricGrid } from '../../components/workbench/MetricGrid'
 import { HeroLine, HeroTiles, type HeroTile } from '../hero'
-import { VerdictBand, type Reason, type Verdict } from '../../components/VerdictBand'
+import { Verdict, type VerdictReason, type VerdictState } from '../../components/Verdict'
 import { Section, SectionNav } from '../../design/layout'
 import { routeHref } from '../../route'
 import type { SplitWindow } from '../portfolio/PortfolioChart'
@@ -18,7 +20,7 @@ import { Empty } from '../../components/States'
 type Split = 'validation' | 'test'
 
 /** The server's own conclusion enum: `supported` when the validation net Sharpe advantage is above zero, otherwise `rejected`. */
-function verdictOf(a: AllocationDiagnostics): { verdict: Verdict; word: string } {
+function verdictOf(a: AllocationDiagnostics): { verdict: VerdictState; word: string } {
   const s = a.conclusion?.status
   if (s === 'supported') return { verdict: 'pass', word: uiText("Supported") }
   if (s === 'rejected') return { verdict: 'fail', word: uiText("Rejected") }
@@ -49,7 +51,7 @@ function PerfTiles({ a, split }: { a: AllocationDiagnostics; split: Split }) {
   if (!s?.candidate) return <p><NA why={`splits.${split}.candidate is not in the payload`} /></p>
   const fmt = (m: Metric, v: number | null | undefined) => (m.kind === 'pct' ? (m.key === 'positive_rate' || m.key === 'annual_volatility' || m.key === 'expected_shortfall_95' || m.key === 'tracking_error' ? up(v, 2) : sp(v)) : fn(v))
   return (
-    <dl className="hm-grid">
+    <MetricGrid label={uiTemplate("Core numbers, {0} split", [uiText(split)])}>
       {METRICS.map((m) => {
         const c = s.candidate?.[m.key]
         const r = s.reference?.[m.key]
@@ -65,7 +67,7 @@ function PerfTiles({ a, split }: { a: AllocationDiagnostics; split: Split }) {
           />
         )
       })}
-    </dl>
+    </MetricGrid>
   )
 }
 
@@ -73,7 +75,7 @@ function ImplementationTiles({ a, split }: { a: AllocationDiagnostics; split: Sp
   const i = a.implementation?.[split]
   if (!i) return <p><NA why={`implementation.${split} is not in the payload`} /></p>
   return (
-    <dl className="hm-grid">
+    <MetricGrid label={uiText("Implementation and cost")}>
       <MetricTile label={uiText("Annualized one-way turnover")} value={finite(i.candidateAnnualizedOneWayTurnover) ? `${fn(i.candidateAnnualizedOneWayTurnover, 2)}x` : '—'} note={finite(i.referenceAnnualizedOneWayTurnover) ? uiTemplate("reference {0}x", [fn(i.referenceAnnualizedOneWayTurnover, 2)]) : undefined} />
       <MetricTile label={uiText("Total cost")} value={up(i.candidateTotalCost, 3)} note={finite(i.referenceTotalCost) ? uiTemplate("reference {0}", [up(i.referenceTotalCost, 3)]) : undefined} />
       <MetricTile label={uiText("Max forecast volatility")} value={up(i.candidateMaximumForecastVolatility, 2)} note={finite(i.candidateRiskLimit) ? uiTemplate("ceiling {0}", [up(i.candidateRiskLimit, 1)]) : undefined} />
@@ -83,7 +85,7 @@ function ImplementationTiles({ a, split }: { a: AllocationDiagnostics; split: Sp
         tone={finite(i.candidateRiskBreaches) && i.candidateRiskBreaches > 0 ? 'weak' : 'neutral'}
         toneReason={finite(i.candidateRiskBreaches) && i.candidateRiskBreaches > 0 ? 'above zero' : undefined}
       />
-    </dl>
+    </MetricGrid>
   )
 }
 
@@ -178,17 +180,14 @@ function FidelityTable({ a, testVisible }: { a: AllocationDiagnostics; testVisib
 export function AllocationPage({ project }: { project: ProjectSnapshot }) {
   const a = project.allocationExplorer as AllocationDiagnostics | null
   const [split, setSplit] = useState<Split>('validation')
-  const back = routeHref({ view: 'project', id: project.id })
+  const back = { label: uiText("Back to the Project"), href: routeHref({ view: 'project', id: project.id }) }
+  const projectLabel = <>{uiText("Project ")}<span translate="no">{project.name}</span></>
   if (!a) {
     return (
       <div className="pg al">
-        <header className="pg-head">
-          <h1>{uiText("Strategic allocation")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a></p>
-        </header>
+        <PageHeader title={uiText("Strategic allocation")} back={back} description={projectLabel} />
         <Empty title={uiText("No evidence in this Project")}>
           <p>{uiText("This Project has no Allocation Run.")}</p>
-          <p className="small"><a href={back}>{uiText("Back to the Project")}</a></p>
         </Empty>
       </div>
     )
@@ -217,7 +216,7 @@ export function AllocationPage({ project }: { project: ProjectSnapshot }) {
   const { verdict, word } = verdictOf(a)
   const c = a.conclusion
   const vf = a.constructionFidelity?.bySplit?.validation
-  const reasons: Reason[] = [
+  const reasons: VerdictReason[] = [
     c?.statement
       ? { tone: verdict === 'fail' ? 'bad' : 'info', text: c.statement, field: `conclusion.status = ${c.status}` }
       : { tone: 'info', text: <NA why="conclusion is not in the payload, so there is no server verdict" />, field: 'conclusion' },
@@ -256,17 +255,19 @@ export function AllocationPage({ project }: { project: ProjectSnapshot }) {
 
   return (
     <div className="pg al">
-      <header className="pg-head">
-        <h1>{uiText("Strategic allocation")}</h1>
-        <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a>{uiText(" · Run ")}<span className="mono">{a.run?.id?.replace(/^run-/, '') ?? '—'}</span>
+      <PageHeader
+        title={uiText("Strategic allocation")}
+        back={back}
+        description={<>{projectLabel}{uiText(" · Run ")}<span className="mono" translate="no">{a.run?.id?.replace(/^run-/, '') ?? '—'}</span></>}
+        descriptionAction={
           <Info label={uiText("About this page")}>
             <p>{uiText("Equal-risk-contribution construction against a fixed-weight reference. Research diagnostics; no trading authority. Selection uses the ")}{a.splitProtocol?.selectionSplit ?? uiText("validation")}{uiText(" split only. Test is ")}<span className="mono">{a.splitProtocol?.testRole ?? '—'}</span>
               {c?.testUsedForSelection === false ? uiText(" and is never used for selection") : ''}.
               {!testVisible && uiText(" No test audit is published for this Run, so no test number is drawn on this page.")}
             </p>
           </Info>
-        </p>
-      </header>
+        }
+      />
 
       <SectionNav
         items={[
@@ -317,7 +318,8 @@ export function AllocationPage({ project }: { project: ProjectSnapshot }) {
           caption={uiTemplate("{0} tradable assets; {1}; benchmark {2}; {3} daily rows.", [a.contract?.tradableAssets?.length ?? '—', words(a.contract?.method?.kind), words(a.contract?.benchmark?.kind), a.dataset?.observations ?? '—'])}
         >
           <div className="vstack">
-            <VerdictBand
+            <Verdict
+              variant="band"
               id="al-verdict-word"
               kicker="Verdict · validation split · relative performance only"
               verdict={verdict}

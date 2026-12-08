@@ -1,3 +1,4 @@
+import { Segmented } from '../../components/ui'
 import { uiText, uiValue } from '../../i18n'
 import type { ReactNode } from 'react'
 
@@ -69,15 +70,13 @@ export function SplitToggle({
   testVisible: boolean
 }) {
   return (
-    <span className="pf-split">
-      <span className="seg" role="group" aria-label={uiText("Split")}>
-        <button type="button" aria-pressed={value === 'validation'} onClick={() => onChange('validation')}>{uiText("Validation · selection")}</button>
-        {testVisible ? (
-          <button type="button" aria-pressed={value === 'test'} onClick={() => onChange('test')}>{uiText("Test · visible audit")}</button>
-        ) : (
-          <button type="button" disabled title={uiText("not available: no test audit is published for this Run, so no test number is drawn")}>{uiText("Test · hidden")}</button>
-        )}
-      </span>
-    </span>
+    <Segmented className="pf-split" role="group" aria-label={uiText("Split")}>
+      <button type="button" className="ui-segment" aria-pressed={value === 'validation'} onClick={() => onChange('validation')}>{uiText("Validation · selection")}</button>
+      {testVisible ? (
+        <button type="button" className="ui-segment" aria-pressed={value === 'test'} onClick={() => onChange('test')}>{uiText("Test · visible audit")}</button>
+      ) : (
+        <button type="button" className="ui-segment" aria-pressed={false} disabled title={uiText("not available: no test audit is published for this Run, so no test number is drawn")}>{uiText("Test · hidden")}</button>
+      )}
+    </Segmented>
   )
 }

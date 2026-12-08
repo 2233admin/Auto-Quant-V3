@@ -1,21 +1,22 @@
+import { Button, Select } from '../components/ui'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useMemo, useState } from 'react'
 import type { ProjectSummary, WorkspaceSummary } from '../api'
 import { BuildStrategyAction } from '../actions/BuildStrategyAction'
 import { routeHref } from '../route'
-import { Contour } from '../design/marks'
 import { GroupMean, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitle, LibraryViewControls, strategyMetricLine, type LibraryColumn, type LibrarySection, groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './LibraryCards'
 import { assetClassLabel, assetClassOfRequest, assetClassOptions } from './factorFacets'
 import { facetRows } from './libraryView'
 const FILTERS = ['All', 'Tuned', 'Backtested', 'Defined']
-const TRADES: LibraryColumn = { label: 'Validation trades', className: 'r', sortKey: 'trades' }
+const TRADES: LibraryColumn = { key: 'trades', label: 'Validation trades', className: 'r', sortable: true }
 /** The list columns; the trades column only when some strategy publishes `trades`. */
 export const strategyColumns = (trades: boolean): LibraryColumn[] => [
-  { label: 'Name', sortKey: 'name' }, { label: 'Status' },
-  { label: 'Net return', className: 'r', metric: 'netTotalReturn', sortKey: 'return' },
-  { label: 'Net Sharpe', className: 'r', metric: 'netSharpe', sortKey: 'sharpe' }, { label: 'Max drawdown', className: 'r', metric: 'maxDrawdown', sortKey: 'drawdown' },
+  { key: 'name', label: 'Name', sortable: true }, { key: 'status', label: 'Status' },
+  { key: 'return', label: 'Net return', className: 'r', metric: 'netTotalReturn', sortable: true },
+  { key: 'sharpe', label: 'Net Sharpe', className: 'r', metric: 'netSharpe', sortable: true },
+  { key: 'drawdown', label: 'Max drawdown', className: 'r', metric: 'maxDrawdown', sortable: true },
   ...(trades ? [TRADES] : []),
-  { label: 'Growth curve', className: 'end' }, { label: 'Last updated', className: 'end', sortKey: 'updated' },
+  { key: 'curve', label: 'Growth curve', className: 'end' }, { key: 'updated', label: 'Last updated', className: 'end', sortable: true },
 ]
 const DEFAULT_SORT: Sort = { key: 'updated', dir: -1 }
 const strategyOf = (p: ProjectSummary) => p.library!.strategy!
@@ -75,9 +76,9 @@ export function StrategyLibrary({ workspace, go }: { workspace: WorkspaceSummary
     <input data-measure="search" aria-label={t('Search strategies', '搜索策略')} type="search" placeholder={t('Search name or question', '搜索名称或问题')} value={query} onChange={e => setQuery(e.target.value)} />
   </div>
     <LibraryTable kind="strategy" columns={strategyColumns(trades)} sections={sections} sort={sort} onSort={key => setSort(nextSort(sort, key))} density={view.density} fadeKey={`${filter}|${selection.assetClass}|${view.grouped}`} footer={shown.length ? uiTemplate("Strategies shown: {0}", [shown.length]) : uiText('No evidence in this Project')} />
-    <aside className="library-unavailable strategy-build"><label>{uiText('Source factor')} <select aria-label={uiText('Source factor')} value={source} onChange={e => setSource(e.target.value)}><option value="">{uiText('Select a source factor')}</option>{factors.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <button type="button" className="abtn" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</button>}
+    <aside className="library-unavailable strategy-build"><label>{uiText('Source factor')} <Select aria-label={uiText('Source factor')} value={source} onChange={setSource}
+      options={[{ value: '', label: uiText('Select a source factor') }, ...factors.map(p => ({ value: p.id, label: p.name }))]} /></label>
+      {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <Button type="button" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</Button>}
     </aside>
-    <Contour className="library-topo" width={1200} height={640} seed={23} opacity={0.05} />
   </div>
 }

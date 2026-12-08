@@ -1,10 +1,11 @@
+import { Info } from '../components/Info'
+import { Button, Chip, Segmented, Select } from '../components/ui'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import type { ArchivedProject, FactorSummary, ProjectSummary, WorkspaceSummary } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
 import { ManifestCheck } from '../components/DataCheck'
 import { annualizationNote, spreadTitle } from '../components/spreadBasis'
 import { roleWord } from './runRole'
-import { MetricListInfo } from '../components/MetricInfo'
 import { ActionRow, SignedValue } from '../components/workbench'
 import { signedNumber } from '../design/signConvention'
 import { num, when } from '../format'
@@ -20,18 +21,19 @@ import { ARCHIVE_ID, ArchiveButton, archiveBlocked, ProjectActionModal, RESTORE_
 
 const SPLITS = ['All', 'Development', 'No validation data']
 const COLUMNS: LibraryColumn[] = [
-  { label: 'Name', sortKey: 'name' }, { label: 'Verdict' },
-  { label: 'Validation rank IC', className: 'r', metric: 'meanRankIc', sortKey: 'ic' },
-  { label: 'HAC t', className: 'r', metric: 'hacT', sortKey: 'hac' }, { label: 'Trials', className: 'r', metric: 'trialsCounted', sortKey: 'trials' }, { label: 'Overlap' },
-  { label: 'Validation curve', className: 'end' }, { label: 'Last updated', className: 'end', sortKey: 'updated' },
-  { label: 'Actions', className: 'end' },
+  { key: 'name', label: 'Name', sortable: true }, { key: 'verdict', label: 'Verdict' },
+  { key: 'ic', label: 'Validation rank IC', className: 'r', metric: 'meanRankIc', sortable: true },
+  { key: 'hac', label: 'HAC t', className: 'r', metric: 'hacT', sortable: true },
+  { key: 'trials', label: 'Trials', className: 'r', metric: 'trialsCounted', sortable: true }, { key: 'overlap', label: 'Overlap' },
+  { key: 'curve', label: 'Validation curve', className: 'end' }, { key: 'updated', label: 'Last updated', className: 'end', sortable: true },
+  { key: 'actions', label: 'Actions', className: 'end' },
 ]
 const DEFAULT_SORT: Sort = { key: 'updated', dir: -1 }
 const factorOf = (p: ProjectSummary) => p.library!.factor!
 const SORTERS: Record<string, (p: ProjectSummary) => string | number | null | undefined> = {
   name: p => p.name, ic: p => validationOf(p)?.meanRankIc, hac: p => validationOf(p)?.hacTStatistic, trials: p => factorOf(p).trials, updated: p => factorOf(p).updatedAt,
 }
-const SORT_COLUMNS = COLUMNS.flatMap(c => c.sortKey ? [{ label: c.label, key: c.sortKey }] : [])
+const SORT_COLUMNS = COLUMNS.filter(c => c.sortable)
 const GROUPS = FACTOR_FILTERS.filter(f => f !== 'All')
 const factorHref = (p: ProjectSummary) => routeHref({ view: 'factor', id: p.id, study: factorOf(p).studyId }) + '&idea=1'
 const hacText = (p: ProjectSummary) => num(validationOf(p)?.hacTStatistic, 1)
@@ -44,8 +46,8 @@ function FactorTags({ assetClass, dataset }: { assetClass: string; dataset: Fact
   const frequency = dataset?.frequency
   const source = dataset?.id ? [dataset.id, dataset.version].filter(Boolean).join('@') : null
   return <>
-    {assetClass !== UNDECLARED_CLASS && <span className="factor-card-kind">{assetClassLabel(assetClass, language)}</span>}
-    {frequency && <span className="factor-card-kind" data-tag="frequency" title={[translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ')} translate="no">{frequency}</span>}
+    {assetClass !== UNDECLARED_CLASS && <Chip size="xs" className="factor-card-kind">{assetClassLabel(assetClass, language)}</Chip>}
+    {frequency && <Chip size="xs" className="factor-card-kind" data-tag="frequency" title={[translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ')} translate="no">{frequency}</Chip>}
   </>
 }
 
@@ -55,7 +57,7 @@ function FactorKindTag({ assetClass, factor }: { assetClass: string; factor: Fac
   const frequency = factor.dataset?.frequency
   const source = factor.dataset?.id ? [factor.dataset.id, factor.dataset.version].filter(Boolean).join('@') : null
   const text = [assetClass !== UNDECLARED_CLASS ? assetClassLabel(assetClass, language) : null, frequency, uiText(factor.expression ? 'Expression' : 'Python')].filter(Boolean).join(' · ')
-  return <span className="factor-card-kind" data-tag="kind" title={frequency ? [translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ') : undefined} translate="no">{text}</span>
+  return <Chip size="xs" className="factor-card-kind" data-tag="kind" title={frequency ? [translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ') : undefined} translate="no">{text}</Chip>
 }
 
 /** `node` with `note` as its hover title; unchanged without a note. */
@@ -78,17 +80,22 @@ function FactorMetricLine({ project }: { project: ProjectSummary }) {
     return <p className="factor-card-line" data-line="spread" title={spreadTitle(spread)}>
       <span>{uiText('Return')}</span> <SignedValue value={percent(spread.totalReturn)} digits={2} unit="%" focal />
       <span> · {uiText('Sharpe')} </span>{titled(basis, <SignedValue value={spread.annualizedSharpe} digits={2} focal />)}
-      <span> · {uiText('Annualized')} </span>{titled(basis, <SignedValue value={percent(spread.annualizedReturn)} digits={2} unit="%" focal />)}
-      <MetricListInfo ids={['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']} label={t('Card metric definitions', '卡片指标定义')} />
+      <span className="factor-card-seg"> · {uiText('Annualized')} {titled(basis, <SignedValue value={percent(spread.annualizedReturn)} digits={2} unit="%" focal />)}
+        <Info metrics={['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']} label={t('Card metric definitions', '卡片指标定义')} />
+      </span>
     </p>
   }
   // Core's per-bar mean of the validation long-short spread; shown as published, never annualised.
   const spreadMean = spread?.meanPerBar
   return <p className="factor-card-line">
     <span>{uiText('Validation rank IC')}</span> <span data-sign-area="library-headline"><SignedValue value={validation?.meanRankIc} digits={3} focal /></span>
-    <span> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span> · {uiText('Trials')} <span className="mono">{factor.trials}</span></span>
-    {finite(spreadMean) && <span> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span></span>}
-    <MetricListInfo ids={['meanRankIc', 'hacT', 'trialsCounted', ...(finite(spreadMean) ? ['spreadMeanPerBar' as const] : [])]} label={t('Card metric definitions', '卡片指标定义')} />
+    <span className="factor-card-seg"> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span></span>
+    <span className="factor-card-seg"> · {uiText('Trials')} <span className="mono">{factor.trials}</span>
+      {!finite(spreadMean) && <Info metrics={['meanRankIc', 'hacT', 'trialsCounted']} label={t('Card metric definitions', '卡片指标定义')} />}
+    </span>
+    {finite(spreadMean) && <span className="factor-card-seg"> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span>
+      <Info metrics={['meanRankIc', 'hacT', 'trialsCounted', 'spreadMeanPerBar']} label={t('Card metric definitions', '卡片指标定义')} />
+    </span>}
   </p>
 }
 
@@ -141,7 +148,7 @@ function FactorCard({ project, assetClass, blocked, onArchive }: { project: Proj
     <LatestAttempt project={project} />
     <ManifestCheck projectId={project.id} marketData={project.marketData} />
     <footer>
-      <span className="factor-card-state" data-state={factor.verdict}>{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
+      <Chip size="xs" className="factor-card-state" data-state={factor.verdict}>{language === 'zh' ? labels[factor.verdict] : factor.verdict}</Chip>
       <RunRoleTag project={project} />
       <span title={factor.updatedAt ?? undefined}>{factor.updatedAt ? `${uiText('Last updated')} · ${when(factor.updatedAt)}` : uiText('Not run')}</span>
     </footer>
@@ -173,7 +180,7 @@ function ArchivedRow({ entry: e, blocked, onRestore }: { entry: ArchivedEntry; b
   const reasonId = useId()
   return <li>
     <span className="factor-archived-name" translate="no" title={e.id}>{e.name}</span>
-    {e.kind && <span className="factor-card-kind">{uiText(e.kind)}</span>}
+    {e.kind && <Chip size="xs" className="factor-card-kind">{uiText(e.kind)}</Chip>}
     {e.archivedAt && <time className="factor-archived-at mono" dateTime={e.archivedAt}>{when(e.archivedAt)}</time>}
     <RestoreButton name={e.name} blocked={blocked} reasonId={reasonId} onRestore={() => onRestore({ actionId: RESTORE_ID, project: e.id, name: e.name })} />
     {blocked && <span id={reasonId} className="sr-only">{blocked}</span>}
@@ -258,22 +265,24 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
         <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
         {classTabs && <LibraryFilter label={uiText('Asset class')} options={index.classOptions} counts={selection.classCounts} selected={selection.assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} onReset={filtered ? reset : undefined} />}
         <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={searchCopy.placeholder} title={searchCopy.title} value={query} onChange={e => setQuery(e.target.value)} />
-        {showFormal && <button type="button" className="abtn abtn--quiet factor-more" aria-expanded={more} aria-controls="factor-facets" onClick={() => setMore(!more)}>{t('Filter and sort', '筛选与排序')}{refined > 0 && <span className="factor-more-count mono">{refined}</span>}</button>}
-        {archived.length > 0 && <button type="button" className="abtn abtn--quiet factor-archived-toggle" aria-expanded={showArchived} aria-controls="factor-archived" onClick={() => setShowArchived(!showArchived)}>{uiTemplate('Archived ({0})', [archived.length])}</button>}
+        {showFormal && <Button type="button" variant="quiet" className="factor-more" aria-expanded={more} aria-controls="factor-facets" onClick={() => setMore(!more)}>{t('Filter and sort', '筛选与排序')}{refined > 0 && <span className="factor-more-count mono">{refined}</span>}</Button>}
+        {archived.length > 0 && <Button type="button" variant="quiet" className="factor-archived-toggle" aria-expanded={showArchived} aria-controls="factor-archived" onClick={() => setShowArchived(!showArchived)}>{uiTemplate('Archived ({0})', [archived.length])}</Button>}
       </div>
       {catalog.state === 'error' && <p className="small factor-catalog-error" role="alert">{catalog.copy.title} <span className="mono">{catalog.copy.detail}</span></p>}
       {showFormal && <div className="factor-facets" id="factor-facets" hidden={!more}>
         <LibraryFilter options={FACTOR_FILTERS} counts={selection.verdictCounts} selected={filter} onSelect={setFilter} onReset={filtered && !classTabs ? reset : undefined} />
-        <select className="library-split" aria-label={uiText('Split')} value={evidence} onChange={e => setEvidence(e.target.value)}>{SPLITS.map(s => <option key={s} value={s}>{s === 'All' ? uiText('All splits') : uiText(s)} ({splitCounts[s]})</option>)}</select>
+        <Select className="library-split" aria-label={uiText('Split')} value={evidence} onChange={setEvidence}
+          options={SPLITS.map(s => ({ value: s, label: `${s === 'All' ? uiText('All splits') : uiText(s)} (${splitCounts[s]})` }))} />
         <div className="factor-order">
-          <select aria-label={t('Sort factors by', '因子排序字段')} value={sort.key} onChange={e => setSort(nextSort(sort, e.target.value))}>{SORT_COLUMNS.map(c => <option key={c.key} value={c.key}>{uiText(c.label)}</option>)}</select>
-          <button type="button" className="abtn abtn--quiet" onClick={() => setSort(nextSort(sort, sort.key))}>{sort.dir === 1 ? t('Ascending ↑', '升序 ↑') : t('Descending ↓', '降序 ↓')}</button>
+          <Select aria-label={t('Sort factors by', '因子排序字段')} value={sort.key} onChange={key => setSort(nextSort(sort, key))}
+            options={SORT_COLUMNS.map(c => ({ value: c.key, label: uiText(c.label) }))} />
+          <Button type="button" variant="quiet" onClick={() => setSort(nextSort(sort, sort.key))}>{sort.dir === 1 ? t('Ascending ↑', '升序 ↑') : t('Descending ↓', '降序 ↓')}</Button>
         </div>
         <LibraryViewControls density={view.density} onDensity={view.setDensity} grouped={view.grouped} onGrouped={view.setGrouped} />
-        <div className="library-density factor-layout" role="group" aria-label={t('Factor layout', '因子显示方式')}>
-          <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><span className="factor-layout-icon factor-layout-icon--list" aria-hidden="true" />{t('List', '列表')}</button>
-          <button type="button" aria-pressed={layout === 'cards'} onClick={() => setLayout('cards')}><span className="factor-layout-icon" aria-hidden="true" />{t('Cards', '卡片')}</button>
-        </div>
+        <Segmented className="library-density factor-layout" role="group" aria-label={t('Factor layout', '因子显示方式')}>
+          <button className="ui-segment" type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><span className="factor-layout-icon factor-layout-icon--list" aria-hidden="true" />{t('List', '列表')}</button>
+          <button className="ui-segment" type="button" aria-pressed={layout === 'cards'} onClick={() => setLayout('cards')}><span className="factor-layout-icon" aria-hidden="true" />{t('Cards', '卡片')}</button>
+        </Segmented>
       </div>}
       {archived.length > 0 && <ArchivedFactors entries={archived} open={showArchived} catalog={catalog} onRestore={setPending} />}
     </div>

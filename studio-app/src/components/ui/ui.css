@@ -1,0 +1,60 @@
+/* Canonical control faces. Feature styles place controls; they do not resize them. */
+.ui-button, .ui-icon-button, .ui-select, .ui-date-input, .ui-chip, .ui-segmented, .ui-segment, .ui-listbox, .ui-option {
+  box-sizing: border-box;
+  font: var(--type-label);
+}
+.ui-button, .ui-icon-button, .ui-select, .ui-date-input {
+  height: var(--control-md);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  background: var(--control);
+}
+.ui-button, .ui-icon-button, .ui-select, .ui-chip, .ui-segment {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+}
+.ui-button, .ui-icon-button, .ui-select, .ui-segment { cursor: pointer; }
+.ui-button { padding: 0 var(--space-3); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.ui-button--sm, .ui-icon-button, .ui-segment, .ui-chip--sm { height: var(--control-sm); }
+.ui-button--quiet, .ui-button--ghost { background: transparent; border-color: transparent; padding-inline: var(--space-2); }
+.ui-button--quiet { color: var(--muted); }
+.ui-button--danger { color: var(--err); border-color: currentColor; }
+.ui-button--primary, .ui-option[aria-selected='true'] { background: var(--seg-on); border-color: var(--seg-on); color: var(--seg-on-text); }
+.ui-button:not(:disabled, [aria-disabled='true'], .ui-button--primary):hover, .ui-icon-button:enabled:hover, .ui-select:enabled:hover { background: var(--hover); border-color: var(--line-strong); }
+.ui-button--primary:not(:disabled, [aria-disabled='true']):hover { opacity: .9; }
+.ui-button:is(:disabled, [aria-disabled='true']), .ui-select:disabled, .ui-date-input:disabled, .ui-icon-button:is(:disabled, [aria-disabled='true']) {
+  color: var(--faint); background: transparent; border-color: var(--border-control); border-style: dashed; cursor: not-allowed;
+}
+.ui-button:focus-visible, .ui-icon-button:focus-visible, .ui-select:focus-visible, .ui-date-input:focus-visible, .ui-segment:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.ui-button svg.icon { width: 16px; height: 16px; }
+.ui-icon-button { width: var(--control-sm); flex: none; padding: 0; border-radius: var(--radius-icon); }
+.ui-select { min-width: 0; max-width: 100%; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-3); text-align: start; }
+.ui-select-value, .ui-option > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-select svg, .ui-option > span + span { flex: none; }
+.ui-listbox { position: fixed; z-index: 1000; width: max-content; max-width: min(360px, 100vw); overflow: auto; overscroll-behavior: contain; padding: var(--space-1); border: 1px solid var(--border-control); border-radius: var(--radius-card); background: var(--raised); color: var(--text); }
+.ui-option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); height: var(--control-md); padding: 0 var(--space-2); border-radius: var(--radius-option); cursor: pointer; }
+.ui-option[data-active]:not([aria-selected='true']) { background: var(--hover); outline: 1px solid var(--border-control); outline-offset: -1px; }
+.ui-option[aria-disabled='true'] { opacity: .6; cursor: not-allowed; }
+.ui-option-group { padding: var(--space-1) var(--space-2); color: var(--muted); }
+.ui-date { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.ui-date .ui-date-input { width: 100%; min-width: 0; padding: 0 calc(var(--control-sm) + var(--space-2)) 0 var(--space-2); }
+.ui-date-input::-webkit-calendar-picker-indicator { display: none; }
+.ui-date-picker { position: absolute; right: var(--space-1); background: transparent; border-color: transparent; }
+.ui-date-range { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; min-width: 0; max-width: 100%; }
+.ui-date-note { color: var(--muted); font: var(--type-label); }
+.ui-segmented { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; height: var(--control-md); gap: 0; padding: 2px; border: 1px solid var(--border-control); border-radius: var(--radius-pill); background: var(--control); }
+.ui-segment { flex: 0 0 auto; margin: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text); font-weight: 500; opacity: .6; white-space: nowrap; }
+.ui-segment:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) { color: var(--seg-on-text); background: var(--seg-on); opacity: 1; }
+.ui-segmented[data-mo-a] .ui-segment:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) { background: transparent; }
+.ui-segmented.mo-hl--seg::before { border-radius: var(--radius-pill); background: var(--seg-on); }
+.ui-segmented.mo-hl--seg::after { border-radius: var(--radius-pill); }
+.ui-segment:disabled { cursor: not-allowed; }
+.ui-chip { padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--muted); background: var(--control); white-space: nowrap; }
+.ui-chip--xs { height: var(--control-xs); }
+.ui-chip--wrap { min-height: var(--control-xs); white-space: normal; }
+.ui-checkbox { appearance: none; display: inline-grid; place-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; vertical-align: middle; border: 1px solid var(--stroke); border-radius: var(--radius-checkbox); color: var(--seg-on-text); background: var(--control); cursor: pointer; }
+.ui-checkbox:checked { background: var(--seg-on); border-color: var(--seg-on); }
+.ui-checkbox:checked::after { content: ''; width: 7px; height: 4px; border-left: 2px solid; border-bottom: 2px solid; transform: translateY(-1px) rotate(-45deg); }
+.ui-checkbox:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.ui-checkbox:disabled { opacity: .5; cursor: not-allowed; }
+@media (forced-colors: active) { .ui-checkbox { appearance: auto; } .ui-checkbox:checked::after { content: none; } }

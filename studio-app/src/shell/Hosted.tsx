@@ -1,4 +1,5 @@
 import { Notice } from '../Notice'
+import { PageHeader } from '../components/ui/PageHeader'
 import { uiText } from '../i18n'
 import type { Route } from '../route'
 
@@ -21,5 +22,8 @@ export function assistantContextFor(route: Route, hosted: boolean): AskContext |
 
 /** Shown on a direct visit to the Assistant route of a hosted Studio. Read-only: no action, no provider call. */
 export function HostedAssistantNote() {
-  return <div className="pg"><Notice kind="info" label={uiText('Hosted')} title={uiText('Assistant is not available here')}><p className="small muted">{uiText("This Studio is hosted by its host; run research in the host's Agent session.")}</p></Notice></div>
+  return <div className="pg">
+    <PageHeader icon="assistant" title={uiText('Assistant')} />
+    <Notice kind="info" label={uiText('Hosted')} title={uiText('Assistant is not available here')}><p className="small muted">{uiText("This Studio is hosted by its host; run research in the host's Agent session.")}</p></Notice>
+  </div>
 }

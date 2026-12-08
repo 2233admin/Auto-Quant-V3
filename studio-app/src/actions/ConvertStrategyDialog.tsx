@@ -1,3 +1,4 @@
+import { Checkbox, Button, Select } from '../components/ui'
 import { useState } from 'react'
 import type { StrategyConversion, StrategyMandate } from '../api'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
@@ -56,7 +57,7 @@ export function ConversionReview({ preview, second, onSecond }: { preview: Conve
     <p>{uiText(preview.writes)}</p>
     <p>{uiTemplate('The new desk continues {0} counted source trials; its first Portfolio evaluation will be trial {1}.', [preview.trial.inheritedSourceTrials, preview.trial.n])}</p>
     <p className="small mono" translate="no">{preview.commandHash}</p>
-    <label><input type="checkbox" checked={second} onChange={e => onSecond(e.target.checked)} /> {uiText('I confirm creating the research desk and continuing its counted research family. Only the Core Judge decides results.')}</label>
+    <label><Checkbox checked={second} onChange={e => onSecond(e.target.checked)} /> {uiText('I confirm creating the research desk and continuing its counted research family. Only the Core Judge decides results.')}</label>
   </div>
 }
 
@@ -142,33 +143,48 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
         <div className="convert-field"><label htmlFor={fieldId('newProject')}>{uiText('New research desk id')}</label><input id={fieldId('newProject')} className="mono" value={newId} {...describe([], 'newProject')} onChange={e => setNewId(e.target.value)} />{problem('newProject')}</div>
         <div className="convert-field convert-wide"><label htmlFor={fieldId('question')}>{uiText('Strategy question')}</label><textarea id={fieldId('question')} rows={2} value={question} {...describe([helpId('question')], 'question')} onChange={e => { setQuestion(e.target.value); touch() }} />
           <span className="convert-help" id={helpId('question')}>{tr(`${MANDATE_BOUNDS.question.minLength} to ${MANDATE_BOUNDS.question.maxLength} plain characters on one line.`, `${MANDATE_BOUNDS.question.minLength} 到 ${MANDATE_BOUNDS.question.maxLength} 个纯文本字符，单行。`)}</span>{problem('question')}</div>
-        <table className="convert-roles"><caption>{uiText('Tradable assets and position roles')}</caption>
-          <thead><tr><th scope="col">{tr('Asset', '资产')}</th><th scope="col">{tr('Position role', '持仓角色')}</th><th scope="col">{tr('Position cap', '持仓上限')}</th>{benchmark === 'fixed-weights' && <th scope="col">{tr('Benchmark weight', '基准权重')}</th>}</tr></thead>
-          <tbody>
-            {conversion.assets.map(symbol => <tr key={symbol}><th scope="row" className="mono" translate="no">{symbol}</th><td>
-              <select aria-label={symbol} value={roles[symbol]} {...describe([], 'direction')} onChange={e => { setRoles({ ...roles, [symbol]: e.target.value as Role }); touch() }}>
-                {ROLES.map(role => <option key={role} value={role}>{uiText(role)}</option>)}</select></td>
-              <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('position cap', '持仓上限')}`} placeholder={policy.maxAbsWeight} value={assetText(extras.assetCaps, symbol)} {...describe([helpId('assetCaps')], `cap:${symbol}`)} onChange={e => setExtra({ assetCaps: { ...extras.assetCaps, [symbol]: e.target.value } })} />{problem(`cap:${symbol}`)}</td>
-              {benchmark === 'fixed-weights' && <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('benchmark weight', '基准权重')}`} value={assetText(extras.benchmarkWeights, symbol)} {...describe([helpId('benchmark')], `weight:${symbol}`, 'benchmarkWeights')} onChange={e => setExtra({ benchmarkWeights: { ...extras.benchmarkWeights, [symbol]: e.target.value } })} />{problem(`weight:${symbol}`)}</td>}
-            </tr>)}
-          </tbody></table>
+        <div className="tablewrap convert-wide">
+          <table className="tbl convert-roles">
+            <caption>{uiText('Tradable assets and position roles')}</caption>
+            <thead><tr><th scope="col">{tr('Asset', '资产')}</th><th scope="col">{tr('Position role', '持仓角色')}</th><th scope="col" className="r">{tr('Position cap', '持仓上限')}</th>{benchmark === 'fixed-weights' && <th scope="col" className="r">{tr('Benchmark weight', '基准权重')}</th>}</tr></thead>
+            <tbody>
+              {conversion.assets.map(symbol => <tr key={symbol}><th scope="row" className="mono" translate="no">{symbol}</th><td>
+                <Select aria-label={symbol} value={roles[symbol]} {...describe([], 'direction')}
+                  options={ROLES.map(role => ({ value: role, label: uiText(role) }))}
+                  onChange={role => { setRoles({ ...roles, [symbol]: role as Role }); touch() }} /></td>
+                <td className="r"><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('position cap', '持仓上限')}`} placeholder={policy.maxAbsWeight} value={assetText(extras.assetCaps, symbol)} {...describe([helpId('assetCaps')], `cap:${symbol}`)} onChange={e => setExtra({ assetCaps: { ...extras.assetCaps, [symbol]: e.target.value } })} />{problem(`cap:${symbol}`)}</td>
+                {benchmark === 'fixed-weights' && <td className="r"><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('benchmark weight', '基准权重')}`} value={assetText(extras.benchmarkWeights, symbol)} {...describe([helpId('benchmark')], `weight:${symbol}`, 'benchmarkWeights')} onChange={e => setExtra({ benchmarkWeights: { ...extras.benchmarkWeights, [symbol]: e.target.value } })} />{problem(`weight:${symbol}`)}</td>}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
         <p className="small muted" id={helpId('assetCaps')}>{tr('Position cap: an optional tighter cap for one tradable asset, as a fraction of NAV; blank means the maximum weight per asset applies. Core bound:', '持仓上限：可选，为单个可交易资产设置更严格的上限（占净值比例）；留空表示使用单资产最大权重。Core 范围：')} <span className="mono" translate="no">{rangeText(MANDATE_BOUNDS.assetCap, capLimit)}</span></p>
         <p className="small">{uiText('Direction (derived from the roles):')} <b translate="no">{direction ?? '—'}</b> {problem('direction')}</p>
-        <div className="convert-field"><label htmlFor={fieldId('benchmark')}>{uiText('Benchmark')}</label><select id={fieldId('benchmark')} value={benchmark} {...describe(benchmark === 'fixed-weights' ? [helpId('benchmark')] : [], 'benchmarkWeights')} onChange={e => { setBenchmark(e.target.value as Benchmark); touch() }}>
-          <option value="equal-weight">{uiText('Equal-weight basket of tradable assets')}</option><option value="fixed-weights">{tr('Fixed weights you set', '自定义固定权重')}</option><option value="cash">{uiText('Cash')}</option><option value="asset">{uiText('One named asset')}</option></select>
+        <div className="convert-field"><label htmlFor={fieldId('benchmark')}>{uiText('Benchmark')}</label>
+          <Select id={fieldId('benchmark')} value={benchmark} {...describe(benchmark === 'fixed-weights' ? [helpId('benchmark')] : [], 'benchmarkWeights')}
+            onChange={value => { setBenchmark(value as Benchmark); touch() }} options={[
+              { value: 'equal-weight', label: uiText('Equal-weight basket of tradable assets') },
+              { value: 'fixed-weights', label: tr('Fixed weights you set', '自定义固定权重') },
+              { value: 'cash', label: uiText('Cash') }, { value: 'asset', label: uiText('One named asset') },
+            ]} />
           {benchmark === 'fixed-weights' && <span className="convert-help" id={helpId('benchmark')}>{tr('Enter weights in the asset table; any requested asset may be funded, context-only included. Core bound per weight:', '在资产表中填写权重；任何请求资产都可以纳入，包括仅作参考的资产。每个权重的 Core 范围：')} <span className="mono" translate="no">{rangeText(MANDATE_BOUNDS.benchmarkWeight)}</span>{tr(`, summing to ${MANDATE_BOUNDS.benchmarkWeight.sum}.`, `，合计为 ${MANDATE_BOUNDS.benchmarkWeight.sum}。`)}</span>}
           {benchmark === 'fixed-weights' && problem('benchmarkWeights')}</div>
-        {benchmark === 'asset' && <label className="convert-field"><span>{uiText('Benchmark asset')}</span><select value={benchmarkAsset} onChange={e => { setBenchmarkAsset(e.target.value); touch() }}>
-          {conversion.assets.map(symbol => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label>}
-        <div className="convert-field"><label htmlFor={fieldId('scheduleKind')}>{tr('Decision schedule', '决策时间表')}</label><select id={fieldId('scheduleKind')} value={extras.scheduleKind} {...describe([helpId('scheduleKind')])} onChange={e => setExtra({ scheduleKind: e.target.value as ScheduleKind })}>
-          {SCHEDULE_KINDS.map(kind => <option key={kind} value={kind}>{t(SCHEDULES[kind].label)}</option>)}</select>
+        {benchmark === 'asset' && <div className="convert-field"><label htmlFor={fieldId('benchmarkAsset')}>{uiText('Benchmark asset')}</label>
+          <Select id={fieldId('benchmarkAsset')} value={benchmarkAsset} onChange={value => { setBenchmarkAsset(value); touch() }}
+            options={conversion.assets.map(symbol => ({ value: symbol, label: symbol }))} /></div>}
+        <div className="convert-field"><label htmlFor={fieldId('scheduleKind')}>{tr('Decision schedule', '决策时间表')}</label>
+          <Select id={fieldId('scheduleKind')} value={extras.scheduleKind} {...describe([helpId('scheduleKind')])}
+            onChange={value => setExtra({ scheduleKind: value as ScheduleKind })}
+            options={SCHEDULE_KINDS.map(kind => ({ value: kind, label: t(SCHEDULES[kind].label) }))} />
           <span className="convert-help" id={helpId('scheduleKind')}>{t(SCHEDULES[extras.scheduleKind].help)}</span></div>
         {extras.scheduleKind === 'every-bars' && field('bars')}
-        {extras.scheduleKind === 'every-bars' && <div className="convert-field"><label htmlFor={fieldId('anchor')}>{tr('Cadence anchor', '频率锚点')}</label><select id={fieldId('anchor')} value={extras.anchor} {...describe([helpId('anchor')])} onChange={e => setExtra({ anchor: e.target.value as Anchor })}>
-          {ANCHORS.map(anchor => <option key={anchor} value={anchor}>{t(ANCHOR_COPY[anchor].label)}</option>)}</select>
+        {extras.scheduleKind === 'every-bars' && <div className="convert-field"><label htmlFor={fieldId('anchor')}>{tr('Cadence anchor', '频率锚点')}</label>
+          <Select id={fieldId('anchor')} value={extras.anchor} {...describe([helpId('anchor')])}
+            onChange={value => setExtra({ anchor: value as Anchor })}
+            options={ANCHORS.map(anchor => ({ value: anchor, label: t(ANCHOR_COPY[anchor].label) }))} />
           <span className="convert-help" id={helpId('anchor')}>{t(ANCHOR_COPY[extras.anchor].help)}</span></div>}
         {[...COST, ...RISK].map(field)}
-        <label className="convert-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> {uiText('I confirm these Portfolio facts as my own; they will be recorded as caller-provided.')}</label>
+        <label className="convert-confirm"><Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> {uiText('I confirm these Portfolio facts as my own; they will be recorded as caller-provided.')}</label>
         {problems > 0 && <p className="small sig" role="status">{tr(`${problems} field(s) must be corrected before the preview.`, `还有 ${problems} 处需要修正才能预览。`)}</p>}
       </fieldset>}
       {preview && <ConversionReview preview={preview} second={second} onSecond={setSecond} />}
@@ -176,9 +192,9 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
       {error && <p role="alert">{uiText('Core refused or failed. Nothing was created unless the job reported success.')} <span translate="no">{error}</span></p>}
     </div>
     <footer className="adialog-foot">
-      <button type="button" className="abtn" disabled={busy} onClick={() => preview ? setPreview(null) : onClose()}>{preview ? uiText('Back') : uiText('Cancel')}</button>
-      {!preview ? <button type="button" className="abtn abtn--primary" disabled={!ready || busy} onClick={() => void review()}>{uiText('Preview command')}</button>
-        : <button type="button" className="abtn abtn--primary" disabled={!second || busy} onClick={() => void create()}>{uiText('Create research desk')}</button>}
+      <Button type="button" disabled={busy} onClick={() => preview ? setPreview(null) : onClose()}>{preview ? uiText('Back') : uiText('Cancel')}</Button>
+      {!preview ? <Button type="button" variant="primary" disabled={!ready || busy} onClick={() => void review()}>{uiText('Preview command')}</Button>
+        : <Button type="button" variant="primary" disabled={!second || busy} onClick={() => void create()}>{uiText('Create research desk')}</Button>}
     </footer>
   </div>
 }

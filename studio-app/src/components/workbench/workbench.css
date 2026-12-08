@@ -13,98 +13,61 @@
 
 /* ---- Pane ---- */
 /* Panes sit on the ground; columns are separated by one hairline, not by boxes. */
-.wb-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; overflow: hidden; }
+.wb-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 0; border-radius: var(--radius-card); background: transparent; }
 @media (min-width: 1000px) {
+  .wb-pane { overflow: hidden; }
   .wb-shell:not(.is-single) { column-gap: 0; }
   .wb-shell:not(.is-single) > .wb-col + .wb-col { border-left: 1px solid var(--line); padding-left: var(--space-3); }
   .wb-shell:not(.is-single) > .wb-col:first-child { padding-right: var(--space-3); }
 }
 .wb-pane-head { container-type: inline-size; position: relative; z-index: 2; flex: none; border-bottom: 1px solid var(--line-strong); background: var(--bg); }
-.wb-pane-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); min-height: 44px; padding: 0 var(--space-2); }
-.wb-pane-tabs { min-width: 0; max-width: 100%; flex: 0 0 auto; align-self: stretch; display: flex; min-height: 44px; }
+.wb-pane-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-2); }
+.wb-pane-tabs { min-width: 0; max-width: 100%; flex: 0 0 auto; align-self: stretch; display: flex; align-items: center; min-height: 44px; }
 .wb-pane-actions { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; }
 .wb-pane-actions > .wb-actions { flex: 1 1 auto; }
 .wb-pane-actions .wb-actions-row { justify-content: flex-end; }
 .wb-pane-status { padding: var(--space-1) var(--space-2) var(--space-2); }
 /* Actions built with ActionRow join the header row: tabs take what is left, the buttons stay on one line, a reason wraps under. */
 .wb-pane-actions:has(> .wb-actions), .wb-actions { display: contents; }
-.wb-actions-reason { flex: 1 0 100%; order: 3; padding-bottom: var(--space-1); }
+.wb-actions-reason { flex: 1 0 100%; order: 3; padding-bottom: var(--space-1); margin: 0; color: var(--muted); white-space: normal; overflow: visible; text-overflow: clip; font: var(--type-label); }
 @media (min-width: 1000px) {
   .wb-pane-row:has(.wb-actions-row) .wb-pane-tabs { flex: 1 1 0; min-width: 0; }
   .wb-pane-row:has(.wb-actions-row) .wb-actions-row { flex: 0 0 auto; flex-wrap: nowrap; }
 }
 @container (max-width: 420px) {
-  .wb-pane-tabs .wb-tab { padding: 0 var(--space-1); font: var(--type-small); }
-  .wb-pane-tabs .wb-tablist { gap: 0; }
   .wb-actions-row { gap: var(--space-1); }
-  .wb-actions-row .abtn--primary { padding-left: var(--space-2); padding-right: var(--space-2); }
 }
 .wb-pane-status:empty { display: none; }
 /* position: relative keeps absolutely positioned descendants (the .sr-only captions) inside this scroll box; without it they resolve to <body> and stretch the document by thousands of pixels. */
-.wb-pane-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-3); display: grid; align-content: start; gap: var(--space-3); }
+.wb-pane-body { position: relative; flex: 1 1 auto; min-height: 0; padding: var(--space-3); display: grid; align-content: start; gap: var(--space-3); }
 .wb-pane-body > * { min-width: 0; }
-.wb-pane-body.is-flush { padding: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0; }
-.wb-pane-body.is-flush > * { flex: 1; min-height: 0; }
+.wb-pane-body.is-flush { padding: 0; display: flex; flex-direction: column; gap: 0; }
+.wb-pane-body.is-flush > * { flex: 1; min-height: 320px; }
 .wb-pane-body:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-@media (max-width: 999px) {
-  .wb-pane { overflow: visible; }
-  .wb-pane-body, .wb-pane-body.is-flush { overflow: visible; }
-  .wb-pane-body.is-flush > * { min-height: 320px; }
-  .wb-pane-row { flex-wrap: wrap; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+@media (min-width: 1000px) {
+  .wb-pane-row { padding-block: 0; }
+  .wb-pane-body { overflow: auto; }
+  .wb-pane-body.is-flush { overflow: hidden; }
+  .wb-pane-body.is-flush > * { min-height: 0; }
 }
 
-/* ---- Tabs ---- */
+/* Tabs keep a scrollable single row when a narrow pane also holds actions. The shared segmented control owns appearance. */
 .wb-tabs { display: grid; gap: var(--space-3); }
-.wb-tablist { scrollbar-width: none; display: flex; gap: var(--space-1); align-self: stretch; overflow-x: auto; overflow-y: hidden; min-width: 0; }
-.wb-tab { padding: 0 var(--space-3); background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font: var(--type-body); cursor: pointer; white-space: nowrap; }
-.wb-tab:hover { color: var(--text); }  /* the hover wash and the underline are the sliding indicators of .mo-hl--tabs */
-.wb-tab[aria-selected='true'] { color: var(--text); font-weight: 600; }
-.wb-tab:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.wb-tab-badge { margin-left: var(--space-1); padding: 0; border: 0; color: var(--signal); font: var(--type-label-mono); }
+.wb-tablist.ui-segmented { min-width: 0; max-width: 100%; scrollbar-width: none; overflow-x: auto; overflow-y: hidden; }
+.wb-tab { flex: none; }
+.wb-tab-badge { font: var(--type-label-mono); }
 .wb-tabpanel { display: grid; gap: var(--space-4); min-width: 0; }
 .wb-tabpanel:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
 .wb-tabpanel > * { min-width: 0; }
-.wb-tabs > .wb-tablist { border-bottom: 1px solid var(--line-strong); }
-.wb-tabs > .wb-tablist .wb-tab { padding-top: var(--space-2); padding-bottom: var(--space-2); margin-bottom: -1px; }
-
-/* ---- Segmented toggle ---- */
-.wb-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-control); overflow: hidden; }
-.wb-seg-opt { min-height: 26px; padding: 0 var(--space-3); border: 0; border-right: 1px solid var(--line-strong); background: transparent; color: var(--muted); font: var(--type-small); cursor: pointer; white-space: nowrap; }
-.wb-seg-opt:last-child { border-right: 0; }
-.wb-seg-opt:hover { color: var(--text); }
-.wb-seg-opt[aria-checked='true'] { color: var(--text); font-weight: 600; }
-.wb-seg-opt:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wb-tabs > .wb-tablist { justify-self: start; }
 
 /* ---- Action row ---- */
 .wb-actions-row { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; margin-left: auto; }
-.wb-actions-row .abtn { min-height: 28px; padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; }
-.wb-actions-row .abtn--quiet { padding-left: var(--space-2); padding-right: var(--space-2); }
 .wb-actions-chip { margin-left: auto; font: var(--type-small); color: var(--muted); white-space: nowrap; }
-.wb-actions-reason { margin: 0; font: var(--type-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wb-actions .abtn:hover:not([aria-disabled='true']) { background: var(--hover); }
-.wb-actions .abtn[aria-disabled='true'] { color: var(--faint); border-style: dashed; cursor: not-allowed; }
-.wb-actions .abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wb-actions .abtn--primary:hover:not([aria-disabled='true']) { background: var(--text); opacity: 0.88; }
-.wb-actions .abtn--primary[aria-disabled='true'] { background: transparent; border-color: var(--line-strong); }
 
-/* ---- Verdict bar ---- */
-/* The verdict reads as a line with one rule under it; Inconclusive keeps its dashed rule, failure its signal rule. */
-.wb-verdict { border: 0; border-bottom: 1px solid var(--line-strong); background: transparent; min-width: 0; }
-.wb-verdict[data-tone='bad'] { border-bottom-color: var(--signal-graphic); }
-.wb-verdict[data-tone='warn'] { border-bottom-style: dashed; }
-.wb-verdict-line { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; padding: var(--space-1) 0; min-width: 0; font: var(--type-small); }
-.wb-pill { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; font: var(--type-section); }
-.wb-verdict[data-tone='bad'] .wb-pill { color: var(--signal); }
-.wb-verdict-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wb-verdict-line .wb-link { margin-left: auto; }
+/* Shared text action for disclosures. */
 .wb-link { flex: none; padding: 0; border: 0; background: none; color: var(--text); font: var(--type-small); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wb-link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wb-verdict-more { padding: 0 0 var(--space-3); font: var(--type-small); overflow-wrap: anywhere; }
-.wb-verdict-more p { margin: 0 0 var(--space-2); }
-.wb-verdict-more ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
-.wb-verdict-more li { display: flex; gap: var(--space-2); align-items: flex-start; }
-.wb-verdict-more li > .glyph { margin-top: var(--space-1); flex: none; }
-
 /* ---- Status line ---- */
 .wb-status { display: grid; gap: var(--space-1); min-width: 0; }
 .wb-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: 28px; min-width: 0; font: var(--type-small); }
@@ -120,87 +83,56 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 
 .wb-status-pct { flex: none; min-width: 3em; text-align: right; }
 .wb-status-time { flex: none; }
-.wb-status-line .abtn { min-height: 24px; flex: none; margin-left: auto; }
+.wb-status-line .ui-button { flex: none; margin-left: auto; }
 .wb-status-more { font: var(--type-small); }
 .wb-status-more summary { cursor: pointer; color: var(--muted); width: max-content; }
 .wb-status-more summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 /* ---- Chart card ---- */
 /* Default height is the chart slot, min(560px, max(300px, 48dvh)); `fill` takes the parent's height instead. */
-.wb-chart { display: flex; flex-direction: column; margin: 0; min-height: 0; min-width: 0; height: min(560px, max(300px, 48dvh)); border: 0; border-radius: 0; background: transparent; }
+.wb-chart { display: flex; flex-direction: column; margin: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; height: auto; min-height: min-content; }
 .wb-chart.is-fill { height: 100%; }
-.wb-chart-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: 0 0 var(--space-2); border-bottom: 1px solid var(--line-strong); font: var(--type-body); }
+.wb-chart-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; font: var(--type-body); align-content: start; padding: 0; border: 0; gap: 0; }
 .wb-chart-title { display: inline-flex; align-items: center; gap: var(--space-2); }
 .wb-chart-toggle { margin-left: auto; }
 .wb-chart-legend { flex-basis: 100%; display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--type-small); color: var(--muted); }
-.wb-chart-body { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden; }
+.wb-chart-body { position: relative; min-height: 0; min-width: 0; overflow: hidden; flex: 1 0 260px; margin-top: var(--space-2); }
 .wb-chart-fill { position: absolute; inset: 0; }
 .wb-chart-fill > svg { display: block; }
 .wb-chart-table { flex: none; padding: 0 0 var(--space-2); border-top: 1px solid var(--line); }
 
-/* ---- Metric grid ---- */
-.wb-metrics { display: grid; gap: var(--space-3); min-width: 0; }
-.wb-metric-h { margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line-strong); font: var(--type-section); color: var(--text); }
-.wb-metric-note { margin: 0; }
-.wb-metrics .ct-label-text { white-space: normal; overflow-wrap: break-word; }
-/* Fixed columns: 2 below 1280px, 3 from 1280px; the last row is closed with empty pad cells (MetricGrid renders both sets, CSS shows one). */
-.wb-metrics .ctg, .wb-metrics .has-long .ctg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.wb-metrics .ct-pad { background: transparent; }
-.wb-metrics .ct-pad3 { display: none; }
-@media (min-width: 1280px) {
-  .wb-metrics .ctg, .wb-metrics .has-long .ctg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .wb-metrics .ct-pad3 { display: block; }
-  .wb-metrics .ct-pad2 { display: none; }
-}
-.wb-metrics .ct-right { max-width: none; }
-.wb-metrics .ct-label-text { overflow-wrap: normal; }
-
 /* ---- Fact chips ---- */
 .wb-facts-wrap { display: grid; gap: var(--space-2); min-width: 0; container-type: inline-size; }
-.wb-facts-head { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--type-small); color: var(--muted); }
-.wb-lock { display: inline-flex; color: var(--muted); }
-/* Facts are a quiet key/value table: label keys left, values beside them, a hairline between rows. */
-.wb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); margin: 0; border: 0; }
-.wb-fact { display: grid; grid-template-columns: minmax(88px, 35%) minmax(0, 1fr); align-items: baseline; gap: var(--space-3); padding: var(--space-1) 0; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
-.wb-fact dt { font: var(--type-label); color: var(--muted); }
-.wb-fact dd { margin: 0; font: var(--type-small); overflow-wrap: anywhere; }
-.wb-fact dd.mono { font-family: var(--font-mono); }
-.is-compact .wb-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.is-compact .wb-fact { padding: var(--space-1) 0; min-height: 28px; align-content: center; }
-.is-compact .wb-fact dt { font: var(--type-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.is-compact .wb-fact dd { font: var(--type-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.is-compact .wb-fact dd.mono { font-family: var(--font-mono); font-size: var(--size-small); }
-@container (max-width: 279px) { .is-compact .wb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wb-facts-head, .wb-facts-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.wb-facts-head { margin: 0; color: var(--muted); font: var(--type-small); overflow-wrap: anywhere; }
+.wb-lock { display: inline-flex; flex: none; color: var(--muted); }
+.wb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); margin: 0; }
+.is-compact > .wb-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wb-fact { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); }
+.wb-facts-wrap dt { color: var(--muted); font: var(--type-label); overflow-wrap: anywhere; }
+.wb-facts-wrap dd { min-width: 0; margin: 0; font: var(--type-small); }
+.wb-facts-wrap dd.mono { font-family: var(--font-mono); }
+/* Only the value has a chip face. A block formatting context lets text ellipsize without clipping the label or controls. */
+.wb-facts-wrap dd > .ui-chip { display: inline-block; max-width: 100%; vertical-align: top; color: var(--text); font: inherit; overflow-wrap: anywhere; }
+.wb-facts-wrap.is-compact dd > .ui-chip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wb-facts-wrap dd > .ui-chip:focus-within { overflow: visible; white-space: normal; }
+@container (max-width: 24rem) { .is-compact > .wb-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 14rem) { .wb-facts-wrap > .wb-facts, .wb-facts-more > .wb-facts { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- Run tools: the analysis views of the Run on show ---- */
 .wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; }
 .wb-tools-label { font: var(--type-label); color: var(--muted); margin-right: var(--space-1); }
-.wb-tools .abtn { display: inline-flex; align-items: center; padding: 0 var(--space-3); border: var(--rule) solid var(--line-strong); color: var(--text); text-decoration: none; }
-.wb-tools .abtn:hover { background: var(--hover); }
-.wb-tools .abtn:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
 
-/* ---- Stat chips: headline numbers beside the Run selector ---- */
-.wb-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; min-width: 0; font: var(--type-small); }
-.wb-stats-scope { font: var(--type-label); }
-.wb-stat { display: inline-flex; align-items: baseline; gap: var(--space-1); white-space: nowrap; }
-.wb-stat dt { color: var(--muted); font: var(--type-label); }
-.wb-stat dd { margin: 0; font: var(--type-value); color: var(--text); }
-.wb-stat + .wb-stat { padding-left: var(--space-3); border-left: 1px solid var(--line-strong); }
-
-/* ---- Result bar: Run selector + stat chips in one row ---- */
+/* ---- Result bar: Run selector and split controls ---- */
 .wb-resultbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); width: 100%; min-width: 0; padding: var(--space-1) 0; }
 /* The selector gives way first: it shares the line with the result actions down to 144px (the date and time of the
    Run still show; the status line under it names the Run in full) before the actions wrap below it. */
 .wb-resultbar > .runsel { flex: 1 1 144px; max-width: 440px; min-width: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.wb-resultbar > .runsel select { min-width: 0; width: 100%; }
-.wb-resultbar > .wb-stats { flex: 0 1 auto; }
+.wb-resultbar > .runsel .ui-select { min-width: 0; width: 100%; }
 .wb-resultbar > .wb-split { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-small); color: var(--muted); }
 
 /* Result action row under the selector: left-aligned labelled buttons, links look like quiet buttons. */
 .wb-actions--start .wb-actions-row { margin-left: 0; justify-content: flex-start; }
-.wb-actions-row a.abtn { display: inline-flex; align-items: center; text-decoration: none; }
-.wb-actions-row a.abtn:hover { background: var(--hover); color: var(--text); }
-.wb-actions-row a.abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wb-pane-status > .wb-actions { display: block; }
 .wb-pane-status > .wb-actions > .wb-actions-row { margin-bottom: var(--space-1); }
 .wb-pane-status { display: grid; gap: var(--space-1); }
@@ -209,68 +141,34 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .wb-btn-text { display: none; margin-left: var(--space-2); }
 @container (min-width: 460px) { .wb-btn-text { display: inline; } }
 
-/* A disabled primary stays visibly the primary: solid outline and weight, not a dashed ghost. */
-.wb-actions .abtn--primary[aria-disabled='true'] { border-style: solid; border-color: var(--muted); color: var(--muted); font-weight: 600; }
-
 /* ---- Fact chips: row variant ---- */
 .wb-chiprow { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; }
-/* Chips inside a pane are text: label and value, no outline. */
-.wb-chip { display: inline-flex; align-items: baseline; gap: var(--space-1); max-width: 100%; padding: 0; border: 0; background: transparent; min-width: 0; }
-.wb-chip dt { flex: none; font: var(--type-label); color: var(--muted); }
-.wb-chip dd { margin: 0; min-width: 0; font: var(--type-small); overflow-wrap: anywhere; }
-.wb-chip dd.mono { font-family: var(--font-mono); font-size: var(--size-small); }
+.wb-chip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1); min-width: 0; max-width: 100%; }
+.wb-chip dd { max-width: 100%; }
 .wb-chip dd a { color: inherit; }
 .wb-facts-more { display: grid; gap: var(--space-2); font: var(--type-small); }
 .wb-facts-more[hidden] { display: none; }
-.wb-facts-tools { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-3); }
+.wb-facts-tools { margin-inline-start: auto; }
 .wb-facts-head .wb-link { font: var(--type-small); color: var(--muted); }
 .wb-facts-head .wb-link:hover { color: var(--text); }
-.wb-facts-more .wb-fact dd { overflow-wrap: anywhere; }
-.wb-facts-more .wb-fact { padding: var(--space-1) 0; }
 
-/* Result action row: visible button outlines so the links read as buttons. */
-.wb-actions--start .abtn--quiet { border-color: var(--line-strong); color: var(--text); }
-.wb-actions--start .abtn--quiet[aria-disabled='true'] { color: var(--faint); border-color: var(--line); }
-
-/* ---- Answer strip (direction B): verdict and its reason left, the headline numbers right, one rule under ---- */
 .wb-pane-body { container-type: inline-size; }
-.answer-strip { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-6); padding: var(--space-3) 0; border-bottom: 1px solid var(--line-strong); min-width: 0; }
-.answer-strip:has(> .wb-verdict[data-tone='warn']) { border-bottom-style: dashed; }
-.answer-strip:has(> .wb-verdict[data-tone='bad']) { border-bottom-color: var(--signal-graphic); }
-.answer-strip > .wb-verdict { flex: 1 1 260px; border: 0; min-width: 0; }
-.answer-strip .wb-verdict-line { flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-height: 0; padding: 0; }
-.answer-strip .wb-pill { flex-basis: 100%; font: var(--type-section); }
-.answer-strip .wb-verdict-text { flex: 1 1 200px; white-space: normal; overflow: visible; font: var(--type-small); color: var(--muted); }
-.answer-strip .wb-verdict-more { padding-top: var(--space-2); }
-.answer-strip .wb-verdict-line .wb-link { margin-left: 0; }
-.answer-strip > .wb-stats { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: var(--space-2) var(--space-6); }
-.answer-strip .wb-stats-scope { align-self: flex-end; font: var(--type-label); color: var(--faint); }
-.answer-strip .wb-stats .wb-stat { display: grid; justify-items: end; gap: var(--space-1); padding: 0; border: 0; }
-.answer-strip .wb-stats .wb-stat dt { font: var(--type-label); color: var(--muted); }
-.answer-strip .wb-stats .wb-stat dd, .answer-strip .wb-stats .wb-stat dd.type-value, .answer-strip .wb-stats .wb-stat dd.type-value-focal { font: var(--type-value-focal); }
-
 /* ---- Result pair: chart (8 columns) and metric list (4 columns) side by side when the pane has room ---- */
 .result-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; min-width: 0; }
 .result-pair > * { min-width: 0; }
 .result-figure { display: grid; gap: var(--space-3); min-width: 0; }
 @container (min-width: 700px) {
   .result-pair { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
-  .wb-pane-body .result-pair .wb-metrics .ctg, .wb-pane-body .result-pair .wb-metrics .has-long .ctg { grid-template-columns: minmax(0, 1fr); }
-  .wb-pane-body .result-pair .wb-metrics .ct-pad { display: none; }
 }
 
 /* ---- Run line: selector left, result actions right ---- */
 .wb-resultbar > .wb-actions-row, .wb-resultbar .wb-actions-row { margin-left: auto; flex: none; }
-/* Result actions read as buttons: an outline, text colour; the primary keeps its inverted fill. */
-.wb-resultbar .abtn--quiet, .idea-action-chips .abtn--quiet { border-color: var(--line-strong); color: var(--text); padding-inline: var(--space-3); }
-/* Compact like the "Analyze this Run" tools, and specific enough to beat direction-h's 16px action padding: with the
-   selector, six result actions fit one line of a 1440px window in English and Chinese. */
-.wb-resultbar .wb-actions-row .abtn--quiet { padding-inline: var(--space-2); }
-.wb-resultbar .abtn--quiet[aria-disabled='true'], .idea-action-chips .abtn--quiet[aria-disabled='true'] { color: var(--faint); border-color: var(--line); }
 
 /* ---- Splitter between the two panes (drag, arrows, Home / End, double-click reset). The columns come from the inline
    grid-template-columns; the handle is a 17px track with a 1px rule that thickens on hover, focus and drag. ---- */
+.wb-shell.has-split > .wb-split { display: none; }
 @media (min-width: 1000px) {
+  .wb-shell.has-split > .wb-split { display: block; }
   .wb-shell.has-split > .wb-col, .wb-shell.has-split > .wb-col:first-child { padding: 0; border: 0; }
   .wb-split { position: relative; z-index: 3; cursor: col-resize; touch-action: none; outline: none; }
   .wb-split::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: var(--line); }
@@ -280,4 +178,44 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
   .wb-split:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   .wb-shell.is-dragging { user-select: none; cursor: col-resize; }
 }
-@media (max-width: 999px) { .wb-split { display: none; } }
+.wb-chart-title strong { font: var(--type-section); }
+.figure-subtitle { flex-basis: 100%; font: var(--type-small); color: var(--muted); margin: 0; }
+.development-tag { display: inline-block; margin-left: var(--space-2); font: var(--type-label); color: var(--muted); }
+.figure-caption { flex: none; display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--line); font: var(--type-small); color: var(--muted); }
+.figure-label { font: var(--type-label); white-space: nowrap; }
+.figure-export { margin-left: auto; font: var(--type-label); }
+.comparison-figure { margin: 0; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; background: transparent; }
+.comparison-figure header, .comparison-body { padding: var(--space-3) 0; }
+.comparison-figure h3 { font: var(--type-section); margin: 0; }
+.comparison-figure header p { font: var(--type-small); color: var(--muted); }
+.comparison-group h4 { font: var(--type-label); color: var(--muted); margin-bottom: var(--space-2); }
+.comparison-row { display: grid; grid-template-columns: 120px minmax(30px, 1fr) 84px; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.comparison-name { font: var(--type-small); color: var(--muted); }
+.comparison-track { display: block; }
+.comparison-bar { display: block; height: 8px; background: var(--stroke); }
+.comparison-bar.is-subject { background: var(--text); }
+.comparison-value { white-space: nowrap; }
+.comparison-value.is-subject { font-weight: 600; }
+.wb-seg-setting { min-width: 0; }
+.wb-seg-setting > p { margin-top: var(--space-1); }
+.metadata-tree { display: grid; gap: var(--space-1); margin: 0; min-width: 0; }
+.metadata-tree > div { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: var(--space-2); }
+.metadata-tree dt { font: var(--type-label); color: var(--muted); }
+.metadata-tree dd { font: var(--type-label); overflow-wrap: anywhere; }
+.wb-tab svg.icon { width: 16px; height: 16px; }
+.runrow { display: flex; align-items: center; gap: var(--space-4); min-height: 40px; padding: 0 var(--space-6); position: relative; font: var(--type-nav); }
+.wb-pane-status:has(> .runrow) { padding: 0; }
+.runrow .runsel { margin: 0; display: block; flex: 0 1 auto; }
+.runrow .wb-status { flex: 1; }
+.runrow .wb-status-line { min-height: 0; }
+.runrow .wb-status-text { font-weight: 400; color: var(--muted); }
+.runrow .wb-bar { display: none; }
+.wb-chart-head .sec-bar { width: 100%; }
+.wb-chart-head .figure-subtitle { padding: var(--space-2) 0 0; }
+.wb-chart-head .wb-chart-legend { padding-top: var(--space-2); }
+.wb-chart-bar .wb-chart-title { flex: none; white-space: nowrap; }
+.wb-chart-bar .wb-split { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.wb-tabpanel > section {
+  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+.wb-tabpanel > section:first-child { margin-top: 0; }
+.wb-tabpanel > section > .sec-bar { margin-top: 0; }

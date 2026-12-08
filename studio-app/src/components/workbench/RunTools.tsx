@@ -1,3 +1,4 @@
+import { ButtonLink } from '../ui'
 import { uiText } from '../../i18n'
 import { routeHref } from '../../route'
 import './workbench.css'
@@ -19,7 +20,7 @@ export function RunTools({ projectId, runId, report }: { projectId: string; runI
   return (
     <nav className="wb-tools" aria-label={uiText('Analyze this Run')}>
       <span className="wb-tools-label">{uiText('Analyze this Run')}</span>
-      {tools.map((t) => <a key={t.label} className="abtn" href={t.href}>{t.label}</a>)}
+      {tools.map((t) => <ButtonLink key={t.label} href={t.href}>{t.label}</ButtonLink>)}
     </nav>
   )
 }

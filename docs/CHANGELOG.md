@@ -23,6 +23,10 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: Studio now uses one page header, table density and evidence display. Strategy and Run history keep their default columns inside the desktop table card; collapsed navigation shows only centered icons. See [[plans/studio-page-evidence-components]].
+
+Unreleased: Studio now uses a shared control scale, keyboard-operable dropdowns and native calendar fields across the workbench. CI rejects legacy controls and off-scale styles. See [[plans/studio-control-scale]].
+
 Unreleased: a new observed-only (V5/V6) intake whose prediction asset is not
 the first non-context request asset now counts eligible observations on that
 asset's own clock and records `availability.predictionAsset`; its dataset and

@@ -3,23 +3,19 @@
 .pe-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); min-width: 0; }
 .pe-row--wide { grid-column: 1 / -1; }
 .pe-label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); white-space: nowrap; }
-.pe select, .pe input[type='date'], .pe-static, .pe-assets > summary {
-  box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 0 var(--space-2);
-  border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control);
-  background: var(--pa-control, var(--raised)); color: var(--text); font: var(--type-small);
+.pe-static, .pe-assets > summary {
+  box-sizing: border-box; width: 100%; min-width: 0; height: var(--control-md); padding: 0 var(--space-2);
+  border: 1px solid var(--border-control); border-radius: var(--radius-pill);
+  background: var(--control, var(--raised)); color: var(--text); font: var(--type-small);
 }
-.pe input[type='date'] { font-family: var(--font-mono); }
-.pe select:focus-visible, .pe input:focus-visible, .pe-assets > summary:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
-.pe select:disabled, .pe input:disabled { color: var(--faint); cursor: not-allowed; }
-.pe-window { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--muted); }
-.pe-window input { flex: 1 1 0; }
+.pe-assets > summary:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.pe-row > .ui-select { width: 100%; min-width: 0; }
 .pe-static { display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); background: transparent; border-style: dashed; }
-/* A changed field takes the strong border, so "modified" is visible per control as well as in the header. */
-.pe-row[data-changed='true'] select, .pe-row[data-changed='true'] input, .pe-row[data-changed='true'] .pe-assets > summary { border-color: var(--text); }
+/* Flag the parameter label, not a particular kind of control, when its value differs from the frozen one. */
+.pe-row[data-changed='true'] > .pe-label { color: var(--text); font-weight: 600; }
 .pe-assets { position: relative; min-width: 0; }
 .pe-assets > summary { display: flex; align-items: center; cursor: pointer; list-style: none; }
 .pe-assets > summary::-webkit-details-marker { display: none; }
-.pe-asset-list { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; min-width: 100%; max-height: 240px; overflow: auto; display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--raised); }
-.pe-asset-list label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.pe-asset-list { position: absolute; z-index: 5; top: calc(100% + var(--space-1)); right: 0; min-width: 100%; max-height: 240px; overflow: auto; display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--raised); }
+.pe-asset-list label { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); border-radius: var(--radius-option); white-space: nowrap; }
 .sp-modified { color: var(--text); font: var(--type-small); }
-@media (max-width: 479px) { .pe { grid-template-columns: minmax(0, 1fr); } }

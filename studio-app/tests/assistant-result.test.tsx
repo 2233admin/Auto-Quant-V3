@@ -121,7 +121,6 @@ test('Factor card with full data shows five published numbers, the group chart d
   for (const label of ['Mean rank IC', 'HAC t', 'Adj[.] p', 'Long-short return \\(gross\\)', 'Trials counted']) assert.match(markup, new RegExp(label), label)
   for (const value of ['0\\.0523', '2\\.50', '0\\.031', '\\+12\\.3%', '>12<']) assert.match(markup, new RegExp(value), value)
   assert.match(markup, /passes/, 'the server-stated adjustment verdict sits beside the adjusted p')
-  assert.equal((markup.match(/class="ct"/g) ?? []).length, 5)
   assert.doesNotMatch(markup, /Not published/, 'nothing is missing, so nothing says so')
   assert.match(markup, /Factor Run/)
   assert.match(markup, /succeeded/)
@@ -185,7 +184,7 @@ test('a Run no published metric describes still gets a header and the evidence l
 test('the deep link opens the Run on the full evidence page', () => {
   const markup = html(card(cardStateFor('run-1', ready(projectOf()), factorPayload())))
   const href = routeHref({ view: 'run', id: 'p1', run: 'run-1' })
-  assert.match(markup, new RegExp(`<a class="abtn abtn--primary assistant-result-link" href="${href.replaceAll('&', '&amp;').replaceAll('?', '\\?')}"`))
+  assert.match(markup, new RegExp(`<a\\b[^>]*href="${href.replaceAll('&', '&amp;').replaceAll('?', '\\?')}"[^>]*>Open full evidence</a>`))
   assert.deepEqual(parseRoute(new URL(href, 'http://studio.test').search), { view: 'run', id: 'p1', run: 'run-1' })
 })
 
@@ -262,7 +261,7 @@ test('another lane gets a header and the link, with no figures the page does not
   const project = projectOf({ runs: [{ id: 'run-rl', status: 'succeeded' }], rlExplorer: { run: { id: 'run-rl' } } })
   const markup = html(card(cardStateFor('run-rl', ready(project), IDLE), undefined, 'run-rl'))
   assert.match(markup, /RL policy/)
-  assert.doesNotMatch(markup, /class="ct"/)
+  assert.doesNotMatch(markup, /Mean rank IC|Net Sharpe|Trials counted/)
   assert.match(markup, /full evidence page/)
   assert.match(markup, /Open full evidence/)
 })
@@ -290,7 +289,7 @@ test('the card is Chinese in zh and keeps the same numbers', () => {
 test('only the latest cards of a turn are shown and the rest point to Artifacts', () => {
   const refs: RunRef[] = Array.from({ length: MAX_CARDS_PER_TURN + 2 }, (_, i) => ({ project: 'p1', run: `run-${i + 1}`, at: '2026-11-22T10:00:00Z' }))
   const markup = html(<TurnCards refs={refs} snapshots={{}} />)
-  assert.equal((markup.match(/class="assistant-result /g) ?? []).length, MAX_CARDS_PER_TURN)
+  assert.equal((markup.match(/<article\b[^>]*aria-label="Result card for Run /g) ?? []).length, MAX_CARDS_PER_TURN)
   assert.doesNotMatch(markup, />run-1</)
   assert.match(markup, new RegExp(`>run-${MAX_CARDS_PER_TURN + 2}<`))
   assert.match(markup, /2 earlier Runs from this turn are listed under Artifacts\./)
@@ -346,7 +345,7 @@ test('after a counted trial the table lists the previous kept result beside this
   assert.match(markup, /This trial/)
   assert.match(markup, /0\.0423/)
   assert.match(markup, /0\.0383/)
-  assert.match(markup, /PRIMARY/)
+  assert.match(markup, /Mean rank IC · Primary objective/)
   assert.match(markup, /Verdict/)
   assert.match(markup, /REVERT/)
   assert.match(markup, /−0\.0040/, 'the primary-objective change is the server\'s own number, formatted only')

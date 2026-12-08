@@ -1,3 +1,4 @@
+import { Checkbox, ButtonLink } from '../../components/ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useState } from 'react'
 import type { ProjectSnapshot } from '../../api'
@@ -23,7 +24,7 @@ export function RunList({ project }: { project: ProjectSnapshot }) {
       <div className="runlist-bar">
         <span className="muted small">{plural(runs.length, 'Run')}{uiText(". Tick two to compare.")}</span>
         {a && b ? (
-          <a className="btn" href={routeHref({ view: 'compare', id: project.id, a, b })}>{uiText("Compare 2 Runs")}</a>
+          <ButtonLink href={routeHref({ view: 'compare', id: project.id, a, b })}>{uiText("Compare 2 Runs")}</ButtonLink>
         ) : (
           <span className="faint small">{picked.length}{uiText("/2 selected")}</span>
         )}
@@ -46,7 +47,7 @@ export function RunList({ project }: { project: ProjectSnapshot }) {
           <tbody>
             {runs.map((run) => (
               <tr key={run.id}>
-                <td><input type="checkbox" aria-label={uiTemplate("Select {0} for comparison", [run.id])} checked={picked.includes(run.id)} onChange={() => toggle(run.id)} /></td>
+                <td><Checkbox aria-label={uiTemplate("Select {0} for comparison", [run.id])} checked={picked.includes(run.id)} onChange={() => toggle(run.id)} /></td>
                 <th scope="row">
                   <a href={routeHref({ view: 'run', id: project.id, run: run.id })} className="mono" translate="no">{run.id.replace(/^run-/, '')}</a>
                   <span className="faint small">{run.subject.name}</span>

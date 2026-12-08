@@ -13,6 +13,7 @@ import type { HistoryRun } from '../src/library/runHistoryApi'
 import { BuildStrategyAction } from '../src/actions/BuildStrategyAction'
 import { ConvertStrategyDialog, directionFor, mandateFrom } from '../src/actions/ConvertStrategyDialog'
 import { StrategyOrigin } from '../src/pages/strategy/StrategyOrigin'
+import { metricValues } from './metricMarkup'
 
 const base = { id: 'source', name: 'Caller strategy', description: 'Caller-owned question', studies: [], sessions: [], runs: [], portfolioExplorer: null } as unknown as ProjectSnapshot
 const blocked = { mode: 'blocked', reasonCode: 'no-coordinated-program', reason: 'This Project has no coordinated Factor-to-Portfolio program. Core cannot convert a standalone Factor Lab or bind its evidence into a new Portfolio Project.', display: 'aq project intake workspace sibling --template ohlcv-research-desk --request request.json --dataset package.json --json' } as StrategyRoute
@@ -81,6 +82,31 @@ test('Strategy Backtest cannot expose raw neighborhood ranks through a legacy ta
   } finally { globalThis.window = original }
 })
 
+test('a negative validation return is published evidence, not a failed verdict or permission to show the test split', () => {
+  const original = globalThis.window
+  globalThis.window = { location: { hash: '' } } as Window & typeof globalThis
+  try {
+    const project = { ...base, portfolioExplorer: {
+      selection: { testRole: 'sealed' },
+      strategyViability: {
+        diagnosis: { stage: 'cost-fragile', explanation: 'The edge is sensitive to trading costs.' },
+        validation: { net: { totalReturn: -0.0876, sharpe: -0.41 }, benchmark: { sharpe: null } },
+        test: { net: { totalReturn: 0.9876 }, benchmark: { sharpe: 87.65 } },
+      },
+    } } satisfies ProjectSnapshot
+    const html = renderToStaticMarkup(<PortfolioPage project={project} embedded />)
+    assert.match(html, />\s*Inconclusive\s*</)
+    assert.doesNotMatch(html, />(?:Fail|Failed|Failure|Could not be tested)</)
+    const figures = metricValues(html)
+    for (const [label, value] of [['Net return', '−8.76%'], ['Net Sharpe', '−0.41'], ['Benchmark Sharpe', '—']]) {
+      assert.ok(figures.some(([term, result]) => term === label && result === value), `${label}: ${value}`)
+    }
+    assert.doesNotMatch(html, /98\.76%|87\.65/)
+    assert.match(html, /The edge is sensitive to trading costs\./)
+    assert.match(html, /strategyViability\.diagnosis\.stage = cost-fragile/)
+  } finally { globalThis.window = original }
+})
+
 test('Strategy tabs and lifecycle use the published lifecycle enum, independently of metric signs', () => {
   const original = globalThis.window
   globalThis.window = { location: { hash: '#tab-tuning' } } as Window & typeof globalThis
@@ -88,8 +114,11 @@ test('Strategy tabs and lifecycle use the published lifecycle enum, independentl
     for (const state of ['Defined', 'Backtested', 'Tuned'] as const) {
       const project = { ...base, library: { factor: null, strategy: { state, net: { sharpe: -100 }, points: [], updatedAt: null } } }
       const html = renderToStaticMarkup(<StrategyPage project={project} go={() => {}} />)
+      assert.equal((html.match(/<h1\b/g) ?? []).length, 1)
+      const head = html.match(/<header\b[^>]*data-measure="title"[^>]*>[\s\S]*?<\/header>/)?.[0] ?? ''
+      for (const text of [project.name, project.description, state, 'Back to Strategies', '/?view=strategies']) assert.ok(head.includes(text), text)
       for (const word of ['Backtest', 'Versions', 'Tuning', 'Analyses', state]) assert.ok(html.includes(word))
-      assert.match(html, /aria-selected="true"[^>]*class="wb-tab"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Tuning/)
+      assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Tuning/)
     }
   } finally { globalThis.window = original }
 })
@@ -122,8 +151,8 @@ test('conversion refusals keep an explicit reason in both languages', () => {
 test('the mandate dialog shows every caller-owned fact unconfirmed and cannot preview before confirmation', () => {
   const html = renderToStaticMarkup(<ConvertStrategyDialog bootstrap={{ enabled: true, token: 't', tokenHeader: 'X', catalog: '/c' }} projectId="source" conversion={conversion} onClose={() => {}} onDone={() => {}} />)
   for (const label of [/position roles/, /Benchmark/, /Decision cadence/, /Cost model/, /gross exposure limit/, /volatility ceiling/, /2 distinct Factor sources/, /needs 240 bars;/]) assert.match(html, label)
-  assert.doesNotMatch(html, /type="checkbox" checked=""/)
-  assert.match(html, /disabled="">Preview command/)
+  assert.match(html, /<input\b(?![^>]* checked=)[^>]* type="checkbox"[^>]*\/>/)
+  assert.match(html, /<button\b[^>]* disabled=""[^>]*>Preview command<\/button>/)
 })
 
 test('the mandate is built only from the visible form; direction follows the roles', () => {

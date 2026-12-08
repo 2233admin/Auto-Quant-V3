@@ -1,3 +1,5 @@
+import { Chip } from '../components/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import type { ReactNode } from 'react'
 import type {
@@ -103,7 +105,7 @@ function OutcomeCard({ title, outcome }: { title: string; outcome: EnvelopeOutco
     <article className="ocard" aria-label={title}>
       <header>
         <h3>{title}</h3>
-        <span className={outcome.guard === 'ok' ? 'badge' : 'badge is-warn'}>{GUARD_LABEL[outcome.guard]}</span>
+        <Chip size="xs" className={outcome.guard === 'ok' ? 'badge' : 'badge is-warn'}>{GUARD_LABEL[outcome.guard]}</Chip>
       </header>
       <p className="big mono">{outcome.estimate === null ? '—' : pct(outcome.estimate)}</p>
       <p>
@@ -118,12 +120,12 @@ function OutcomeCard({ title, outcome }: { title: string; outcome: EnvelopeOutco
       ) : (
         <ul className="chips">
           {outcome.perYear.map((year) => (
-            <li key={year.year} className="chip">
-              <span className="mono">{year.year}</span>
-              <span className="mono">
-                {year.successes}/{year.n}
-              </span>
-              <span className="faint mono small">{year.estimate === null ? 'n<10' : pct(year.estimate, 0)}</span>
+            <li key={year.year}>
+              <Chip size="xs">
+                <span className="mono">{year.year}</span>
+                <span className="mono">{year.successes}/{year.n}</span>
+                <span className="faint mono small">{year.estimate === null ? 'n<10' : pct(year.estimate, 0)}</span>
+              </Chip>
             </li>
           ))}
         </ul>
@@ -194,29 +196,14 @@ function EventRow({ event }: { event: EventStudyEvent }) {
   )
 }
 
-function Content({ study, projectId }: { study: EventStudyDiagnostics; projectId: string }) {
-  const { envelope, policy, populations, conclusion } = study
+function Content({ study }: { study: EventStudyDiagnostics }) {
+  const { envelope, populations, conclusion } = study
   const look = CONCLUSION[conclusion.status] ?? { word: conclusion.status, signal: false }
   const positive = envelope.outcomes.primaryPositiveReturn
   const excess = envelope.outcomes.primaryPositiveExcess
   const unconditional = envelope.unconditionalPositiveReturn
   return (
     <>
-      <header className="pg-head">
-        <h1>{uiText("Price event study")}</h1>
-        <p className="muted small">
-          <span translate="no" className="mono">{policy.event.asset}</span>{uiText(" gap ≤ ")}{ret(policy.event.thresholdReturn)}{uiText(", wait ")}{policy.timing.waitBars}{uiText(", hold ")}{policy.timing.holdingBars}{uiText(" bars")}{' · '}
-          <a href={routeHref({ view: 'project', id: projectId })}>{uiText("Back to Project")}</a>
-          <Info label={uiText("About this study")}>
-            <p>
-              <span translate="no" className="mono">{policy.event.asset}</span>{uiText(" opening gap ≤ ")}{ret(policy.event.thresholdReturn)}{uiText(", wait")}{' '}
-              {policy.timing.waitBars}{uiText(" bars, hold ")}{policy.timing.holdingBars}{uiText(" bars, matched against")}{' '}
-              <span translate="no" className="mono">{policy.references.matchedAsset}</span>{uiText(". Rates use the")}{' '}
-              {plural(populations.primaryEvents, 'primary non-overlapping event')}{uiText(" of ")}{populations.qualifyingEvents}{uiText(" qualifying.")}</p>
-          </Info>
-        </p>
-      </header>
-
       <div className="hero-stack">
         <HeroLine
           tone={look.signal ? 'bad' : 'warn'}
@@ -320,25 +307,34 @@ function Content({ study, projectId }: { study: EventStudyDiagnostics; projectId
 
 export function EventStudyPage({ project }: { project: ProjectSnapshot }) {
   const study = project.eventStudyExplorer
+  const policy = study?.policy
   return (
     <div className="pg">
+      <PageHeader
+        title={uiText("Price event study")}
+        back={{ label: uiText("Back to Project"), href: routeHref({ view: 'project', id: project.id }) }}
+        description={policy && <>
+          <span translate="no" className="mono">{policy.event.asset}</span>{uiText(" gap ≤ ")}{ret(policy.event.thresholdReturn)}{uiText(", wait ")}{policy.timing.waitBars}{uiText(", hold ")}{policy.timing.holdingBars}{uiText(" bars")}
+        </>}
+        descriptionAction={study && policy && (
+          <Info label={uiText("About this study")}>
+            <p>
+              <span translate="no" className="mono">{policy.event.asset}</span>{uiText(" opening gap ≤ ")}{ret(policy.event.thresholdReturn)}{uiText(", wait")}{' '}
+              {policy.timing.waitBars}{uiText(" bars, hold ")}{policy.timing.holdingBars}{uiText(" bars, matched against")}{' '}
+              <span translate="no" className="mono">{policy.references.matchedAsset}</span>{uiText(". Rates use the")}{' '}
+              {plural(study.populations.primaryEvents, 'primary non-overlapping event')}{uiText(" of ")}{study.populations.qualifyingEvents}{uiText(" qualifying.")}</p>
+          </Info>
+        )}
+      />
       {study ? (
-        <Content study={study} projectId={project.id} />
+        <Content study={study} />
       ) : (
-        <>
-          <header className="pg-head">
-            <h1>{uiText("Price event study")}</h1>
-          </header>
-          <Notice
-            kind="info"
-            label={uiText("Info")}
-            title={uiText("This Project has no verified Event Study Run.")}
-            subtitle={uiText("Run the fixed Study with aq run, then reload.")}
-          />
-          <p>
-            <a href={routeHref({ view: 'project', id: project.id })}>{uiText("Back to Project")}</a>
-          </p>
-        </>
+        <Notice
+          kind="info"
+          label={uiText("Info")}
+          title={uiText("This Project has no verified Event Study Run.")}
+          subtitle={uiText("Run the fixed Study with aq run, then reload.")}
+        />
       )}
     </div>
   )

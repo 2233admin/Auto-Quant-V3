@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { combobox } from './choiceMarkup'
 import type { FactorDiagnostics, ProjectSnapshot, WorkspaceSummary } from '../src/api'
 import { ActionsProvider } from '../src/actions/ActionsContext'
 import { setLanguage } from '../src/i18n'
@@ -55,7 +56,8 @@ test('36: the result action has no SSR provider dependency; the form shows the s
     assert.ok(form.includes('2022-03-02 → 2024-06-28')); assert.ok(form.includes('244.5'))
     const selected = [...form.matchAll(/<input\b[^>]*type="checkbox"[^>]*>/g)].map(([html]) => ({ value: /value="([^"]+)"/.exec(html)?.[1], checked: /\bchecked=""/.test(html) }))
     assert.deepEqual(selected.filter(r => r.checked).map(r => r.value), universe.filter(a => assets.includes(a)))
-    assert.match(form, /<option value="" selected="">/); assert.match(form, /<input[^>]*maxLength="64"[^>]*value=""/i)
+    assert.equal(combobox(form).text, lang === 'en' ? 'Select a complete package' : '选择完整数据包')
+    assert.match(form, /<input[^>]*maxLength="64"[^>]*value=""/i)
     assert.ok(form.includes(lang === 'en' ? 'trial-family budget' : '试验族')); assert.ok(form.includes(lang === 'en' ? 'not prove identical source bytes' : '字节'))
     const facts = lockedFacts({ ...frozen, crossSection: undefined })
     const fact = (label: string) => facts.find(row => row.label === label)?.value

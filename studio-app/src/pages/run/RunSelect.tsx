@@ -1,3 +1,4 @@
+import { Select } from '../../components/ui'
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import type { RunRow } from '../../api'
 import { num, when } from '../../format'
@@ -14,15 +15,12 @@ export function RunSelect({ label, runs, value, onChange, allowEmpty, bar, compa
   return (
     <label className={bar ? 'runsel runsel--bar' : 'runsel'}>
       <span className={bar ? 'sr-only' : 'runsel-label'}>{uiValue(label)}</span>
-      <select value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
-        {(allowEmpty || !value) && <option value="">{uiText("Choose a Run…")}</option>}
-        {value && !ordered.some((run) => run.id === value) && <option value={value}>{uiText("Not a Run of this Project")}</option>}
-        {ordered.map((run) => (
-          <option key={run.id} value={run.id}>
-            {compact ? uiTemplate("{0} UTC · {1}", [when(run.startedAt), uiText(run.status)]) : runLabel(run)}
-          </option>
-        ))}
-      </select>
+      <Select aria-label={uiValue(label)} value={value ?? ''} onChange={onChange}
+        options={[
+          ...(allowEmpty || !value ? [{ value: '', label: uiText("Choose a Run…") }] : []),
+          ...(value && !ordered.some(run => run.id === value) ? [{ value, label: uiText("Not a Run of this Project") }] : []),
+          ...ordered.map(run => ({ value: run.id, label: compact ? uiTemplate("{0} UTC · {1}", [when(run.startedAt), uiText(run.status)]) : runLabel(run) })),
+        ]} />
     </label>
   )
 }

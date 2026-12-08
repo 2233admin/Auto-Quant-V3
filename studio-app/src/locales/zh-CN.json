@@ -1,4 +1,5 @@
 {
+  "Loss locator": "亏损来源",
   "Fingerprint: {0}": "指纹：{0}",
   "The whole dataset is used with no exclusions.": "使用整个数据集，不做剔除。",
   "No exclusions in this window.": "所选区间不做剔除。",
@@ -2419,6 +2420,8 @@
   "Choose column": "请选择列",
   "Original CSV preview": "原始 CSV 预览",
   "Frequency": "频率",
+  "Open calendar": "打开日历",
+  "Open calendar: {0}": "打开日历：{0}",
   "Calendar": "交易日历",
   "IANA timezone": "IANA 时区",
   "Use an exchange calendar such as XNYS, explicitly declared weekdays, or 24/7. Raw CSV packaging supports daily session date labels; other frequencies can be checked and require an existing package for intake.": "可使用 XNYS 等交易所日历，或明确声明 weekdays（工作日）、24/7（全天）。原始 CSV 打包支持日频交易日标签；其他频率可检查，接入时需提供已有数据包。",

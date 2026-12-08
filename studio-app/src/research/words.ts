@@ -1,4 +1,5 @@
 import { uiText } from '../i18n'
+import type { VerdictState } from '../components/Verdict'
 
 /** The parts of a ledger row the formatters read (see researchApi.Row). */
 type Row = { id: string; value: number | string | boolean | null; threshold: string | null }
@@ -23,8 +24,8 @@ export function statusOf(status: string | null | undefined) {
   return { word: uiText(known?.word ?? 'Unknown state'), glyph: known?.glyph ?? 'empty', signal: known?.signal ?? false }
 }
 
-/** VerdictBand tone of a recorded label; a lockbox confirmation outranks the development verdict. */
-export function bandOf(label: string): 'pass' | 'fail' | 'inconclusive' {
+/** Verdict state of a recorded label; a lockbox confirmation outranks the development verdict. */
+export function bandOf(label: string): VerdictState {
   if (label === 'supported' || label === 'confirmed') return 'pass'
   if (label === 'rejected' || label === 'unconfirmed') return 'fail'
   return 'inconclusive'

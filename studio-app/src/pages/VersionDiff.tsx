@@ -1,3 +1,4 @@
+import { Button, Chip } from '../components/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { translate, uiText, useLanguage } from '../i18n'
 import { endingNotes, foldUnchanged, lineDiff, rowKey, type DiffRow, type LineEnding } from './lineDiff'
@@ -62,8 +63,8 @@ export function FileDiff({ file }: { file: ExperimentSourceFile }) {
           {rows.length === 0 ? (
             <p className="small muted vd-note">{tr('Both sides are empty.', '两侧均为空。')}</p>
           ) : (
-            <div className="vd-scroll">
-              <table className="vd-t" translate="no">
+            <div className="tablewrap vd-scroll">
+              <table className="tbl vd-t" translate="no">
                 <caption className="sr-only">{tr(`Line diff of ${file.path}: old line, new line, change, text`, `${file.path} 的逐行差异：旧行号、新行号、改动、内容`)}</caption>
                 <tbody>
                   {capped.map(({ row, index }) => {
@@ -71,16 +72,10 @@ export function FileDiff({ file }: { file: ExperimentSourceFile }) {
                     return row.kind === 'skip' ? (
                       <tr key={key} className="vd-skip" {...focusProps(key)}>
                         <td colSpan={4}>
-                          <button
-                            type="button"
-                            className="linklike small"
-                            onClick={() => {
-                              setOpen((prev) => new Set(prev).add(index))
-                              setRevealed(rowKey(row.lines[0], index))
-                            }}
-                          >
-                            {tr(`Show ${row.lines.length} unchanged lines`, `显示 ${row.lines.length} 行未改动内容`)}
-                          </button>
+                          <Button type="button" variant="ghost" size="sm" className="small" onClick={() => {
+                            setOpen((prev) => new Set(prev).add(index))
+                            setRevealed(rowKey(row.lines[0], index))
+                          }}>{tr(`Show ${row.lines.length} unchanged lines`, `显示 ${row.lines.length} 行未改动内容`)}</Button>
                         </td>
                       </tr>
                     ) : (
@@ -93,7 +88,7 @@ export function FileDiff({ file }: { file: ExperimentSourceFile }) {
                         </td>
                         <td className="vd-code">
                           {row.text}
-                          {row.ending && <span className="vd-ending">{ending(row.ending.before)} → {ending(row.ending.after)}</span>}
+                          {row.ending && <Chip className="vd-ending" size="xs">{ending(row.ending.before)} → {ending(row.ending.after)}</Chip>}
                         </td>
                       </tr>
                     )
@@ -103,16 +98,10 @@ export function FileDiff({ file }: { file: ExperimentSourceFile }) {
             </div>
           )}
           {shown.length > capped.length && (
-            <button
-              type="button"
-              className="abtn abtn--quiet vd-all"
-              onClick={() => {
-                setAll(true)
-                setRevealed(rowKey(shown[capped.length].row, shown[capped.length].index))
-              }}
-            >
-              {tr(`Show all ${shown.length} rows (${shown.length - capped.length} more)`, `显示全部 ${shown.length} 行（另有 ${shown.length - capped.length} 行）`)}
-            </button>
+            <Button type="button" variant="quiet" className="vd-all" onClick={() => {
+              setAll(true)
+              setRevealed(rowKey(shown[capped.length].row, shown[capped.length].index))
+            }}>{tr(`Show all ${shown.length} rows (${shown.length - capped.length} more)`, `显示全部 ${shown.length} 行（另有 ${shown.length - capped.length} 行）`)}</Button>
           )}
         </>
       )}

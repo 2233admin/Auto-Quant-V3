@@ -16,23 +16,14 @@
 .legend { display: inline-flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font: var(--type-small); color: var(--muted); }
 .legend-item { display: inline-flex; align-items: center; gap: var(--space-1); }
 
-.seg { display: inline-flex; border: 1px solid var(--line-strong); }
-.seg button { font: var(--type-small); padding: var(--space-1) var(--space-3); background: none; color: var(--muted); border: 0; border-right: 1px solid var(--line-strong); cursor: pointer; }
-.seg button:last-child { border-right: 0; }
-.seg button:hover { background: var(--hover); color: var(--text); }
-.seg button[aria-pressed='true'] { background: var(--selected); color: var(--text); }
-.seg button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-
 .datatable summary { cursor: pointer; font: var(--type-small); color: var(--muted); width: max-content; padding: var(--space-1) 0; }
 .datatable summary:hover { color: var(--text); }
 .datatable summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .datatable[open] .tablewrap { max-height: 320px; overflow: auto; margin-top: var(--space-2); }
 
-.empty { border: 1px dashed var(--line-strong); background: none; padding: var(--space-6); display: grid; gap: var(--space-2); justify-items: start; }
+.empty { border: 1px dashed var(--line-strong); border-radius: var(--radius-card); background: none; padding: var(--space-6); display: grid; gap: var(--space-2); justify-items: start; }
 .empty p { margin: 0; font: var(--type-body); max-width: 70ch; }
 
-.ledger th[scope='row'] { font-weight: 500; }
-.ledger th[scope='row'] .faint { font-weight: 400; }
 .ledger .basis { color: var(--muted); max-width: 52ch; }
 .ledger td:nth-child(2) { white-space: nowrap; }
 
@@ -49,13 +40,13 @@
 .hash { font-size: var(--size-label); word-break: break-all; }
 .stack { display: grid; gap: var(--space-6); }
 .stack .tbl caption { padding-top: 0; }
-@media (max-width: 800px) { .kv { grid-template-columns: 1fr; } }
 
 /* Factor workbench: right card (Run selector and links in the card header; charts and sections in its body). */
 .fr-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-4); width: 100%; min-width: 0; }
 .fr-head .runsel { flex: 1 1 160px; min-width: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.fr-head .runsel select { min-width: 0; width: 100%; }
-.fr-status { display: grid; gap: var(--space-1); min-width: 0; }
+.fr-head .runsel .ui-select { min-width: 0; width: 100%; }
+.fr-status { min-width: 0; }
+.fr-status:not(.runrow) { display: grid; gap: var(--space-1); }
 .fr-head { flex: 1 1 auto; }
 .fr-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--type-small); margin-left: auto; }
 .fr-links a { white-space: nowrap; }
@@ -66,8 +57,8 @@
 .wb-pane .sec-cap { margin-bottom: var(--space-2); }
 
 /* Run selector bar and tab-panel details shared by the Factor tabs */
-.runsel--bar select { font: var(--type-small); height: 30px; padding: 0 var(--space-2); background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-control); width: 100%; min-width: 0; max-width: 100%; }
-.wb-tabpanel .cols { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.runsel--bar .ui-select { width: 100%; min-width: 0; }
+.wb-tabpanel .cols { grid-template-columns: minmax(0, 1fr); }
 .wb-tabpanel .tbl caption .info { margin-left: var(--space-2); }
 .h-small .info { margin-left: var(--space-2); }
 
@@ -80,22 +71,20 @@
 .ic-distribution > p { margin: 0; }
 .ic-distribution-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 
-/* Verdict reasons list (Checks tab) */
-.verdict-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font: var(--type-small); }
-.verdict-reasons li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-2); align-items: start; color: var(--muted); }
-.verdict-reasons li > svg { margin-top: var(--space-1); }
-.verdict-field { overflow-wrap: anywhere; margin: 0; }
-
-/* Direction H section bars on the Factor result page: dark bar, hatch at the right end, Chinese title and an
-   uppercase micro-label. 32px between sections, 8px between a bar and its content; no extra boxes. */
-.wb-pane .sec--bar { margin-top: var(--space-8); }
-.wb-pane .sec--bar:first-child { margin-top: var(--space-4); }
-.sec--bar > h2.sec-bar { margin: 0 0 var(--space-2); padding: 0 84px 0 var(--space-3); border-bottom: 0; }
+/* The tab panel spaces its own cards; nested result sections keep the pane rhythm. */
+.wb-pane .sec--bar:not(:where(.wb-tabpanel > section)) { margin-top: var(--space-8); }
+.wb-pane .sec--bar:not(:where(.wb-tabpanel > section)):first-child { margin-top: var(--space-4); }
+.sec--bar > h2.sec-bar { margin: 0 0 var(--space-2); }
 .sec--bar > .sec-cap { margin: 0 0 var(--space-3); }
 .sec--bar.sec--fold > details > summary { display: block; padding: 0; }
 .sec--bar.sec--fold > details > summary::after { content: none; }
 .sec--bar.sec--fold > details > summary h2.sec-bar { margin: 0; cursor: pointer; }
 .sec--bar.sec--fold > details > summary .sec-cap { display: block; margin: var(--space-2) 0 0; }
-.wb-pane .redundancy-evidence, .wb-pane .tear-sheet { margin-top: var(--space-8); }
-.wb-pane .redundancy-evidence:first-child { margin-top: var(--space-4); }
-.redundancy-evidence > h2.sec-bar, .tear-sheet > h2.sec-bar { margin: 0 0 var(--space-3); padding: 0 84px 0 var(--space-3); border-bottom: 0; }
+.wb-pane .redundancy-evidence:not(:where(.wb-tabpanel > section)), .wb-pane .tear-sheet:not(:where(.wb-tabpanel > section)) { margin-top: var(--space-8); }
+.wb-pane .redundancy-evidence:not(:where(.wb-tabpanel > section)):first-child { margin-top: var(--space-4); }
+.redundancy-evidence > h2.sec-bar { margin: 0 0 var(--space-3); }
+.tear-sheet > h2.sec-bar { margin: 0 0 var(--space-3); }
+svg text[data-sign='positive'], .plot .val[data-sign='positive'] { fill: var(--sign-positive); }
+svg text[data-sign='negative'], .plot .val[data-sign='negative'] { fill: var(--sign-negative); }
+svg text[data-sign='neutral'], .plot .val[data-sign='neutral'] { fill: var(--sign-neutral); }
+.plot .end-label { font: var(--type-label-mono); font-weight: 600; }

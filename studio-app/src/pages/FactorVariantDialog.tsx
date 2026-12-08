@@ -1,3 +1,4 @@
+import { Checkbox } from '../components/ui'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { TrialRef } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
@@ -32,7 +33,7 @@ export function VariantTrialFacts({ trial }: { trial: VariantTrial }) {
 export function TrialGateNotice({ gate, onAcknowledge, disabled }: { gate: TrialGate; onAcknowledge: (acknowledged: boolean) => void; disabled?: boolean }) {
   return <div className="trial atrial idea-trial" role="alert" data-gate="confirmation-required">
     <p className="trial-head">{uiValue(gate.message)}</p>
-    <label className="asecond"><input type="checkbox" checked={gate.acknowledged} disabled={disabled} onChange={e => onAcknowledge(e.target.checked)} />{uiText('I have read this and still want to spend the trial.')}</label>
+    <label className="asecond"><Checkbox checked={gate.acknowledged} disabled={disabled} onChange={e => onAcknowledge(e.target.checked)} />{uiText('I have read this and still want to spend the trial.')}</label>
   </div>
 }
 
@@ -55,7 +56,7 @@ export function DeclarationSteps({ declaring, second, disabled, onSecond }: { de
       <pre className="cmd mono" translate="no">{intake.display}</pre>
       <p className="small muted">{uiValue(intake.writes)}</p>
       <details><summary>{uiText('Command hash')}</summary><p className="mono small">{intake.commandHash}</p></details>
-      <label className="asecond"><input type="checkbox" checked={second} disabled={disabled} onChange={e => onSecond(e.target.checked)} />{uiText('I understand this creates the Project with its factor files, without a Session or a trial.')}</label>
+      <label className="asecond"><Checkbox checked={second} disabled={disabled} onChange={e => onSecond(e.target.checked)} />{uiText('I understand this creates the Project with its factor files, without a Session or a trial.')}</label>
     </>}
   </section>
 }
@@ -191,7 +192,7 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, tri
       </>}
       {error && <pre className="cmd small" role="alert">{error}</pre>}
     </div>
-    {shown && <div className="adialog-pinned"><label className="asecond"><input type="checkbox" checked={second} onChange={e => setSecond(e.target.checked)} />{uiText('I understand this creates immutable evidence and counts the trial.')}</label></div>}
+    {shown && <div className="adialog-pinned"><label className="asecond"><Checkbox checked={second} onChange={e => setSecond(e.target.checked)} />{uiText('I understand this creates immutable evidence and counts the trial.')}</label></div>}
     <footer className="adialog-foot"><ActionRow primary={primary} secondary={[{ label: uiText('Cancel'), onClick: onClose }]} /></footer>
   </div>
 }

@@ -1,6 +1,6 @@
 /* Print layout (issue #88): the browser's print dialog, "Save as PDF" included, is how a result page leaves Studio.
    Every rule sits inside @media print except the one that keeps the print-only Run header off screen, so the screen
-   layout does not change. Loaded last (main.tsx) so it wins over the theme, motion and Panda layers.
+   layout does not change. Loaded last (main.tsx) so it wins over the screen styles.
 
    Two tiers. Every page prints black on white without the app shell, its scroll areas expanded so nothing is cut off;
    no rule of that tier hides page content. A page opts in to the result sheet by rendering PrintHeader (the Factor
@@ -11,25 +11,14 @@
 
 @media print {
   @page { margin: 12mm 12mm 14mm; }
-
-  /* ---- Black on white whatever theme is active: every page and chart draws with these tokens ---- */
-  :root, :root[data-theme] {
-    color-scheme: light;
-    --bg: #ffffff; --rail: #ffffff; --raised: #ffffff; --hover: #eeeeee; --selected: #e4e4e4;
-    --line: #c8c8c8; --line-strong: #8a8a8a; --text: #000000; --muted: #333333; --faint: #555555;
-    --signal: #000000; --signal-graphic: #000000; --stroke: #6a6a6a; --grid: #cccccc;
-    --contrast: #000000; --on-contrast: #ffffff; --bar: #e4e4e4; --bar-text: #000000;
-    --verdict-bg: #ffffff; --notice-error-bg: #f0f0f0; --hatch-ink: rgb(0 0 0 / 0.09); --contour-ink: #000000;
-    --brk: rgb(0 0 0 / 0.55); --ramp-0: #8d8d90; --ramp-1: #18181b; --up: #b3294a; --dn: #1b7f58; --warn: #333333;
-    --pa-card: #ffffff; --pa-control: transparent; --pa-border: rgb(0 0 0 / 0.2); --pa-border-control: rgb(0 0 0 / 0.3);
-    --pa-seg-on: #171717; --pa-seg-on-text: #ffffff;
-  }
   html, body { height: auto !important; overflow: visible !important; background: var(--bg) !important; color: var(--text); }
 
   /* Final states only: entrance animations, count-ups and their decoration are screen motion. A count-up's final span
      always holds the value it is counting to, so paper shows that value even when printed mid-count. */
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .wb-title-card::after, .runrow::after, .wb-pane-head::after, .mo-hl::before, .mo-hl::after { content: none !important; }
+  .mo-hl::before, .mo-hl::after { content: none !important; }
+  /* The moving active fill is screen-only. Keep the selected value legible even when background printing is off. */
+  .ui-segment:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) { color: var(--text) !important; background: none !important; text-decoration: underline; }
   .countup > .countup-frame, .countup > .countup-reserve { display: none !important; }
   .countup > .countup-final { visibility: visible !important; }
   /* A closed collapse is a 0fr grid row (hidden on screen too); paged layout gives that row its content height, so it
@@ -37,7 +26,7 @@
   .mo-collapse:not([data-open]) { display: none !important; }
 
   /* ---- App shell: navigation, top bar, theme and language switches, assistant, floating buttons, pane splitter ---- */
-  .skip, .rail, .top, .tabbar, .assistant-ask, .assistant-drawer, .jobdock, .palette, .wb-split[role='separator'] { display: none !important; }
+  .skip, .rail, .top, .tabbar, .assistant-ask, .assistant-drawer, .jobdock, .palette, .ui-listbox, .wb-split[role='separator'] { display: none !important; }
   .shell, .floating-shell, .shell .main { display: block !important; min-height: 0 !important; padding: 0 !important; background: none !important; }
   .floating-shell .page, .shell .page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; overflow: visible !important; border: 0 !important; }
 
@@ -65,8 +54,8 @@
   .tbl thead th, .lib-tbl thead th { white-space: normal !important; }
 
   /* ---- Pagination: keep figures, tables and their headings together where a page allows ---- */
-  figure, .wb-chart, .chart, svg, tr, .answer-strip, .print-header, .trial, .kv, .empty, .notice, .ct { break-inside: avoid; }
-  h1, h2, h3, h4, .sec-bar, .wb-chart-head, .wb-metric-h, .sec-cap, .figure-subtitle, .wb-tablist { break-after: avoid; }
+  figure, .wb-chart, .chart, svg, tr, .answer-strip, .print-header, .trial, .kv, .empty, .notice, .evidence-verdict, .metric-tile { break-inside: avoid; }
+  h1, h2, h3, h4, .sec-bar, .wb-chart-head, .metric-heading, .sec-cap, .figure-subtitle, .wb-tablist { break-after: avoid; }
 
   /* ==== A result page that opted in (it renders PrintHeader). Every rule below starts with this scope. ==== */
 
@@ -75,19 +64,17 @@
 
   /* Controls: actions, Run and split selectors, chart kind toggles, "?" help, disclosure links, any other button. */
   .wb-shell:has(.print-header) :is(.wb-resultbar, .wb-actions, .wb-tools, .strategy-build, .info, .wb-chart-toggle, .wb-seg-setting,
-    .wb-seg, .seg, .runsel, label:has(> select), .wb-link, .linklike, .figure-export, .regmark, button:not([role='tab']), select) { display: none !important; }
+    .ui-segmented:not([role='tablist']), .runsel, label:has(> .ui-select), .wb-link, .linklike, .figure-export, button:not([role='tab'])) { display: none !important; }
   /* Only the tab on show is printed; its name stays as the label of what follows. */
   .wb-shell:has(.print-header) .wb-tab:not([aria-selected='true']) { display: none !important; }
-  .wb-shell:has(.print-header) .wb-tab[aria-selected='true'] { padding: 0 0 1mm !important; border: 0 !important; border-bottom: 2px solid var(--text) !important; color: var(--text) !important; }
-  .wb-shell:has(.print-header) .wb-tablist { overflow: visible !important; }
+  .wb-shell:has(.print-header) .wb-tab[aria-selected='true'] { padding: 0 0 1mm !important; border: 0 !important; border-bottom: 2px solid var(--text) !important; border-radius: 0; background: none !important; color: var(--text) !important; text-decoration: none; }
+  .wb-shell:has(.print-header) .wb-tablist { overflow: visible !important; border: 0; padding: 0; background: none; }
   .wb-shell:has(.print-header) .sec--fold > details > summary::after { content: none !important; }
 
   /* Headline figure above its numbers, not beside them: the number list is longer than the figure. */
   .wb-shell:has(.print-header) .result-pair { display: block !important; }
   .wb-shell:has(.print-header) .result-pair > * + * { margin-top: 4mm; }
-  .wb-shell:has(.print-header) .result-pair .wb-metrics :is(.ctg, .has-long .ctg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 6mm !important; }
-  .wb-shell:has(.print-header) .result-pair .wb-metrics .ct-pad2 { display: block !important; }
-  .wb-shell:has(.print-header) .result-pair .wb-metrics .ct-pad3 { display: none !important; }
+  .wb-shell:has(.print-header) .result-pair .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6mm; }
 
   /* Chrome left a section heading alone at a page foot despite break-after: a section card that fits a page starts
      on a new one instead; a longer one (tear sheet) still breaks inside. */
@@ -96,7 +83,7 @@
      section before it. Chrome honours break-before: avoid only against a sibling, so the tab wrappers give way and the
      sections and the note share one flow. */
   .wb-shell:has(.print-header) :is(.wb-tabs, .wb-tabpanel) { display: contents !important; }
-  .wb-shell:has(.print-header) .wb-tabpanel > :first-child { margin-top: 4mm; }
+  .wb-shell:has(.print-header) .wb-tabpanel > :first-child:not(section) { margin-top: 4mm; }
   .wb-shell:has(.print-header) .fr-note { margin-top: 4mm !important; break-before: avoid; break-inside: avoid; }
 
   /* ---- Run identity at the top of the first page ---- */

@@ -68,7 +68,7 @@ test('zero formal factors still expose references and one identical history link
   const cards = page({ view: 'factors' }, workspace, 'cards')
   for (const html of [list, cards]) {
     assert.match(html, /Research references/)
-    assert.match(html, /FACTOR LIBRARY \/ 03/)
+    assert.match(html, /<h1\b[^>]*>Factors \(3\)<\/h1>/)
     assert.doesNotMatch(html, /No factors in this workspace\.|No formal factor studies\. Research references are listed below\.|Sort factors by/)
     assert.match(html, /Development replay/)
     assert.match(html, /Ranking diagnostic only/)
@@ -88,7 +88,7 @@ test('zero formal factors still expose references and one identical history link
 test('formal factors retain their analysis link and the header counts both collections', () => {
   const data = syntheticWorkspace([project, ...syntheticFactors(1)])
   const html = page({ view: 'factors' }, data)
-  assert.match(html, /FACTOR LIBRARY \/ 04/)
+  assert.match(html, /<h1\b[^>]*>Factors \(4\)<\/h1>/)
   assert.equal((html.match(/aria-label="Factor analysis · /g) ?? []).length, 1)
   assert.equal((html.match(/aria-label="Historical performance · /g) ?? []).length, 3)
 })
@@ -132,7 +132,7 @@ test('replay detail renders nine paired observations, all three arms, cash slots
   const originalRun = routeHref({ view: 'run', id: project.id, run: replay.replay!.runId }).replaceAll('&', '&amp;')
   assert.ok(html.includes(`href="${originalRun}"`))
   assert.match(html, /Open original Run record/)
-  assert.match(html, /href="\/\?view=factors" aria-label="Back to factor list"/)
+  assert.match(html, /<a\b(?=[^>]*\bhref="\/\?view=factors")(?=[^>]*\baria-label="Back to factor list")[^>]*>/)
 })
 
 test('missing evidence has explicit reason and no invented chart or replay link; Q5 diagnostic requires explicit long_short use', () => {

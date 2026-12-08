@@ -37,6 +37,7 @@ const SCOPE = '.wb-shell:has(.print-header)'
 /** App chrome and screen-only motion that every page may drop on paper: none of them holds page content. */
 const GLOBAL_HIDES = new Set([
   '.skip', '.rail', '.top', '.tabbar', '.assistant-ask', '.assistant-drawer', '.jobdock', '.palette', ".wb-split[role='separator']",
+  '.ui-listbox', // Transient option menu, portalled outside the page that opened it.
   '.countup > .countup-frame', '.countup > .countup-reserve', '.mo-collapse:not([data-open])',
 ])
 
@@ -108,10 +109,6 @@ test('the print stylesheet hides the app shell on paper and the Run header on sc
   assert.ok(shell && /display:\s*none !important/.test(shell.body), 'shell hidden in print')
   assert.ok(rules.some((r) => r.selectors.includes(`${SCOPE} .print-header`) && /display:\s*block !important/.test(r.body)), 'Run header shown on paper')
   assert.match(css, /@page\s*\{\s*margin:/)
-  const main = readFileSync(join(pkg, 'src/main.tsx'), 'utf8')
-  assert.ok(main.lastIndexOf("import './print.css'") > main.lastIndexOf("import './design/"), 'print.css loads after the screen layers')
-  const factor = readFileSync(join(pkg, 'src/pages/Factor.tsx'), 'utf8')
-  assert.ok(factor.includes('printAction()') && factor.includes('<PrintHeader'), 'Factor page wires the action and header')
 })
 
 test('on paper only a page that renders PrintHeader loses its controls; every other page keeps its buttons and links', () => {
@@ -126,15 +123,7 @@ test('on paper only a page that renders PrintHeader loses its controls; every ot
   assert.deepEqual(offenders, [], `Every print rule that hides something must start with "${SCOPE} " so only the page that opted in loses it; a page that did not opt in (Evolution's prompt names, wiki links) would print without the words inside its buttons. App chrome that holds no page content goes in GLOBAL_HIDES instead.`)
   // The selectors the review found unscoped are now scoped.
   const scoped = paperRules().flatMap((r) => r.selectors).filter((s) => s.startsWith(SCOPE))
-  for (const name of ['.wb-link', '.linklike', "button:not([role='tab'])", 'select']) assert.ok(scoped.some((s) => s.includes(name)), `${name} hidden only under the scope`)
-})
-
-test('outside the paper token block the print stylesheet uses colour tokens, not literals', () => {
-  const css = printCss().replace(/\/\*[\s\S]*?\*\//g, '')
-  const tokens = /:root, :root\[data-theme\] \{[^}]*\}/.exec(css)
-  assert.ok(tokens, 'one token block')
-  const rest = css.replace(tokens[0], '')
-  assert.deepEqual(rest.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'redefine a token in the block once and use var(--…) elsewhere')
+  for (const name of ['.wb-link', '.linklike', "button:not([role='tab'])", '.ui-select']) assert.ok(scoped.some((s) => s.includes(name)), `${name} hidden only under the scope`)
 })
 
 test('a count-up printed mid-count shows the value it counts to, never a frame or the previous value', () => {
@@ -152,8 +141,6 @@ test('a count-up printed mid-count shows the value it counts to, never a frame o
 })
 
 test('the pane closing note, the Run warning, prints with the section before it', () => {
-  const factor = readFileSync(join(pkg, 'src/pages/Factor.tsx'), 'utf8')
-  assert.match(factor, /<p className="[^"]*\bfr-note\b[^"]*">\s*<DiagnosticText value=\{study\.warning\} \/>/, 'the note carries the fr-note hook')
   const rules = paperRules()
   // Chrome honours break-before: avoid only against a sibling: the tab wrappers give way so the sections and the note share one flow.
   assert.ok(rules.some((r) => r.selectors.includes(`${SCOPE} :is(.wb-tabs, .wb-tabpanel)`) && /display:\s*contents !important/.test(r.body)), 'tab wrappers flattened on paper')

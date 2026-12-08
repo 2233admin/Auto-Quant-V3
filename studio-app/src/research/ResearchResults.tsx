@@ -1,3 +1,4 @@
+import { Checkbox, Button, Select } from '../components/ui'
 import { useState } from 'react'
 import { downloadJson } from '../download'
 import { translate, useLanguage } from '../i18n'
@@ -57,7 +58,7 @@ function Compare({ rows, direction }: { rows: Result[]; direction: Direction }) 
     evaluator: t('The recorded evaluator hashes are different or missing.', '评价程序指纹不同或缺失。'),
     score: t('At least one experiment has no finite in-sample score.', '至少一个实验没有有效的样本内得分。'),
   }
-  const options = rows.map(r => <option key={r.key} value={r.key}>{r.key} · {r.hypothesis.title}</option>)
+  const options = [{ value: '', label: t('Choose an experiment', '选择实验') }, ...rows.map(r => ({ value: r.key, label: `${r.key} · ${r.hypothesis.title}` }))]
   const series = baseline && candidate && !gaps.length ? [baseline, candidate].flatMap((r, index) => {
     const curve = direction.experimentCurves.find(c => c.hypothesis === r.hypothesis.id && c.experiment === r.experiment.id)
     return curve ? [{ label: r.key, kind: 'step' as const, dashes: index ? '5 3' : '', points: curve.steps }] : []
@@ -66,8 +67,8 @@ function Compare({ rows, direction }: { rows: Result[]; direction: Direction }) 
   return <section className="rs-result-compare" aria-label={t('Compare experiments', '实验对照')}>
     <h3>{t('Compare experiments', '实验对照')}</h3>
     <div className="rs-result-controls">
-      <label>{t('Baseline experiment', '基准实验')} <select value={left} onChange={event => setLeft(event.target.value)}><option value="">{t('Choose an experiment', '选择实验')}</option>{options}</select></label>
-      <label>{t('Candidate experiment', '候选实验')} <select value={right} onChange={event => setRight(event.target.value)}><option value="">{t('Choose an experiment', '选择实验')}</option>{options}</select></label>
+      <label>{t('Baseline experiment', '基准实验')} <Select aria-label={t('Baseline experiment', '基准实验')} value={left} onChange={setLeft} options={options} /></label>
+      <label>{t('Candidate experiment', '候选实验')} <Select aria-label={t('Candidate experiment', '候选实验')} value={right} onChange={setRight} options={options} /></label>
     </div>
     {gaps.length > 0 && <ul role="status">{gaps.map(gap => <li key={gap}>{reasons[gap]}</li>)}</ul>}
     {baseline && candidate && baselineScore != null && candidateScore != null && gaps.length === 0 && <>
@@ -100,12 +101,12 @@ export function ResearchResults({ id, direction, synthetic = false }: { id: stri
   return <div className="vstack">
     {rows.length ? <>
       <div className="rs-result-controls">
-        <label><input type="checkbox" checked={only} onChange={event => setOnly(event.target.checked)} /> {t('Supported or confirmed only', '仅显示获支持或确认')}</label>
-        <button className="abtn" type="button" disabled={!visible.length} onClick={() => downloadJson(`${synthetic ? 'demo-' : ''}${id}-research-results.json`, {
+        <label><Checkbox checked={only} onChange={event => setOnly(event.target.checked)} /> {t('Supported or confirmed only', '仅显示获支持或确认')}</label>
+        <Button type="button" disabled={!visible.length} onClick={() => downloadJson(`${synthetic ? 'demo-' : ''}${id}-research-results.json`, {
           project: id,
           synthetic,
           results: visible.map(r => ({ hypothesis: r.hypothesis.id, experiment: r.experiment.id, title: r.hypothesis.title, verdict: r.verdict, inSampleScore: r.experiment.best_is_score, evaluated: r.experiment.n_evaluated, evaluatorHash: r.experiment.evaluatorHash, dataHash: r.experiment.dataHash })),
-        })}>{t('Download shown results (JSON)', '下载当前结果（JSON）')}</button>
+        })}>{t('Download shown results (JSON)', '下载当前结果（JSON）')}</Button>
       </div>
       {visible.length ? <DataTable rows={visible} cols={cols} rowKey={r => r.key} caption={t('Experiment results', '实验结果')} /> : <p role="status">{t('No results match this filter.', '没有符合筛选条件的实验。')}</p>}
       <Compare rows={rows} direction={direction} />

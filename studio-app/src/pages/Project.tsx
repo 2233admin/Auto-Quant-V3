@@ -1,4 +1,4 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
+import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, getJson, type ProjectResponse, type ProjectSnapshot, type RunRow, type StudyRow } from '../api'
 import { Glyph } from '../design/icons'
@@ -10,7 +10,8 @@ import { verification } from '../shell/Rail'
 import { RunAnalysisButton } from '../actions/RunAnalysisButton'
 import { RunList } from './run/RunList'
 import { Info } from '../components/Info'
-import { ManifestCheck } from '../components/DataCheck'
+import { useManifestCheck } from '../components/DataCheck'
+import { PageHeader } from '../components/ui/PageHeader'
 import { HeroLine, HeroTiles, type HeroTile } from './hero'
 import { ResearchSection } from '../research/ResearchSection'
 import {
@@ -101,6 +102,8 @@ const OTHER_LANES: { key: keyof ProjectSnapshot; name: string }[] = [
 ]
 
 export function ProjectPage({ project }: { project: ProjectSnapshot }) {
+  const language = useLanguage()
+  const check = useManifestCheck(project.id, project.marketData)
   const look = verification(project.valid)
   const counts = project.counts
   const n = (key: string) => (typeof counts[key] === 'number' ? (counts[key] as number) : 0)
@@ -169,9 +172,8 @@ export function ProjectPage({ project }: { project: ProjectSnapshot }) {
 
   return (
     <div className="pg">
-      <header className="pg-head">
-        <h1 translate="no">{project.name}</h1>
-        <p className="muted small">
+      <PageHeader title={<span translate="no">{project.name}</span>} back={{ href: routeHref({ view: 'projects' }), label: translate(language, 'Back to Projects', '返回项目列表') }}
+        description={<>
           <span className="state">
             <Glyph kind={look.glyph} signal={look.signal} />
             <span className={look.signal ? 'sig' : undefined}>{uiValue(look.word)}</span>
@@ -179,9 +181,8 @@ export function ProjectPage({ project }: { project: ProjectSnapshot }) {
           {' · '}
           {plural(project.studies.length, 'Study', 'Studies')} · {plural(project.runs.length, 'Run')} · {plural(n('sessions'), 'Session')} ·{' '}
           {plural(n('reports'), 'Report')}
-        </p>
-        <ManifestCheck projectId={project.id} marketData={project.marketData} />
-      </header>
+        </>} descriptionAction={check.controls} />
+      {check.result}
 
       <SectionNav
         items={[

@@ -1,4 +1,4 @@
-import { uiText } from '../i18n'
+import { getLanguage, translate, uiText } from '../i18n'
 import type { WorkspaceSummary } from '../api'
 import type { Route } from '../route'
 import { FactorLibrary } from './FactorLibrary'
@@ -8,7 +8,9 @@ import { TuningPage } from './Tuning'
 import { ResearchLibrary } from '../research/ResearchLibrary'
 import { KnowledgeLibrary } from '../research/KnowledgeLibrary'
 import { Loading } from '../components/States'
-import { ReferenceSelection } from './FactorResearch'
+import { factorListHref, ReferenceSelection } from './FactorResearch'
+import { LibraryTitle } from './LibraryCards'
+import { PageHeader } from '../components/ui/PageHeader'
 
 export type LibraryRoute = Extract<Route, { view: 'factors' | 'runs' | 'strategies' | 'tuning' | 'knowledge' }> | { view: 'research' }
 
@@ -19,7 +21,15 @@ export const LIBRARY_TITLE: Record<LibraryRoute['view'], string> = { factors: 'F
 
 /** The read-only cross-Project pages: one list, filters on top, click a row to open detail. */
 export function LibraryPage({ route, workspace, go, tick = null }: { route: LibraryRoute; workspace: WorkspaceSummary | null; go: (href: string) => void; tick?: Date | null }) {
-  if (!workspace) return <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
+  if (!workspace) {
+    const language = getLanguage()
+    const head = route.view === 'factors' && route.section === 'reference'
+      ? <PageHeader title={translate(language, 'Research reference', '研究参考')} back={{ href: factorListHref, label: translate(language, 'Back to factor list', '返回因子列表') }} />
+      : route.view === 'factors' || route.view === 'strategies'
+        ? <LibraryTitle strategy={route.view === 'strategies'} />
+        : <PageHeader icon={route.view === 'research' ? 'doc' : route.view === 'knowledge' ? 'folder' : route.view} title={uiText(LIBRARY_TITLE[route.view])} />
+    return <div className="pg">{head}<Loading label={uiText('Loading…')} minHeight={240} /></div>
+  }
   if (route.view === 'factors') return route.section === 'reference'
     ? <ReferenceSelection workspace={workspace} route={route} />
     : <FactorLibrary workspace={workspace} go={go} />

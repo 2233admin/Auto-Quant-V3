@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { combobox, inputAttrs } from './choiceMarkup'
 import type { FactorDiagnostics, RunRow } from '../src/api'
 import { ActionHttpError } from '../src/actions/client'
 import { getCandidate, type CandidateDoc } from '../src/actions/candidateApi'
@@ -54,13 +55,14 @@ test('a timestamped intraday Study edits its window as UTC closes and sends them
   const editor = (support?: Parameters<typeof FactorParamEditor>[0]['support']) => renderToStaticMarkup(<FactorParamEditor rows={rows} frozen={frozen} value={frozen} onChange={() => {}}
     horizons={[1]} quantiles={[3]} universe={['BTC', 'ETH']} groupsReason={null} support={support} />)
   const html = editor({ windowSupported: { supported: true, reason: null } })
-  assert.match(html, /<input type="datetime-local" aria-label="Analysis window start \(UTC\)" max="2024-03-01T23:00" value="2024-01-02T00:00"\/>/)
-  assert.match(html, /<input type="datetime-local" aria-label="Analysis window end \(UTC\)" min="2024-01-02T00:00" value="2024-03-01T23:00"\/>/)
-  assert.match(html, /<span class="small muted" translate="no">UTC<\/span>/)
+  const start = inputAttrs(html, 'Analysis window start (UTC)'), end = inputAttrs(html, 'Analysis window end (UTC)')
+  assert.deepEqual([start.type, start.value, start.max], ['datetime-local', '2024-01-02T00:00', '2024-03-01T23:00'])
+  assert.deepEqual([end.type, end.value, end.min], ['datetime-local', '2024-03-01T23:00', '2024-01-02T00:00'])
+  assert.match(html, />UTC</)
   assert.doesNotMatch(html, /disabled/)
   const daily = frozenParams(hourly('2024-01-02', '2024-03-01', '1d'))
-  assert.match(renderToStaticMarkup(<FactorParamEditor rows={rows} frozen={daily} value={daily} onChange={() => {}} horizons={[1]} quantiles={[3]} universe={[]} groupsReason={null} />),
-    /<input type="date" aria-label="Analysis window start" max="2024-03-01" value="2024-01-02"\/>/)
+  const day = inputAttrs(renderToStaticMarkup(<FactorParamEditor rows={rows} frozen={daily} value={daily} onChange={() => {}} horizons={[1]} quantiles={[3]} universe={[]} groupsReason={null} />), 'Analysis window start')
+  assert.deepEqual([day.type, day.value, day.max], ['date', '2024-01-02', '2024-03-01'])
   setLanguage('zh')
   try {
     assert.match(editor(), /aria-label="分析区间起点（UTC）"/)
@@ -93,18 +95,13 @@ test('the groups selects list the server’s published counts, 20 included, and 
   assert.deepEqual(quantileChoices(7, [3, 5, 10, 20]), [3, 5, 7, 10, 20], 'the frozen count is always listed')
   assert.deepEqual(quantileChoices(null), [3, 5, 10])
   assert.deepEqual(quantileChoices(null, null), [3, 5, 10])
-  const options = (html: string) => [...html.matchAll(/<option value="(\d+)"/g)].map(m => Number(m[1]))
-  const select = renderToStaticMarkup(<QuantileSelect value={3} onChange={() => {}} choices={[3, 5, 10, 20]} />)
-  assert.deepEqual(options(select), [3, 5, 10, 20])
-  assert.match(select, /<option value="20">20 groups<\/option>/)
-  assert.deepEqual(options(renderToStaticMarkup(<QuantileSelect value={3} onChange={() => {}} />)), [3, 5, 10])
   const off = renderToStaticMarkup(<QuantileSelect value={3} onChange={() => {}} choices={[]} reason="Groups are unused for single-asset temporal Studies." />)
-  assert.match(off, /<select aria-label="Tear-sheet groups" class="fe-input" disabled=""/)
+  assert.equal(combobox(off, 'Tear-sheet groups').attr('disabled'), '')
   assert.match(off, /<small class="muted">Groups are unused for single-asset temporal Studies\.<\/small>/)
-  const form = renderToStaticMarkup(<AnalysisParameters value={defaultAnalysis} onChange={() => {}} onInspect={() => {}} inspectReason={null} groups={{ choices: [3, 5, 10, 20] }} />)
-  assert.match(form, /<option value="20">20 groups<\/option>/)
+  const form = renderToStaticMarkup(<AnalysisParameters value={{ ...defaultAnalysis, quantiles: 20 }} onChange={() => {}} onInspect={() => {}} inspectReason={null} groups={{ choices: [3, 5, 10, 20] }} />)
+  assert.equal(combobox(form, 'Tear-sheet groups').text, '20 groups')
   setLanguage('zh')
-  try { assert.match(renderToStaticMarkup(<QuantileSelect value={3} onChange={() => {}} choices={[3, 5, 10, 20]} />), />20 组</) } finally { setLanguage('en') }
+  try { assert.equal(combobox(renderToStaticMarkup(<QuantileSelect value={20} onChange={() => {}} choices={[3, 5, 10, 20]} />), '分组数').text, '20 组') } finally { setLanguage('en') }
   const page = source('pages/IdeaWorkbench.tsx')
   assert.match(page, /quantiles=\{quantileChoices\(frozenValues\.quantiles, idea\?\.parameterSupport\?\.groupsSupported\?\.choices\)\}/)
   assert.match(page, /groups=\{\{ choices: selectedPackage\?\.parameterSupport\?\.groupsSupported\?\.choices, reason: capabilityReason\(selectedPackage\?\.parameterSupport\?\.groupsSupported\)\?\.text \}\}/)

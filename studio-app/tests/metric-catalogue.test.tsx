@@ -10,8 +10,9 @@ import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../src/api'
 import type { Idea } from '../src/actions/ideaApi'
 import { setLanguage } from '../src/i18n'
 import { METRIC_CATALOGUE, METRIC_IDS, READING_TEXTS, readingOrder, type Bi } from '../src/metrics/catalogue'
-import { MetricGrid, StatChips } from '../src/components/workbench'
-import { HeadlineMetrics } from '../src/components/HeadlineMetrics'
+import { MetricGrid } from '../src/components/workbench'
+import { Verdict } from '../src/components/Verdict'
+import { headlineGroups } from '../src/components/headlineGroups'
 import { coreGroups, wholeRunGroups } from '../src/pages/FactorWorkbench'
 import { spreadGroups } from '../src/pages/GroupReturn'
 import { factorStats } from '../src/pages/Factor'
@@ -93,13 +94,14 @@ const portfolio = { strategyViability: { validation: { net: perf, gross: perf, b
 const blocks = (html: string, re: RegExp) => [...html.matchAll(re)].map((m) => m[1])
 const label = (block: string) => block.replace(/<span class="info"[\s\S]*$/, '').replace(/<[^>]+>/g, '').trim()
 
-/** Labels of rendered metric slots (tiles, stat chips, numeric table columns, metric table rows) lacking a catalogue id. */
+/** Find metric terms in named figure lists, numeric table columns, and metric table rows without catalogue help. */
 function missingDefinitions(page: string): string[] {
   // A figure's data table lists the drawn series (group growth multiples), not published metrics.
   const html = page.replace(/<table class="tbl"><caption class="small muted">(Compounded group growth multiples|各分组复合增长倍数)[\s\S]*?<\/table>/g, '')
   const slots = [
-    ...blocks(html, /<dt class="ct-label">([\s\S]*?)<\/dt>/g),
-    ...blocks(html, /<div class="wb-stat"[^>]*><dt>([\s\S]*?)<\/dt>/g),
+    ...blocks(html, /<dl\b[^>]*\baria-label="[^"]*"[^>]*>([\s\S]*?)<\/dl>/g)
+      .filter(list => list.includes('data-metric=')) // Skip lists of Run metadata, not figures.
+      .flatMap(list => blocks(list, /<dt\b[^>]*>([\s\S]*?)<\/dt>/g)),
     ...blocks(html.replace(/<table class="tbl"><caption class="small muted">(?:Net against benchmark|净值与基准)[\s\S]*?<\/table>/g, ''), /<th scope="col" class="r">([\s\S]*?)<\/th>/g),
     ...blocks(html, /<div class="kv-row"><dt>([\s\S]*?)<\/dt>/g),
   ]
@@ -130,11 +132,11 @@ const pages = () => {
       metrics: [{ metric: 'validation_custom', source: 'objective', scope: 'validation', direction: 'higher', values: [0.1, 0.2], best: [1], worst: [0], focal: true }] } as Comparison} />),
     'Factor answer card': renderToStaticMarkup(<IdeaVerdict project={project} idea={idea} study={sealed} run={runRow} job={null} busy="" />),
     'Factor workbench': renderToStaticMarkup(<>
-      <StatChips label="Headline" stats={factorStats(s.summary.validation, 1, adjustment)} />
+      <MetricGrid label="Headline" tiles={factorStats(s.summary.validation, 1, adjustment)} />
       <MetricGrid groups={[...coreGroups({ study: s, project, validation: s.summary.validation, testAudit: s.summary.testAudit, testVisible: true, defs: s.protocol.semantics }), ...spreadGroups(s, true)]} />
     </>),
     'Factor evidence tabs': renderToStaticMarkup(<>
-      <HeadlineMetrics splits={[{ name: 'Validation', role: 'selection split', summary: rank }]} horizon={1} defs={s.protocol.semantics} />
+      <MetricGrid groups={headlineGroups([{ name: 'Validation', role: 'selection split', summary: rank }], 1, s.protocol.semantics)} />
       <VerdictReasons study={s} adjustment={adjustment} />
       <QualificationBlock study={s} />
       <FoldTable study={s} />
@@ -143,7 +145,7 @@ const pages = () => {
     </>),
     'Run page': renderToStaticMarkup(<MetricGrid groups={runMetricGroups(s as never, project, true)} />),
     Portfolio: renderToStaticMarkup(<>
-      <StatChips label="Headline" stats={(({ focal, stats }) => [...(focal ? [focal] : []), ...stats])(portfolioVerdictStats(perf, 0.5, 'validation'))} />
+      <Verdict variant="block" word="Inconclusive" tone="warn" clause="Validation" {...portfolioVerdictStats(perf, 0.5, 'validation')} />
       <MetricGrid groups={portfolioMetricGroups(portfolio, 'validation') ?? []} />
       <MetricDetail pf={portfolio} split="validation" />
     </>),
@@ -226,17 +228,16 @@ test('answer card reading order is fixed, quiet, bilingual and test-blind', () =
   assert.notEqual(readingOrder({ range: null, horizon: 1, executions: 1, sources: 1, adjustment: 'fails' })[3], readingOrder({ range: null, horizon: 1, executions: 1, sources: 1, adjustment: 'none' })[3])
   assert.match(readingOrder({ range: null, horizon: 1, executions: 1, sources: 1, adjustment: 'none' })[1], /no validated range/)
   const html = pages()['Factor answer card']
-  // The reading steps sit behind the verdict's More, not as a visible fold of their own.
-  const more = html.slice(html.indexOf('wb-verdict-more'), html.indexOf('wb-chart'))
-  assert.equal((more.match(/<li>/g) ?? []).length, 5)
-  assert.ok(more.includes('The verdict word'))
-  assert.doesNotMatch(html, /idea-reading|How to read this answer/)
+  for (const topic of ['The verdict word.', 'What was tested.', 'The focal numbers.', 'Trials and adjustment.', 'What is hidden and why.']) {
+    assert.ok(html.includes(topic), topic)
+  }
   assert.doesNotMatch(html, HIDDEN)
   setLanguage('zh')
   try {
     const zh = readingOrder({ range: '2024-02-01 – 2024-02-28', horizon: 1, executions: 3, sources: 2, adjustment: 'passes' })
     assert.ok(zh.every((step) => CJK.test(step)))
     const zhHtml = pages()['Factor answer card']
-    assert.ok(zhHtml.slice(zhHtml.indexOf('wb-verdict-more'), zhHtml.indexOf('wb-chart')).includes(zh[0].slice(0, 6)))
+    assert.ok(zhHtml.includes(zh[0]))
+    assert.doesNotMatch(zhHtml, HIDDEN)
   } finally { setLanguage('en') }
 })

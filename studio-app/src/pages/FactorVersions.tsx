@@ -1,6 +1,7 @@
+import { Info } from '../components/Info'
+import { Button, Chip } from '../components/ui'
 import { Fragment, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
-import { MetricInfo } from '../components/MetricInfo'
 import { Section } from '../design/layout'
 import { Icon } from '../design/icons'
 import { signedNumber, signRole } from '../design/signConvention'
@@ -18,7 +19,7 @@ import './versions.css'
 /** Column head for the headline validation value: the catalogue label of the metric and its "?" (the generic objective when rows differ). */
 export function HeadlineHead({ metric }: { metric: string | null }) {
   const id = primaryMetricId(metric ?? '')
-  return <th scope="col" className="r">{bi(metricEntry(id).label)} <MetricInfo id={id} align="end" /></th>
+  return <th scope="col" className="r">{bi(metricEntry(id).label)} <Info metric={id} align="end" /></th>
 }
 
 /** A published value, signed and coloured only for metrics with a sign convention; never recomputed. `named` prints the row's metric under it. */
@@ -48,7 +49,7 @@ function Detail({ project, set, version, shownRunId, runHref }: { project: Proje
     <div className="fv-detail">
       <h3 className="h-small fv-detail-h">
         <span translate="no">{version.label}</span> · {uiValue(e.verdict)}
-        {version.isLeader && <span className="fv-badge">{tr('Leader', '领先版本')}</span>}
+        {version.isLeader && <Chip size="xs" className="fv-badge">{tr('Leader', '领先版本')}</Chip>}
       </h3>
       <p className="fv-hyp-full">{e.hypothesis}</p>
       <p className="small muted">
@@ -122,7 +123,6 @@ export function FactorVersions({ project, studyId, shownRunId, runHref, others =
       title={tr(`Versions of Study ${studyId}`, `研究 ${studyId} 的版本`)}
       id="sec-versions"
       icon={<Icon name="versions" />}
-      micro="VERSIONS"
     >
       {others && <OtherStudies project={project} studyId={studyId} />}
       {set.sessions === 0 ? (
@@ -147,9 +147,9 @@ export function FactorVersions({ project, studyId, shownRunId, runHref, others =
                   return (
                     <tr key={v.key} className={isSelected ? 'is-selected' : undefined}>
                       <th scope="row">
-                        <button type="button" className="linklike fv-pick" aria-pressed={isSelected} onClick={() => setPicked(v.key)} translate="no">{v.label}</button>
-                        {v.isLeader && <span className="fv-badge">{tr('Leader', '领先版本')}</span>}
-                        {v.experiment.runId === shownRunId && <span className="fv-badge fv-badge--quiet">{tr('Shown', '当前显示')}</span>}
+                        <Button type="button" variant="ghost" size="sm" className="fv-pick" aria-pressed={isSelected} onClick={() => setPicked(v.key)} translate="no">{v.label}</Button>
+                        {v.isLeader && <Chip size="xs" className="fv-badge">{tr('Leader', '领先版本')}</Chip>}
+                        {v.experiment.runId === shownRunId && <Chip size="xs" className="fv-badge fv-badge--quiet">{tr('Shown', '当前显示')}</Chip>}
                         {many && <span className="faint small mono fv-session" title={v.sessionId}>{shortSession(v.sessionId)}</span>}
                       </th>
                       <td>{uiValue(v.experiment.verdict)}</td>
@@ -163,8 +163,8 @@ export function FactorVersions({ project, studyId, shownRunId, runHref, others =
                   <tr key={`base:${b.sessionId}`} className="fv-base">
                     <th scope="row">
                       <span>{tr('Base', '基线')}</span>
-                      {b.isLeader && <span className="fv-badge">{tr('Leader', '领先版本')}</span>}
-                      {b.runId === shownRunId && <span className="fv-badge fv-badge--quiet">{tr('Shown', '当前显示')}</span>}
+                      {b.isLeader && <Chip size="xs" className="fv-badge">{tr('Leader', '领先版本')}</Chip>}
+                      {b.runId === shownRunId && <Chip size="xs" className="fv-badge fv-badge--quiet">{tr('Shown', '当前显示')}</Chip>}
                       {many && <span className="faint small mono fv-session" title={b.sessionId}>{shortSession(b.sessionId)}</span>}
                     </th>
                     <td>{tr('Baseline', '基线')}</td>

@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -199,7 +200,8 @@ test('search placeholder names what it covers, and the sort keeps its direction 
   const en = library(workspace)
   assert.match(en, /placeholder="Search name, id, expression, notes or assets"/)
   assert.match(en, /title="Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, asset class and dataset id\."/)
-  assert.match(en, /<select aria-label="Sort factors by">[\s\S]*?<\/select><button type="button" class="abtn abtn--quiet">Descending ↓<\/button>/)
+  assert.equal(combobox(en, 'Sort factors by').text, 'Last updated')
+  assert.match(en, /<button\b[^>]*>Descending ↓<\/button>/)
   setLanguage('zh')
   try {
     const zh = library(workspace)
@@ -228,6 +230,12 @@ test('with only research references, the search copy names the reference fields 
 
 const cardsOf = (html: string) => [...html.matchAll(/<li class="factor-card">([\s\S]*?)<\/footer><\/li>/g)].map(m => m[1])
 const curves = (html: string) => [...html.matchAll(/<polyline[^>]*points="([^"]+)"/g)].map(m => m[1]).sort()
+const kindTag = (card: string) => {
+  const tags = [...card.matchAll(/<span\b([^>]* data-tag="kind"[^>]*)>([^<]*)<\/span>/g)]
+  assert.equal(tags.length, 1, 'expected one source-kind tag on the card')
+  assert.match(tags[0][1], / translate="no"/)
+  return { text: tags[0][2], title: tags[0][1].match(/ title="([^"]*)"/)?.[1] }
+}
 
 test('cards draw the list row curve, the latest Run per-bar line and the update time', () => {
   const rows = declaredFactors()
@@ -247,11 +255,11 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
   const card = byName(rows[0].name)
   assert.match(card, /<svg class="library-spark"[^>]*aria-label="Latest Run long-short cumulative curve, permitted splits only"/)
   // One kind tag at the top right: asset class and source kind; the verdict moved to a footer tag.
-  assert.match(card, /<span class="factor-card-kind" data-tag="kind" translate="no">Equity · (Expression|Python)<\/span>/)
-  assert.match(card, /<footer><span class="factor-card-state" data-state="Supported">Supported<\/span>/)
+  assert.equal(kindTag(card).text, 'Equity · Expression')
+  assert.match(card, /<footer><span[^>]*data-state="Supported"[^>]*>Supported<\/span>/)
   // One metric line: the headline figure, its t statistic and the trial count, each with its definition.
   assert.match(card, /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
-  assert.match(card, /HAC t <span class="mono">2\.3<\/span> · Trials <span class="mono">/)
+  assert.match(card, /HAC t <span class="mono">2\.3<\/span><\/span><span class="factor-card-seg"> · Trials <span class="mono">/)
   for (const id of ['meanRankIc', 'hacT', 'trialsCounted']) assert.match(card, new RegExp(`data-metric="${id}"`))
   assert.doesNotMatch(card, /factor-card-metrics|Hit rate/)
   // The whole card opens the Factor; the footer carries the verdict and the update time.
@@ -265,12 +273,12 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
   }
   assert.doesNotMatch(cards, /9\.876|98\.7|0\.988/)
   // A factor without a declared class names only its source kind.
-  assert.match(byName(rows[4].name), /data-tag="kind" translate="no">(Expression|Python)<\/span>/)
+  assert.equal(kindTag(byName(rows[4].name)).text, 'Expression')
   setLanguage('zh')
   try {
     const zh = cardsOf(library(workspace, 'cards')).find(c => c.includes(`>${rows[0].name}</a></h3>`)) ?? ''
     assert.match(zh, /<p class="factor-card-line"><span>验证集秩 IC<\/span>/)
-    assert.match(zh, /data-tag="kind" translate="no">股票 · (表达式|Python)</)
+    assert.equal(kindTag(zh).text, '股票 · 表达式')
   } finally { setLanguage('en') }
 })
 
@@ -292,22 +300,22 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   const cards = library(workspace, 'cards')
   const first = card(cards, rows[0].name)
   // The interval joins the card's one kind tag; its source dataset is in the title.
-  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the dataset of this Run · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
+  assert.deepEqual(kindTag(first), { text: 'Equity · 1d · Expression', title: 'Bar frequency of the dataset of this Run · us-equity-daily@v3' })
   assert.match(first, /Long-short mean per bar <span class="mono">\+0\.041%<\/span>/)
   assert.match(first, /data-metric="spreadMeanPerBar"/)
   // Per bar only: the Sharpe and observation count are not shown and nothing is annualised.
   assert.doesNotMatch(first, /0\.0871|0\.087|annuali[sz]ed|年化/i)
   const second = card(cards, rows[1].name)
   assert.doesNotMatch(second, /Bar frequency|Long-short mean/)
-  assert.match(second, /data-tag="kind" translate="no">Equity · (Expression|Python)</)
+  assert.deepEqual(kindTag(second), { text: 'Equity · Expression', title: undefined })
   const third = card(cards, rows[2].name)
-  assert.match(third, /data-tag="kind"[^>]*>Crypto · 1h · (Expression|Python)</)
+  assert.equal(kindTag(third).text, 'Crypto · 1h · Expression')
   assert.doesNotMatch(third, /Long-short mean|9\.870%|spreadMeanPerBar/)
   // Factors without a dataset or spread (older Cores) show neither.
   for (const name of [rows[3].name, rows[4].name]) assert.doesNotMatch(card(cards, name), /Bar frequency|Long-short mean/)
   // The list row carries the same tags on its split line.
   const list = library(workspace)
-  assert.match(list, /aria-label="momentum-001"><th scope="row" class="library-name"><a [^>]*>momentum-001<\/a><span class="library-sub"><span class="development-tag">development<\/span> · validation<span class="factor-card-kind">Equity<\/span><span class="factor-card-kind" data-tag="frequency"[^>]*>1d<\/span><\/span>/)
+  assert.match(list, /aria-label="momentum-001"><th scope="row" class="library-name"><a [^>]*>momentum-001<\/a><span class="library-sub"><span[^>]*>development<\/span> · validation<span[^>]*>Equity<\/span><span[^>]*data-tag="frequency"[^>]*>1d<\/span><\/span>/)
   // Search matches the published dataset id, never the frequency or a name-derived guess.
   assert.ok(matchesSearch(factorSearchText(rows[0]), 'US-EQUITY-DAILY'))
   assert.ok(!matchesSearch(factorSearchText(rows[0]), '1d'))
@@ -315,7 +323,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   setLanguage('zh')
   try {
     const zh = card(library(workspace, 'cards'), rows[0].name)
-    assert.match(zh, /title="该运行数据集的K线周期 · us-equity-daily@v3"/)
+    assert.equal(kindTag(zh).title, '该运行数据集的K线周期 · us-equity-daily@v3')
     assert.match(zh, /多空每K线均值 <span class="mono">\+0\.041%<\/span>/)
   } finally { setLanguage('en') }
 })
@@ -332,7 +340,7 @@ test('a card with the validation spread figures shows return, Sharpe and annuali
   rows[2].library!.factor!.validationSpread = { meanPerBar: 0.0002, sharpePerBar: 0.1, observations: 50 }
   const cards = library(syntheticWorkspace(rows), 'cards')
   const first = cardNamed(cards, rows[0].name)
-  assert.ok(first.includes(`<p class="factor-card-line" data-line="spread" title="Validation long-short spread"><span>Return</span> ${figure('+12.34%', 'positive')}<span> · Sharpe </span>${figure('−0.50', 'negative')}<span> · Annualized </span>${figure('+5.67%', 'positive')}`), first)
+  assert.ok(first.includes(`<p class="factor-card-line" data-line="spread" title="Validation long-short spread"><span>Return</span> ${figure('+12.34%', 'positive')}<span> · Sharpe </span>${figure('−0.50', 'negative')}<span class="factor-card-seg"> · Annualized ${figure('+5.67%', 'positive')}`), first)
   for (const id of ['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']) assert.match(first, new RegExp(`data-metric="${id}"`))
   assert.doesNotMatch(first, /Validation rank IC|HAC t|−8\.00%/)
   const second = cardNamed(cards, rows[1].name)
@@ -348,7 +356,7 @@ test('a card with the validation spread figures shows return, Sharpe and annuali
   assert.doesNotMatch(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[0].name), /12\.34|data-line="spread"/)
   setLanguage('zh')
   try {
-    assert.match(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[1].name), /<span>收益<\/span>[\s\S]*<span> · 夏普 <\/span>[\s\S]*<span> · 年化 <\/span>/)
+    assert.match(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[1].name), /<span>收益<\/span>[\s\S]*<span> · 夏普 <\/span>[\s\S]*<span class="factor-card-seg"> · 年化 /)
   } finally { setLanguage('en') }
 })
 
@@ -406,7 +414,7 @@ const withCatalog = (workspace: WorkspaceSummary, archived: string[], showArchiv
 
 test('Import data and the Archived (N) toggle stay in the toolbar after the last active factor is archived', () => {
   setLanguage('en')
-  const toggle = /<button type="button" class="abtn abtn--quiet factor-archived-toggle" aria-expanded="(true|false)" aria-controls="factor-archived">Archived \((\d+)\)<\/button>/
+  const toggle = /<button[^>]*aria-expanded="(true|false)"[^>]*aria-controls="factor-archived"[^>]*>Archived \((\d+)\)<\/button>/
   // The toolbar row: everything before the folded facets panel, or before the toolbar ends when there is none.
   const controls = (html: string) => html.slice(html.indexOf('<div class="factor-controls">'), Math.max(html.indexOf('<div class="factor-facets"'), 0) || undefined)
   // No factor left at all: an empty grid with the facets folded, but Import data and two archived Projects with Restore.
@@ -418,7 +426,7 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   assert.match(closed, /<section class="factor-archived" id="factor-archived" aria-label="Archived" hidden="">/, 'the list opens on demand')
   const open = withCatalog(empty, ['momentum', 'reversal'], true)
   assert.deepEqual(toggle.exec(open)?.slice(1), ['true', '2'])
-  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
+  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button[^>]*aria-label="Restore momentum"[^>]*>Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal"[^>]*>Restore<\/button><\/li><\/ul><\/section>/)
   // Only research references left (the formal grid and its facets panel are hidden): still reachable.
   const reference: FactorReference = { id: 'gap-ref', name: 'Gap reference', formula: 'rank(open / delay(close, 1))', direction: 'higher', source: 'https://example.test/ref', evidence: 'No verified history.' }
   const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [reference], invalid: false } } }
@@ -426,7 +434,9 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   assert.doesNotMatch(references, /factor-facets|Filter and sort/)
   assert.match(references, />Import data<\/button>/)
   assert.deepEqual(toggle.exec(references)?.slice(1), ['true', '1'])
-  assert.match(references, /aria-label="Restore momentum">Restore</)
+  const restore = references.match(/<button\b[^>]* aria-label="Restore momentum"[^>]*>Restore<\/button>/)?.[0]
+  assert.ok(restore)
+  assert.doesNotMatch(restore, / disabled(?:[\s=>])| aria-disabled="true"/)
   // Nothing archived: no toggle.
   assert.doesNotMatch(withCatalog(syntheticWorkspace(declaredFactors()), []), /factor-archived/)
   setLanguage('zh')
@@ -437,7 +447,7 @@ test('the card archive icon is a named button that previews project.archive and 
   const rows = declaredFactors()
   const cards = library(syntheticWorkspace(rows), 'cards')
   // Actions off: the button stays focusable and names its reason.
-  const button = /<button type="button" class="factor-card-archive" aria-label="Archive momentum-001" title="([^"]+)" aria-disabled="true" aria-describedby="([^"]+)">/.exec(cardNamed(cards, rows[0].name))
+  const button = /<button[^>]*aria-label="Archive momentum-001"[^>]*title="([^"]+)"[^>]*aria-disabled="true"[^>]*aria-describedby="([^"]+)"[^>]*>/.exec(cardNamed(cards, rows[0].name))
   assert.ok(button, cardNamed(cards, rows[0].name))
   assert.equal(button[1], 'Read-only session: actions are off.')
   assert.ok(cardNamed(cards, rows[0].name).includes(`<span id="${button[2]}" class="sr-only">Read-only session: actions are off.</span>`))

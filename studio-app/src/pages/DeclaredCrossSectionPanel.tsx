@@ -1,11 +1,11 @@
+import { Info } from '../components/Info'
+import { Button } from '../components/ui'
 import { Fragment, useId, type ComponentProps } from 'react'
 import type { CrossSection, CrossSectionSplit, FactorDiagnostics, FactorSplit, PortfolioHandoff, RunRow, SplitOverlap } from '../api'
 import { BuildStrategyAction } from '../actions/BuildStrategyAction'
-import { MetricInfo } from '../components/MetricInfo'
 import { bi, metricEntry, type MetricId } from '../metrics/catalogue'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { Glyph } from '../design/icons'
-import { Info } from '../components/Info'
 import { pct, plural, when } from '../format'
 import { SPLITS, SPLIT_LABEL } from './factorMath'
 import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
@@ -51,7 +51,7 @@ function handoffReason(reason: string) {
 export function RunBuildStrategy({ handoff, ...props }: ComponentProps<typeof BuildStrategyAction> & { handoff?: PortfolioHandoff }) {
   const id = useId()
   if (!handoff?.blocked) return <BuildStrategyAction {...props} />
-  return <div className="strategy-build"><button type="button" className="abtn" disabled aria-describedby={id}>{uiText('Build strategy')}</button>
+  return <div className="strategy-build"><Button type="button" disabled aria-describedby={id}>{uiText('Build strategy')}</Button>
     <p id={id} className="small muted strategy-reason">{handoffReason(handoff.reason)}</p></div>
 }
 
@@ -96,7 +96,7 @@ function Accounting({ study, section, caption, columns }: { study: FactorDiagnos
     <caption id={id}>{caption} · {uiText('Protocol accounting, diagnostic only')}</caption>
     <thead><tr><th scope="col">{uiText('Split')}</th>{columns.map(([metric, , tail]) => {
       const label = [bi(metricEntry(metric).label), ...(tail ? [uiText(tail)] : [])].join(' · ')
-      return <th key={label} scope="col" className="r" data-metric={metric}>{label}<MetricInfo id={metric} label={label} /></th>
+      return <th key={label} scope="col" className="r" data-metric={metric}>{label}<Info metric={metric} label={label} /></th>
     })}</tr></thead><tbody>{visibleSplits(study).map(split => <tr key={split}><th scope="row">{SPLIT_LABEL[split]}</th>
       {columns.map(([metric, select, tail]) => <td className="r" key={tail ?? metric}>{cell(metric, select(section.splits[split]))}</td>)}</tr>)}</tbody>
   </table></div>

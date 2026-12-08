@@ -1,27 +1,21 @@
 /* Projects overview and Project page. Colours, type and spacing come from design/tokens.css. */
-.pg {
-  --gutter: var(--space-8); --page-max: 1360px;
-  display: grid; align-content: start; row-gap: var(--space-4); padding: var(--space-6) 0 var(--space-8);
-  grid-template-columns: [full-start] minmax(var(--gutter), 1fr) [content-start] minmax(0, var(--page-max)) [content-end] minmax(var(--gutter), 1fr) [full-end];
-}
+.pg { --gutter: var(--space-8); --page-max: 1360px; display: grid; align-content: start; padding: var(--space-6) 0 var(--space-8); grid-template-columns: [full-start] minmax(var(--gutter), 1fr) [content-start] minmax(0, var(--page-max)) [content-end] minmax(var(--gutter), 1fr) [full-end]; row-gap: var(--card-gap); }
 .pg > * { grid-column: content; min-width: 0; }
-.pg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
-.pg-head h1 { font: var(--type-page-title); margin: 0; overflow-wrap: anywhere; }
-.pg-head p { margin: 0; }
-.pg-head .lede { max-width: none; font: var(--type-small); color: var(--muted); }
 .state { display: inline-flex; align-items: center; gap: var(--space-1); }
 
-.sec h2 { font: var(--type-section); margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.sec h2 { font: var(--type-section); margin: 0 0 var(--space-2); }
 .sec p { font: var(--type-body); margin: 0 0 var(--space-2); }
 .sec p.small, .pg p.small { font: var(--type-small); }
-.cmd { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-control); background: var(--hover); overflow-x: auto; font-size: var(--size-small); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmd { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-tile); background: var(--hover); overflow-x: auto; font-size: var(--size-small); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.tablewrap { overflow-x: auto; }
-.tbl { width: 100%; border-collapse: collapse; font: var(--type-body); }
-.tbl th, .tbl td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.tbl thead th { font: var(--type-label); color: var(--muted); border-bottom-color: var(--line-strong); white-space: nowrap; }
-.tbl th[scope='row'] { font-weight: 500; display: grid; gap: var(--space-1); }
-.tbl th[scope='row'] a { color: var(--text); text-underline-offset: 3px; }
+:is(.tablewrap, .table-scroll) { min-width: 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+:is(.tbl, .data-table) { width: 100%; border-collapse: collapse; font: var(--type-small); }
+:is(.tbl, .data-table, .library-table) > thead > tr { height: 33px; }
+:is(.tbl, .data-table, .library-table) > tbody > tr { height: 37px; }
+:is(.tbl, .data-table) :is(th, td) { padding: var(--space-1) var(--space-2); text-align: left; vertical-align: middle; border: 0; border-bottom: 1px solid var(--border); }
+:is(.tbl, .data-table) thead th { white-space: nowrap; font: var(--type-small); color: var(--muted); }
+:is(.tbl, .data-table) tbody th { color: var(--muted); font-weight: 400; }
+.tbl th[scope='row'] a { color: var(--text); text-underline-offset: 3px; text-decoration: none; }
 .tbl .r { text-align: right; }
 .tbl .next { min-width: 18rem; max-width: 34rem; color: var(--muted); }
 .tbl tbody tr:hover { background: var(--hover); }
@@ -40,7 +34,10 @@
 
 .shell .main { min-width: 0; }
 
-@media (max-width: 767px) {
-  .pg { --gutter: 16px; padding: var(--space-4) 0 var(--space-8); }
-  .timeline li { grid-template-columns: 1fr; gap: var(--space-1); }
-}
+.tbl tbody + tbody { border-top: 12px solid transparent; }
+.tbl tbody td, .tbl tbody th { border-bottom: 1px solid var(--border); }
+.tbl th[scope='row'] a:hover { text-decoration: underline; }
+.pg > section.sec {
+  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
+.pg > section.sec > h2 { margin-top: 0; }
+.sec h2:not(:where(.sec-bar)) { padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }

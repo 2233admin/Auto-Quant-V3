@@ -7,7 +7,6 @@
 .ocard p { margin: 0; font: var(--type-body); }
 .ocard .big { font: var(--type-value-focal); }
 
-.badge { font: var(--type-label); padding: 0; border: 0; color: var(--muted); white-space: nowrap; }
 .badge.is-warn { color: var(--signal); }
 
 /* Interval bar: a 0-100% track, the 95% interval as a block, the estimate as a tick. */
@@ -21,7 +20,6 @@
 .half { display: grid; gap: var(--space-1); }
 
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.chip { display: inline-flex; gap: var(--space-1); align-items: baseline; padding: 0; border: 0; font: var(--type-small); }
 
 .tbl caption { text-align: left; padding: var(--space-2) 0; }
 .tbl tr.is-excluded td { color: var(--muted); }

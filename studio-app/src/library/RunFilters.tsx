@@ -1,3 +1,4 @@
+import { Button, DateRange, Select } from '../components/ui'
 import { uiText, useLanguage } from '../i18n'
 import { SegmentedToggle } from '../components/workbench/SegmentedToggle'
 import { assetClassLabel } from './factorFacets'
@@ -63,11 +64,14 @@ export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectL
   const cleared = clearedFilters(f, laneTabs, objectList)
   return <div className="lib-filters">
     <Field label={uiText('Search')}><input aria-label={uiText('Search')} type="search" value={f.q} onChange={e => set('q', e.target.value)} placeholder={uiText('Run, Study, metric')} /></Field>
-    {selects.map(s => <Field key={s.key} label={uiText(s.label)}><select aria-label={uiText(s.label)} value={f[s.key]} onChange={e => set(s.key, e.target.value)}>
-      <option value="">{uiText(s.all)}</option>{s.values.map(v => <option key={v} value={v}>{s.key === 'assetClass' ? assetClassLabel(v, language) : s.key === 'project' ? rows.find(r => r.project.id === v)?.project.name : uiText(v)}</option>)}
-    </select></Field>)}
-    <Field label={uiText('From (UTC)')} visible><input type="date" value={f.from} onChange={e => set('from', e.target.value)} /></Field>
-    <Field label={uiText('To (UTC)')} visible><input type="date" value={f.to} onChange={e => set('to', e.target.value)} /></Field>
-    {(Object.keys(f) as (keyof Filters)[]).some(k => f[k] !== cleared[k]) && <button className="btn" onClick={() => onChange(cleared)}>{uiText('Clear filters')}</button>}
+    {selects.map(s => <Field key={s.key} label={uiText(s.label)}>
+      <Select aria-label={uiText(s.label)} value={f[s.key]} onChange={value => set(s.key, value)} options={[
+        { value: '', label: uiText(s.all) },
+        ...s.values.map(v => ({ value: v, label: s.key === 'assetClass' ? assetClassLabel(v, language) : s.key === 'project' ? rows.find(r => r.project.id === v)?.project.name ?? v : uiText(v) })),
+      ]} />
+    </Field>)}
+    <DateRange start={{ 'aria-label': uiText('From (UTC)'), title: uiText('From (UTC)'), value: f.from, onChange: e => set('from', e.target.value) }}
+      end={{ 'aria-label': uiText('To (UTC)'), title: uiText('To (UTC)'), value: f.to, onChange: e => set('to', e.target.value) }} note={<span translate="no">UTC</span>} />
+    {(Object.keys(f) as (keyof Filters)[]).some(k => f[k] !== cleared[k]) && <Button onClick={() => onChange(cleared)}>{uiText('Clear filters')}</Button>}
   </div>
 }

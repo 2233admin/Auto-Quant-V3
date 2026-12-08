@@ -1,7 +1,6 @@
-import { uiTemplate, uiText, uiValue } from '../i18n'
+import { uiText, uiValue } from '../i18n'
 import type { ReactNode } from 'react'
 import { bi, metricEntry, type MetricId } from '../metrics/catalogue'
-import { Info } from './Info'
 export type { MetricId } from '../metrics/catalogue'
 
 /**
@@ -31,24 +30,13 @@ export function MetricExplanation({ id, extra }: { id: MetricId; extra?: ReactNo
   )
 }
 
-/** The "?" for one metric, through the shared Info popover. `label` is the visible label (already localized). */
-export function MetricInfo({ id, label, extra, align }: { id: MetricId; label?: string; extra?: ReactNode; align?: 'start' | 'end' }) {
-  return (
-    <Info label={uiTemplate("{0}: definition", [uiText(label ?? bi(metricEntry(id).label))])} align={align}>
-      <MetricExplanation id={id} extra={extra} />
-    </Info>
-  )
-}
-
-/** One "?" that defines several metrics shown on one line (library cards). */
-export function MetricListInfo({ ids, label }: { ids: MetricId[]; label: string }) {
-  return (
-    <Info label={label}>
+/** Short definitions for several numbers on a single library card. */
+export function MetricDefinitions({ ids }: { ids: MetricId[] }) {
+  return <>
       {ids.map((id) => (
         <span key={id} className="metric-def" data-metric={id}>
           <p><span className="metric-def-k">{bi(metricEntry(id).label)}</span> {bi(metricEntry(id).definition)}</p>
         </span>
       ))}
-    </Info>
-  )
+  </>
 }
