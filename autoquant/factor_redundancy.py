@@ -227,30 +227,12 @@ def pair_diagnostics(target, peer, mode):
         }
     correlations, residual_ics = [], []
     paired = 0
-    for _, rows in joined.groupby(level="timestamp", sort=True):
-        if len(rows) < 4:
-            continue
-        x, y = rows.factor_target, rows.factor_peer
-        corr = _rank_correlation(x, y)
-        if corr is None:
-            continue
-        correlations.append(corr)
-        paired += len(rows)
-        # Reuse the exact component centered percentile-rank OLS implementation.
-        a = pd.DataFrame([x.to_numpy()], columns=rows.index.get_level_values("asset"))
-        b = pd.DataFrame([y.to_numpy()], columns=a.columns)
-        residual = cross_sectional_rank_residual(a, b).iloc[0]
-        if residual.isna().any():
-            continue
-        # Exact span duplicates have no remaining signal. Suppress rounding noise
-        # before ranking, matching component zero-residual diagnostic semantics.
-        if residual.abs().max() <= 1e-12:
-            residual_ics.append(0.0)
-        else:
-            outcome = pd.Series(rows.outcome_target.to_numpy(), index=residual.index)
-            ic = _rank_correlation(residual, outcome)
-            if ic is not None:
-                residual_ics.append(ic)
+    for width, corr, ic in _cross_sectional_scores(joined):
+        if corr is not None:
+            correlations.append(corr)
+            paired += width
+        if ic is not None:
+            residual_ics.append(ic)
     return {
         "correlation": _mean(correlations),
         "residualRankIc": _mean(residual_ics),
@@ -259,6 +241,107 @@ def pair_diagnostics(target, peer, mode):
         "residualObservations": len(residual_ics),
         "residualReason": None,
     }
+
+
+def _cross_sectional_scores(joined):
+    groups = joined.groupby(level="timestamp", sort=True)
+    columns = ("factor_target", "factor_peer", "outcome_target")
+    # Only ordinary floating panels can be NaN-padded without coercion.
+    # Positional columns also require unambiguous original asset labels.
+    if not (
+        joined.index.nlevels == 2
+        and "asset" in joined.index.names
+        and joined.index.is_unique
+        and joined.index.get_level_values("asset").inferred_type in ("integer", "string")
+        and all(joined[col].dtype in (np.float32, np.float64) for col in columns)
+    ):
+        for _, rows in groups:
+            if len(rows) >= 4:
+                yield _scalar_pair_score(rows)
+        return
+
+    for batch in _pair_batches(groups):
+        yield from _batch_pair_scores(batch, columns)
+
+
+def _pair_batches(groups):
+    # Bound the padded area, not the number of labels in the asset union.
+    # A cross section larger than the cell budget must be processed alone.
+    batch, widest = [], 0
+    for _, rows in groups:
+        width = len(rows)
+        if width < 4:
+            continue
+        if batch and (
+            len(batch) >= 256 or (len(batch) + 1) * max(widest, width) > 65_536
+        ):
+            yield batch
+            batch, widest = [], 0
+        batch.append(rows)
+        widest = max(widest, width)
+    if batch:
+        yield batch
+
+
+def _batch_pair_scores(batch, columns):
+    widths = np.array([len(rows) for rows in batch])
+
+    def panel(column):
+        data = np.full((len(batch), widths.max()), np.nan, dtype=batch[0][column].dtype)
+        for i, rows in enumerate(batch):
+            data[i, : len(rows)] = rows[column].to_numpy()
+        return pd.DataFrame(data)
+
+    x, y, outcome = map(panel, columns)
+    correlations = _row_rank_correlations(x, y)
+    if not np.isfinite(correlations).any():
+        return
+    residual = cross_sectional_rank_residual(x, y)
+    # Padding is outside the observation. A missing residual *inside* the
+    # timestamp still excludes that whole IC, as in the scalar calculation.
+    complete = np.isfinite(correlations) & (residual.count(axis=1).to_numpy() == widths)
+    zero = complete & (residual.abs().max(axis=1).to_numpy() <= 1e-12)
+    score = complete & ~zero
+    ics = np.full(len(batch), np.nan)
+    ics[zero] = 0.0
+    if score.any():
+        ics[score] = _row_rank_correlations(residual.loc[score], outcome.loc[score])
+    for width, corr, ic in zip(widths, correlations, ics):
+        yield int(width), _finite(corr), _finite(ic)
+
+
+def _row_rank_correlations(left, right):
+    # Series.rank().corr() ranks independently *before* removing null pairs.
+    # Feed the same ordered 1-D ranks to NumPy's Pearson calculation rather
+    # than substituting corrwith or aggregating padded products.
+    a = left.rank(axis=1, method="average").to_numpy()
+    b = right.rank(axis=1, method="average").to_numpy()
+    correlations = np.full(len(a), np.nan)
+    for i, (x, y) in enumerate(zip(a, b)):
+        valid = ~(np.isnan(x) | np.isnan(y))
+        if not valid.all():
+            x, y = x[valid], y[valid]
+        if len(x) >= 2 and x.min() != x.max() and y.min() != y.max():
+            correlations[i] = np.corrcoef(x, y)[0, 1]
+    return correlations
+
+
+def _scalar_pair_score(rows):
+    x, y = rows.factor_target, rows.factor_peer
+    corr = _rank_correlation(x, y)
+    if corr is None:
+        return len(rows), None, None
+    a = pd.DataFrame([x.to_numpy()], columns=rows.index.get_level_values("asset"))
+    b = pd.DataFrame([y.to_numpy()], columns=a.columns)
+    residual = cross_sectional_rank_residual(a, b).iloc[0]
+    if residual.isna().any():
+        ic = None
+    elif residual.abs().max() <= 1e-12:
+        ic = 0.0
+    else:
+        outcome = pd.Series(rows.outcome_target.to_numpy(), index=residual.index)
+        ic = _rank_correlation(residual, outcome)
+    return len(rows), corr, ic
 
 
 def _finite(value):
