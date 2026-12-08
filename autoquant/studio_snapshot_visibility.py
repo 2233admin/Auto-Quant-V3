@@ -83,7 +83,10 @@ def gate_project_audits(project):
     for run_id, run in runs.items():
         if run_id in visible:
             continue
-        run["summary"] = "Full Run summary withheld with the test audit."
+        # A failed Run has no test audit to withhold; its summary is the
+        # failure reason the page shows. Everything else fails closed.
+        if run.get("status") != "failed":
+            run["summary"] = "Full Run summary withheld with the test audit."
         layers = run.get("metricLayers")
         if isinstance(layers, dict) and layers.get("kind") in (
             "factor",
