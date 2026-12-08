@@ -129,26 +129,50 @@ def _write_json(path: Path, value: Any) -> None:
     )
 
 
-def _harness_source_hash(package_root: Path | None = None) -> str:
-    package_root = package_root or Path(__file__).resolve().parent
-    files = {
-        f"autoquant/{path.relative_to(package_root).as_posix()}": hash_file(path)
-        for path in sorted(package_root.rglob("*"))
-        if path.is_file()
-        and not path.is_symlink()
-        and "__pycache__" not in path.parts
-        and path.suffix != ".pyc"
-        and path.name != "_build_identity.py"
-        # The built Studio bundle is a read-only presentation artifact of the
-        # sources under studio-app/; rebuilding it must not change the Harness
-        # identity that Runs record and replay compares.
-        and path.relative_to(package_root).parts[0] != "studio_app"
-        # Structural-gate rules and baselines (docs/design/structural-rules.md)
-        # are repository governance, not runtime code; re-saving a baseline
-        # must not change the Harness identity either.
-        and path.relative_to(package_root).parts[0] != ".sentrux"
-    }
-    return hash_json(files)
+def _harness_source_hash(
+    package_root: Path | None = None, *, _cache: VerifiedReads = VerifiedReads(8)
+) -> str:
+    """Reuse the content digest only while the installed source inventory matches."""
+    root = package_root or Path(__file__).resolve().parent
+    files: dict[str, tuple[int, int]]
+
+    def signature() -> dict[str, tuple[int, int]]:
+        # Give VerifiedReads a fresh snapshot each time, including on its
+        # post-hash check. Directory mtimes alone miss nested adds/removals.
+        nonlocal files
+        files = {}
+        if "__pycache__" in root.parts or not root.is_dir():
+            return files
+        pending = [(root, "")]
+        while pending:
+            directory, prefix = pending.pop()
+            with os.scandir(directory) as children:
+                for child in children:
+                    name = child.name
+                    # The built Studio bundle and structural-gate baselines
+                    # are not runtime inputs. Only exclude them at the root.
+                    if name == "__pycache__" or (
+                        not prefix and name in {"studio_app", ".sentrux"}
+                    ):
+                        continue
+                    relative = prefix + name
+                    if child.is_dir(follow_symlinks=False):
+                        pending.append((Path(child.path), relative + "/"))
+                    elif (
+                        name != "_build_identity.py"
+                        and Path(name).suffix != ".pyc"
+                        and child.is_file(follow_symlinks=False)
+                    ):
+                        info = child.stat(follow_symlinks=False)
+                        files[relative] = (info.st_size, info.st_mtime_ns)
+        return files
+
+    def compute() -> str:
+        return hash_json(
+            {f"autoquant/{name}": hash_file(root / name) for name in files}
+        )
+
+    return _cache.get(str(root.absolute()), signature, compute)[1]
 
 
 def harness_identity() -> dict[str, Any]:
