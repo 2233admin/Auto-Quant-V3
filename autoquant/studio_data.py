@@ -19,7 +19,7 @@ from .intake import SAFE_SYMBOL, _validate_package_manifest, normalize_ohlcv
 from .runs import list_runs
 from .sessions import list_sessions
 from .studio_actions import ActionError, _is_link, _params_object
-from .studio_factor_parameters import validate_horizon
+from .studio_factor_parameters import base_interval, validate_horizon
 from .studio_ideas import (
     ANALYSIS_PARAMS,
     analysis_preview,
@@ -284,6 +284,9 @@ def _bundle(service, body):
             "Choose an explicit prediction population from the dataset",
         )
     request = request_for(project, package, horizon, population)
+    if package["schemaVersion"] == 4:
+        # Frozen wording of this path; changing it would change the request hash.
+        request["horizon"] = f"{horizon} completed {base_interval(package)} bars"
     request["question"] = question
     validate_research_request(request)
     flags, protocol, table_hash = analysis_preview(

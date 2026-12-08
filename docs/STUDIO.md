@@ -1486,7 +1486,7 @@ venue. A new horizon counts completed base bars, e.g. `"8 completed 1h bars"`.
 | `windowSupported` | `intake.window-unsupported` on V2/V3/V5/V6. An inclusive date trim is defined only for V1/V4. A timestamped `1d` package is not date-only. |
 | `crossSectionSupported` | `study.cross-section-daily` on V2/V3/V5/V6. On V1/V4: `study.cross-section-universe` above 256 dataset assets, or `intake.cross-section-mode` without four prediction assets. |
 | `horizonSupported` | No package-level refusal. Studio accepts a new primary horizon of 1–60 bars (`horizon.policy`); Core checks the largest evaluated horizon against the purged splits (`horizon.insufficient-history`). |
-| `groupsSupported` | `study.quantile-population` for a temporal population, including all V5/V6 packages. For cross-sectional studies a specific count must be 3, 5 or 10 (`schema.choice`) and fit the prediction population (`study.quantile-population`). |
+| `groupsSupported` | `study.quantile-population` for a temporal population on V2/V3/V5/V6, including all V5/V6 packages. A temporal V1/V4 population keeps accepting a group count, which Core ignores. For cross-sectional studies a specific count must be 3, 5 or 10 (`schema.choice`) and fit the prediction population (`study.quantile-population`). |
 
 A supported row has `reason:null`; support does not guarantee a particular
 value, table or selection passes strict intake. Parameter refusals use HTTP 422,

@@ -45,7 +45,9 @@ def parameter_support(package, request=None):
         "windowSupported": None if daily else "intake.window-unsupported",
         "crossSectionSupported": section,
         "horizonSupported": None,
-        "groupsSupported": "study.quantile-population" if temporal else None,
+        "groupsSupported": "study.quantile-population"
+        if temporal and not daily
+        else None,
     }
     return {
         key: {"supported": reason is None, "reason": reason}
