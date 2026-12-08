@@ -76,6 +76,17 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertEqual(job.status, "succeeded", job.to_dict())
         return job.created_refs
 
+    def assert_window_refused(self, start, end, *runs):
+        params = self.body["params"]
+        changes = {**params["changes"], "window": {"start": start, "end": end}}
+        with self.assertRaises(ActionError) as refusal:
+            self.actions.preview({**self.body, "params": {**params, "changes": changes}})
+        error = refusal.exception
+        self.assertEqual((error.status, error.code), (422, "validation.failed"))
+        self.assertIn("intake.window-unsupported", [issue.code for issue in error.issues])
+        self.assertFalse(self.target_path.exists())
+        self.assert_source_unchanged(*runs)
+
     def assert_changed_baseline(self, preview, refs, selected_run, *, base_interval):
         target = load_project(self.target_path)
         (session,) = list_sessions(target)
@@ -131,6 +142,7 @@ class StudioIntradayVariantTests(unittest.TestCase):
     def test_v2_hourly_confirm_creates_a_new_counted_baseline(self):
         self.set_up_variant(write_multi_interval_inputs)
         baseline = self.session.baseline_run
+        self.assert_window_refused("2026-01-02", "2026-01-11", baseline)
         preview = self.actions.preview(self.body)
         self.assertIs(preview["resume"], False)
         self.assertEqual(preview["trial"]["nextTrial"], 1)
@@ -153,6 +165,7 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.body["params"]["trial"] = {"session": sid, "run": selected.result["id"]}
         draft = b"raise RuntimeError('unsubmitted Session edit')\n"
         candidate.write_bytes(draft)
+        self.assert_window_refused("2026-09-29", "2026-10-09", self.session.baseline_run, selected)
 
         # A different question at the target's horizon requires declaration before
         # the baseline can start. This produces a real, resumable intake receipt.
