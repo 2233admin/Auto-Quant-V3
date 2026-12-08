@@ -301,7 +301,7 @@ test('every Core sentence the variant dialog shows has a Chinese entry', () => {
   const constant = (source: string, name: string) => [...(new RegExp(`^${name} = \\(([\\s\\S]*?)^\\)`, 'm').exec(source)?.[1] ?? '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]).join('')
   const actions = core('studio_actions.py')
   const variant = core('studio_variant.py')
-  const sentences = [constant(actions, 'START_NOTICE'), constant(actions, 'START_WRITES'), /else "(Creates a new Factor Project[^"]*)"/.exec(variant)?.[1] ?? '']
+  const sentences = [constant(actions, 'START_NOTICE'), constant(actions, 'START_WRITES'), /writes = "(Creates a new Factor Project[^"]*)"/.exec(variant)?.[1] ?? '']
   for (const sentence of sentences) {
     assert.ok(sentence.length > 20, 'the Core sentence was found')
     assert.ok(catalog[sentence], sentence)
