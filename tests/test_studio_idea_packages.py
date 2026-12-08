@@ -84,7 +84,8 @@ class StudioIdeaPackageTests(unittest.TestCase):
             (row["assetClass"], row["venue"]), ("crypto", "CRYPTO-COMPOSITE")
         )
         self.assertEqual(
-            row["market"], {"clock": "continuous", "calendar": "24/7", "timezone": "UTC"}
+            row["market"],
+            {"clock": "continuous", "calendar": "24/7", "timezone": "UTC"},
         )
         support = {
             "windowSupported": SUPPORTED,
@@ -243,11 +244,15 @@ class StudioIdeaPackageTests(unittest.TestCase):
                     # are still 180 Tokyo rows, but only 179 target rows.
                     short = {**bind["params"], "window": {**window, "end": tokyo[189]}}
                     status, refused = self._request(
-                        self.server, "POST", "/api/v1/actions/preview", {**bind, "params": short}
+                        self.server,
+                        "POST",
+                        "/api/v1/actions/preview",
+                        {**bind, "params": short},
                     )
                     self.assertEqual(status, 422, refused)
                     self.assertIn(
-                        "dataset.observations", [i["code"] for i in refused["error"]["issues"]]
+                        "dataset.observations",
+                        [i["code"] for i in refused["error"]["issues"]],
                     )
                     self.assertFalse(self.api("GET", f"idea?project={pid}")["bound"])
                     self.assertEqual(self.api("GET", "jobs")["jobs"], [])

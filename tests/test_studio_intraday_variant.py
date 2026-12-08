@@ -219,7 +219,12 @@ class StudioIntradayVariantTests(unittest.TestCase):
                 target, run, preview["requestedWindow"], preview["effectiveWindow"]
             )
         else:
-            for key in ("packageManifestHash", "intervalSurface", "assets", "timeRange"):
+            for key in (
+                "packageManifestHash",
+                "intervalSurface",
+                "assets",
+                "timeRange",
+            ):
                 self.assertEqual(after[key], before[key], key)
         self.assertEqual(after["intervalSurface"]["baseInterval"], base_interval)
         self.assertEqual(
@@ -306,7 +311,8 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertEqual(new.result["id"], refs["runId"])
         self.assertNotEqual(new.result["id"], baseline.result["id"])
         self.assertEqual(
-            new.result["subject"]["sourceHash"], baseline.result["subject"]["sourceHash"]
+            new.result["subject"]["sourceHash"],
+            baseline.result["subject"]["sourceHash"],
         )
         self.assertEqual([r.id for r in list_runs(target)], [refs["runId"]])
         self.assertEqual(new.result["status"], "succeeded")
