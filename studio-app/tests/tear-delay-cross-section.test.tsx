@@ -80,7 +80,7 @@ test('a long cross-section shows the top and bottom ten around a labelled gap, w
   assert.deepEqual(rows.at(-1)!.cells, ['25', 'A25', '0.1000', 'Q1'])
   assert.match(html, /<tr class="tear-cross-gap" data-gap="5"><td colSpan="4" class="small muted">… 5 assets between rank 10 and rank 16 not shown …<\/td><\/tr>/)
   assert.ok(html.indexOf('data-gap') > html.indexOf('data-asset="A10"') && html.indexOf('data-gap') < html.indexOf('data-asset="A16"'))
-  assert.match(html, /<button type="button" class="wb-link" aria-expanded="false">Show all 25 listed assets<\/button>/)
+  assert.match(html, /<button\b[^>]* aria-expanded="false"[^>]*>Show all 25 listed assets<\/button>/)
   // Core's offset-less bar time is the UTC bar; the counts are the published ones, and a complete list carries no cap note.
   assert.match(html, /Bar \(UTC\) <span class="mono">2024-03-29 00:00<\/span> · in the validation split · 25 of 25 ranked assets listed · 5 groups/)
   assert.doesNotMatch(html, /data-note="cross-section-cap"/)
@@ -93,7 +93,7 @@ test('a long cross-section shows the top and bottom ten around a labelled gap, w
   const all = view(true)
   assert.deepEqual(assetsOf(all).map(r => r.asset), Array.from({ length: 25 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`))
   assert.doesNotMatch(all, /data-gap|not shown/)
-  assert.match(all, /aria-expanded="true">Show the first and last 10 listed only<\/button>/)
+  assert.match(all, /<button\b[^>]* aria-expanded="true"[^>]*>Show the first and last 10 listed only<\/button>/)
 })
 
 test('a capped list says how many were ranked, and an older Run without the count does not claim completeness', () => {

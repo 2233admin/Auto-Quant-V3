@@ -388,6 +388,18 @@ function renderLibrary(workspace: WorkspaceSummary, node: React.ReactNode, layou
 }
 const request = (assetClass: string) => ({ assets: [{ symbol: 'X', assetClass, venue: 'V' }] })
 
+/** Read the choices in a named group, retaining their visible counts and pressed states. */
+function groupChoices(html: string, label: string) {
+  const tag = (html.match(/<div\b[^>]*>/g) ?? []).find(t => t.includes(' role="group"') && t.includes(` aria-label="${label}"`))
+  assert.ok(tag, `expected group named ${label}`)
+  const group = html.slice(html.indexOf(tag) + tag.length).split('</div>', 1)[0]
+  return [...group.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, body]) => {
+    assert.match(attrs, / type="button"/)
+    assert.doesNotMatch(attrs, / disabled(?:[\s=]|$)/)
+    return [body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), attrs.match(/ aria-pressed="(true|false)"/)?.[1]]
+  })
+}
+
 test('the strategy library facets by the bound request’s asset class with counts and shows published trades', () => {
   setLanguage('en')
   const rows = syntheticStrategies(4)
@@ -407,7 +419,7 @@ test('the strategy library facets by the bound request’s asset class with coun
   assert.deepEqual(strategyColumns(true).map(c => c.label), ['Name', 'Status', 'Net return', 'Net Sharpe', 'Max drawdown', 'Validation trades', 'Growth curve', 'Last updated'])
   const workspace = syntheticWorkspace(rows)
   const html = renderLibrary(workspace, <StrategyLibrary workspace={workspace} go={() => {}} />)
-  assert.match(html, /aria-label="Asset class filter"><button aria-pressed="true">All<span>4<\/span><\/button><button aria-pressed="false">Equity<span>1<\/span><\/button><button aria-pressed="false">Crypto<span>2<\/span><\/button><button aria-pressed="false">Undeclared<span>1<\/span>/)
+  assert.deepEqual(groupChoices(html, 'Asset class filter'), [['All 4', 'true'], ['Equity 1', 'false'], ['Crypto 2', 'false'], ['Undeclared 1', 'false']])
   assert.match(html, /Validation trades/)
   const cells = (html.match(/<tr class="library-row"[\s\S]*?<\/tr>/g) ?? []).map(r => [...r.matchAll(/<td class="library-num">([^<]*)<\/td>/g)].map(m => m[1])[2])
   assert.deepEqual([...cells].sort(), ['0', '61', '—', '—'])
@@ -515,7 +527,7 @@ function icStudy(pearson: boolean, testRole = 'visible-diagnostic'): FactorDiagn
 
 test('IC over time offers the published Pearson series beside rank IC, and draws no browser-derived mean', () => {
   const both = renderToStaticMarkup(<IcOverTime study={icStudy(true)} />)
-  assert.match(both, /role="group" aria-label="IC measure"><button type="button" aria-pressed="true">Rank IC<\/button><button type="button" aria-pressed="false">Pearson IC<\/button>/)
+  assert.deepEqual(groupChoices(both, 'IC measure'), [['Rank IC', 'true'], ['Pearson IC', 'false']])
   assert.match(both, /Rank IC over time, 1-bar horizon/)
   // The Pearson series is Core's per-timestamp values in time order, nothing smoothed.
   assert.deepEqual(samplePoints(icStudy(true), 1, 'pearson').map(p => p.ic), Array.from({ length: 30 }, (_, i) => -(i % 5) / 100))
@@ -524,7 +536,10 @@ test('IC over time offers the published Pearson series beside rank IC, and draws
   assert.doesNotMatch(rankOnly, /IC measure|Pearson/, 'a path without pearsonIcH{h} keeps the rank-only chart')
   for (const html of [both, rankOnly]) assert.doesNotMatch(html, /[Tt]railing|[Rr]olling/, 'no trailing mean line, legend, column or note')
   setLanguage('zh')
-  try { assert.match(renderToStaticMarkup(<IcOverTime study={icStudy(true)} />), /aria-label="IC 口径">/) } finally { setLanguage('en') }
+  try {
+    const zh = renderToStaticMarkup(<IcOverTime study={icStudy(true)} />)
+    assert.deepEqual(groupChoices(zh, 'IC 口径'), [['秩 IC', 'true'], ['Pearson IC', 'false']])
+  } finally { setLanguage('en') }
 })
 
 test('Pearson IC by horizon draws Core’s published means in horizon order, only for a visible split', () => {
@@ -563,7 +578,7 @@ test('run object cards carry the market and base-interval tags their Runs record
   const bare = /title="Bare desk">([\s\S]*?)<\/button>/.exec(list)?.[1] ?? ''
   assert.ok(bare && !bare.includes('run-object-tags'), 'a Run that records neither field adds no tag row')
   setLanguage('zh')
-  try { assert.match(renderToStaticMarkup(<RunObjectList objects={objects} total={3} selected="desk" onSelect={() => {}} kind="" onKind={() => {}} query="" onQuery={() => {}} />), /data-tag="asset-class">加密资产</) } finally { setLanguage('en') }
+  try { assert.match(renderToStaticMarkup(<RunObjectList objects={objects} total={3} selected="desk" onSelect={() => {}} kind="" onKind={() => {}} query="" onQuery={() => {}} />), /data-tag="asset-class"[^>]*>加密资产</) } finally { setLanguage('en') }
 })
 
 test('the Run table lists turnover per year only once a row publishes it; a row without one shows a dash', () => {

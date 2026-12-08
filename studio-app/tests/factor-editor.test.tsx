@@ -209,12 +209,15 @@ test('the panel draws a help marker and a lock per row and no control that edits
   const html = renderToStaticMarkup(<StudyParams study={study('visible-diagnostic')} />)
   const rows = (html.match(/<div class="sp-row"/g) ?? []).length
   assert.equal(rows, 12)
-  assert.equal((html.match(/class="info-btn"/g) ?? []).length, rows + 1)
+  assert.match(html, /<button\b[^>]* aria-label="Analysis parameters: why frozen"[^>]*>/)
   assert.equal((html.match(/class="sp-lock" role="img" aria-label="(Frozen|Fixed) by the Study/g) ?? []).length, rows)
   // Each row group holds exactly one dt and one dd; the lock sits inside the dd, and no value lives only in a title.
   const groups = html.match(/<div class="sp-row"[^>]*>[\s\S]*?<\/dd><\/div>/g) ?? []
   assert.equal(groups.length, rows)
-  for (const group of groups) assert.match(group, /^<div class="sp-row"[^>]*><dt>[\s\S]*<\/dt><dd><span class="sp-value[^"]*"[^>]*>[^<]*<\/span><span class="sp-lock"[^>]*>[\s\S]*<\/span><\/dd><\/div>$/)
+  for (const group of groups) {
+    assert.match(group, /<button\b[^>]* aria-label="[^"]+: what it means"[^>]*>/)
+    assert.match(group, /^<div class="sp-row"[^>]*><dt>[\s\S]*<\/dt><dd><span class="sp-value[^"]*"[^>]*>[^<]*<\/span><span class="sp-lock"[^>]*>[\s\S]*<\/span><\/dd><\/div>$/)
+  }
   assert.doesNotMatch(html, /<dd[^>]* title=/)
   // The asset names are in the Universe row's "?" popover, as text.
   assert.match(html, /data-param="universe"[\s\S]*?<p class="mono" translate="no">A, B, C, D<\/p>/)
@@ -262,7 +265,7 @@ test('a check that produced no preflight verdict is "did not finish", never a fa
 
   setLanguage('en')
   const badge = renderToStaticMarkup(<CheckBadge state="not-run" />)
-  assert.match(badge, /class="ck ck--not-run" role="status">Check did not finish</)
+  assert.match(badge, / role="status"[^>]*>Check did not finish</)
   assert.doesNotMatch(badge, /Check failed|failed the fixed preflight/)
   const reason = renderToStaticMarkup(<CheckIssue verdict={refused} />)
   assert.match(reason, /<span class="ck-issue-k">Why there is no verdict:<\/span> <span translate="no">Edit the candidate before running its preflight<\/span>/)
@@ -290,10 +293,13 @@ test('the validation badge describes only the text it checked, with its meaning 
   assert.equal(checkState({ source: 'a', verdict: { kind: 'unreadable', job: 'succeeded', text: '', issue: null } }, 'a', false), 'unreadable')
   setLanguage('en')
   const badge = renderToStaticMarkup(<CheckBadge state="failed" />)
-  assert.match(badge, /class="ck ck--failed" role="status">Check failed</)
+  assert.match(badge, / role="status"[^>]*>Check failed</)
   // The explanation is in an Info popover (a button), not only in a title on a span that cannot take focus.
   assert.doesNotMatch(badge, /title=/)
-  assert.match(badge, /<button type="button" class="info-btn"[^>]*aria-label="What this check state means"/)
+  const help = badge.match(/<button\b[^>]* aria-label="What this check state means"[^>]*>/)?.[0]
+  assert.ok(help)
+  assert.match(help, / type="button"/)
+  assert.doesNotMatch(help, / disabled(?:[\s=>])| tabindex="-1"/i)
   assert.match(badge, /Preflight failed\. The saved file hash matched after the check\./)
   for (const state of ['none', 'stale', 'unreadable', 'not-run', 'passed', 'running'] as const) {
     assert.ok(renderToStaticMarkup(<CheckBadge state={state} />).includes(`<p>${checkCopy(state, en)[1]}</p>`), state)
