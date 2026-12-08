@@ -34,10 +34,10 @@
   grid-column: full; position: sticky; top: 52px; z-index: 5; background: var(--bg);
   padding: var(--space-2) max(var(--gutter), calc((100% - var(--page-max)) / 2)); margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
 }
-.secnav ul { display: flex; width: max-content; max-width: 100%; margin: 0; list-style: none; overflow-x: auto; border: 1px solid var(--border-control); gap: 2px; padding: 2px; background: var(--control); }
+.secnav ul { display: flex; align-items: center; width: max-content; max-width: 100%; min-height: var(--control-md); margin: 0; list-style: none; overflow-x: auto; border: 1px solid var(--border-control); border-radius: var(--radius-pill); gap: 2px; padding: 2px; background: var(--control); }
 .secnav a {
-  display: block; padding: var(--space-1) var(--space-3); color: var(--muted); text-decoration: none;
-  font: var(--type-small); white-space: nowrap;
+  display: inline-flex; align-items: center; min-height: var(--control-sm); padding: 0 var(--space-3); border-radius: var(--radius-pill); color: var(--muted); text-decoration: none;
+  font: var(--type-small); font-weight: 500; white-space: nowrap;
 }
 .secnav a:hover { color: var(--text); background: var(--hover); }
 .secnav a[aria-current='location'] { background: var(--seg-on); color: var(--seg-on-text); }
@@ -89,7 +89,7 @@ html[lang="zh-CN"] .sec--fold > details[open] > summary::after { content: 'æ”¶èµ
 .pg-top .runsel a { min-width: 0; }
 .pg-top nav { justify-self: end; max-width: 100%; }
 .cols > section.sec {
-  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); background: var(--card); }
+  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .cols > section.sec > h2 { margin-top: 0; }
 .sec--fold > details > summary h2:not(:where(.sec-bar)) { border: 0; }
 .band .sec h2:not(:where(.sec-bar)) { border-bottom-color: var(--line); }

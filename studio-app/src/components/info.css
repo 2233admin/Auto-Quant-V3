@@ -1,11 +1,10 @@
 @import '../pages/redundancy.css';
 /* "?" disclosure: long text behind a button. Colours and type come from design/tokens.css. */
 .info { position: relative; display: inline-flex; vertical-align: middle; }
-/* The "?" is a quiet glyph, not an outlined circle; hover gives it a fill. */
-.info-btn { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); font: var(--type-label); cursor: pointer; }
-.info-btn:hover, .info-btn[aria-expanded='true'] { color: var(--text); background: var(--selected); }
-.info-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.info-body { position: absolute; z-index: 20; top: 22px; width: min(400px, 82vw); padding: var(--space-3) var(--space-4); color: var(--text); border: 1px solid var(--border); font: var(--type-small); text-align: left; text-transform: none; letter-spacing: 0; white-space: normal; display: grid; gap: var(--space-2); box-shadow: none; border-radius: 0; background: var(--card); }
+/* Only the question-mark affordance is circular; other disclosure glyphs keep the IconButton shape. */
+.info-btn[data-help='true'] { border-radius: 50%; }
+.info-btn[aria-expanded='true'] { color: var(--text); background: var(--selected); }
+.info-body { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); width: min(400px, 82vw); padding: var(--space-3) var(--space-4); color: var(--text); border: 1px solid var(--border); font: var(--type-small); text-align: left; text-transform: none; letter-spacing: 0; white-space: normal; display: grid; gap: var(--space-2); box-shadow: none; border-radius: var(--radius-card); background: var(--card); }
 .info-body[hidden] { display: none; }
 .info-body--start { left: 0; }
 .info-body--end { right: 0; }

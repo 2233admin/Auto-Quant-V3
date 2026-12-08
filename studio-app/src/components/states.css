@@ -1,15 +1,15 @@
 /* Shared empty, loading and end-of-list states. Tokens only. */
 .st { display: grid; place-content: center; justify-items: center; gap: var(--space-1); text-align: center; padding: var(--space-4); min-height: 96px; }
-.st--empty { background: none; border: 1px dashed var(--line-strong); border-radius: var(--radius-control); }
+.st--empty { background: none; border: 1px dashed var(--line-strong); border-radius: var(--radius-tile); }
 .st--loading { border: 0; background: transparent; grid-auto-flow: row; }
 .st-title { margin: 0; font: var(--type-body); color: var(--muted); }
 .st-body { max-width: 70ch; font: var(--type-small); color: var(--muted); }
 .st-body p { margin: 0; }
 .st-body p + p { margin-top: var(--space-1); }
 .st-body a { color: var(--text); text-underline-offset: 3px; }
-.st-spin { width: 16px; height: 16px; border: 2px solid var(--line-strong); border-top-color: var(--text); border-radius: 50%; animation: st-spin .9s linear infinite; }
+.st-spin { width: 16px; height: 16px; border: 2px solid var(--line-strong); border-top-color: var(--text); border-radius: var(--radius-pill); animation: st-spin .9s linear infinite; }
 @keyframes st-spin { to { transform: rotate(360deg); } }
 /* Motion setting off (or system + reduced motion): final states at once. */
 html[data-fx='0'] .st-spin { animation: none; border-top-color: var(--line-strong); border-style: dotted; }
 .state-catalogue { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-3); padding: var(--space-4); }
-.state-catalogue > section { border: 1px solid var(--line); border-radius: var(--radius-control); padding: var(--space-3); }
+.state-catalogue > section { border: 1px solid var(--line); border-radius: var(--radius-card); padding: var(--space-3); }

@@ -1,7 +1,7 @@
 /* Line-numbered code field. Tokens only. Gutter, textarea and highlight layer share font, size, line height and left
    inset so rows and columns align; the gutter widens with the line count (--cf-digits, set by the component). */
 .cf { --cf-gutter: calc((var(--cf-digits, 2) + 1) * 1ch + 2 * var(--space-2)); display: grid; gap: var(--space-1); min-width: 0; }
-.cf-box { position: relative; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--bg); overflow: hidden; }
+.cf-box { position: relative; border: 1px solid var(--line-strong); border-radius: var(--radius-tile); background: var(--bg); overflow: hidden; }
 .cf.is-focused .cf-box { outline: var(--focus-ring); outline-offset: 2px; }
 .cf-gutter, .cf-area, .cf-hl-code { font-family: var(--font-mono); font-size: var(--size-small); font-weight: 400; font-style: normal; line-height: 18px; letter-spacing: normal; word-spacing: normal; text-transform: none; text-indent: 0; font-variant-ligatures: none; tab-size: 4; margin: 0; }
 .cf-hl-code, .cf-hl-code span { font-feature-settings: normal; }
