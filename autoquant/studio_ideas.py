@@ -764,6 +764,7 @@ def initial_path(service, project):
             or bound["manifest"]["template"] != "ohlcv-factor-lab"
             or any(
                 run.status != "failed"
+                or run.failure_disposition == "scientific-limit"
                 or run.study_id != bound["study"]["id"]
                 or run.subject_kind != "factor"
                 for run in runs
@@ -772,7 +773,7 @@ def initial_path(service, project):
             raise ActionError(
                 409,
                 "studio.blocked",
-                "Only failed Runs of the bound initial Factor Study can be repaired here",
+                "Only repairable failed Runs of the bound initial Factor Study can be repaired here",
             )
     candidate = safe_path(service, str(project.root_dir / CANDIDATE_RELATIVE))
     if not candidate.is_file():

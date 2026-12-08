@@ -33,6 +33,26 @@ class StudioFactorParameterTests(unittest.TestCase):
         ):
             self.assertIsNone(parameters.bound_parameter_support(object()))
 
+    def test_temporal_daily_group_choices_match_what_strict_intake_accepts(self):
+        # Intake wants one dataset asset per group and refuses 20 for a temporal population.
+        for assets, choices in ((1, []), (3, [3]), (12, [3, 5, 10]), (25, [3, 5, 10])):
+            with self.subTest(assets=assets):
+                package = {"schemaVersion": 1, "assets": [{}] * assets}
+                request = {
+                    "factorPolicy": {
+                        "claim": "decision-signal",
+                        "predictionAssets": ["A"],
+                    }
+                }
+                groups = parameters.parameter_support(package, request)[
+                    "groupsSupported"
+                ]
+                self.assertEqual(groups["choices"], choices)
+                self.assertEqual(groups["supported"], bool(choices))
+                self.assertEqual(
+                    groups["reason"], None if choices else "study.quantile-population"
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

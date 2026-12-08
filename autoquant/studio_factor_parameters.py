@@ -56,10 +56,19 @@ def parameter_support(package, request=None):
     }
     if not temporal:
         choices = [groups for groups in QUANTILE_CHOICES if groups <= count]
+    elif daily:
+        # Strict intake still wants one dataset asset per group, and never 20 here.
+        choices = [
+            groups
+            for groups in QUANTILE_CHOICES
+            if groups != 20 and groups <= len(package["assets"])
+        ]
     else:
-        # A temporal daily population keeps accepting a count, which Core ignores.
-        choices = list(QUANTILE_CHOICES) if daily else []
-    support["groupsSupported"]["choices"] = choices
+        choices = []
+    groups_support = support["groupsSupported"]
+    groups_support["choices"] = choices
+    if not choices and groups_support["supported"]:
+        groups_support.update(supported=False, reason="study.quantile-population")
     return support
 
 

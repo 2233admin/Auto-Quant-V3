@@ -465,7 +465,7 @@ source, its SHA-256, and whether it is editable; it also works without
 threat model, and later slices are owned by
 [[docs/design/studio-local-actions]].
 
-**Repair after a failed first baseline.** When the bound Factor Study has only failed attempts and the Project has no Session, read `GET /api/v1/candidate?project=P&session=initial` with actions enabled. Save the corrected source (a non-trial write):
+**Repair after a failed first baseline.** When the bound Factor Study has only failed attempts Core classes as `repair-required` (a `scientific-limit` failure stays closed) and the Project has no Session, read `GET /api/v1/candidate?project=P&session=initial` with actions enabled. Save the corrected source (a non-trial write):
 
 ```json
 {"actionId":"candidate.save","project":"timing","confirm":true,"params":{"session":"initial","source":"<corrected Python>","baseSha256":"<64 lowercase hex characters from the read>"}}
@@ -1519,7 +1519,7 @@ The picker also returns declared market descriptors. Example row fields:
 | `windowSupported` | All six Factor Project package versions support bounds. V1/V4 use inclusive dates; V2/V3/V5/V6 use inclusive UTC base-close instants, including when the interval is `1d`. |
 | `crossSectionSupported` | `study.cross-section-daily` on V2/V3/V5/V6. On V1/V4: `study.cross-section-universe` above 256 dataset assets, or `intake.cross-section-mode` without four prediction assets. |
 | `horizonSupported` | No package-level refusal. Studio accepts a new primary horizon of 1–60 bars (`horizon.policy`); Core checks the largest evaluated horizon against the purged splits (`horizon.insufficient-history`). |
-| `groupsSupported` | `study.quantile-population` and `choices:[]` for a temporal population on V2/V3/V5/V6, including all V5/V6 packages. A temporal V1/V4 population keeps accepting a group count, which Core ignores. Otherwise `choices` is `[3,5,10,20]` filtered by prediction breadth. Other counts give `schema.choice`; insufficient names give `study.quantile-population`. An omitted declaration still means three groups. |
+| `groupsSupported` | `study.quantile-population` and `choices:[]` for a temporal population on V2/V3/V5/V6, including all V5/V6 packages. A temporal V1/V4 population keeps accepting 3, 5 or 10 up to its dataset asset count (Core ignores the count); with fewer than three dataset assets it is unsupported too. Otherwise `choices` is `[3,5,10,20]` filtered by prediction breadth. Other counts give `schema.choice`; insufficient names give `study.quantile-population`. An omitted declaration still means three groups. |
 
 A supported row has `reason:null`; support does not guarantee a particular
 value, table or selection passes strict intake. Parameter refusals use HTTP 422,
