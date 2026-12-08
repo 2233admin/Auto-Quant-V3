@@ -43,7 +43,7 @@ def bind(workspace, project_id, request, package):
 
 
 class StudioIntradayVariantTests(unittest.TestCase):
-    def set_up_variant(self, writer, **options):
+    def set_up_variant(self, writer, *, source=None, **options):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.ws = initialize_workspace(Path(directory) / "desk")
         staging = self.ws.root_dir / "staging"
@@ -54,6 +54,8 @@ class StudioIntradayVariantTests(unittest.TestCase):
             **options,
         )
         self.source = bind(self.ws, "source", self.request, self.package)
+        if source is not None:
+            (self.source.root_dir / CANDIDATE).write_bytes(source)
         self.session = start_session(self.source, STUDY)
         self.source_study = load_study(self.source, STUDY)
         self.study_bytes = self.source_study.manifest_path.read_bytes()
@@ -270,7 +272,9 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assert_source_unchanged(baseline)
 
     def test_hourly_window_only_requires_acknowledging_the_existing_family(self):
-        self.set_up_variant(write_multi_interval_inputs)
+        # The window deliberately drops the first daily bucket. Use a
+        # five-base-bar candidate that fits the unchanged preflight prefix.
+        self.set_up_variant(write_multi_interval_inputs, source=TRIAL_SOURCE)
         baseline = self.session.baseline_run
         requested = {"start": "2026-01-02T03:15:00Z", "end": "2026-01-11T07:00:00Z"}
         effective = {**requested, "start": "2026-01-02T04:00:00Z"}

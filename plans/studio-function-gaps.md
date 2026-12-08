@@ -14,12 +14,12 @@ The existing hourly variant path preserves the full snapshot. Desk conversion ac
 
 ## Acceptance and work
 
-- [ ] Validate, trim and persist V2/V3 windows on the package clock, including refusal without trial spending.
-- [ ] Admit 20 groups only at sufficient prediction breadth.
-- [ ] Carry a hash-bound corrected draft into a confirmed first-Run recovery.
-- [ ] Publish declared market fields, represented validation turnover and mandate question.
-- [ ] Establish whether current Core conversion can bind both desk leader and source Factor authority; otherwise specify the minimal safe extension.
-- [ ] Validate identifiers, relationships and check visibility before building the host link.
+- [x] Validate, trim and persist V2/V3 and observed V5/V6 windows on the package clock, including refusal without trial spending.
+- [x] Admit 20 groups only at sufficient prediction breadth.
+- [x] Carry a hash-bound corrected draft into a separately confirmed first-Run recovery.
+- [x] Publish declared market fields, represented validation turnover and mandate question.
+- [x] Document why Core conversion cannot bind both desk leader and source Factor authority and specify the minimal safe extension.
+- [x] Validate identifiers, relationships and check visibility before building the host link.
 - [ ] Document shapes and exercise serial unittest modules, discovery guard, formatter, links and the full baseline comparison.
 
 ## Findings and decisions
@@ -31,3 +31,6 @@ V2/V3 rederive higher bars from the retained base closes. XNYS partial edge sess
 ## Verification and progress
 
 - 2026-12-08 — Registered before implementation. The user requests local commits only.
+- Focused checks: 124 tests passed across ten serial modules including the discovery guard. V2 confirmed a new counted baseline after trimming a partial UTC bucket. V3 confirmed a whole-session window after family declaration and rejected a partial session. The observed V5 at-floor fixture retained 180 target and 120 context bars; V6 used the second asset's clock.
+- The initial V2 test used the scaffold's three-day momentum component on a shortened preflight prefix. Preflight correctly refused it. The succeeding test uses a predeclared five-base-bar candidate on both the source and target, preserving the same preflight, Judge and family gate.
+- `uvx ruff@0.15.21 format --check .`: 342 files already formatted. The known-failures checker was started after the serial modules.
