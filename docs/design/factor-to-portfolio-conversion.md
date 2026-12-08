@@ -216,3 +216,15 @@ opens `?view=strategy&id=<new-id>` at lifecycle Defined.
   offers an optional per-asset cap no looser than the global cap (blank keeps
   the global cap) and fixed benchmark weights; Core checks both.
 - Adding a Portfolio Study to an existing desk is not part of V1.
+
+### Why an edited desk needs a different fork contract
+
+`source_factor_evidence` admits only a standalone Factor Lab (`conversion.not-factor-lab`). It binds the latest successful Factor Run to the canonical `factors/**` hash (`conversion.source-changed`). `plan_conversion` seeds the desk from those exact files. An original Factor at revision A, a Portfolio Session leader at B and an unevaluated draft at C are three different authorities: neither rebuilding from A nor copying C builds the requested B. Full-package desk intake also refuses `conversion.data-mismatch` if it would expand a tested window.
+
+A minimal Core extension would add a distinct desk-fork planner, not loosen `from-factor`:
+
+1. Resolve one verified Portfolio Session leader on a non-holdout parent desk. Read the complete confined `factors/**` closure from that Run and reconcile its hashes to the leader, not the latest attempt or working copy.
+2. Freeze the original Factor anchor as ancestry, and the parent desk, Study, Session, leader Run, result and source hashes as the seed authority. Bind both, the exact market identity and the caller's new mandate to the preview hash. Recheck all inputs in the worker before transactional creation. Do not inherit a passed Factor gate or verdict for B.
+3. Version the lineage reader: V1 binds inherited trials to **one** source Project's distinct Factor sources. Selection currently excludes just that Project when adding other desk-family trials. Preserve V1 reads and carry a cutoff ledger of both ancestries so failed and rejected trials count and no trial is counted twice. Require both confirmations for creation and retain the ordinary family gate on the separately confirmed first baseline.
+
+This is a proposed Core contract. Studio exposes no desk-fork action.
