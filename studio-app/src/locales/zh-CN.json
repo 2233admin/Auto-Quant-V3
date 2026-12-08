@@ -3820,5 +3820,6 @@
   "Sampled {0}, {1}-bar horizon": "采样的{0}，{1} 个周期",
   "Creating the new study…": "正在创建新研究…",
   "Writes an immutable Experiment and Run into the Project; the Session verdict (KEEP, REVERT, CRASH) is applied by Core exactly as from a terminal.": "向项目写入不可变的实验与运行；会话结论（KEEP、REVERT、CRASH）由 Core 判定，与终端一致。",
-  "this run exposes test audit values; later runs will require a fresh external holdout": "本次运行会公开测试审计值；之后的运行需要新的外部留出集"
+  "this run exposes test audit values; later runs will require a fresh external holdout": "本次运行会公开测试审计值；之后的运行需要新的外部留出集",
+  "Blocked: candidate does not differ from the leader": "候选与当前领先者相同，修改后才能运行"
 }
