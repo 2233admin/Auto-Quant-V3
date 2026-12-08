@@ -1,3 +1,4 @@
+import { Button, Chip } from './ui'
 import { useState } from 'react'
 import { getJson, RECORDED_MANIFEST, type MarketDataVerification, type ProjectDataCheck } from '../api'
 import { when } from '../format'
@@ -55,8 +56,8 @@ export function ManifestCheck({ projectId, marketData, initial }: { projectId: s
   const busy = check.state === 'busy'
   const run = (project: string) => void runDataCheck(project, next => setHeld(prev => heldAfter(prev, project, next)))
   return <div className="data-check">
-    <span className="data-check-tag">{uiText('Manifest only')}</span>
-    <button type="button" className="abtn abtn--quiet data-check-run" disabled={busy} onClick={() => run(projectId)}>{busy ? uiText('Verifying…') : uiText('Verify bytes')}</button>
+    <Chip size="xs" className="data-check-tag">{uiText('Manifest only')}</Chip>
+    <Button type="button" variant="quiet" size="sm" className="data-check-run" disabled={busy} onClick={() => run(projectId)}>{busy ? uiText('Verifying…') : uiText('Verify bytes')}</Button>
     <DataCheckResult check={check} />
   </div>
 }

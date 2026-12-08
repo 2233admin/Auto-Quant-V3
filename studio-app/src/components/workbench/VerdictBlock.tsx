@@ -1,3 +1,4 @@
+import { Button } from '../ui'
 import { uiText, uiValue } from '../../i18n'
 import { useId, useState, type ReactNode } from 'react'
 import { Icon } from '../../design/icons'
@@ -30,7 +31,7 @@ export function VerdictBlock({ tone, word, clause, detail, reasons = [], focal, 
           <span className="mk" translate="no">Verdict</span>
           <h2>{uiValue(word)}</h2>
           <p title={typeof clause === 'string' ? clause : undefined}>{clause}</p>
-          <button type="button" className="wb-link verd-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>{open ? uiText("Less") : uiText("More")}</button>
+          <Button type="button" variant="ghost" size="sm" className="wb-link verd-more" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>{open ? uiText("Less") : uiText("More")}</Button>
         </div>
         <dl className="vn" aria-label={focal?.hint}>
           {focal && (

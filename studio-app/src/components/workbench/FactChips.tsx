@@ -1,3 +1,4 @@
+import { Button } from '../ui'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { useId, useState, type ReactNode } from 'react'
 import { Icon } from '../../design/icons'
@@ -65,9 +66,7 @@ export function FactChips({
         <span className="wb-facts-tools">
           {aside}
           {hasMore && (
-            <button type="button" className="wb-link" aria-expanded={open} aria-controls={moreId} onClick={() => setOpen((v) => !v)}>
-              {open ? uiText("Hide details") : uiText("Details")}
-            </button>
+            <Button type="button" variant="ghost" size="sm" className="wb-link" aria-expanded={open} aria-controls={moreId} onClick={() => setOpen((v) => !v)}>{open ? uiText("Hide details") : uiText("Details")}</Button>
           )}
         </span>
       )}

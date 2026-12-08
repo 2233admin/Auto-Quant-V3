@@ -1,3 +1,4 @@
+import { Button } from '../ui'
 import { uiText, uiValue } from '../../i18n'
 import { useId, useState, type ReactNode } from 'react'
 import { Glyph, type GlyphKind } from '../../design/icons'
@@ -24,9 +25,7 @@ export function VerdictBar({ tone, word, children, detail, reasons = [] }: { ton
           {uiValue(word)}
         </span>
         {children && <span className="wb-verdict-text" title={typeof children === 'string' ? children : undefined}>{children}</span>}
-        <button type="button" className="wb-link" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
-          {open ? uiText("Less") : uiText("More")}
-        </button>
+        <Button type="button" variant="ghost" size="sm" className="wb-link" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>{open ? uiText("Less") : uiText("More")}</Button>
       </div>
       <Collapse open={open} id={id} className="wb-verdict-more">
         {(detail ?? children) && <p>{detail ?? children}</p>}

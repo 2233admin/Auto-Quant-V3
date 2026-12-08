@@ -1,3 +1,4 @@
+import { Button } from '../ui'
 import { uiText } from '../../i18n'
 import { useRef, useState } from 'react'
 import { CopyButton } from '../../actions/CopyButton'
@@ -61,7 +62,7 @@ export function MotionDemos() {
 
       <section aria-label={uiText("Counting numbers")}>
         <h4 className="mo-demo-sub">{uiText("Counting numbers")}</h4>
-        <button type="button" className="abtn" id="mo-change-values" onClick={() => setV((n) => n + 1)}>{uiText("Change values")}</button>
+        <Button type="button" id="mo-change-values" onClick={() => setV((n) => n + 1)}>{uiText("Change values")}</Button>
         <StatChips label={uiText("Demo stats")} stats={[{ label: uiText("Mean IC"), value: val.mean }, { label: uiText("HAC t"), value: val.t }, { label: uiText("Obs"), value: val.n }]} />
         <CompactTileGrid label={uiText("Demo tiles")}>
           <CompactTile label={uiText("Mean rank IC")} value={val.mean} />
@@ -72,8 +73,7 @@ export function MotionDemos() {
       <section aria-label={uiText("Collapsible and auto height")}>
         <h4 className="mo-demo-sub">{uiText("Height: collapse, details, auto height")}</h4>
         <VerdictBar tone="warn" word={uiText("Inconclusive")} detail={uiText("Detail text eases open instead of jumping.")}>{uiText("Too few observations to decide.")}</VerdictBar>
-        <button type="button" className="wb-link" aria-expanded={open} aria-controls="mo-demo-collapse" onClick={() => setOpen((x) => !x)}>
-          {open ? uiText("Hide") : uiText("Show")}{uiText(" the collapsible")}</button>
+        <Button type="button" variant="ghost" size="sm" className="wb-link" aria-expanded={open} aria-controls="mo-demo-collapse" onClick={() => setOpen((x) => !x)}>{open ? uiText("Hide") : uiText("Show")}{uiText(" the collapsible")}</Button>
         <Collapse open={open} id="mo-demo-collapse" className="small mo-demo-pad">
           <p>{uiText("Closed content is inert: it leaves the tab order and the accessibility tree.")}</p>
           <p>{uiText("Height animates between 0 and its natural size.")}</p>
@@ -84,8 +84,8 @@ export function MotionDemos() {
           <p className="small">{uiText("A second line to make the change visible.")}</p>
         </AnimatedDetails>
         <div className="mo-demo-row">
-          <button type="button" className="abtn" id="mo-add-row" onClick={() => setRows((n) => Math.min(6, n + 1))}>{uiText("Add row")}</button>
-          <button type="button" className="abtn" onClick={() => setRows((n) => Math.max(1, n - 1))}>{uiText("Remove row")}</button>
+          <Button type="button" id="mo-add-row" onClick={() => setRows((n) => Math.min(6, n + 1))}>{uiText("Add row")}</Button>
+          <Button type="button" onClick={() => setRows((n) => Math.max(1, n - 1))}>{uiText("Remove row")}</Button>
         </div>
         <AutoHeight className="mo-demo-auto">
           {Array.from({ length: rows }, (_, i) => (
@@ -97,16 +97,11 @@ export function MotionDemos() {
       <section aria-label={uiText("Progress")}>
         <h4 className="mo-demo-sub">{uiText("Progress")}</h4>
         <div className="mo-demo-row">
-          <button
-            type="button"
-            className="abtn"
-            id="mo-advance"
-            onClick={() => {
-              setUnmeasured(false)
-              setPct((p) => (p >= 100 ? 0 : Math.min(100, p + 30)))
-            }}
-          >{uiText("Advance")}</button>
-          <button type="button" className="abtn" onClick={() => setUnmeasured((u) => !u)}>{unmeasured ? uiText("Measured") : uiText("Unmeasured")}</button>
+          <Button type="button" id="mo-advance" onClick={() => {
+            setUnmeasured(false)
+            setPct((p) => (p >= 100 ? 0 : Math.min(100, p + 30)))
+          }}>{uiText("Advance")}</Button>
+          <Button type="button" onClick={() => setUnmeasured((u) => !u)}>{unmeasured ? uiText("Measured") : uiText("Unmeasured")}</Button>
         </div>
         <div className="mo-demo-bar"><Progress value={unmeasured ? null : pct} label={uiText("Demo progress")} /></div>
         <StatusLine state="running" text="Running stage 2 of 5" percent={unmeasured ? null : pct} elapsed="0m 41s" details={<pre className="mono small">aq factor run --study demo</pre>} />
@@ -116,15 +111,11 @@ export function MotionDemos() {
         <h4 className="mo-demo-sub">{uiText("Copy confirmation and theme fade")}</h4>
         <div className="mo-demo-row">
           <CopyButton text="aq studio serve --port 8895" label={uiText("Copy command")} />
-          <button
-            type="button"
-            className="abtn"
-            onClick={() => {
-              startThemeTransition()
-              const root = document.documentElement
-              root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'
-            }}
-          >{uiText("Preview theme fade")}</button>
+          <Button type="button" onClick={() => {
+            startThemeTransition()
+            const root = document.documentElement
+            root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light'
+          }}>{uiText("Preview theme fade")}</Button>
         </div>
         <p className="small muted">{uiText("The preview button flips the theme for this page view only; use the top bar Dark / Light switch for the stored choice.")}</p>
       </section>

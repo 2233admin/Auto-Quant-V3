@@ -1,3 +1,4 @@
+import { Button } from '../ui'
 import { uiText, uiValue } from '../../i18n'
 import type { ReactNode } from 'react'
 import { Modal } from '../../shell/Modal'
@@ -17,7 +18,7 @@ export function FactsDialog({ open, onClose, title, facts, note }: { open: boole
           <FactChips label={uiText("Read-only values")} locked facts={facts} compact={false} />
         </div>
         <footer className="adialog-foot">
-          <button type="button" className="abtn" onClick={onClose}>{uiText("Close")}</button>
+          <Button type="button" onClick={onClose}>{uiText("Close")}</Button>
         </footer>
       </div>
     </Modal>

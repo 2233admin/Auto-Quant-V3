@@ -1,5 +1,6 @@
 import { uiValue } from '../../i18n'
 import { useId, type ReactNode } from 'react'
+import { Button, ButtonLink } from '../ui'
 import '../../actions/actions.css'
 import './workbench.css'
 
@@ -51,30 +52,30 @@ export function ActionRow({
   const shown = disabled[0]
   // Translate each reason before joining; the joined sentence is never a catalogue key.
   const reason = [...new Set(disabled.map(b => uiValue(b.disabledReason)))].join(' ')
-  const button = (b: ActionButton, cls: string, key?: number) =>
+  const button = (b: ActionButton, variant: 'primary' | 'quiet', key?: number) =>
     b.href && !b.disabled ? (
-      <a key={key} className={`abtn ${cls}`} href={b.href} aria-label={b.ariaLabel} title={b.title ?? b.ariaLabel}>
+      <ButtonLink key={key} variant={variant} href={b.href} aria-label={b.ariaLabel} title={b.title ?? b.ariaLabel}>
         {uiValue(b.label)}
-      </a>
+      </ButtonLink>
     ) : (
-    <button
-      key={key}
-      type="button"
-      className={`abtn ${cls}`}
-      aria-label={b.ariaLabel}
-      aria-disabled={b.disabled || undefined}
-      aria-describedby={b.disabled ? reasonId : undefined}
-      title={b.disabled ? `${b.ariaLabel ? `${b.ariaLabel}: ` : ''}${uiValue(b.reasonTitle ?? b.disabledReason)}` : b.title ?? b.ariaLabel}
-      onClick={b.disabled ? undefined : b.onClick}
-    >
-      {uiValue(b.label)}
-    </button>
+      <Button
+        key={key}
+        type="button"
+        variant={variant}
+        aria-label={b.ariaLabel}
+        aria-disabled={b.disabled || undefined}
+        aria-describedby={b.disabled ? reasonId : undefined}
+        title={b.disabled ? `${b.ariaLabel ? `${b.ariaLabel}: ` : ''}${uiValue(b.reasonTitle ?? b.disabledReason)}` : b.title ?? b.ariaLabel}
+        onClick={b.disabled ? undefined : b.onClick}
+      >
+        {uiValue(b.label)}
+      </Button>
     )
   return (
     <div className={`wb-actions${align === 'start' ? ' wb-actions--start' : ''}`}>
       <div className="wb-actions-row">
-        {primary && button(primary, 'abtn--primary')}
-        {secondary.map((b, i) => button(b, 'abtn--quiet', i))}
+        {primary && button(primary, 'primary')}
+        {secondary.map((b, i) => button(b, 'quiet', i))}
         {chip && <span className="wb-actions-chip">{chip}</span>}
       </div>
       {reason && (
