@@ -715,11 +715,11 @@ def binding(service, project, trial_hypothesis=None):
 
 
 def initial_path(service, project):
-    if list_runs(project) or list_sessions(project):
+    if list_sessions(project):
         raise ActionError(
             409,
             "studio.blocked",
-            "Initial candidate is frozen after the first Run; edit through its Session",
+            "A Session exists; edit its worktree instead of the initial candidate",
         )
     if not safe_path(service, str(project.root_dir / "request.json")).is_file():
         raise ActionError(
@@ -727,6 +727,24 @@ def initial_path(service, project):
             "studio.blocked",
             "Bind a staged dataset before authoring the first candidate",
         )
+    runs = list_runs(project)
+    if runs:
+        bound = intake.load_project_intake(project)
+        if (
+            not bound
+            or bound["manifest"]["template"] != "ohlcv-factor-lab"
+            or any(
+                run.status != "failed"
+                or run.study_id != bound["study"]["id"]
+                or run.subject_kind != "factor"
+                for run in runs
+            )
+        ):
+            raise ActionError(
+                409,
+                "studio.blocked",
+                "Only failed Runs of the bound initial Factor Study can be repaired here",
+            )
     candidate = safe_path(service, str(project.root_dir / CANDIDATE_RELATIVE))
     if not candidate.is_file():
         raise ActionError(
