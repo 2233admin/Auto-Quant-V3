@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { downloadText } from '../download'
 import type { EvoProgram, ProgramResponse } from './evolutionApi'
@@ -21,7 +22,7 @@ function Offspring({ rows, parentScore, onSelect }: { rows: EvoProgram[]; parent
         <tbody>
           {rows.map((c) => (
             <tr key={c.id}>
-              <th scope="row"><button type="button" className="wb-link mono" onClick={() => onSelect(c.id)} translate="no">{c.patchName ?? c.id.slice(0, 8)}</button></th>
+              <th scope="row"><Button type="button" variant="ghost" size="sm" className="wb-link mono" onClick={() => onSelect(c.id)} translate="no">{c.patchName ?? c.id.slice(0, 8)}</Button></th>
               <td className="r mono">{c.generation}</td>
               <td className="r mono">{c.score === null ? uiText("failed") : fixed(c.score)}</td>
               <td className="r mono">{c.score === null || parentScore === null ? '—' : `${c.score - parentScore >= 0 ? '+' : '−'}${Math.abs(c.score - parentScore).toFixed(3)}`}</td>
@@ -59,12 +60,12 @@ export function ProgramInspector({ data, onSelect }: { data: ProgramResponse; on
       <p className="rs-claim" translate="no">{r.patchName ?? r.id}</p>
       {r.failure && <p className="sig small" translate="no">{r.failure}</p>}
       <Facts r={r} />
-      {data.parent && <p className="small">{uiText("Parent")} <button type="button" className="wb-link mono" onClick={() => onSelect(data.parent!.id)} translate="no">{data.parent.patchName ?? data.parent.id.slice(0, 8)}</button> · {fixed(data.parent.score)}</p>}
+      {data.parent && <p className="small">{uiText("Parent")} <Button type="button" variant="ghost" size="sm" className="wb-link mono" onClick={() => onSelect(data.parent!.id)} translate="no">{data.parent.patchName ?? data.parent.id.slice(0, 8)}</Button> · {fixed(data.parent.score)}</p>}
       {r.description && <p className="small" translate="no">{r.description}</p>}
       {(code || diff || feedback) && <div className="rs-result-controls">
-        {code && <button type="button" className="abtn" onClick={() => downloadText(`${filename}-source.txt`, code, 'text/plain;charset=utf-8')}>{uiText("Download source (TXT)")}</button>}
-        {diff && <button type="button" className="abtn" onClick={() => downloadText(`${filename}-diff.txt`, diff, 'text/plain;charset=utf-8')}>{uiText("Download parent diff (TXT)")}</button>}
-        {feedback && <button type="button" className="abtn" onClick={() => downloadText(`${filename}-feedback.txt`, feedback, 'text/plain;charset=utf-8')}>{uiText("Download feedback (TXT)")}</button>}
+        {code && <Button type="button" onClick={() => downloadText(`${filename}-source.txt`, code, 'text/plain;charset=utf-8')}>{uiText("Download source (TXT)")}</Button>}
+        {diff && <Button type="button" onClick={() => downloadText(`${filename}-diff.txt`, diff, 'text/plain;charset=utf-8')}>{uiText("Download parent diff (TXT)")}</Button>}
+        {feedback && <Button type="button" onClick={() => downloadText(`${filename}-feedback.txt`, feedback, 'text/plain;charset=utf-8')}>{uiText("Download feedback (TXT)")}</Button>}
       </div>}
       {r.feedback && <><h3 className="pj-sub">{uiText("Evaluator feedback")}</h3><pre className="rs-pre" translate="no">{r.feedback}</pre></>}
       <h3 className="pj-sub">{uiText("Change from parent")}</h3>
