@@ -383,6 +383,27 @@ export function editorRunReason({ mode, catalog, activeJob, staleReason, picked,
   return { reason, retry: false }
 }
 
+/**
+ * Why Start session is unavailable, or null: a job running in this Project (the catalogue's, or the one this page
+ * launched and is still following), or the catalogue's own block for the Study.
+ */
+export function startSessionReason(activeJob: string | null, runningJob: string | null, entry: { available: boolean; blockedBy?: string | null } | undefined): string | null {
+  const job = activeJob ?? runningJob
+  if (job) return uiTemplate('Blocked: job {0} is already running in this Project.', [job])
+  if (!entry) return 'Blocked: the server does not offer Start session for this Study.'
+  return entry.available ? null : entry.blockedBy ?? 'Blocked: this Study cannot start a Session.'
+}
+
+/**
+ * The field after the candidate file is read again. A finished job re-reads it: edits typed since the field last matched
+ * the file (`synced`) survive, and `changed` says the file itself moved under them, which raises the save conflict.
+ * The first read and Reload from disk (`discard`) take the file.
+ */
+export function reloadDraft({ typed, synced, file, discard }: { typed: string; synced: string | null; file: string; discard: boolean }): { draft: string; kept: boolean; changed: boolean } {
+  const kept = !discard && synced !== null && typed !== synced && typed !== file
+  return { draft: kept ? typed : file, kept, changed: kept && file !== synced }
+}
+
 function CandidateEditor({ project, studyId, study, catalog, picked, loadSession, recover, copy }: {
   project: ProjectSnapshot
   studyId: string
@@ -412,6 +433,11 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
   const language = useLanguage()
   const hypRef = useRef<HTMLTextAreaElement>(null)
   const ids = { hyp: useId(), hypNote: useId() }
+  // The field's text as last rendered, the file text it last matched (loaded or saved), and a pending Reload from disk.
+  const typed = useRef(draft)
+  typed.current = draft
+  const synced = useRef<string | null>(null)
+  const discard = useRef(false)
 
   const wantsLoad = state.mode === 'off' ? !!loadSession : state.mode === 'on' && !!sessionId
   useEffect(() => {
@@ -423,12 +449,17 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
     setLoad((prev) => (prev.state === 'ready' ? prev : { state: 'loading' }))
     getCandidate(project.id, loadSession, controller.signal)
       .then((doc) => {
+        // A finished job re-reads the file; unsaved edits stay in the field (the Session itself changing remounts the editor).
+        const next = reloadDraft({ typed: typed.current, synced: synced.current, file: doc.source, discard: discard.current })
+        discard.current = false
+        synced.current = doc.source
         setLoad({ state: 'ready', doc })
-        setDraft(doc.source)
-        setConflict(false)
+        if (!next.kept) setDraft(next.draft)
+        setConflict((was) => next.kept && (was || next.changed))
       })
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return
+        discard.current = false
         setLoad({ state: 'error', message: reason instanceof Error ? reason.message : String(reason) })
       })
     return () => controller.abort()
@@ -453,6 +484,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
     try {
       const result = await saveCandidate(bootstrap, project.id, { session: sessionId, source: draft, baseSha256: doc.sha256 })
       const sha256 = result.sha256 ?? doc.sha256
+      synced.current = draft
       setLoad({ state: 'ready', doc: { ...doc, source: draft, sha256, bytes: result.bytes ?? new Blob([draft]).size } })
       setNote({ kind: 'ok', text: uiText("Saved to the Session candidate file.") })
       return sha256
@@ -500,6 +532,11 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
     }
   }, [bootstrap, sessionId, project.id, draft, language])
 
+  /** Save alone: the catalogue's candidate-vs-leader block describes the file on disk, so it is read again after the write. */
+  const saveAndReload = async () => {
+    if (await save()) catalog.reload()
+  }
+
   /** The sha256 of the file the check should find: the one just saved, or the loaded one when nothing was edited. */
   const saveForCheck = async (): Promise<string | null> => (dirty ? save() : doc?.sha256 ?? null)
 
@@ -532,7 +569,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
 
   const noSession = state.mode === 'on' && catalog.state === 'ready' && !picked
   const startEntry = catalog.state === 'ready' ? catalog.start?.studies?.find((x) => x.study === studyId) : undefined
-  const startBlock = activeJob ? `Blocked: job ${activeJob} is already running in this Project.` : startEntry && !startEntry.available ? startEntry.blockedBy ?? 'Blocked: this Study cannot start a Session.' : !startEntry ? 'Blocked: the server does not offer Start session for this Study.' : null
+  const startBlock = startSessionReason(activeJob, jobRunning ? activeJobId : null, startEntry)
   const canStart = noSession && startBlock === null
 
   const [tab, setTab] = useState<'candidate' | 'history'>('candidate')
@@ -574,7 +611,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
           : null
   const checkReason = staleReason ? 'Restart the session to save or run.' : !editable ? 'Nothing to check: the candidate is read-only.' : busy ? 'Wait for the current step to finish.' : null
   const secondary: ActionButton[] = [
-    button(<>{SAVE_ICON}{btnText('Save')}</>, () => void save(), saveReason, 'Save the candidate', 'Save'),
+    button(<>{SAVE_ICON}{btnText('Save')}</>, () => void saveAndReload(), saveReason, 'Save the candidate', 'Save'),
     button(<>{CHECK_ICON}{btnText('Check')}</>, () => void checkAfterSave(), checkReason, dirty ? 'Check saves your edits first, then checks the saved file.' : 'Check the saved candidate', 'Check'),
     ...(retry && !noSession ? [button('Retry', catalog.reload, null)] : []),
     ...(!noSession && activeJob && activeJobId !== activeJob ? [button('Progress', () => setActiveJobId(activeJob), null, 'Show the progress of the running job')] : []),
@@ -702,7 +739,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
                       <p className="small">
                         <strong>{uiText("The candidate file changed on disk")}</strong>{uiText(" after you opened it, so Studio did not overwrite it. Your edits are still in the field.")}</p>
                       <div className="fe-row">
-                        <button type="button" className="abtn" onClick={() => setReloadNonce((n) => n + 1)} title={uiText("Reload discards your edits.")}>{uiText("Reload from disk")}</button>
+                        <button type="button" className="abtn" onClick={() => { discard.current = true; setReloadNonce((n) => n + 1) }} title={uiText("Reload discards your edits.")}>{uiText("Reload from disk")}</button>
                         <CopyButton text={draft} label={uiText("Copy my edits")} />
                       </div>
                     </div>

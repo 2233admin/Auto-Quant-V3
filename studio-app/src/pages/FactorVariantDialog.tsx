@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { TrialRef } from '../api'
+import { useOptionalActions } from '../actions/ActionsContext'
 import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from '../actions/FamilyDeclaration'
 import type { ActionsBootstrap } from '../actions/types'
 import { TrialNote } from '../components/TrialCounter'
@@ -99,6 +100,7 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, tri
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const requests = useRef(latestOnly()).current
+  const actions = useOptionalActions()
   const idReason = validVariantId(id, projectId) ? null : uiText('Choose a new Project id using lowercase letters, digits and dashes.')
   // Anything the preview was built from; a change drops the preview and the gate.
   const inputs = JSON.stringify([study, changes ?? null, session, trial ?? null])
@@ -125,10 +127,16 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, tri
   }
   const createTarget = async () => {
     if (!declaring?.intake || !previewMatches(declaring.intake, id) || !intakeSecond || busy) return
+    // An edit of the id or the inputs, or closing the dialog, drops this answer: the declaration never opens on another id.
+    const request = requests.begin()
     setBusy(true); setError('')
-    try { await confirmVariantIntake(b, declaring.intake); setDeclaring({ ...declaring, intake: null }) }
-    catch (e) { setError(analysisError(e)) }
-    finally { setBusy(false); setIntakeSecond(false) }
+    try {
+      await confirmVariantIntake(b, declaring.intake)
+      actions?.jobFinished()
+      if (request.current()) setDeclaring({ ...declaring, intake: null })
+    }
+    catch (e) { if (request.current()) setError(analysisError(e)) }
+    finally { if (request.current()) { setBusy(false); setIntakeSecond(false) } }
   }
   const reviewAgain = () => void review(id, !!gate?.acknowledged)
   // Acknowledging previews again with `confirmTrial`; withdrawing it drops that preview.
@@ -162,7 +170,7 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, tri
   return <div className="adialog-body">
     <header className="adialog-head"><h2>{uiText('Save as new study and run')}</h2><p className="small">{uiText('The frozen Study is not changed; a new Project gets these settings.')}</p></header>
     <div className="adialog-scroll">
-      <label className="afield">{uiText('New Project id')}<input className="fe-input mono" value={id} maxLength={64} spellCheck={false} aria-invalid={idReason ? true : undefined}
+      <label className="afield">{uiText('New Project id')}<input className="fe-input mono" value={id} maxLength={64} spellCheck={false} aria-invalid={idReason ? true : undefined} disabled={busy}
         onChange={e => { setId(e.target.value); reset() }} onKeyDown={e => { if (e.key === 'Enter' && primary.onClick && !shown) { e.preventDefault(); reviewAgain() } }} /></label>
       <dl className="akv">{trial && <><dt>{uiText('Trial')}</dt><dd><span className="mono" translate="no" data-trial-session={trial.session}>{trial.run}</span></dd></>}{lines.map(l => <Fragment key={l.label}><dt>{l.label}</dt><dd><span className="mono" translate="no">{l.from}</span> → <span className="mono" translate="no">{l.to}</span></dd></Fragment>)}</dl>
       {gate && <TrialGateNotice gate={gate} disabled={busy} onAcknowledge={acknowledge} />}

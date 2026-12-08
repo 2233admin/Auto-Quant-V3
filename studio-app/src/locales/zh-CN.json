@@ -3823,5 +3823,7 @@
   "this run exposes test audit values; later runs will require a fresh external holdout": "本次运行会公开测试审计值；之后的运行需要新的外部留出集",
   "Blocked: candidate does not differ from the leader": "候选与当前领先者相同，修改后才能运行",
   "Counted source trials in this research family: {0}": "此研究族已计数的源码试验：{0}",
-  "Starting a Session opens a trial family; the baseline Run counts as one source trial unless an identical successful one is reused.": "开始会话会打开一个试验族；基线运行计为一次源码试验，除非复用相同且成功的基线。"
+  "Starting a Session opens a trial family; the baseline Run counts as one source trial unless an identical successful one is reused.": "开始会话会打开一个试验族；基线运行计为一次源码试验，除非复用相同且成功的基线。",
+  "Replace unsaved edits": "替换未保存的修改",
+  "Blocked: job {0} is already running in this Project.": "已阻止：任务 {0} 正在此项目中运行。"
 }

@@ -37,19 +37,23 @@ const WITHHELD: Record<string, string> = {
 }
 const withheldText = (reason: string | undefined) => (reason && WITHHELD[reason] ? uiText(WITHHELD[reason]) : uiTemplate('Withheld: {0}', [reason ?? '—']))
 
+/** While the editor holds unsaved edits, Load into editor first arms ("Replace unsaved edits"); the second click replaces. */
+export type ReplaceDraft = { armed: boolean; arm: () => void }
+
 /**
  * The Run's frozen files, read-only. "Load into editor" puts the candidate's frozen text into the editor as an unsaved
- * draft (`onLoad`); it never saves and never runs. `loadReason` is why the editor cannot take it now.
+ * draft (`onLoad`); it never saves and never runs. `loadReason` is why the editor cannot take it now; `replace` is set
+ * while the editor's draft differs from its saved source.
  */
-export function RunSourcesView({ load, onLoad, loadReason = null }: { load: RunSourcesLoad; onLoad?: (source: string) => void; loadReason?: string | null }) {
+export function RunSourcesView({ load, onLoad, loadReason = null, replace = null }: { load: RunSourcesLoad; onLoad?: (source: string) => void; loadReason?: string | null; replace?: ReplaceDraft | null }) {
   if (load.state === 'absent') return null
   if (load.state === 'loading') return <p className="small muted" role="status">{uiText('Loading…')}</p>
   if (load.state === 'error') return <p className="sig small" role="alert" data-code={load.code}><span className="mono" translate="no">{load.code}</span> {uiValue(load.message)}</p>
   if (!load.sources.files.length) return <p className="small muted">{uiText('No source files')}</p>
-  const label = uiText('Load into editor')
+  const label = replace?.armed ? uiText('Replace unsaved edits') : uiText('Load into editor')
   return <div className="run-sources">{load.sources.files.map(f => <section key={f.path} className="run-source" aria-label={f.path}>
     <p className="small"><span className="mono" translate="no">{f.path}</span> <span className="muted mono" translate="no">{uiTemplate('{0} bytes', [f.size])} · {f.sha256.slice(0, 12)}</span></p>
-    {f.path === CANDIDATE_PATH && f.text !== null && onLoad && <ActionRow align="start" secondary={[loadReason ? { label, disabled: true, disabledReason: uiValue(loadReason) } : { label, onClick: () => onLoad(f.text as string) }]} />}
+    {f.path === CANDIDATE_PATH && f.text !== null && onLoad && <ActionRow align="start" secondary={[loadReason ? { label, disabled: true, disabledReason: uiValue(loadReason) } : { label, onClick: () => (replace && !replace.armed ? replace.arm() : onLoad(f.text as string)) }]} />}
     {f.text !== null ? <pre className="cmd mono" translate="no" tabIndex={0}>{f.text}</pre> : <p className="small muted" data-withheld={f.withheld}>{withheldText(f.withheld)}</p>}
   </section>)}</div>
 }
@@ -59,22 +63,31 @@ type Tab = 'run-parameters' | 'run-code'
 export const hasCodeTab = (load: RunSourcesLoad | null) => !!load && (load.state === 'ready' || load.state === 'error')
 
 /**
- * The shown Run's locked parameters and, where the server publishes them, its frozen source files. The Code tab exists
- * only when GET /api/v1/run-sources answers for this Run (files or Core's refusal).
+ * Whether opening the dialog fetches the Run's sources: nothing kept for this Run, a request that closing the dialog
+ * aborted (still marked loading), or a network failure. The server's own answer is kept.
  */
-export function RunParametersDialog({ open, onClose, title, note, facts, projectId, runId, onLoad, loadReason }: {
+export const needsSources = (kept: { key: string; load: RunSourcesLoad } | null, key: string) =>
+  kept?.key !== key || kept.load.state === 'loading' || (kept.load.state === 'error' && kept.load.code === 'network')
+
+/**
+ * The shown Run's locked parameters and, where the server publishes them, its frozen source files. The Code tab exists
+ * only when GET /api/v1/run-sources answers for this Run (files or Core's refusal). `dirty`: the editor holds unsaved edits.
+ */
+export function RunParametersDialog({ open, onClose, title, note, facts, projectId, runId, onLoad, loadReason, dirty = false }: {
   open: boolean; onClose: () => void; title: string; note?: ReactNode; facts: Fact[]; projectId: string; runId: string | null
-  onLoad?: (source: string) => void; loadReason?: string | null
+  onLoad?: (source: string) => void; loadReason?: string | null; dirty?: boolean
 }) {
   const [tab, setTab] = useState<Tab>('run-parameters')
   const [sources, setSources] = useState<{ key: string; load: RunSourcesLoad } | null>(null)
+  const [armed, setArmed] = useState(false)
   const key = runId ? `${projectId}\n${runId}` : ''
+  useEffect(() => { if (!open) setArmed(false) }, [open])
   useEffect(() => {
-    if (!open || !runId || sources?.key === key) return
+    if (!open || !runId || !needsSources(sources, key)) return
     const controller = new AbortController()
     setSources({ key, load: { state: 'loading' } })
     getRunSources(projectId, runId, controller.signal)
-      .then(load => setSources({ key, load }))
+      .then(load => { if (!controller.signal.aborted) setSources({ key, load }) })
       .catch((e: unknown) => { if (!controller.signal.aborted) setSources({ key, load: { state: 'error', code: 'network', message: e instanceof Error ? e.message : String(e) } }) })
     return () => controller.abort()
   }, [open, projectId, runId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,7 +104,7 @@ export function RunParametersDialog({ open, onClose, title, note, facts, project
       <div className="adialog-scroll" role={code ? 'tabpanel' : undefined} aria-labelledby={code ? `tab-${shown}` : undefined}>
         {shown === 'run-parameters' || !load
           ? <FactChips label={uiText('Read-only values')} locked facts={facts} compact={false} />
-          : <RunSourcesView load={load} loadReason={loadReason} onLoad={onLoad && (text => { onLoad(text); onClose() })} />}
+          : <RunSourcesView load={load} loadReason={loadReason} onLoad={onLoad && (text => { onLoad(text); onClose() })} replace={dirty ? { armed, arm: () => setArmed(true) } : null} />}
       </div>
       <footer className="adialog-foot"><button type="button" className="abtn" onClick={onClose}>{uiText('Close')}</button></footer>
     </div>
