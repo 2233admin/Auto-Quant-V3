@@ -2622,13 +2622,19 @@ class StudioActionsTests(unittest.TestCase):
             status, _ = self._request(server, "POST", "/api/v1/actions", body)
             self.assertEqual(status, 409)
             failed = SimpleNamespace(
-                status="failed", study_id=OHLCV_STUDY_ID, subject_kind="factor"
+                status="failed",
+                failure_disposition="repair-required",
+                study_id=OHLCV_STUDY_ID,
+                subject_kind="factor",
             )
             success = SimpleNamespace(
                 status="succeeded", study_id=OHLCV_STUDY_ID, subject_kind="factor"
             )
             other = SimpleNamespace(
-                status="failed", study_id="other-study", subject_kind="factor"
+                status="failed",
+                failure_disposition="repair-required",
+                study_id="other-study",
+                subject_kind="factor",
             )
             blocked_save = {
                 **body,
