@@ -1,6 +1,6 @@
 /* Print layout (issue #88): the browser's print dialog, "Save as PDF" included, is how a result page leaves Studio.
    Every rule sits inside @media print except the one that keeps the print-only Run header off screen, so the screen
-   layout does not change. Loaded last (main.tsx) so it wins over the theme, motion and Panda layers.
+   layout does not change. Loaded last (main.tsx) so it wins over the screen styles.
 
    Two tiers. Every page prints black on white without the app shell, its scroll areas expanded so nothing is cut off;
    no rule of that tier hides page content. A page opts in to the result sheet by rendering PrintHeader (the Factor
@@ -11,19 +11,6 @@
 
 @media print {
   @page { margin: 12mm 12mm 14mm; }
-
-  /* ---- Black on white whatever theme is active: every page and chart draws with these tokens ---- */
-  :root, :root[data-theme] {
-    color-scheme: light;
-    --bg: #ffffff; --rail: #ffffff; --raised: #ffffff; --hover: #eeeeee; --selected: #e4e4e4;
-    --line: #c8c8c8; --line-strong: #8a8a8a; --text: #000000; --muted: #333333; --faint: #555555;
-    --signal: #000000; --signal-graphic: #000000; --stroke: #6a6a6a; --grid: #cccccc;
-    --contrast: #000000; --on-contrast: #ffffff; --bar: #e4e4e4; --bar-text: #000000;
-    --verdict-bg: #ffffff; --notice-error-bg: #f0f0f0; --hatch-ink: rgb(0 0 0 / 0.09); --contour-ink: #000000;
-    --brk: rgb(0 0 0 / 0.55); --ramp-0: #8d8d90; --ramp-1: #18181b; --up: #b3294a; --dn: #1b7f58; --warn: #333333;
-    --pa-card: #ffffff; --pa-control: transparent; --pa-border: rgb(0 0 0 / 0.2); --pa-border-control: rgb(0 0 0 / 0.3);
-    --pa-seg-on: #171717; --pa-seg-on-text: #ffffff;
-  }
   html, body { height: auto !important; overflow: visible !important; background: var(--bg) !important; color: var(--text); }
 
   /* Final states only: entrance animations, count-ups and their decoration are screen motion. A count-up's final span

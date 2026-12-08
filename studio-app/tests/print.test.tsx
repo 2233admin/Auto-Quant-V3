@@ -129,12 +129,11 @@ test('on paper only a page that renders PrintHeader loses its controls; every ot
   for (const name of ['.wb-link', '.linklike', "button:not([role='tab'])", 'select']) assert.ok(scoped.some((s) => s.includes(name)), `${name} hidden only under the scope`)
 })
 
-test('outside the paper token block the print stylesheet uses colour tokens, not literals', () => {
+test('print layout uses theme colours rather than hard-coded screen colours', () => {
+  const tokens = readFileSync(join(pkg, 'src/design/tokens.css'), 'utf8')
+  assert.match(tokens, /@media print\s*\{\s*:root, :root\[data-theme\]\s*\{[^}]*--bg:\s*#ffffff;/, 'both themes print on white')
   const css = printCss().replace(/\/\*[\s\S]*?\*\//g, '')
-  const tokens = /:root, :root\[data-theme\] \{[^}]*\}/.exec(css)
-  assert.ok(tokens, 'one token block')
-  const rest = css.replace(tokens[0], '')
-  assert.deepEqual(rest.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'redefine a token in the block once and use var(--…) elsewhere')
+  assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'use the paper palette rather than a literal colour')
 })
 
 test('a count-up printed mid-count shows the value it counts to, never a frame or the previous value', () => {

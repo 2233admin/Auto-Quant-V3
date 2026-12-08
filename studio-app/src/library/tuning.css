@@ -46,13 +46,13 @@
 .tn-fig .tn-pt-ring { fill: none; stroke: var(--signal-graphic); stroke-width: 2; }
 
 /* Tuning page: the Project list (run history's list pane) beside the task bar, status card, curves and parameter table.
-   Cards take the shared reference tokens from design/panda-align.css. */
+   Cards take their shared surface and spacing tokens from design/tokens.css. */
 .tn-panel { gap: var(--space-3); }
-.tn-card { display: grid; gap: var(--space-2); min-width: 0; padding: var(--pa-card-pad); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+.tn-card { display: grid; gap: var(--space-2); min-width: 0; padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .tn-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
 .tn-card-head h2 { margin: 0; font: var(--type-section); color: var(--text); }
 .tn-taskbar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.tn-task { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 var(--space-3); border: 1px solid var(--pa-border-control); border-radius: var(--radius-control); background: var(--pa-control); color: var(--text); font: var(--type-small); text-overflow: ellipsis; }
+.tn-task { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 var(--space-3); border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--control); color: var(--text); font: var(--type-small); text-overflow: ellipsis; }
 .tn-task:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
 .tn-restart { flex: none; height: 32px; border-radius: 999px; }
 
@@ -81,7 +81,7 @@
 .tn-curve-table > summary { cursor: pointer; font: var(--type-small); color: var(--muted); }
 
 .tn-table th[scope='row'] { min-width: 0; width: 4.5rem; }
-.tn-table thead th:first-child, .tn-table tbody th[scope='row'] { background: var(--pa-card); }
+.tn-table thead th:first-child, .tn-table tbody th[scope='row'] { background: var(--card); }
 .tn-table th[scope='row'] > .tn-seq { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text); text-decoration: none; }
 .tn-table .tn-seq:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .tn-table .tn-params { display: block; max-width: min(40ch, 40vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-small-mono); }

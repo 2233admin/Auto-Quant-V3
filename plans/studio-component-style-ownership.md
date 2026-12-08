@@ -27,3 +27,5 @@ Move screen declarations and theme tokens. Preserve the DOM, interaction states,
 The read-only server serves the unchanged built CSS. Each capture waits for the route and an initial workspace response; only subsequent workspace polls are excluded from the one-second network idle window. The two full captures run serially against the same service.
 
 The workspace tuning page pins the first arriving Project. Selecting the first card after the list settles makes its detail panel repeatable without ignoring any style. Two serial captures of the unchanged build matched exactly: 72 routes and 46,409 visible elements per theme.
+
+The token batch moved the final screen and paper palettes, typography, spacing, radii and sign switch into `design/tokens.css`. Its rebuilt package matched the baseline on all 72 routes in both themes; no properties or elements were excluded.

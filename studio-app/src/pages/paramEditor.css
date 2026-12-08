@@ -5,8 +5,8 @@
 .pe-label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted); white-space: nowrap; }
 .pe select, .pe input[type='date'], .pe-static, .pe-assets > summary {
   box-sizing: border-box; width: 100%; min-width: 0; height: 28px; padding: 0 var(--space-2);
-  border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control);
-  background: var(--pa-control, var(--raised)); color: var(--text); font: var(--type-small);
+  border: 1px solid var(--border-control, var(--line-strong)); border-radius: var(--radius-control);
+  background: var(--control, var(--raised)); color: var(--text); font: var(--type-small);
 }
 .pe input[type='date'] { font-family: var(--font-mono); }
 .pe select:focus-visible, .pe input:focus-visible, .pe-assets > summary:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }

@@ -5,36 +5,9 @@
    headings). Owner decisions 2026-12-01: corners stay square with the 8px chamfer of direction H (only sizes,
    borders, type and density follow Panda); headings are upright Noto Sans SC 600. */
 
-:root,
-[data-theme='dark'] {
-  /* Panda surfaces: card one step above the ground, control fill white 4.5%, container border white 10%,
-     control border white 15%, segmented/selected fill oklch(0.269). Neutral greys only, as before. */
-  --pa-card: #141414;
-  --pa-control: rgb(255 255 255 / 0.045);
-  --pa-border: rgb(255 255 255 / 0.10);
-  --pa-border-control: rgb(255 255 255 / 0.15);
-  --pa-seg-on: #e5e5e5;
-  --pa-seg-on-text: #141414;
-}
-
-[data-theme='light'] {
-  --pa-card: #ffffff;
-  --pa-control: rgb(0 0 0 / 0.035);
-  --pa-border: rgb(0 0 0 / 0.10);
-  --pa-border-control: rgb(0 0 0 / 0.16);
-  --pa-seg-on: #171717;
-  --pa-seg-on-text: #f4f4f4;
-}
-
 /* ---- Type: upright headings ----
    Smiley Sans is an oblique-only face, so every Chinese heading and every Latin Project name in a heading leaned.
    Panda sets titles upright at 600 (page 18/600, card 14/600). CJK takes no tracking. */
-:root {
-  --font-heading: var(--font-sans);
-  --type-section: 600 14px/20px var(--font-sans);
-  --type-page-title: 600 18px/26px var(--font-sans);
-  --type-verdict: 600 24px/32px var(--font-sans);
-}
 #root .crumbs .is-here { font-family: var(--font-sans); font-weight: 600; }
 #root .wb-title-copy h1 { letter-spacing: 0; }
 #root .wb-title-type, #root .library-end { letter-spacing: 0; }
@@ -48,56 +21,56 @@
 #root .brand-text small { font: 400 11px/16px var(--font-sans); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Section header: Panda card title (14/600, no fill, no hatch), one hairline under it ---- */
-#root .sec-bar { background: transparent; color: var(--text); padding: 0; min-height: 32px; border-bottom: 1px solid var(--pa-border); }
+#root .sec-bar { background: transparent; color: var(--text); padding: 0; min-height: 32px; border-bottom: 1px solid var(--border); }
 #root .sec-bar::after { content: none; }
 #root .sec-bar > svg.icon { color: var(--muted); }
 #root .sec-bar-title, #root .sec-bar h1, #root .sec-bar h2, #root .sec-bar h3, #root .sec-bar strong { color: var(--text); }
 #root .wb-metric-h { padding: 0; }
-#root .library-title.sec-bar { height: 56px; padding: 0 var(--space-4); border: 1px solid var(--pa-border); background: var(--pa-card); }
+#root .library-title.sec-bar { height: 56px; padding: 0 var(--space-4); border: 1px solid var(--border); background: var(--card); }
 #root .library-title h1 { color: var(--text); }
 
 /* Quiet buttons stay borderless, except where the page already outlines them as Panda's outline action buttons. */
 /* ---- Buttons: 32 tall in toolbars, 12/500 label; primary keeps its chamfer, light fill, no sweep ---- */
-#root .abtn { border-color: var(--pa-border-control); background: var(--pa-control); }
+#root .abtn { border-color: var(--border-control); background: var(--control); }
 #root .abtn--quiet { background: transparent; border-color: transparent; }
-#root .library-toolbar .abtn--quiet, #root .library-view .abtn--quiet, #root .wb-actions--start .abtn--quiet, #root .wb-resultbar .abtn--quiet, #root .idea-action-chips .abtn--quiet { border-color: var(--pa-border-control); background: var(--pa-control); }
-#root .abtn--primary, #root .floating-shell .abtn--primary { background: var(--pa-seg-on); border-color: var(--pa-seg-on); color: var(--pa-seg-on-text); }
+#root .library-toolbar .abtn--quiet, #root .library-view .abtn--quiet, #root .wb-actions--start .abtn--quiet, #root .wb-resultbar .abtn--quiet, #root .idea-action-chips .abtn--quiet { border-color: var(--border-control); background: var(--control); }
+#root .abtn--primary, #root .floating-shell .abtn--primary { background: var(--seg-on); border-color: var(--seg-on); color: var(--seg-on-text); }
 #root .abtn--primary::after { content: none; }
-#root .abtn--primary:hover:not(:disabled), #root .wb-actions .abtn--primary:hover:not([aria-disabled='true']) { background: var(--pa-seg-on); opacity: 0.9; }
-#root .abtn--primary:disabled { clip-path: none; background: transparent; border-color: var(--pa-border-control); color: var(--faint); }
-#root .floating-shell .rail-new { border-color: var(--pa-border-control); background: var(--pa-control); }
+#root .abtn--primary:hover:not(:disabled), #root .wb-actions .abtn--primary:hover:not([aria-disabled='true']) { background: var(--seg-on); opacity: 0.9; }
+#root .abtn--primary:disabled { clip-path: none; background: transparent; border-color: var(--border-control); color: var(--faint); }
+#root .floating-shell .rail-new { border-color: var(--border-control); background: var(--control); }
 
 /* ---- Inputs and selects: control fill, control border ---- */
 #root .library-toolbar input, #root .library-toolbar select, #root .adialog select, #root .adialog textarea, #root .adialog input[type='text'], #root .adialog input[type='search'] {
-  border-color: var(--pa-border-control); background: var(--pa-control); }
+  border-color: var(--border-control); background: var(--control); }
 #root input[type='checkbox'], #root input[type='radio'] { accent-color: var(--text); }
 
 /* ---- Segmented controls: one bordered group, 2px inset, active item light fill with dark text ---- */
-#root .seg, #root .library-filter, #root .library-density { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--pa-border-control); background: var(--pa-control); height: auto; }
+#root .seg, #root .library-filter, #root .library-density { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-control); background: var(--control); height: auto; }
 #root .seg button, #root .library-filter button, #root .factor-facets .library-filter button, #root .library-density button { height: 26px; padding: 0 var(--space-3); border: 0; background: transparent; color: var(--muted); font: var(--type-small); font-weight: 500; }
-#root .seg button[aria-pressed='true'], #root .seg button.is-on, #root .library-filter button[aria-pressed='true'], #root .factor-facets .library-filter button[aria-pressed='true'], #root .library-density button[aria-pressed='true'] { background: var(--pa-seg-on); color: var(--pa-seg-on-text); font-weight: 500; }
+#root .seg button[aria-pressed='true'], #root .seg button.is-on, #root .library-filter button[aria-pressed='true'], #root .factor-facets .library-filter button[aria-pressed='true'], #root .library-density button[aria-pressed='true'] { background: var(--seg-on); color: var(--seg-on-text); font-weight: 500; }
 #root .library-filter button span { font: var(--type-small); letter-spacing: 0; }
 #root .library-filter button[aria-pressed='true'] span { color: inherit; opacity: 0.7; }
 #root .library-density button { min-height: 26px; border-right: 0; }
 #root .library-filter.mo-hl--tabs::before, #root .library-filter.mo-hl::after { display: none; }
 
 /* ---- Section nav on long pages: Panda segmented pill strip ---- */
-#root .secnav ul { gap: 2px; padding: 2px; border-color: var(--pa-border-control); background: var(--pa-control); }
-#root .secnav a[aria-current='location'] { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
+#root .secnav ul { gap: 2px; padding: 2px; border-color: var(--border-control); background: var(--control); }
+#root .secnav a[aria-current='location'] { background: var(--seg-on); color: var(--seg-on-text); }
 
 /* ---- Dialogs, popovers: card fill, container border ---- */
-#root .modal, #root .adialog, #root .palette, #root .info-body, #root .term-pop { border-color: var(--pa-border); background: var(--pa-card); }
-#root .adialog-head, #root .adialog-foot { border-color: var(--pa-border); }
-#root .family-option { border-color: var(--pa-border); }
-#root .family-option:has(input:checked) { border-color: var(--pa-border-control); background: var(--pa-control); }
+#root .modal, #root .adialog, #root .palette, #root .info-body, #root .term-pop { border-color: var(--border); background: var(--card); }
+#root .adialog-head, #root .adialog-foot { border-color: var(--border); }
+#root .family-option { border-color: var(--border); }
+#root .family-option:has(input:checked) { border-color: var(--border-control); background: var(--control); }
 
 /* ---- Library list sits in a card like Panda's result cards ---- */
-#root .library-list { border: 1px solid var(--pa-border); background: var(--pa-card); }
+#root .library-list { border: 1px solid var(--border); background: var(--card); }
 
 /* ---- Tables: Panda result table. Header 12 muted regular, a hairline between rows, cells aligned to the top line
    so a two-line name and a one-line verdict start on the same baseline. Row names are plain 600, underline on hover. */
-#root .tbl thead th, #root .lib-tbl thead th { font: var(--type-small); color: var(--muted); border-bottom: 1px solid var(--pa-border); }
-#root .tbl tbody td, #root .tbl tbody th, #root .lib-tbl tbody td, #root .lib-tbl tbody th { border-bottom: 1px solid var(--pa-border); }
+#root .tbl thead th, #root .lib-tbl thead th { font: var(--type-small); color: var(--muted); border-bottom: 1px solid var(--border); }
+#root .tbl tbody td, #root .tbl tbody th, #root .lib-tbl tbody td, #root .lib-tbl tbody th { border-bottom: 1px solid var(--border); }
 #root .idea-table .lib-tbl tbody td, #root .idea-table .lib-tbl tbody th[scope='row'] { vertical-align: top; padding-block: var(--space-3); }
 #root .tbl th[scope='row'] a, #root .lib-tbl th[scope='row'] a { font-weight: 600; text-decoration: none; }
 #root .tbl th[scope='row'] a:hover, #root .lib-tbl th[scope='row'] a:hover { text-decoration: underline; }
@@ -112,30 +85,18 @@
    sit 12 apart; list cards pad 16; prose 14/20, secondary 12/16-18, labels 12 (10 on metric tiles).
    Chinese needs more leading than Panda's Latin-tuned 1.43, so body is 14/22 (1.57) and small 12/20 (1.67);
    labels move from 11/16 to 12/18 because 11px CJK is the main source of the cramped look. */
-:root {
-  --type-body: 400 14px/22px var(--font-sans);
-  --type-nav: 400 14px/22px var(--font-sans);
-  --type-small: 400 12px/20px var(--font-sans);
-  --type-label: 400 12px/18px var(--font-sans);
-  --type-label-mono: 400 12px/18px var(--font-mono);
-  --size-body: 14px;
-  --size-label: 12px;
-  --pa-pane-pad: var(--space-3);
-  --pa-card-pad: var(--space-3) var(--space-4);
-  --pa-card-gap: var(--space-3);
-}
 /* Result sections become cards, like Panda's result cards: container border, card fill, 12 apart. */
 #root .wb-tabpanel > section, #root .pg > section.sec, #root .cols > section.sec {
-  margin-top: var(--pa-card-gap); padding: var(--pa-card-pad); border: 1px solid var(--pa-border); background: var(--pa-card); }
+  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); background: var(--card); }
 #root .wb-tabpanel > section:first-child { margin-top: 0; }
-#root .pg { row-gap: var(--pa-card-gap); }
-#root .cols { gap: var(--pa-card-gap); }
+#root .pg { row-gap: var(--card-gap); }
+#root .cols { gap: var(--card-gap); }
 #root .wb-tabpanel > section > .sec-bar, #root .pg > section.sec > h2, #root .cols > section.sec > h2 { margin-top: 0; }
 
 /* ---- Layout stability (2026-12-02): placeholders that are exactly the size of what they stand in for ---- */
 /* flex like the real row: a block bar with a top margin collapsed through the list and made each row 40px, not 32. */
 #root .railitem.is-reserve { display: flex; align-items: center; }
-#root .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--pa-control); }
+#root .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--control); }
 /* The next-move action column keeps one width whatever the catalog reply says ("checking…" vs a two-line reason). */
 @media (min-width: 1101px) { #root .pj-next { grid-template-columns: minmax(0, 1fr) 320px; } #root .pj-next-act { max-width: none; } }
 /* Filter selects took the width of their longest option, so they widened when the run list arrived and pushed the
@@ -150,22 +111,21 @@
 
 /* ---- Reference look (owner decision 2026-12-07): every page takes the reference's rounded cards, floating rail
    and pill controls, replacing the square chamfer of direction H (global on purpose). Our fonts and mark stay. ---- */
-:root { --radius-control: 10px; --radius-float: 16px; --chamfer: 0px; --pa-radius-card: 16px; }
 #root .floating-shell { padding: var(--space-2); gap: var(--space-2); }
-#root .floating-shell .rail { top: var(--space-2); height: calc(100dvh - 2 * var(--space-2)); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .floating-shell .rail { top: var(--space-2); height: calc(100dvh - 2 * var(--space-2)); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 #root .floating-shell .nav { height: 36px; border-radius: var(--radius-control); }
-#root .floating-shell .nav.is-on { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
+#root .floating-shell .nav.is-on { background: var(--seg-on); color: var(--seg-on-text); }
 #root .floating-shell .nav.is-on .icon { color: inherit; }
-#root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 #root .wb-title-card { margin-bottom: var(--space-2); }
-#root .factor-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); padding: var(--space-4); }
-#root .factor-card:hover, #root .factor-card:focus-within { border-color: var(--pa-border-control); background: color-mix(in srgb, var(--pa-card) 92%, var(--text)); }
-#root .factor-card-kind, #root .factor-card-state { padding: 1px var(--space-2); border: 0; border-radius: 999px; background: var(--pa-control); font: var(--type-label); }
+#root .factor-card { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); padding: var(--space-4); }
+#root .factor-card:hover, #root .factor-card:focus-within { border-color: var(--border-control); background: color-mix(in srgb, var(--card) 92%, var(--text)); }
+#root .factor-card-kind, #root .factor-card-state { padding: 1px var(--space-2); border: 0; border-radius: 999px; background: var(--control); font: var(--type-label); }
 #root .factor-card-results { padding: var(--space-2) 0 0; }
 #root .factor-card-grid { gap: var(--space-2); }
 #root .library-toolbar { border-bottom: 0; }
 #root .library-toolbar .abtn, #root .library-toolbar input, #root .library-toolbar select, #root .wb-actions .abtn, #root .idea-action-chips .abtn { border-radius: 999px; }
 #root .abtn--primary { clip-path: none; border-radius: 999px; }
-#root .idea-workbench .wb-pane { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .idea-workbench .wb-pane { border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 #root .idea-workbench .cf, #root .idea-workbench .cf-area, #root .sp--compact .sp-row dd { border-radius: var(--radius-control); }
-#root .run-objects { border-color: var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .run-objects { border-color: var(--border); border-radius: var(--radius-card); background: var(--card); }
