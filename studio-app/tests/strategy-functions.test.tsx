@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -104,7 +105,7 @@ test('the Strategy page has a Code tab that opens the Portfolio Study candidate 
   setLanguage('en')
   const page = html(OFF, <StrategyPage project={desk()} go={() => {}} />, '#tab-code')
   for (const word of ['Backtest', 'Code', 'Versions', 'Tuning', 'Analyses']) assert.ok(page.includes(`${word}</button>`), word)
-  assert.match(page, /aria-selected="true"[^>]*class="wb-tab"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Code</)
+  assert.match(page, /role="tab"[^>]*aria-selected="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Code</)
   assert.match(page, /aria-label="Candidate editor"/)
   // The editor is bound to the Portfolio Study's Session, never the desk's Factor Study.
   assert.match(page, new RegExp(`<span class="mono" translate="no">${STUDY}</span>`))
@@ -120,7 +121,7 @@ test('the Strategy page has a Code tab that opens the Portfolio Study candidate 
 test('with actions on, the Code tab names the counted evaluation Run backtest and keeps it blocked until the catalog answers', () => {
   setLanguage('en')
   const page = html(ON, <StrategyCode project={desk()} />)
-  assert.match(page, /<button type="button" class="abtn abtn--primary" aria-disabled="true"[^>]*title="Checking what can run…">Run backtest<\/button>/)
+  assert.match(page, /<button[^>]*aria-disabled="true"[^>]*title="Checking what can run…"[^>]*>Run backtest<\/button>/)
   assert.match(page, /aria-label="Save" aria-disabled="true"/)
   assert.match(page, /aria-label="Check" aria-disabled="true"/)
   // The confirm dialog carries the page's name; the Factor parameter panel and its example hypothesis are absent.
@@ -188,7 +189,7 @@ test('Restart with a draft previews the draft and confirms the original inputs, 
   assert.match(dialog, /isDraftRestart\(inputs\) \? launchRestart\(bootstrap, ready, inputs, second\) : launchPreviewed\(bootstrap, ready, second\)/)
   const markup = withWindow('', () => renderToStaticMarkup(<StartSessionDialog project={desk()} bootstrap={bootstrap} studyId={STUDY} draft={draft} onClose={() => {}} onLaunched={() => {}} />))
   assert.match(markup, /Checking preconditions and building the command…/)
-  assert.match(markup, /<button type="submit" class="abtn abtn--primary" disabled=""/)
+  assert.match(markup, /<button(?=[^>]*type="submit")(?=[^>]* disabled="")[^>]*>/)
 })
 
 // ------------------------------------------------------------------------------------------------ Versions
@@ -227,25 +228,25 @@ test('Tuning shows the Portfolio Study Session attempts with Restart and keeps t
   setLanguage('en')
   const off = html(OFF, <StrategyTuning project={desk()} />)
   assert.match(off, /<h2 class="type-section" id="strategy-attempts">Session attempts<\/h2>/)
-  assert.match(off, new RegExp(`<option value="${S1}" selected="">`))
+  assert.equal(combobox(off, 'Tuning task').attr('title'), S1)
   assert.doesNotMatch(off, /session-factor/)
-  assert.match(off, /<button type="button" class="abtn tn-restart" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
+  assert.match(off, /<button[^>]* disabled=""[^>]*title="Read-only session: actions are off\."[^>]*>Restart<\/button>/)
   // The context blocks stay; no raw neighborhood table or test value reaches the page.
   assert.match(off, /9 predeclared configurations; base base\./)
   assert.match(off, /Selection-adjusted evidence/)
   assert.doesNotMatch(off, /raw-best|tn-neighborhood/)
   assert.doesNotMatch(off, HIDDEN)
   const on = html(ON, <StrategyTuning project={desk()} />)
-  assert.match(on, /<button type="button" class="abtn tn-restart" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
+  assert.match(on, /<button(?![^>]*disabled)[^>]*title="Start a new Session for this Study: preview, then confirm\."[^>]*>Restart<\/button>/)
   assert.match(inChinese(() => html(OFF, <StrategyTuning project={desk()} />)), />会话尝试<\/h2>/)
 })
 
 test('a Portfolio Study without a Session offers Start session; its trials list parameters, hypotheses and figures but no Apply', () => {
   setLanguage('en')
   const none = html(OFF, <StrategyTuning project={desk([factorSession])} />)
-  assert.match(none, /<button type="button" class="abtn tn-restart" disabled=""[^>]*>Start session<\/button><span class="small muted">Read-only session: actions are off\.<\/span>/)
+  assert.match(none, /<button[^>]* disabled=""[^>]*>Start session<\/button><span class="small muted">Read-only session: actions are off\.<\/span>/)
   assert.match(none, /No Session on this Study yet\./)
-  assert.match(html(ON, <StrategyTuning project={desk([factorSession])} />), /<button type="button" class="abtn tn-restart" title="[^"]*">Start session<\/button>/)
+  assert.match(html(ON, <StrategyTuning project={desk([factorSession])} />), /<button(?![^>]*disabled)[^>]*>Start session<\/button>/)
   const rows = [0, 1, 2].map(portfolioRow)
   const trials = html(ON, <ProjectTuning project={desk()} go={() => {}} study={STUDY} neighborhood={false}
     initial={{ trials: { data: { kind: 'autoquant-session-trials', projectId: 'desk', studyId: STUDY, sessionId: S1, trials: rows } } }} />)
@@ -279,10 +280,10 @@ test('Change parameters is on the Strategy origin, needs actions and a published
   setLanguage('en')
   const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage } } } as unknown as ProjectSnapshot
   const origin = html(ON, <StrategyOrigin project={project} />)
-  assert.match(origin, /<button type="button" class="abtn">Change parameters<\/button>/)
+  assert.match(origin, /<button(?![^>]*disabled)[^>]*>Change parameters<\/button>/)
   assert.match(origin, /<dialog class="adialog" aria-label="Change parameters: new strategy">/)
   const off = html(OFF, <ChangeParameters projectId="desk" lineage={lineage} />)
-  assert.match(off, /<button type="button" class="abtn" disabled="">Change parameters<\/button>/)
+  assert.match(off, /<button[^>]* disabled=""[^>]*>Change parameters<\/button>/)
   assert.match(off, /Read-only session: actions are off\./)
   for (const missing of [{ ...lineage, mandate: null }, { ...lineage, sourceProjectId: null }, { ...lineage, mandate: { ...deskMandate, portfolioPolicy: undefined } }] as unknown as StrategyLineage[]) {
     const blocked = html(ON, <ChangeParameters projectId="desk" lineage={missing} />)

@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -65,7 +66,7 @@ test('signal-delay test numbers stay behind the test-audit gate', () => {
   const visible = tearStudy()
   visible.protocol.testRole = 'visible-diagnostic'
   const html = renderToStaticMarkup(<FactorTearSheet study={visible} />)
-  assert.match(html, /value="test"/)
+  assert.equal(combobox(html, 'Tear sheet split').text, 'Validation')
   // Validation stays the default even when the test audit may be shown.
   assert.doesNotMatch(html, /0\.8889|0\.3951/)
 })

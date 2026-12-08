@@ -1,3 +1,4 @@
+import { comboboxes, inputAttrs } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -117,7 +118,7 @@ test('a modified grid turns the primary into Save as new study and run; unmodifi
   const waiting = paneButtons({ ...base, modified: false, reason: 'Edit the candidate before spending another trial.' })
   assert.deepEqual([waiting.primary.label, waiting.primary.disabled, waiting.primary.showReason], ['Run analysis', true, false])
   const html = renderToStaticMarkup(<ActionRow {...modified} />)
-  assert.match(html, /class="abtn abtn--primary"[^>]*>Save as new study and run</)
+  assert.match(html, /<button\b[^>]*class="[^"]*\bui-button--primary\b[^"]*"[^>]*>Save as new study and run</)
 })
 
 test('the variant preview sends only the changed fields with the generated id, and confirm sends the previewed params back', async t => {
@@ -395,18 +396,28 @@ test('the parameter editor labels every control, marks changed rows, keeps direc
   const html = editor(null)
   assert.deepEqual([...html.matchAll(/data-param="([^"]+)"/g)].map(m => m[1]), ['window', 'horizon', 'groups', 'direction', 'universe'])
   assert.deepEqual([...html.matchAll(/data-param="([^"]+)" data-changed="true"/g)].map(m => m[1]), ['horizon'])
-  assert.match(html, /<input type="date" aria-label="Analysis window start"[^>]*value="2024-01-01"/)
-  assert.match(html, /<input type="date" aria-label="Analysis window end"[^>]*value="2024-12-31"/)
-  // Each select has a <label for>; the direction row is a value, not a control.
-  for (const [, id] of html.matchAll(/<select id="([^"]+)"/g)) assert.match(html, new RegExp(`<label class="pe-label" id="[^"]+" for="${escape(id)}">`))
+  for (const [label, date] of [['start', '2024-01-01'], ['end', '2024-12-31']]) {
+    const { type, value } = inputAttrs(html, `Analysis window ${label}`)
+    assert.deepEqual([type, value], ['date', date])
+  }
+  const choices = comboboxes(html)
+  assert.equal(choices.length, 2)
+  for (const box of choices) {
+    const id = box.attr('id')
+    assert.ok(id, 'choice trigger has a label target')
+    assert.match(html, new RegExp(`<label[^>]* for="${escape(id)}"`))
+  }
   const direction = html.slice(html.indexOf('data-param="direction"'), html.indexOf('data-param="universe"'))
-  assert.doesNotMatch(direction, /<input|<select/)
+  assert.doesNotMatch(direction, /<input|role="combobox"/)
   assert.match(direction, /class="pe-static" role="note"/)
-  assert.match(html, /<option value="5" selected="">5-bar<\/option>/)
+  assert.equal(choices[0].text, '5-bar')
   assert.match(html, />4 of 6 assets</)
   const temporal = editor('Groups are unused for single-asset temporal Studies.', frozen())
-  assert.match(temporal, /<select id="[^"]+" disabled="" title="Groups are unused for single-asset temporal Studies." aria-describedby="([^"]+)"/)
-  const describedBy = /aria-describedby="([^"]+)"/.exec(temporal)![1]
+  const groups = comboboxes(temporal)[1]
+  assert.equal(groups.attr('disabled'), '')
+  assert.equal(groups.attr('title'), 'Groups are unused for single-asset temporal Studies.')
+  const describedBy = groups.attr('aria-describedby')
+  assert.ok(describedBy)
   assert.match(temporal, new RegExp(`<span id="${escape(describedBy)}" class="sr-only">Groups are unused for single-asset temporal Studies.</span>`))
   assert.doesNotMatch(temporal, /data-changed/)
   // The panel shows the editor in place of the five read-only rows, keeps the folded rest, and drops the frozen lock.
@@ -457,9 +468,9 @@ test('rename and describe preview and confirm project.describe; the title shows 
   const title = (bootstrap: ActionsBootstrap | null, busy = false, description = 'Does momentum rank returns?') => renderToStaticMarkup(
     <FactorTitle projectId="p" name="Momentum" description={description} backHref="/?view=factors" bootstrap={bootstrap} busy={busy} onSaved={() => {}} />)
   const on = title(b)
-  assert.match(on, /<h1 translate="no">Momentum<\/h1><button type="button" class="ft-pencil" aria-label="Rename" title="Rename">/)
-  assert.match(on, /<p title="Does momentum rank returns\?" translate="no">Does momentum rank returns\?<\/p><button type="button" class="ft-pencil" aria-label="Edit description"/)
-  assert.doesNotMatch(title(null), /ft-pencil/)
+  assert.match(on, /<h1 translate="no">Momentum<\/h1><button[^>]*aria-label="Rename"[^>]*>/)
+  assert.match(on, /<p title="Does momentum rank returns\?" translate="no">Does momentum rank returns\?<\/p><button[^>]*aria-label="Edit description"/)
+  assert.doesNotMatch(title(null), /aria-label="(?:Rename|Edit description)"/)
   assert.match(title(b, true), /aria-label="Rename" title="Wait for the current action to finish." aria-disabled="true"/)
   assert.match(title(null, false, ''), /class="ft-empty">No description</)
   const source = readFileSync(resolve(SRC, 'pages/FactorTitle.tsx'), 'utf8')

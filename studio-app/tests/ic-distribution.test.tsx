@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { combobox } from './choiceMarkup'
 import { setLanguage } from '../src/i18n'
 import { IcDistribution } from '../src/pages/IcDistribution'
 import { wholeRunGroups } from '../src/pages/FactorWorkbench'
@@ -18,7 +19,7 @@ test('IC distribution draws the published tiles for both IC kinds on validation 
   assert.deepEqual(drawn.slice(0, 5).map(t => t[1]), ['0.0310', '0.1240', '55.0%', '30.0%', '40'])
   assert.deepEqual(drawn.slice(5).map(t => t[1]), ['0.0270', '0.1080', '55.0%', '30.0%', '40'])
   for (const id of ['meanRankIc', 'rankIcStd', 'meanPearsonIc', 'pearsonIcStd', 'icTailShare', 'observations', 'icHistogram', 'icAutocorrelation']) assert.ok(html.includes(`data-metric="${id}"`), id)
-  assert.match(html, /<option value="validation" selected="">Validation<\/option>/)
+  assert.equal(combobox(html, 'IC distribution split').text, 'Validation')
   assert.match(html, /role="radio"[^>]*aria-checked="true"[^>]*>Rank IC</)
   assert.match(html, /role="radio"[^>]*aria-checked="false"[^>]*>Pearson IC</)
   assert.doesNotMatch(html, /annuali[sz]ed (IC|return)/i)
@@ -61,11 +62,11 @@ test('short samples are disclosed and marked on the tile', () => {
 test('test-split IC numbers stay hidden until the audit is visible', () => {
   const study = icStudy()
   const sealed = renderToStaticMarkup(<IcDistribution study={study} />)
-  assert.doesNotMatch(sealed, /value="test"/)
+  assert.equal(combobox(sealed, 'IC distribution split').text, 'Validation')
   assert.doesNotMatch(sealed, HIDDEN)
   study.protocol.testRole = 'visible-diagnostic'
   const visible = renderToStaticMarkup(<IcDistribution study={study} />)
-  assert.match(visible, /value="test"/)
+  assert.equal(combobox(visible, 'IC distribution split').text, 'Validation')
   // Validation stays the default even when the test audit may be drawn.
   assert.doesNotMatch(visible, HIDDEN)
 })

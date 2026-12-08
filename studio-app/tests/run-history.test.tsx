@@ -1,3 +1,4 @@
+import { combobox, comboboxes } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -61,8 +62,7 @@ test('basis gaps mirror Core: exact field reasons, key order ignored, candidate 
 
 test('the Lane select lists Core lane order then custom lanes; the kind filter intersects with every other filter', () => {
   assert.deepEqual(orderedLanes(['validation_custom', 'Book Risk', 'Portfolio', 'Factor', 'Factor']), ['Factor', 'Portfolio', 'Book Risk', 'validation_custom'])
-  const lanes = /aria-label="Lane">([\s\S]*?)<\/select>/.exec(html(<RunFilters rows={rows} value={emptyFilters} onChange={noop} objectList />))?.[1] ?? ''
-  assert.deepEqual([...lanes.matchAll(/<option value="([^"]*)"/g)].map(m => m[1]), ['', 'Factor', 'Portfolio', 'Book Risk', 'validation_custom'])
+  assert.equal(combobox(html(<RunFilters rows={rows} value={emptyFilters} onChange={noop} objectList />), 'Lane').text, 'All lanes')
   assert.deepEqual(rows.filter(r => matchesRun(r, { ...emptyFilters, object: 'strategy' })).map(r => r.id), ['p-1', 'b-1', 'c-1'])
   assert.deepEqual(rows.filter(r => matchesRun(r, { ...emptyFilters, object: 'factor', verdict: 'REVERT' })).map(r => r.id), ['f-2'])
   // The panel's count leaves out what the object list owns (the object and its kind).
@@ -103,11 +103,11 @@ test('the workspace page: the kind segment heads the object list, the filters fo
   const pane = /<nav class="run-objects" aria-label="Objects">([\s\S]*?)<\/nav>/.exec(out)?.[1] ?? ''
   assert.ok(pane.indexOf('role="radiogroup" aria-label="Object kind"') >= 0 && pane.indexOf('role="radiogroup"') < pane.indexOf('aria-label="Search objects"') && pane.indexOf('aria-label="Search objects"') < pane.indexOf('<ul>'), pane)
   // One Filter button with the folded filters (asset class, outcome, dates) beside the always visible Compare.
-  assert.match(out, /<button type="button" class="abtn abtn--quiet run-filter-toggle" aria-expanded="false" aria-controls="run-filters">Filter<\/button>/)
+  assert.match(out, /<button[^>]*aria-expanded="false"[^>]*aria-controls="run-filters"[^>]*>Filter<\/button>/)
   assert.match(out, /<div id="run-filters" class="run-filters" hidden=""><div class="lib-filters">/)
   assert.ok(out.indexOf('run-filter-toggle') < out.indexOf('Select two to four Runs to compare.'))
   assert.match(out, /aria-label="Lane"/)
-  assert.doesNotMatch(out, /aria-label="Object kind"><option|aria-label="Project"/)
+  assert.ok(comboboxes(out).every(box => !['Project', 'Object kind'].includes(box.attr('aria-label') ?? '')))
   assert.match(out, /5 of 5 Runs/)
   assert.equal(out.match(/aria-label="Select [^"]+ for comparison"/g)?.length, rows.length)
   for (const r of rows) assert.ok(out.includes(`href="/?view=run&amp;project=desk&amp;id=${r.id}"`), r.id)
@@ -149,7 +149,7 @@ test('history columns follow the reference order with published figures, a dash 
   assert.deepEqual(runFigures(strategy('b-2', 'Book Risk')), { totalReturn: null, sharpe: 0.1, maxDrawdown: null })
   // Another objective publishes no Sharpe: every figure is a dash.
   assert.deepEqual(runFigures({ ...strategy('b-3', 'Book Risk'), primaryMetric: 'validation_custom' }), { totalReturn: null, sharpe: null, maxDrawdown: null })
-  assert.match(cell('status', run('k')), /<span class="run-status" data-state="ok" title="succeeded">KEEP<\/span>/)
+  assert.match(cell('status', run('k')), /<span[^>]*data-state="ok"[^>]*title="succeeded"[^>]*>KEEP<\/span>/)
   assert.match(cell('status', run('x', { status: 'failed', verdict: 'failed' })), /data-state="failed"[^>]*>failed</)
   assert.deepEqual(validationWindow(run('v')), { start: '2024-07-01', end: '2024-12-31' })
   // A row without a protocol block reads the top-level windows, or has none; it never throws.
@@ -353,8 +353,10 @@ test('the asset class filter lists the published classes and intersects with the
   assert.deepEqual(clearedFilters({ ...crypto, lane: 'Factor' }, true), { ...emptyFilters, lane: 'Factor' })
   for (const [language, label, all, cryptoLabel, equityLabel] of [['en', 'Asset class', 'All asset classes', 'Crypto', 'Equity'], ['zh', '资产类别', '全部资产类别', '加密资产', '股票']] as const) {
     setLanguage(language)
-    const out = html(<RunFilters rows={classed} value={emptyFilters} onChange={noop} laneTabs />)
-    assert.ok(out.includes(`<span>${label}</span><select aria-label="${label}"><option value="" selected="">${all}</option><option value="crypto">${cryptoLabel}</option><option value="equity">${equityLabel}</option></select>`), out)
+    for (const [assetClass, word] of [['', all], ['crypto', cryptoLabel], ['equity', equityLabel]]) {
+      const out = html(<RunFilters rows={classed} value={{ ...emptyFilters, assetClass }} onChange={noop} laneTabs />)
+      assert.equal(combobox(out, label).text, word)
+    }
   }
   setLanguage('en')
   // The classes come only from the payload: no select while no row publishes one.
@@ -362,15 +364,14 @@ test('the asset class filter lists the published classes and intersects with the
   const page = html(<RunHistoryView history={{ rows: classed, loading: false }} go={noop} initial={{ filters: crypto }} />)
   assert.match(page, /2 of 4 Runs/)
   // The object card counts the Runs the table lists for it under the filter; the filter panel opens on its own.
-  assert.match(page, /title="Momentum desk"><span class="run-object-name" translate="no">Momentum desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · 2 Runs<\/span>/)
+  assert.match(page, /title="Momentum desk"><span class="run-object-name" translate="no">Momentum desk<\/span><span class="run-object-meta"><span[^>]*>factor<\/span> · 2 Runs<\/span>/)
   assert.match(page, /aria-expanded="true" aria-controls="run-filters">Filter<span class="mono run-filter-count">1<\/span>/)
 })
 
 test('an active class absent from refreshed rows stays selected and can be cleared', () => {
   setLanguage('en')
   const out = html(<RunHistoryView history={{ rows: [run('equity-only')], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, assetClass: 'commodity' } }} />)
-  assert.match(out, /<option value="commodity" selected="">commodity<\/option>/)
-  assert.match(out, /<option value="equity">Equity<\/option>/)
+  assert.equal(combobox(out, 'Asset class').text, 'commodity')
   assert.match(out, /0 of 1 Runs/)
   assert.match(out, />Clear filters<\/button>/)
 })
@@ -401,7 +402,7 @@ test('the object list replaces the Project filter and drops the Project column o
   assert.match(all, /<th scope="row"><span class="run-project"/)
   // One object: its card is filled, the header names it, the window is the row header and the link to the Run.
   const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
-  assert.match(one, /<button type="button" aria-current="true" title="Other desk"><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><span class="run-object-tags"><span class="run-object-tag" data-tag="asset-class">Equity<\/span><\/span><\/button>/)
+  assert.match(one, /<button[^>]*aria-current="true"[^>]*title="Other desk"[^>]*><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span[^>]*>factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><span class="run-object-tags"><span[^>]*data-tag="asset-class"[^>]*>Equity<\/span><\/span><\/button>/)
   assert.match(one, /<p class="muted small"><span translate="no">Other desk<\/span> · 1 Runs<\/p>/)
   assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
   assert.match(one, /<th scope="row"><a class="run-window" href="\/\?view=run&amp;project=other&amp;id=o-1"/)

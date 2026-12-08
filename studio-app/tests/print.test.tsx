@@ -37,6 +37,7 @@ const SCOPE = '.wb-shell:has(.print-header)'
 /** App chrome and screen-only motion that every page may drop on paper: none of them holds page content. */
 const GLOBAL_HIDES = new Set([
   '.skip', '.rail', '.top', '.tabbar', '.assistant-ask', '.assistant-drawer', '.jobdock', '.palette', ".wb-split[role='separator']",
+  '.ui-listbox', // Transient option menu, portalled outside the page that opened it.
   '.countup > .countup-frame', '.countup > .countup-reserve', '.mo-collapse:not([data-open])',
 ])
 
@@ -126,7 +127,7 @@ test('on paper only a page that renders PrintHeader loses its controls; every ot
   assert.deepEqual(offenders, [], `Every print rule that hides something must start with "${SCOPE} " so only the page that opted in loses it; a page that did not opt in (Evolution's prompt names, wiki links) would print without the words inside its buttons. App chrome that holds no page content goes in GLOBAL_HIDES instead.`)
   // The selectors the review found unscoped are now scoped.
   const scoped = paperRules().flatMap((r) => r.selectors).filter((s) => s.startsWith(SCOPE))
-  for (const name of ['.wb-link', '.linklike', "button:not([role='tab'])", 'select']) assert.ok(scoped.some((s) => s.includes(name)), `${name} hidden only under the scope`)
+  for (const name of ['.wb-link', '.linklike', "button:not([role='tab'])", '.ui-select']) assert.ok(scoped.some((s) => s.includes(name)), `${name} hidden only under the scope`)
 })
 
 test('a count-up printed mid-count shows the value it counts to, never a frame or the previous value', () => {

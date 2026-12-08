@@ -49,7 +49,7 @@ test('data intake actions-off state supplies a visible reason and no staging pic
     assert.match(html, /Read-only session: actions are off\./)
     assert.match(html, /--allow-actions/)
     assert.match(html, /aria-disabled="true"/)
-    assert.doesNotMatch(html, /<select/)
+    assert.doesNotMatch(html, /role="combobox"/)
   } finally {
     if (previous) Object.defineProperty(globalThis, 'window', previous)
     else Reflect.deleteProperty(globalThis, 'window')

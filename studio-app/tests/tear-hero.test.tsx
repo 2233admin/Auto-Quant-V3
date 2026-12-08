@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -62,7 +63,7 @@ for (const n of [5, 10]) {
     assert.deepEqual(legendNames(html), [...names, `Long-short gross (Q${n} minus Q1)`])
     assert.deepEqual(numericHeaders(html), [...names, 'Long-short gross'])
     // Validation is the default split: its first row is drawn, Q1 at 1.300 and Qn at 1.3 + (n-1)/100; train values are not.
-    assert.match(html, /<option value="validation" selected="">Validation<\/option>/)
+    assert.equal(combobox(html, 'Hero chart split').text, 'Validation')
     assert.ok(html.includes('2024-02-01') && !html.includes('2023-01-02'))
     assert.ok(html.includes(`${(1.3 + (n - 1) / 100).toFixed(3)}×`))
     assert.match(html, new RegExp(`${n} groups, as declared by the Study\\. Drawn: the Validation split\\. Each split&#x27;s index restarts at 1, unlike the three-group curve, which runs continuously across splits\\.`))
@@ -113,8 +114,8 @@ test('three groups, an unpublished or unavailable tear sheet, a legacy Run and a
 test('the test split is offered and drawn only once the shared audit gate opens', () => {
   const sealed = heroStudy()
   const html = renderToStaticMarkup(<FactorHero study={sealed} />)
-  assert.doesNotMatch(html, /value="test"|2099-|9\.877/)
-  assert.match(html, /<option value="train">Train<\/option>/)
+  assert.doesNotMatch(html, /2099-|9\.877/)
+  assert.deepEqual(tearHeroSplits(sealed), ['train', 'validation'])
   // With only a test path to draw, a sealed Study falls back to the tertile hero instead of exposing test values.
   const onlyTest = heroStudy()
   onlyTest.tearSheet!.splits!.train!.path = []
@@ -126,7 +127,7 @@ test('the test split is offered and drawn only once the shared audit gate opens'
   visible.protocol.testRole = 'visible-diagnostic'
   assert.deepEqual(tearHeroSplits(visible), ['train', 'validation', 'test'])
   const open = renderToStaticMarkup(<FactorHero study={visible} />)
-  assert.match(open, /<option value="test">Test audit<\/option>/)
+  assert.equal(combobox(open, 'Hero chart split').text, 'Validation')
   assert.doesNotMatch(open, /2099-|9\.877/)
   // A Run without its test audit keeps the gate shut even under a visible-diagnostic protocol.
   delete visible.summary.testAudit

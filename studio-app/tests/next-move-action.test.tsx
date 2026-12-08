@@ -31,7 +31,7 @@ test('each recommended command maps to the Studio surface that already does it',
 test('the move renders as a button with the reason, and keeps the exact command folded', () => {
   setLanguage('zh')
   const html = renderToStaticMarkup(<NextMoveAction project={project} action={show} />)
-  assert.match(html, /<a class="abtn abtn--primary" href="#session-s-stale">查看这个会话<\/a>/)
+  assert.match(html, /<a\b[^>]*href="#session-s-stale"[^>]*>查看这个会话<\/a>/)
   assert.match(html, /已安装的 Harness 与会话基线不一致/)
   assert.match(html, /<details class="pj-next-cmd"><summary[^>]*>命令行<\/summary>/)
   const unmapped = renderToStaticMarkup(<NextMoveAction project={project} action={{ id: 'report.publish', display: 'aq report publish' }} />)

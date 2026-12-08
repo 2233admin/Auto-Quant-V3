@@ -309,7 +309,7 @@ test('the Versions panel lists newest first with decision, hypothesis, value and
   assert.match(html, /Versions of Study factor-quality/)
   assert.doesNotMatch(html, /other factor Stud/)
   assert.doesNotMatch(html, /Portfolio move/)
-  assert.match(html, /<button type="button" class="linklike fv-pick" aria-pressed="true" translate="no">V2<\/button>/)
+  assert.match(html, /<button[^>]*aria-pressed="true"[^>]*translate="no"[^>]*>V2<\/button>/)
   assert.match(html, /<h3 class="h-small fv-detail-h"><span translate="no">V2<\/span> · REVERT/)
   assert.match(html, /Loading the two source texts/)
   assert.match(html, /Its evidence is shown above\./)

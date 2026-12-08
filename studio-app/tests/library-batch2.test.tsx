@@ -176,6 +176,6 @@ test('the Factor library opens on cards with one toolbar row; Filter and sort ow
   assert.match(html, /data-layout="cards"/)
   assert.match(html, /class="factor-controls">[\s\S]*\+ New factor[\s\S]*aria-label="Search factors"[\s\S]*factor-more[\s\S]*class="factor-facets"[\s\S]*aria-label="Verdict filter"[\s\S]*aria-label="Factor layout"/)
   // Nothing is off its default, so the second row is in the DOM for aria-controls but hidden, and the button carries no count.
-  assert.match(html, /<button type="button" class="abtn abtn--quiet factor-more" aria-expanded="false" aria-controls="factor-facets">Filter and sort<\/button>/)
+  assert.match(html, /<button[^>]*aria-expanded="false"[^>]*aria-controls="factor-facets"[^>]*>Filter and sort<\/button>/)
   assert.match(html, /<div class="factor-facets" id="factor-facets" hidden="">/)
 })

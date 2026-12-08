@@ -185,7 +185,7 @@ test('a Run no published metric describes still gets a header and the evidence l
 test('the deep link opens the Run on the full evidence page', () => {
   const markup = html(card(cardStateFor('run-1', ready(projectOf()), factorPayload())))
   const href = routeHref({ view: 'run', id: 'p1', run: 'run-1' })
-  assert.match(markup, new RegExp(`<a class="abtn abtn--primary assistant-result-link" href="${href.replaceAll('&', '&amp;').replaceAll('?', '\\?')}"`))
+  assert.match(markup, new RegExp(`<a\\b[^>]*href="${href.replaceAll('&', '&amp;').replaceAll('?', '\\?')}"[^>]*>Open full evidence</a>`))
   assert.deepEqual(parseRoute(new URL(href, 'http://studio.test').search), { view: 'run', id: 'p1', run: 'run-1' })
 })
 

@@ -1,3 +1,4 @@
+import { combobox } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -199,7 +200,8 @@ test('search placeholder names what it covers, and the sort keeps its direction 
   const en = library(workspace)
   assert.match(en, /placeholder="Search name, id, expression, notes or assets"/)
   assert.match(en, /title="Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, asset class and dataset id\."/)
-  assert.match(en, /<select aria-label="Sort factors by">[\s\S]*?<\/select><button type="button" class="abtn abtn--quiet">Descending ↓<\/button>/)
+  assert.equal(combobox(en, 'Sort factors by').text, 'Last updated')
+  assert.match(en, /<button\b[^>]*>Descending ↓<\/button>/)
   setLanguage('zh')
   try {
     const zh = library(workspace)
@@ -247,8 +249,8 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
   const card = byName(rows[0].name)
   assert.match(card, /<svg class="library-spark"[^>]*aria-label="Latest Run long-short cumulative curve, permitted splits only"/)
   // One kind tag at the top right: asset class and source kind; the verdict moved to a footer tag.
-  assert.match(card, /<span class="factor-card-kind" data-tag="kind" translate="no">Equity · (Expression|Python)<\/span>/)
-  assert.match(card, /<footer><span class="factor-card-state" data-state="Supported">Supported<\/span>/)
+  assert.match(card, /<span[^>]*data-tag="kind"[^>]*translate="no"[^>]*>Equity · (Expression|Python)<\/span>/)
+  assert.match(card, /<footer><span[^>]*data-state="Supported"[^>]*>Supported<\/span>/)
   // One metric line: the headline figure, its t statistic and the trial count, each with its definition.
   assert.match(card, /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
   assert.match(card, /HAC t <span class="mono">2\.3<\/span> · Trials <span class="mono">/)
@@ -292,7 +294,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   const cards = library(workspace, 'cards')
   const first = card(cards, rows[0].name)
   // The interval joins the card's one kind tag; its source dataset is in the title.
-  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the dataset of this Run · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
+  assert.match(first, /<span[^>]*data-tag="kind"[^>]*title="Bar frequency of the dataset of this Run · us-equity-daily@v3"[^>]*translate="no"[^>]*>Equity · 1d · (Expression|Python)<\/span>/)
   assert.match(first, /Long-short mean per bar <span class="mono">\+0\.041%<\/span>/)
   assert.match(first, /data-metric="spreadMeanPerBar"/)
   // Per bar only: the Sharpe and observation count are not shown and nothing is annualised.
@@ -307,7 +309,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   for (const name of [rows[3].name, rows[4].name]) assert.doesNotMatch(card(cards, name), /Bar frequency|Long-short mean/)
   // The list row carries the same tags on its split line.
   const list = library(workspace)
-  assert.match(list, /aria-label="momentum-001"><th scope="row" class="library-name"><a [^>]*>momentum-001<\/a><span class="library-sub"><span class="development-tag">development<\/span> · validation<span class="factor-card-kind">Equity<\/span><span class="factor-card-kind" data-tag="frequency"[^>]*>1d<\/span><\/span>/)
+  assert.match(list, /aria-label="momentum-001"><th scope="row" class="library-name"><a [^>]*>momentum-001<\/a><span class="library-sub"><span[^>]*>development<\/span> · validation<span[^>]*>Equity<\/span><span[^>]*data-tag="frequency"[^>]*>1d<\/span><\/span>/)
   // Search matches the published dataset id, never the frequency or a name-derived guess.
   assert.ok(matchesSearch(factorSearchText(rows[0]), 'US-EQUITY-DAILY'))
   assert.ok(!matchesSearch(factorSearchText(rows[0]), '1d'))
@@ -406,7 +408,7 @@ const withCatalog = (workspace: WorkspaceSummary, archived: string[], showArchiv
 
 test('Import data and the Archived (N) toggle stay in the toolbar after the last active factor is archived', () => {
   setLanguage('en')
-  const toggle = /<button type="button" class="abtn abtn--quiet factor-archived-toggle" aria-expanded="(true|false)" aria-controls="factor-archived">Archived \((\d+)\)<\/button>/
+  const toggle = /<button[^>]*aria-expanded="(true|false)"[^>]*aria-controls="factor-archived"[^>]*>Archived \((\d+)\)<\/button>/
   // The toolbar row: everything before the folded facets panel, or before the toolbar ends when there is none.
   const controls = (html: string) => html.slice(html.indexOf('<div class="factor-controls">'), Math.max(html.indexOf('<div class="factor-facets"'), 0) || undefined)
   // No factor left at all: an empty grid with the facets folded, but Import data and two archived Projects with Restore.
@@ -418,7 +420,7 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   assert.match(closed, /<section class="factor-archived" id="factor-archived" aria-label="Archived" hidden="">/, 'the list opens on demand')
   const open = withCatalog(empty, ['momentum', 'reversal'], true)
   assert.deepEqual(toggle.exec(open)?.slice(1), ['true', '2'])
-  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
+  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button[^>]*aria-label="Restore momentum"[^>]*>Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal"[^>]*>Restore<\/button><\/li><\/ul><\/section>/)
   // Only research references left (the formal grid and its facets panel are hidden): still reachable.
   const reference: FactorReference = { id: 'gap-ref', name: 'Gap reference', formula: 'rank(open / delay(close, 1))', direction: 'higher', source: 'https://example.test/ref', evidence: 'No verified history.' }
   const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [reference], invalid: false } } }
@@ -437,7 +439,7 @@ test('the card archive icon is a named button that previews project.archive and 
   const rows = declaredFactors()
   const cards = library(syntheticWorkspace(rows), 'cards')
   // Actions off: the button stays focusable and names its reason.
-  const button = /<button type="button" class="factor-card-archive" aria-label="Archive momentum-001" title="([^"]+)" aria-disabled="true" aria-describedby="([^"]+)">/.exec(cardNamed(cards, rows[0].name))
+  const button = /<button[^>]*aria-label="Archive momentum-001"[^>]*title="([^"]+)"[^>]*aria-disabled="true"[^>]*aria-describedby="([^"]+)"[^>]*>/.exec(cardNamed(cards, rows[0].name))
   assert.ok(button, cardNamed(cards, rows[0].name))
   assert.equal(button[1], 'Read-only session: actions are off.')
   assert.ok(cardNamed(cards, rows[0].name).includes(`<span id="${button[2]}" class="sr-only">Read-only session: actions are off.</span>`))

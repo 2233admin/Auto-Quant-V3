@@ -1,3 +1,4 @@
+import { combobox, inputAttrs } from './choiceMarkup'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -16,7 +17,7 @@ import { editorRunReason, pickSession, type Load } from '../src/pages/FactorEdit
 import { SessionRecovery } from '../src/pages/FactorEditorState'
 import { FamilyDeclaration } from '../src/actions/FamilyDeclaration'
 import type { ParameterSupport } from '../src/actions/ideaApi'
-import { DatasetOptions, datasetGroups, datasetSuffix, presetDataset } from '../src/pages/datasetGroups'
+import { datasetOptions, datasetGroups, datasetSuffix, presetDataset } from '../src/pages/datasetGroups'
 import { capabilityReason, FactorParamEditor } from '../src/pages/FactorParamEditor'
 import { getRunSources, hasCodeTab, RunParametersDialog, RunSourcesView } from '../src/pages/RunParametersDialog'
 import { DeclarationSteps, variantPrimary } from '../src/pages/FactorVariantDialog'
@@ -220,7 +221,7 @@ const editorRows = [
 const editorValues = { start: '2024-01-01', end: '2024-12-31', horizon: 5, quantiles: 5, assets: ['A', 'B', 'C', 'D'] }
 const paramEditor = (support?: ParameterSupport | null, groupsReason: string | null = null) => renderToStaticMarkup(<FactorParamEditor rows={editorRows} frozen={editorValues} value={editorValues}
   onChange={() => {}} horizons={[1, 5]} quantiles={[3, 5, 10]} universe={['A', 'B', 'C', 'D']} groupsReason={groupsReason} support={support} />)
-const row = (html: string, id: string) => html.slice(html.indexOf(`data-param="${id}"`), html.indexOf('</div>', html.indexOf(`data-param="${id}"`)))
+const row = (html: string, id: string) => html.split(`data-param="${id}"`)[1]?.split('data-param="')[0] ?? ''
 
 test('an unsupported capability disables its row with Core’s reason; absent support keeps every row editable', () => {
   setLanguage('en')
@@ -232,10 +233,13 @@ test('an unsupported capability disables its row with Core’s reason; absent su
   }
   const html = paramEditor(support)
   const window = row(html, 'window')
-  assert.equal(window.match(/<input type="date"[^>]* disabled=""/g)?.length, 2, window)
+  for (const bound of ['start', 'end']) {
+    const input = inputAttrs(window, `Analysis window ${bound}`)
+    assert.deepEqual([input.type, input.disabled], ['date', ''])
+  }
   assert.match(window, /data-reason="intake.window-unsupported">A date window applies only to daily date-only packages\.</)
   assert.doesNotMatch(row(html, 'horizon'), /disabled|data-reason/)
-  assert.match(row(html, 'groups'), /<select [^>]*disabled=""[^>]*>/)
+  assert.equal(combobox(row(html, 'groups')).attr('disabled'), '')
   assert.match(row(html, 'groups'), /data-reason="study.quantile-population">Groups need a cross-sectional prediction population\.</)
   // Every disabled control names its reason element.
   for (const [, ref] of html.matchAll(/aria-describedby="([^"]+)"/g)) assert.match(html, new RegExp(`id="${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`))
@@ -247,7 +251,9 @@ test('an unsupported capability disables its row with Core’s reason; absent su
   assert.equal(paramEditor({ windowSupported: { supported: true, reason: null } }), plain)
   assert.doesNotMatch(plain, /disabled|data-reason/)
   // The legacy temporal groups reason is kept when the server publishes no support.
-  assert.match(paramEditor(undefined, 'Groups are unused for single-asset temporal Studies.'), /<select id="[^"]+" disabled="" title="Groups are unused for single-asset temporal Studies\."/)
+  const reason = 'Groups are unused for single-asset temporal Studies.'
+  const groups = combobox(row(paramEditor(undefined, reason), 'groups'))
+  assert.deepEqual([groups.attr('disabled'), groups.attr('title')], ['', reason])
   setLanguage('zh')
   try {
     for (const code of ['intake.window-unsupported', 'study.cross-section-daily', 'study.cross-section-universe', 'intake.cross-section-mode', 'study.quantile-population', 'horizon.insufficient-history']) {
@@ -265,15 +271,16 @@ test('staged datasets are grouped by asset class and base interval; intraday pac
   assert.deepEqual(datasetGroups(listed).map(g => [g.label, g.datasets.map(d => d.id)]), [
     ['Equity · 1d', ['us-daily', 'us-daily-2']], ['Crypto · 1h', ['btc-hourly']], ['1h', ['spy-hourly']],
   ])
-  const options = renderToStaticMarkup(<select><DatasetOptions datasets={listed} /></select>)
-  assert.match(options, /<optgroup label="Crypto · 1h"><option value="data\/btc-hourly">btc-hourly · p<\/option><\/optgroup>/)
-  assert.doesNotMatch(options, /disabled/)
+  const hourly = datasetOptions(listed).find(option => option.value === 'data/btc-hourly')
+  assert.equal(hourly?.label, 'btc-hourly · p')
+  assert.equal(hourly?.group, 'Crypto · 1h')
   // The declared market fields: `mixed` reads as Mixed, and the option names the package's venue and market calendar.
   const venue = { ...pkg('binance-perp', '1h', 'crypto'), venue: 'binance', market: { clock: 'continuous', calendar: '24x7', timezone: 'UTC' } }
   const mixed = { ...pkg('basket', '1d', 'mixed'), venue: null, market: { calendar: 'XNYS' } }
   assert.deepEqual(datasetGroups([venue, mixed]).map(g => g.label), ['Crypto · 1h', 'Mixed · 1d'])
-  assert.match(renderToStaticMarkup(<select><DatasetOptions datasets={[venue, mixed]} /></select>),
-    /<option value="data\/binance-perp">binance-perp · p · binance · 24x7<\/option><\/optgroup><optgroup label="Mixed · 1d"><option value="data\/basket">basket · p · XNYS<\/option>/)
+  assert.deepEqual(datasetOptions([venue, mixed]).map(({ value, label, group }) => [value, label, group]), [
+    ['data/binance-perp', 'binance-perp · p · binance · 24x7', 'Crypto · 1h'], ['data/basket', 'basket · p · XNYS', 'Mixed · 1d'],
+  ])
   setLanguage('zh')
   try { assert.deepEqual(datasetGroups([venue, mixed]).map(g => g.label), ['加密资产 · 1h', '多类别 · 1d']) } finally { setLanguage('en') }
   // Without the newer fields every package still lists, grouped by its interval.
@@ -285,9 +292,7 @@ test('staged datasets are grouped by asset class and base interval; intraday pac
   assert.equal(presetDataset('?view=factor&id=x&idea=1&dataset=data%2Fgone', listed), '')
   const dialog = readFileSync(resolve(SRC, 'pages/NewIdeaDialog.tsx'), 'utf8')
   assert.match(dialog, /go\(`\$\{routeHref\(\{ view: 'factor', id \}\)\}&idea=1\$\{datasetSuffix\(dataset\)\}`\)/)
-  assert.match(dialog, /<option value="">\{uiText\('Choose later'\)\}<\/option><DatasetOptions datasets=\{datasets\.datasets\} \/>/)
   assert.doesNotMatch(dialog, /staged daily/)
-  assert.match(readFileSync(resolve(SRC, 'pages/IdeaWorkbench.tsx'), 'utf8'), /<DatasetOptions datasets=\{packages\?\.datasets \?\? \[\]\} \/>/)
 })
 
 // ------------------------------------------------------------------ 5. the Run's frozen code in the parameters drawer (WP4)
@@ -431,14 +436,13 @@ test('the factor list layout archives a row the same way as its card; Restore st
   const actions = [...list.matchAll(/<td class="library-row-action">([\s\S]*?)<\/td>/g)].map(m => m[1])
   assert.equal(actions.length, 2)
   const free = actions.find(a => a.includes(`Archive ${rows[0].name}`))!
-  assert.match(free, /<button type="button" class="factor-card-archive" aria-label="Archive [^"]+" title="Archive">/)
+  assert.match(free, /<button(?![^>]*disabled)[^>]*aria-label="Archive [^"]+"[^>]*title="Archive"[^>]*>/)
   const busy = actions.find(a => a.includes(`Archive ${rows[1].name}`))!
   assert.match(busy, /aria-disabled="true" aria-describedby="([^"]+)"[\s\S]*<span id="\1" class="sr-only">This Project has a running job\.<\/span>/)
   assert.match(list, /aria-label="Restore BTC timing"/)
   // The card layout keeps its own button: both layouts offer the same archive.
   const cards = renderLibrary(workspace, <FactorLibrary workspace={workspace} go={() => {}} initial={{ catalog }} />, 'cards')
-  assert.equal((cards.match(/class="factor-card-archive"/g) ?? []).length, 2)
-  assert.equal((list.match(/class="factor-card-archive"/g) ?? []).length, 2)
+  for (const layout of [cards, list]) assert.equal((layout.match(/<button[^>]*aria-label="Archive [^"]+"/g) ?? []).length, 2)
 })
 
 // ------------------------------------------------------------------ 3. first Run failed with no Session
@@ -467,7 +471,7 @@ test('without a Session the recovery line offers Start session, gated by the cat
 
   const reason = 'Canonical candidate is read-only after retained Runs; start a Session to edit.'
   const open = renderToStaticMarkup(<SessionRecovery reason={reason} actions command="aq" onRestart={() => {}} fresh />)
-  assert.match(open, /<button type="button" class="abtn[^"]*">Start session<\/button>/)
+  assert.match(open, /<button\b(?![^>]*(?:disabled|aria-disabled))[^>]*>Start session<\/button>/)
   assert.doesNotMatch(open, /Restart session|CLI/)
   const blocked = renderToStaticMarkup(<SessionRecovery reason={reason} actions command="aq" onRestart={() => {}} fresh blocked="Blocked: the server does not offer Start session for this Study." />)
   assert.match(blocked, /aria-disabled="true"[^>]*>Start session</)
@@ -555,7 +559,7 @@ test('run object cards carry the market and base-interval tags their Runs record
   const objects = runObjects(rows, () => true)
   assert.deepEqual(objects.map(o => [o.id, o.assetClasses, o.intervals]), [['desk', ['crypto'], ['1h', '1d']], ['bare', [], []]])
   const list = renderToStaticMarkup(<RunObjectList objects={objects} total={3} selected="desk" onSelect={() => {}} kind="" onKind={() => {}} query="" onQuery={() => {}} />)
-  assert.match(list, /<span class="run-object-tags"><span class="run-object-tag" data-tag="asset-class">Crypto<\/span><span class="run-object-tag mono" data-tag="interval" title="Base interval 1h" translate="no">1h<\/span><span class="run-object-tag mono" data-tag="interval" title="Base interval 1d" translate="no">1d<\/span><\/span><\/button>/)
+  assert.match(list, /<span class="run-object-tags"><span[^>]*data-tag="asset-class"[^>]*>Crypto<\/span><span[^>]*data-tag="interval"[^>]*title="Base interval 1h"[^>]*translate="no"[^>]*>1h<\/span><span[^>]*data-tag="interval"[^>]*title="Base interval 1d"[^>]*translate="no"[^>]*>1d<\/span><\/span><\/button>/)
   const bare = /title="Bare desk">([\s\S]*?)<\/button>/.exec(list)?.[1] ?? ''
   assert.ok(bare && !bare.includes('run-object-tags'), 'a Run that records neither field adds no tag row')
   setLanguage('zh')

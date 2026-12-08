@@ -56,11 +56,11 @@ test('1: the Archived list names each archived Project with its kind and archive
   // The catalog's restore targets are not the list when the Workspace publishes one.
   const page = library(workspace, { catalog: ready(['timing', 'ignored']), showArchived: true })
   assert.match(page, />Archived \(2\)<\/button>/)
-  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="timing">BTC timing<\/span><span class="factor-card-kind">factor<\/span><time class="factor-archived-at mono" dateTime="2026-12-08T02:00:00Z">2026-12-08 02:00<\/time><button type="button" class="abtn abtn--quiet" aria-label="Restore BTC timing">Restore<\/button><\/li>/)
+  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="timing">BTC timing<\/span><span[^>]*>factor<\/span><time class="factor-archived-at mono" dateTime="2026-12-08T02:00:00Z">2026-12-08 02:00<\/time><button[^>]*aria-label="Restore BTC timing"[^>]*>Restore<\/button><\/li>/)
   // A legacy archive has no recorded time: no time element, never a guessed one.
-  assert.match(page, /title="legacy">Legacy reversal<\/span><span class="factor-card-kind">factor<\/span><button[^>]*aria-label="Restore Legacy reversal"/)
+  assert.match(page, /title="legacy">Legacy reversal<\/span><span[^>]*>factor<\/span><button[^>]*aria-label="Restore Legacy reversal"/)
   assert.doesNotMatch(page, /ignored/)
-  assert.match(inChinese(() => library(workspace, { catalog: ready([]), showArchived: true })), /<span class="factor-card-kind">因子<\/span>[\s\S]*aria-label="恢复 BTC timing"/)
+  assert.match(inChinese(() => library(workspace, { catalog: ready([]), showArchived: true })), /<span[^>]*>因子<\/span>[\s\S]*aria-label="恢复 BTC timing"/)
 })
 
 test('1: without archivedProjects the list falls back to the catalog restore targets by id, and page archives and restores apply', () => {
@@ -78,7 +78,7 @@ test('1: without archivedProjects the list falls back to the catalog restore tar
   assert.deepEqual(archivedEntries(undefined, { state: 'loading' }, new Map()), [])
   // Rendered from ids alone: the id is the name, with no kind or time.
   const page = library(syntheticWorkspace([]), { catalog: ready(['carry']), showArchived: true })
-  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="carry">carry<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore carry">Restore<\/button><\/li>/)
+  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="carry">carry<\/span><button[^>]*aria-label="Restore carry"[^>]*>Restore<\/button><\/li>/)
 })
 
 test('1: collapsed, the Archived toggle still controls an element in the page; a failed catalog read shows one line', () => {
@@ -162,7 +162,7 @@ test('2: a Portfolio row draws its portfolio-net-growth points and its published
 test('2: a row whose Run evidence is invalid shows the badge with its cause code; other diagnostics and older rows do not', () => {
   const invalid = run('bad', { primaryValue: null, diagnostic: { code: 'studio.run-evidence-invalid', path: 'runs/bad/explorer.json', cause: 'portfolio.points' } })
   const status = cell('status', invalid)
-  assert.match(status, /<span class="run-status" data-state="ok" title="succeeded">KEEP<\/span> <span class="run-evidence-invalid" data-code="studio.run-evidence-invalid" title="runs\/bad\/explorer.json">Evidence invalid · <code translate="no">portfolio\.points<\/code><\/span>/)
+  assert.match(status, /<span[^>]*data-state="ok"[^>]*title="succeeded"[^>]*>KEEP<\/span> <span[^>]*data-code="studio.run-evidence-invalid"[^>]*title="runs\/bad\/explorer.json"[^>]*>Evidence invalid · <code translate="no">portfolio\.points<\/code><\/span>/)
   assert.match(inChinese(() => cell('status', invalid)), /证据无效 · <code translate="no">portfolio\.points<\/code>/)
   assert.match(cell('status', run('nocause', { diagnostic: { code: 'studio.run-evidence-invalid', path: 'run-x' } })), /Evidence invalid<\/span>/)
   assert.doesNotMatch(cell('status', run('gone', { diagnostic: { code: 'studio.run-evidence-unavailable', path: 'run-y', cause: 'OSError' } })), /run-evidence-invalid/)
@@ -252,7 +252,7 @@ test('5: a recorded-manifest Project shows Manifest only and Verify bytes on lib
   manifest.marketData = { verification: 'recorded-manifest' }
   const cards = library(syntheticWorkspace([plain, manifest]), { catalog: ready([]) })
   const card = (name: string) => new RegExp(`<li class="factor-card">(?:(?!<li class="factor-card">)[\\s\\S])*?>${name}</a>[\\s\\S]*?</li>`).exec(cards)?.[0] ?? ''
-  assert.match(card(manifest.name), /<div class="data-check"><span class="data-check-tag">Manifest only<\/span><button type="button" class="abtn abtn--quiet data-check-run">Verify bytes<\/button><\/div>/)
+  assert.match(card(manifest.name), /<div class="data-check"><span[^>]*>Manifest only<\/span><button[^>]*>Verify bytes<\/button><\/div>/)
   assert.doesNotMatch(card(plain.name), /data-check/)
   const title = (marketData?: { verification: string }) => html(<FactorTitle projectId="p" name="Momentum" description="d" backHref="/?view=factors" bootstrap={null} onSaved={noop} marketData={marketData} />)
   assert.match(title({ verification: 'recorded-manifest' }), /Manifest only[\s\S]*Verify bytes/)
@@ -274,7 +274,7 @@ test('5: Verify bytes calls the on-demand check only when asked and shows valid 
     const shown = html(<DataCheckResult check={states[1]} />)
     assert.match(shown, /<div class="data-check-result" data-valid="false" role="status"><span class="data-check-word">Bytes invalid<\/span> <time class="mono" dateTime="2026-12-08T03:04:05Z">2026-12-08 03:04<\/time><ul class="data-check-issues"><li><code translate="no">data\/raw\/BTC\.csv<\/code> <span>SHA-256 differs from the manifest<\/span> <span class="mono">dataset\.sha256-mismatch<\/span><\/li><\/ul><\/div>/)
     // While busy the button waits.
-    assert.match(html(<ManifestCheck projectId="timing" marketData={{ verification: 'recorded-manifest' }} initial={{ state: 'busy' }} />), /<button type="button" class="abtn abtn--quiet data-check-run" disabled="">Verifying…<\/button>/)
+    assert.match(html(<ManifestCheck projectId="timing" marketData={{ verification: 'recorded-manifest' }} initial={{ state: 'busy' }} />), /<button[^>]* disabled=""[^>]*>Verifying…<\/button>/)
   })
   const valid = { projectId: 'timing', verification: 'bytes', valid: true, checkedAt: '2026-12-08T03:04:05Z', diagnostics: [] }
   await withFetch(() => json(valid), async () => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import './intake.test'
 import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { combobox } from './choiceMarkup'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../src/api'
 import type { Idea } from '../src/actions/ideaApi'
 import type { Job } from '../src/actions/types'
@@ -279,7 +280,7 @@ test('failed, unavailable, pending and untested answers never mount charts or me
 })
 
 test('result keeps every action secondary; editor always owns the primary', () => {
-  assert.equal((answer().match(/abtn--primary/g) ?? []).length, 0)
+  assert.doesNotMatch(answer(), /\bui-button--primary\b/)
   assert.doesNotMatch(answer(), /Declare another trial/)
   assert.match(answer({ onDeclareTrial: () => {} }), /Declare another trial/)
   assert.match(answer(), /<details class="idea-evidence"><summary>Question identity and evidence/)
@@ -305,8 +306,10 @@ test('result order is selector, actions, status, one-line verdict, chart, metric
 test('history options preserve Run identity and never reuse the latest Supported word', () => {
   const old = { ...run, id: 'older-run' }
   const html = answer({ runs: [run, old] })
-  assert.match(html, /value="older-run">older-run · Completed · Trial 1/)
-  assert.match(html, /value="run-one" selected="">run-one · Supported · Trial 2/)
+  assert.equal(combobox(html, 'Analysis Run').text, 'run-one · Supported · Trial 2')
+  // The open menu (including the older Run's distinct verdict) is exercised in the browser fixture.
+  const previous = answer({ runs: [run, old], run: old, study: null })
+  assert.equal(combobox(previous, 'Analysis Run').text, 'older-run · Could not be tested · Trial 1')
 })
 
 test('expression adapter round-trips only its exact authored wrapper', () => {
@@ -482,7 +485,7 @@ test('with the full report passed in, the result pane renders it and offers AI o
   const full = answer({ sections: <p>FULL REPORT</p> })
   assert.match(full, /<div class="idea-sections" data-measure="sections"><p>FULL REPORT<\/p><\/div>/)
   for (const label of ['AI optimise', 'Versions', 'Export PDF', 'Export JSON']) assert.ok(full.includes(`>${label}<`), label)
-  assert.match(full, /<button type="button" class="abtn abtn--quiet">AI optimise<\/button>/, 'AI optimise asks Studio for the OpenAlice hand-off')
+  assert.match(full, /<button\b[^>]*>AI optimise<\/button>/, 'AI optimise asks Studio for the OpenAlice hand-off')
   assert.doesNotMatch(full, /view=tuning/)
   assert.doesNotMatch(full, />Tuning</)
   assert.match(full, /href="#tab-versions"/, 'Versions opens the versions tab')
@@ -493,7 +496,7 @@ test('with the full report passed in, the result pane renders it and offers AI o
   assert.doesNotMatch(full, />AI fix</, 'a succeeded Run offers no fix')
   // A failed Run offers AI fix, which hands its identifiers and check to OpenAlice.
   const failed = answer({ run: { ...run, status: 'failed', summary: 'Candidate raised an error.', errors: [{ code: 'factor.api' }] } as RunRow, study: null })
-  assert.match(failed, /<button type="button" class="abtn abtn--quiet">AI fix<\/button>/)
+  assert.match(failed, /<button\b[^>]*>AI fix<\/button>/)
   setLanguage('zh')
   try { assert.match(answer({ run: { ...run, status: 'failed', summary: 'x' } as RunRow, study: null }), />AI 修复<\/button>/) } finally { setLanguage('en') }
 })

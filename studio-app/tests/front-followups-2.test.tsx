@@ -160,14 +160,14 @@ test('B and C: a Factor history row names its spread and draws its curve split b
 
 test('D: a history row badges the Run\'s current role only; an attempt\'s own role at the time is never shown as today\'s', () => {
   const lead = run('lead', { role: 'latest', roleScope: 'attempt', currentRole: 'leader' })
-  assert.match(cell('status', lead), /<span class="run-status" data-state="ok" title="succeeded">KEEP<\/span> <span class="run-role" data-role="leader">leader<\/span>/)
+  assert.match(cell('status', lead), /<span[^>]*data-state="ok"[^>]*title="succeeded"[^>]*>KEEP<\/span> <span[^>]*data-role="leader"[^>]*>leader<\/span>/)
   // Superseded: it was the latest attempt when it ran, and is nothing today.
   const superseded = run('old', { role: 'latest', roleScope: 'attempt', currentRole: null })
   assert.doesNotMatch(cell('status', superseded), /run-role|latest/)
   // Without the attempt scope the role is not today's; older Cores publish neither.
   assert.doesNotMatch(cell('status', run('unscoped', { role: 'latest', currentRole: 'latest' })), /run-role/)
   assert.doesNotMatch(cell('status', run('plain')), /run-role/)
-  assert.match(inChinese(() => cell('status', run('base', { roleScope: 'attempt', currentRole: 'baseline' }))), /<span class="run-role" data-role="baseline">基线<\/span>/)
+  assert.match(inChinese(() => cell('status', run('base', { roleScope: 'attempt', currentRole: 'baseline' }))), /<span[^>]*data-role="baseline"[^>]*>基线<\/span>/)
 })
 
 // ------------------------------------------------------------------- the Factor page header and long-short tiles
@@ -256,7 +256,7 @@ test('E: a compared Run whose evidence is invalid carries the badge with its cau
   const page = html(<RunIdentities runs={[invalid, run('good'), run('gone', { diagnostic: { code: 'studio.run-evidence-unavailable', path: 'run-y' } })]} />)
   const blocks = [...page.matchAll(/<div><strong>[\s\S]*?<\/div>/g)].map(m => m[0])
   assert.equal(blocks.length, 3)
-  assert.match(blocks[0], /<p><span class="run-evidence-invalid" data-code="studio.run-evidence-invalid" title="runs\/bad\/explorer.json">Evidence invalid · <code translate="no">factor\.points<\/code><\/span><\/p>/)
+  assert.match(blocks[0], /<p><span[^>]*data-code="studio.run-evidence-invalid"[^>]*title="runs\/bad\/explorer.json"[^>]*>Evidence invalid · <code translate="no">factor\.points<\/code><\/span><\/p>/)
   assert.doesNotMatch(blocks[1], /run-evidence-invalid/)
   assert.doesNotMatch(blocks[2], /run-evidence-invalid/)
   assert.match(inChinese(() => html(<RunIdentities runs={[invalid]} />)), /证据无效 · <code translate="no">factor\.points<\/code>/)
@@ -264,17 +264,17 @@ test('E: a compared Run whose evidence is invalid carries the badge with its cau
 
 // ------------------------------------------------------------------- manifest only on list rows and Projects
 
-const MANIFEST = '<div class="data-check"><span class="data-check-tag">Manifest only</span><button type="button" class="abtn abtn--quiet data-check-run">Verify bytes</button></div>'
+const MANIFEST = /<div class="data-check"><span[^>]*>Manifest only<\/span><button[^>]*>Verify bytes<\/button><\/div>/
 
 test('F: a recorded-manifest Project shows Manifest only and Verify bytes on its library list row and on the Projects page; absent shows nothing', () => {
   const page = library('list', [factorProject('manifest', {}, { marketData: { verification: 'recorded-manifest' } }), factorProject('plain')])
-  assert.ok(rowOf(page, 'manifest').includes(`</span>${MANIFEST}`), 'after the split line')
+  assert.match(rowOf(page, 'manifest'), MANIFEST)
   assert.ok(rowOf(page, 'plain'))
   assert.doesNotMatch(rowOf(page, 'plain'), /data-check/)
   const workspace = { ...syntheticWorkspace([factorProject('manifest', {}, { marketData: { verification: 'recorded-manifest' } }), factorProject('plain', {}, { marketData: { verification: 'bytes' } }), factorProject('older')]) } as WorkspaceSummary
   const projects = withWindow(() => html(<ActionsProvider workspace={workspace} routeKey="projects" go={noop} refresh={noop}><Projects workspace={workspace} freshness={<span>fresh</span>} error={null} go={noop} /></ActionsProvider>))
   const projectRow = (id: string) => new RegExp(`<tr(?:(?!<tr)[\\s\\S])*?id=${id}[\\s\\S]*?</tr>`).exec(projects)?.[0] ?? ''
-  assert.ok(projectRow('manifest').includes(MANIFEST))
+  assert.match(projectRow('manifest'), MANIFEST)
   for (const id of ['plain', 'older']) {
     assert.ok(projectRow(id), id)
     assert.doesNotMatch(projectRow(id), /data-check/, id)
