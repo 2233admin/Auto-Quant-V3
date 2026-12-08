@@ -71,10 +71,9 @@ changed since the Run or records none. The split roles are:
 - validation — the only selection split;
 - test — visible audit evidence that never enters selection.
 
-`protocol.periodsPerYear` echoes the bars per year the Run's frozen Study
-declares in `judge.periods_per_year`, read from `inputs/study.json` exactly as
-the tear-sheet reader reads the group count; it is null when the Study
-declares none. Core never infers it.
+`protocol.periodsPerYear` echoes `judge.periods_per_year` in the Run's frozen
+`inputs/study.json`. It is null when that Study declares none. A read never
+infers this value from a historical Run's dates or current Project metadata.
 
 ### Summary
 
@@ -181,8 +180,12 @@ carries `horizon`, `basis` (gross of costs and turnover), `totalRows`,
 `factor.quantile-compound` instead of emitting a non-finite value. Empty
 quantile artifacts publish a cumulative object with zero points.
 
-`spreadSummary` summarizes the primary-horizon high-minus-low return per split
-(`train`, `validation`, `test`, each with its `role`): `observations`,
+`spreadSummary` summarizes the declared top-minus-bottom gross spread from
+the verified `tearSheet.splits.*.derived.spread.gross`. Only a Run with no
+tear sheet uses the original fixed three-group evidence. `groups`, `long` and
+`short` identify the partition. `quantileSummary`, `quantilePath` and its
+`cumulative` series remain three-group diagnostics. Each spread summary split
+(`train`, `validation`, `test`, each with its `role`) includes `observations`,
 `meanPerBar`, `volatilityPerBar` (sample standard deviation), `sharpePerBar`
 (mean over volatility, per bar), `totalReturn` and `maximumDrawdown` of the
 spread compounded within the split from a starting value of one (drawdown is
@@ -321,12 +324,12 @@ annualized, because Core had no verified periods-per-year. Inferring one from
 timestamps, interval names or exchange calendars would have put an unverified
 number into published evidence.
 
-Current rule: the caller declares bars per year in the Study
-(`judge.periods_per_year`, a finite number from 1 to 525600, set by `aq study
-create --periods-per-year` or `aq project intake --periods-per-year`). The
-number is frozen with the Study and enters `studyHash`, so it is evidence the
-caller owns, not an inference. Core then publishes annualized mean, volatility
-and Sharpe or information ratio beside the per-bar figures in
+The Study freezes bars per year in `judge.periods_per_year` (1 to 525600).
+Since 2026-12-08 a new fixed Factor intake defaults this field from verified
+clock authority unless the caller supplies `--periods-per-year`. See
+[[docs/design/research-intake-and-dataset-snapshots]]. This initial declaration
+enters `studyHash`; no read infers or backfills a number. Core publishes
+annualized mean, volatility and Sharpe or information ratio beside the per-bar figures in
 `spreadSummary` and `tearSheet.splits.*.derived`. A Study that declares
 nothing keeps its bytes, `studyHash` and per-bar output; the new fields are
 null. Annualized values are `diagnostic-only`: they never enter an objective,

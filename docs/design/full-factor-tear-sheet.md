@@ -245,11 +245,10 @@ declared or the outcome is not a forward return. Drawdowns, hit rates, HAC t,
 monotonicity and IC statistics are never annualized. For h > 1 the per-bar
 outcomes overlap, so the scaling is an approximation that assumes independent
 bars. Without a declaration `basis` is byte-identical to before; with one it
-reads "per bar" and appends the formula sentence. The number is the caller's:
-`aq study create --periods-per-year`, `aq project intake --periods-per-year`,
-or the optional Bars per year field beside the group count on the Studio idea
-workbench's data-binding step, which sends nothing when left empty. Core never
-infers it from timestamps, interval names or calendars. The reader refuses a
+reads "per bar" and appends the formula sentence. An explicit declaration
+overrides a new fixed Factor intake's verified clock default (see
+[[docs/design/research-intake-and-dataset-snapshots]]). The reader never
+infers a basis. It refuses a
 frozen value outside the Study parser's own rule with
 `factor.periods-per-year`. Diagnostic only; never enters an objective, gate or
 verdict.
