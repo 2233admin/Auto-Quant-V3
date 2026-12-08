@@ -126,7 +126,7 @@ test('history columns follow the reference order with published figures, a dash 
   net.validationHeadlines = { netTotalReturn: -0.12, maxDrawdown: -0.2 }
   net.primaryValue = 0.8
   const cols = runColumns([], noop)
-  assert.deepEqual(cols.map(c => c.id), ['pick', 'project', 'window', 'return', 'sharpe', 'drawdown', 'status', 'metric', 'curve', 'started', 'ended', 'object', 'dataset', 'duration', 'run'])
+  assert.deepEqual(cols.map(c => c.id), ['pick', 'project', 'window', 'return', 'sharpe', 'drawdown', 'turnover', 'status', 'metric', 'curve', 'started', 'ended', 'object', 'dataset', 'duration', 'run'])
   assert.deepEqual(cols.filter(c => c.sort && ['return', 'sharpe', 'drawdown', 'metric'].includes(c.id)).map(c => c.align), ['r', 'r', 'r', 'r'])
   const cell = (id: string, r: HistoryRun) => html(<>{cols.find(c => c.id === id)!.render(r)}</>)
   assert.equal(cell('return', spread), '<span class="run-figure" data-sign="positive">+5.23%</span>')
@@ -401,7 +401,7 @@ test('the object list replaces the Project filter and drops the Project column o
   assert.match(all, /<th scope="row"><span class="run-project"/)
   // One object: its card is filled, the header names it, the window is the row header and the link to the Run.
   const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
-  assert.match(one, /<button type="button" aria-current="true" title="Other desk"><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><\/button>/)
+  assert.match(one, /<button type="button" aria-current="true" title="Other desk"><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><span class="run-object-tags"><span class="run-object-tag" data-tag="asset-class">Equity<\/span><\/span><\/button>/)
   assert.match(one, /<p class="muted small"><span translate="no">Other desk<\/span> · 1 Runs<\/p>/)
   assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
   assert.match(one, /<th scope="row"><a class="run-window" href="\/\?view=run&amp;project=other&amp;id=o-1"/)

@@ -18,47 +18,55 @@ const RETRY_MS = 3_000
 
 export type Poll = { job: Job | null; error: ActionHttpError | null; failures: number }
 
-/** Polls GET jobs/<id>: every second, every 5 seconds after a minute, and retries through a lost connection. */
-export function useJob(jobId: string, bootstrap: ActionsBootstrap, onTerminal: () => void): Poll {
+/** Studio no longer knows the job (it restarted): no answer will ever come, so the job counts as ended for gating. */
+export const jobGone = (error: Pick<ActionHttpError, 'kind'> | null | undefined) => error?.kind === 'unknown-job'
+
+/**
+ * Polls GET jobs/<id>: every second, every 5 seconds after a minute, and retries through a lost connection. Calls
+ * `onTerminal` once when the job reaches a terminal status or Studio no longer knows it. Returns the stop function.
+ */
+export function followJob(jobId: string, bootstrap: ActionsBootstrap, report: (update: (prev: Poll) => Poll) => void, onTerminal: (jobId: string) => void): () => void {
+  const controller = new AbortController()
+  const began = Date.now()
+  let timer = 0
+  let failures = 0
+  let notified = false
+  const end = () => {
+    if (notified) return
+    notified = true
+    onTerminal(jobId)
+  }
+  const tick = async () => {
+    let delay = Date.now() - began > SLOW_AFTER_MS ? POLL_SLOW_MS : POLL_FAST_MS
+    try {
+      const job = await actionCall<Job>(bootstrap, 'GET', `/api/v1/jobs/${encodeURIComponent(jobId)}`, undefined, controller.signal)
+      failures = 0
+      report(() => ({ job, error: null, failures: 0 }))
+      if (isTerminal(job.status)) return end()
+    } catch (reason) {
+      if (controller.signal.aborted) return
+      const error = reason instanceof ActionHttpError ? reason : new ActionHttpError('other', 0, 'client.unknown', String(reason))
+      failures += 1
+      report((prev) => ({ job: prev.job, error, failures }))
+      // A rejected token or an unknown job will not heal by retrying.
+      if (jobGone(error)) return end()
+      if (error.kind === 'token') return
+      delay = RETRY_MS
+    }
+    timer = window.setTimeout(tick, delay)
+  }
+  void tick()
+  return () => {
+    controller.abort()
+    window.clearTimeout(timer)
+  }
+}
+
+export function useJob(jobId: string, bootstrap: ActionsBootstrap, onTerminal: (jobId: string) => void): Poll {
   const [poll, setPoll] = useState<Poll>({ job: null, error: null, failures: 0 })
   const finished = useRef(onTerminal)
   finished.current = onTerminal
-  useEffect(() => {
-    const controller = new AbortController()
-    const began = Date.now()
-    let timer = 0
-    let failures = 0
-    let notified = false
-    const tick = async () => {
-      let delay = Date.now() - began > SLOW_AFTER_MS ? POLL_SLOW_MS : POLL_FAST_MS
-      try {
-        const job = await actionCall<Job>(bootstrap, 'GET', `/api/v1/jobs/${encodeURIComponent(jobId)}`, undefined, controller.signal)
-        failures = 0
-        setPoll({ job, error: null, failures: 0 })
-        if (isTerminal(job.status)) {
-          if (!notified) {
-            notified = true
-            finished.current()
-          }
-          return
-        }
-      } catch (reason) {
-        if (controller.signal.aborted) return
-        const error = reason instanceof ActionHttpError ? reason : new ActionHttpError('other', 0, 'client.unknown', String(reason))
-        failures += 1
-        setPoll((prev) => ({ job: prev.job, error, failures }))
-        // A rejected token or an unknown job will not heal by retrying.
-        if (error.kind === 'token' || error.kind === 'unknown-job') return
-        delay = RETRY_MS
-      }
-      timer = window.setTimeout(tick, delay)
-    }
-    void tick()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [jobId, bootstrap])
+  useEffect(() => followJob(jobId, bootstrap, setPoll, (id) => finished.current(id)), [jobId, bootstrap])
   return poll
 }
 

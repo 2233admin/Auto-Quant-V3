@@ -6,6 +6,7 @@ import { StartSessionDialog } from '../../actions/StartSessionDialog'
 import { Modal } from '../../shell/Modal'
 import { routeHref } from '../../route'
 import { SectionBar } from '../../design/marks'
+import { ChangeParameters } from './ChangeParameters'
 
 const pct = (v: number | undefined | null) => typeof v === 'number' ? `${(v * 100).toFixed(1)}%` : '—'
 
@@ -38,6 +39,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
     </dl>
     {lineage.factorGate && <p className="small muted">{uiText('This desk\'s own Factor-to-Portfolio gate (Core):')} <b>{uiValue(lineage.factorGate.status)}</b> · {uiValue(lineage.factorGate.explanation)}</p>}
     {!lineage.rlLaneSufficient && <p className="small muted">{uiTemplate('Governed RL needs {0} daily bars; this data has {1}, so the RL lane cannot run here.', [lineage.rlRequiredObservations ?? 240, lineage.observations ?? 0])}</p>}
+    <ChangeParameters projectId={project.id} lineage={lineage} />
     {firstRun && <div className="strategy-build">
       <button type="button" className="abtn abtn--primary" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
       {!bootstrap && <p className="small muted">{uiText('Read-only session: actions are off.')}</p>}

@@ -1,7 +1,8 @@
 import { getJson, type FactorDiagnostics, type ProjectResponse, type TrialRef } from '../api'
 import { actionCall, ActionHttpError } from '../actions/client'
 import { launchPreviewed, previewAction, START_ID } from '../actions/candidateApi'
-import { jobError } from '../actions/ideaApi'
+import { relatedFamilies, type RelatedFamily } from '../actions/FamilyDeclaration'
+import { jobError, waitJob } from '../actions/ideaApi'
 import { isTerminal, type ActionsBootstrap, type Job, type Preview } from '../actions/types'
 import { uiText } from '../i18n'
 import { routeHref } from '../route'
@@ -17,6 +18,8 @@ export const VARIANT_ID = 'factor.variant'
 export const DESCRIBE_ID = 'project.describe'
 /** Core's reference horizon set (autoquant/horizons.py DEFAULT_HORIZON_POLICY.diagnosticForwardBars). */
 export const REFERENCE_HORIZONS = [1, 5, 10] as const
+/** Further primary horizons offered for a variant; Core accepts any whole 1–60 bars (autoquant/studio_variant.py). */
+export const VARIANT_HORIZONS = [3, 20, 30] as const
 /** autoquant/workspace.py PROJECT_ID. */
 const PROJECT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -47,9 +50,9 @@ export function frozenParams(study: ParamSource): ParamValues {
   }
 }
 
-/** The Study's declared horizons plus Core's reference set, within the variant's 1–60 bars. */
+/** The Study's declared horizons plus Core's reference set and the variant horizons, within the variant's 1–60 bars. */
 export function horizonChoices(study: Pick<FactorDiagnostics, 'protocol'>): number[] {
-  return [...new Set([...study.protocol.horizons, study.protocol.primaryHorizon, ...REFERENCE_HORIZONS])]
+  return [...new Set([...study.protocol.horizons, study.protocol.primaryHorizon, ...REFERENCE_HORIZONS, ...VARIANT_HORIZONS])]
     .filter(h => Number.isInteger(h) && h >= 1 && h <= 60).sort((a, b) => a - b)
 }
 
@@ -124,15 +127,50 @@ export const previewStudyVariant = (b: ActionsBootstrap, project: string, params
 /** Core's refusal when the target family already has trials from another Project and `confirmTrial` was not sent. */
 export const TRIAL_CONFIRMATION = 'trial-gate.confirmation-required'
 export const isTrialConfirmation = (error: unknown): error is ActionHttpError => error instanceof ActionHttpError && error.code === TRIAL_CONFIRMATION
-export type VariantReview = { kind: 'preview'; preview: VariantPreview } | { kind: 'gate'; message: string }
+export type VariantReview = { kind: 'preview'; preview: VariantPreview } | { kind: 'gate'; message: string } | { kind: 'declare'; families: RelatedFamily[] }
 
 /**
  * One preview. The confirmation refusal comes back as `gate` with Core's message, for the researcher to acknowledge
- * before previewing again with `confirmTrial`; every other refusal (budget, family declaration, …) is thrown.
+ * before previewing again with `confirmTrial`; the family-declaration refusal comes back as `declare` with the families
+ * the target may repeat; every other refusal (budget, …) is thrown.
  */
 export async function reviewVariant(b: ActionsBootstrap, project: string, params: ReturnType<typeof variantParams>, signal?: AbortSignal): Promise<VariantReview> {
   try { return { kind: 'preview', preview: await previewStudyVariant(b, project, params, signal) } }
-  catch (error) { if (isTrialConfirmation(error)) return { kind: 'gate', message: error.message }; throw error }
+  catch (error) {
+    if (isTrialConfirmation(error)) return { kind: 'gate', message: error.message }
+    const families = relatedFamilies(error)
+    if (families) return { kind: 'declare', families }
+    throw error
+  }
+}
+
+/** autoquant/templates.py OHLCV_STUDY_ID: the Study every variant target is created with, and the one its family is declared on. */
+export const TARGET_STUDY = 'ohlcv-factor-quality'
+
+/** The declaration recovery preview (docs/STUDIO.md): the same inputs with `intakeOnly`; it never acknowledges a gate. */
+export function intakeOnlyParams(params: ReturnType<typeof variantParams>) {
+  const rest: Record<string, unknown> = { ...params }
+  delete rest.confirmTrial
+  return { ...rest, intakeOnly: true as const }
+}
+
+/**
+ * `intake`: Core's preview that creates the target with no Session and no trial (`trial` null). `declare`: Core refuses
+ * the intake-only preview with the same declaration code once the target exists, so the declaration comes next.
+ */
+export type IntakeReview = { kind: 'intake'; preview: VariantPreview } | { kind: 'declare'; families: RelatedFamily[] }
+
+export async function reviewVariantIntake(b: ActionsBootstrap, project: string, params: ReturnType<typeof variantParams>, signal?: AbortSignal): Promise<IntakeReview> {
+  try { return { kind: 'intake', preview: await previewAction<VariantPreview>(b, VARIANT_ID, project, intakeOnlyParams(params), signal) } }
+  catch (error) { const families = relatedFamilies(error); if (families) return { kind: 'declare', families }; throw error }
+}
+
+/** Confirms the intake-only preview with the second confirmation and waits for its job; rejects with the job's reason. */
+export async function confirmVariantIntake(b: ActionsBootstrap, preview: VariantPreview): Promise<Job> {
+  const launched = await launchStudyVariant(b, preview)
+  const job = await waitJob(b, launched.jobId)
+  if (job.status !== 'succeeded') throw new Error(jobError(job))
+  return job
 }
 
 /** The confirmed hash belongs to the id the preview was built for; any other id in the field cannot be confirmed. */

@@ -1,9 +1,10 @@
-import { uiText } from '../i18n'
-import { useEffect, useId, useState } from 'react'
+import { uiTemplate, uiText } from '../i18n'
+import { useEffect, useId, useMemo, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
 import { Notice } from '../Notice'
 import { ActionHttpError, errorCopy, type ErrorCopy } from './client'
 import { launchPreviewed, previewAction, START_ID } from './candidateApi'
+import { isDraftRestart, launchRestart, type DraftRestart } from '../pages/factorVariant'
 import { CopyButton } from './CopyButton'
 import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from './FamilyDeclaration'
 import type { ActionsBootstrap, Preview } from './types'
@@ -13,20 +14,30 @@ type State =
   | { state: 'ready'; preview: Preview }
   | { state: 'error'; copy: ErrorCopy; families: RelatedFamily[] | null }
 
-/** Confirmation for session.start: the exact command, the current family trial count, and a second acknowledgment. */
+/** A stale Session's unsaved editor text that the fresh Session receives after its baseline (Core `prepare_draft`). */
+export type StartDraft = Omit<DraftRestart, 'study'>
+
+/**
+ * Confirmation for session.start: the exact command, the current family trial count, and a second acknowledgment.
+ * With `draft` the preview names the carried bytes and confirm sends the draft itself, not the preview's hash echo.
+ */
 export function StartSessionDialog({
   project,
   bootstrap,
   studyId,
+  draft,
   onClose,
   onLaunched,
 }: {
   project: ProjectSnapshot
   bootstrap: ActionsBootstrap
   studyId: string
+  draft?: StartDraft
   onClose: () => void
   onLaunched: (jobId: string) => void
 }) {
+  // The dialog confirms exactly the inputs it previewed; a new draft text previews again.
+  const inputs = useMemo<DraftRestart | { study: string }>(() => ({ study: studyId, ...draft }), [studyId, draft?.restartFrom, draft?.baseSha256, draft?.source])
   const [load, setLoad] = useState<State>({ state: 'loading' })
   const [second, setSecond] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -37,22 +48,23 @@ export function StartSessionDialog({
 
   useEffect(() => {
     const controller = new AbortController()
-    previewAction(bootstrap, START_ID, project.id, { study: studyId }, controller.signal)
+    previewAction(bootstrap, START_ID, project.id, inputs, controller.signal)
       .then((preview) => setLoad({ state: 'ready', preview }))
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setLoad({ state: 'error', copy: errorCopy(reason, 'preview this command'), families: relatedFamilies(reason) })
       })
     return () => controller.abort()
-  }, [bootstrap, project.id, studyId, attempt])
+  }, [bootstrap, project.id, inputs, attempt])
 
   const ready = load.state === 'ready' ? load.preview : null
   const trial = ready?.trial as unknown as { currentFamilyTrials?: number; notice?: string } | null | undefined
+  const carried = draft && ready ? (ready.params as unknown as { sourceBytes?: number }).sourceBytes ?? new Blob([draft.source]).size : null
   const confirm = async () => {
     if (!ready) return
     setBusy(true)
     setFailure(null)
     try {
-      const created = await launchPreviewed(bootstrap, ready, second)
+      const created = await (isDraftRestart(inputs) ? launchRestart(bootstrap, ready, inputs, second) : launchPreviewed(bootstrap, ready, second))
       onLaunched(created.jobId)
     } catch (reason) {
       setBusy(false)
@@ -92,11 +104,12 @@ export function StartSessionDialog({
               </dl>
               {trial && (
                 <div className="trial atrial" role="note">
-                  <p className="trial-head">{uiText("The research family has ")}{trial.currentFamilyTrials ?? 0}{uiText(" counted source ")}{trial.currentFamilyTrials === 1 ? uiText("trial") : uiText("trials")}{uiText(" now.")}</p>
-                  <p className="small">{trial.notice ? `${trial.notice[0].toUpperCase()}${trial.notice.slice(1)}.` : uiText("Starting a Session opens a trial family.")}</p>
+                  <p className="trial-head">{uiTemplate('Counted source trials in this research family: {0}', [trial.currentFamilyTrials ?? 0])}</p>
+                  <p className="small">{trial.notice ? uiText(`${trial.notice[0].toUpperCase()}${trial.notice.slice(1)}.`) : uiText("Starting a Session opens a trial family.")}</p>
                 </div>
               )}
-              <p className="small muted">{ready.writes}{uiText(" Time limit ")}{Math.round(ready.timeoutSeconds / 60)}{uiText(" minutes, then the process is stopped.")}</p>
+              {carried !== null && <p className="small">{uiTemplate('Draft carried to the new Session: {0} bytes', [carried])}</p>}
+              <p className="small muted">{uiText(ready.writes)}{uiText(" Time limit ")}{Math.round(ready.timeoutSeconds / 60)}{uiText(" minutes, then the process is stopped.")}</p>
             </>
           )}
         </section>

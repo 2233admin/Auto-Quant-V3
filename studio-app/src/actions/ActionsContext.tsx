@@ -16,11 +16,13 @@ export type ActionsState =
 export type ActionsApi = {
   state: ActionsState
   activeJobId: string | null
+  /** The job in the panel has not reached a terminal status yet. An open panel on a finished job is not a running job. */
+  jobRunning: boolean
   /** Open the job panel on this job; null closes it. Persisted in the URL hash. */
   setActiveJobId: (id: string | null) => void
   /** Bumped whenever a job finishes, so catalogs and Project data reload. */
   version: number
-  jobFinished: () => void
+  jobFinished: (jobId?: string) => void
   go: (href: string) => void
   /** A page that shows job progress inline (the Factor workbench) asks for the floating job dock to stay hidden. */
   hideDock: (hide: boolean) => void
@@ -55,6 +57,7 @@ export function ActionsProvider({
 }) {
   const [activeJobId, setActive] = useState<string | null>(() => readJobHash())
   const [version, setVersion] = useState(0)
+  const [finishedJobId, setFinishedJobId] = useState<string | null>(null)
   const [dockHidden, setDockHidden] = useState(0)
   const hideDock = useCallback((hide: boolean) => setDockHidden((n) => Math.max(0, n + (hide ? 1 : -1))), [])
 
@@ -85,14 +88,15 @@ export function ActionsProvider({
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const jobFinished = useCallback(() => {
+  const jobFinished = useCallback((jobId?: string) => {
+    if (typeof jobId === 'string') setFinishedJobId(jobId)
     setVersion((v) => v + 1)
     refresh()
   }, [refresh])
 
   const api = useMemo<ActionsApi>(
-    () => ({ state, activeJobId, setActiveJobId, version, jobFinished, go, hideDock }),
-    [state, activeJobId, setActiveJobId, version, jobFinished, go, hideDock],
+    () => ({ state, activeJobId, jobRunning: activeJobId !== null && activeJobId !== finishedJobId, setActiveJobId, version, jobFinished, go, hideDock }),
+    [state, activeJobId, finishedJobId, setActiveJobId, version, jobFinished, go, hideDock],
   )
 
   return (

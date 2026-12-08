@@ -20,9 +20,17 @@ export function hacStandardError(summary: RankSummary): number | null {
 }
 
 export type RollingPoint = { t: number; ic: number; split: FactorSplit }
+/** Which published per-timestamp IC a path point carries: `rankIcH{h}` or `pearsonIcH{h}` (autoquant/factor_explorer.py). */
+export type IcMeasure = 'rank' | 'pearson'
+const IC_POINT_KEY: Record<IcMeasure, string> = { rank: 'rankIcH', pearson: 'pearsonIcH' }
 
-export function samplePoints(diagnostics: FactorDiagnostics, horizon: number): RollingPoint[] {
-  const key = `rankIcH${horizon}`
+/** Whether the IC path publishes a finite `pearsonIcH{h}` for any of `horizons`. */
+export const publishesPearsonPath = (diagnostics: FactorDiagnostics, horizons: readonly number[]) =>
+  diagnostics.icPath.points.some(p => horizons.some(h => finite(p[`pearsonIcH${h}`] as number | null | undefined)))
+
+/** The published per-timestamp IC samples of one horizon and measure, in time order. */
+export function samplePoints(diagnostics: FactorDiagnostics, horizon: number, measure: IcMeasure = 'rank'): RollingPoint[] {
+  const key = `${IC_POINT_KEY[measure]}${horizon}`
   const points: RollingPoint[] = []
   for (const p of diagnostics.icPath.points) {
     const value = p[key]
@@ -30,16 +38,6 @@ export function samplePoints(diagnostics: FactorDiagnostics, horizon: number): R
     if (typeof value === 'number' && Number.isFinite(value) && Number.isFinite(t)) points.push({ t, ic: value, split: p.split })
   }
   return points.sort((a, b) => a.t - b.t)
-}
-
-/** Trailing mean over the previous `window` sampled points; the first window-1 points have no value. */
-export function trailingMean(points: RollingPoint[], window: number): (number | null)[] {
-  return points.map((_, i) => {
-    if (i < window - 1) return null
-    let sum = 0
-    for (let j = i - window + 1; j <= i; j++) sum += points[j].ic
-    return sum / window
-  })
 }
 
 /**

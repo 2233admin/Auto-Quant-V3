@@ -8,7 +8,8 @@ import { Empty, PageHead } from './parts'
 import { dayOf } from './data'
 import { activeFilterCount, emptyFilters, kindWord, matchesRun, RunFilters, RunKindSegment, type Filters, type RunKind } from './RunFilters'
 import { compareUrl, MAX_COMPARE, MIN_COMPARE, runKey, useHistory, useRead, type Comparison, type HistoryRun } from './runHistoryApi'
-import { OPTIONAL_RUN_COLUMNS, PICK_LIMIT_ID, pickLimitText, runColumns, runEdge } from './runColumns'
+import { OPTIONAL_RUN_COLUMNS, PICK_LIMIT_ID, pickLimitText, publishesTurnover, runColumns, runEdge } from './runColumns'
+import { assetClassLabel } from './factorFacets'
 import { basisGaps, basisHint, keepOnBasis, rowBasisNote } from './runBasis'
 import { compareReason, runLabel } from '../pages/compare/comparisonCopy'
 import { slotsRoute } from '../pages/compare/compareRoute'
@@ -74,12 +75,28 @@ export function emptyRunMessage(language: Parameters<typeof translate>[0], { tot
   return projectId ? tr('No Run in this Project yet.', '该项目还没有运行记录。') : tr('No verified Run in this workspace yet.', '工作区里还没有已验证的运行。')
 }
 
-export type RunObject = { id: string; name: string; kind: string; count: number; latestAt: string }
+/** `assetClasses` and `intervals`: the distinct values the object's Runs record, newest Run first; absent where none does. */
+export type RunObject = { id: string; name: string; kind: string; count: number; latestAt: string; assetClasses?: string[]; intervals?: string[] }
+const distinct = (values: (string | null | undefined)[]) => [...new Set(values.filter((v): v is string => !!v))]
 /** Every Project that has a Run, newest Run first; `count` is the Runs the table would list for it under the other filters. */
 export function runObjects(rows: HistoryRun[], counted: (r: HistoryRun) => boolean): RunObject[] {
   const latest = new Map<string, HistoryRun>()
   for (const r of rows) { const seen = latest.get(r.project.id); if (!seen || r.startedAt > seen.startedAt) latest.set(r.project.id, r) }
-  return [...latest.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map(r => ({ id: r.project.id, name: r.project.name, kind: r.objectKind, count: rows.filter(x => x.project.id === r.project.id && counted(x)).length, latestAt: r.startedAt }))
+  return [...latest.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map(r => {
+    const own = rows.filter(x => x.project.id === r.project.id).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    return { id: r.project.id, name: r.project.name, kind: r.objectKind, count: own.filter(counted).length, latestAt: r.startedAt, assetClasses: distinct(own.map(x => x.assetClass)), intervals: distinct(own.map(x => x.baseInterval)) }
+  })
+}
+
+/** The card's market and base-interval tags, as the Runs record them; nothing when none does. */
+function RunObjectTags({ object }: { object: RunObject }) {
+  const language = useLanguage()
+  const classes = object.assetClasses ?? [], intervals = object.intervals ?? []
+  if (!classes.length && !intervals.length) return null
+  return <span className="run-object-tags">
+    {classes.map(c => <span key={`c-${c}`} className="run-object-tag" data-tag="asset-class">{assetClassLabel(c, language)}</span>)}
+    {intervals.map(i => <span key={`i-${i}`} className="run-object-tag mono" data-tag="interval" title={uiTemplate('Base interval {0}', [i])} translate="no">{i}</span>)}
+  </span>
 }
 
 /** Objects whose name contains the query, case-insensitively; an empty query keeps them all. */
@@ -105,6 +122,7 @@ export function RunObjectList({ objects, total, selected, onSelect, kind, onKind
         <span className="run-object-name" translate="no">{o.name}</span>
         <span className="run-object-meta"><span className="run-object-kind">{uiText(o.kind)}</span> · {uiTemplate('{0} Runs', [o.count])}</span>
         <span className="run-object-time mono">{when(o.latestAt)}</span>
+        <RunObjectTags object={o} />
       </button></li>)}
     </ul>
   </nav>
@@ -176,8 +194,9 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const optional: readonly string[] = OPTIONAL_RUN_COLUMNS
   // The end time is listed only once some Run publishes one; older Cores publish none.
   const ended = rows.some(r => r.endedAt)
+  const turnover = publishesTurnover(rows)
   // One object's Runs need no Project column: the window then names the row.
-  const cols = allCols.filter(c => (!optional.includes(c.id) || extra.includes(c.id)) && (c.id !== 'ended' || ended))
+  const cols = allCols.filter(c => (!optional.includes(c.id) || extra.includes(c.id)) && (c.id !== 'ended' || ended) && (c.id !== 'turnover' || turnover))
     .flatMap(c => (selected && c.id === 'project' ? [] : selected && c.id === 'window' ? [{ ...c, rowHeader: true }] : [c]))
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()

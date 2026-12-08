@@ -56,8 +56,10 @@ export const assetClassLabel = (value: string, language: Language) => {
  * declares no class (a partial declaration is not a declaration). Context-only inputs outside the population do not
  * decide the class.
  */
-export function assetClassOf(p: ProjectSummary): string {
-  const request = requestOf(p)
+export const assetClassOf = (p: ProjectSummary): string => assetClassOfRequest(requestOf(p))
+
+/** `assetClassOf` for any bound Research Request (`library.factor.request` or `library.strategy.request`, same shape). */
+export function assetClassOfRequest(request: unknown): string {
   const assets = declaredAssets(request)
   const population = new Set(predictionAssets(request))
   const scoped = population.size ? assets.filter((a) => population.has(a.symbol)) : assets
@@ -71,8 +73,8 @@ export function assetClassOf(p: ProjectSummary): string {
  * Tabs for the asset-class facet: `All`, then Core's classes that occur, any other published value, `Mixed` and
  * `Undeclared`. Empty when no row declares a class, so a library without declared classes shows no extra tabs.
  */
-export function assetClassOptions(rows: readonly ProjectSummary[]): string[] {
-  const present = new Set(rows.map(assetClassOf))
+export function assetClassOptions(rows: readonly ProjectSummary[], of: (p: ProjectSummary) => string = assetClassOf): string[] {
+  const present = new Set(rows.map(of))
   if (![...present].some((c) => c !== UNDECLARED_CLASS)) return []
   const known: readonly string[] = ASSET_CLASSES
   const other = [...present].filter((c) => !known.includes(c) && c !== MIXED_CLASSES && c !== UNDECLARED_CLASS).sort()

@@ -12,6 +12,17 @@ import { TearCrossSection } from './TearCrossSection'
 const pct = (v: number | null | undefined) => v == null ? '—' : `${(v * 100).toFixed(3)}%`
 const value = (v: number | null | undefined) => v == null ? '—' : v.toFixed(4)
 
+/**
+ * The published mean Pearson IC of each evaluated horizon in `split` (`horizonProfile[].{split}.meanPearsonIc`), in horizon
+ * order; null when no horizon publishes a finite value, so nothing is drawn.
+ */
+export function pearsonByHorizon(study: Pick<FactorDiagnostics, 'horizonProfile'>, split: FactorSplit): { labels: string[]; values: (number | null)[] } | null {
+  // A tear-sheet-only payload (or an older Core) may carry no horizon profile.
+  const rows = [...(study.horizonProfile ?? [])].sort((a, b) => a.horizon - b.horizon)
+  const values = rows.map(r => { const v = r[split]?.meanPearsonIc; return typeof v === 'number' && Number.isFinite(v) ? v : null })
+  return values.some(v => v !== null) ? { labels: rows.map(r => String(r.horizon)), values } : null
+}
+
 /** Resolve the gate before reading values, including captions and data tables. */
 export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const language = useLanguage()
@@ -56,6 +67,7 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     `Rank IC with the signal ${first.delay} / ${last.delay} bars late: ${value(first.value)} (${first.observations} bars) / ${value(last.value)} (${last.observations} bars).`,
     `信号延迟 ${first.delay} / ${last.delay} 根 K 线时的秩 IC：${value(first.value)}（${first.observations} 根 K 线）/ ${value(last.value)}（${last.observations} 根 K 线）。`) : null
   const count = (v: number | null | undefined) => v == null ? '—' : String(v)
+  const pearson = pearsonByHorizon(study, split)
   const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort || !!delays?.some(p => p.shortSample)
   return <section className="tear-sheet" aria-label={title}>
     <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <MetricInfo id="tearQuantiles" /></SectionBar>
@@ -73,6 +85,11 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     {!risk && figure('tearLongShort', tr('Long-short gross and cost-adjusted', '多空毛收益与扣成本收益'), `${tr('Mean gross / net:', '平均毛收益 / 净收益：')} ${pct(data.longShortGross.value)} / ${pct(data.longShortNet.value)}. ${sheet.costModel ? tr('Two units gross; no drift or execution model.', '总敞口为两单位；无漂移或执行模型。') : noCost}`, dates, [{ name: gross, values: data.path.map(p => p.grossCumulative) }, ...(sheet.costModel ? [{ name: net, values: data.path.map(p => p.netCumulative) }] : [])])}
     {figure('tearTurnover', tr('Turnover by quantile', '各分组换手率'), `${tr('Top / bottom mean turnover:', '最高 / 最低分组平均换手率：')} ${pct(data.meanTurnover.at(-1)?.value)} / ${pct(data.meanTurnover[0]?.value)}.`, names, [{ name: tr('Mean turnover', '平均换手率'), values: data.meanTurnover.map(q => q.value) }], true, true)}
     {figure('tearIcDecay', tr('IC decay', 'IC 衰减'), `${tr('IC at 1 / H:', '周期 1 / H 的 IC：')} ${value(data.icDecay[0]?.value)} / ${value(data.icDecay.at(-1)?.value)}.`, data.icDecay.map(p => String(p.horizon)), [{ name: tr('Rank IC', '秩 IC'), values: data.icDecay.map(p => p.value) }])}
+    {pearson && <FigureCard key="pearsonByHorizon" title={tr('Pearson IC by horizon', '各周期 Pearson IC')} subtitle={splitName(split)} label={tr('Published diagnostics', '已发布的诊断')} development
+      caption={`${tr('Pearson IC at', 'Pearson IC，周期')} ${pearson.labels[0]} / ${pearson.labels.at(-1)}: ${value(pearson.values[0])} / ${value(pearson.values.at(-1))}.`}
+      table={table(pearson.labels, [{ name: tr('Pearson IC', 'Pearson IC'), values: pearson.values }])} minHeight={185}>
+      {size => <TearSheetPlot {...size} labels={pearson.labels} series={[{ name: tr('Pearson IC', 'Pearson IC'), values: pearson.values }]} bars={false} percent={false} baseline={0} />}
+    </FigureCard>}
     {delays && delayCaption
       ? figure('tearSignalDelay', delayTitle, delayCaption, delays.map(p => String(p.delay)), [{ name: tr('Rank IC', '秩 IC'), values: delays.map(p => p.value) }], false, false, 0, [{ name: tr('Bars observed', '观测 K 线数'), values: delays.map(p => p.observations), format: count }])
       : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <MetricInfo id="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
