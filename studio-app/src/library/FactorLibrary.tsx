@@ -45,7 +45,7 @@ function FactorTags({ assetClass, dataset }: { assetClass: string; dataset: Fact
   const source = dataset?.id ? [dataset.id, dataset.version].filter(Boolean).join('@') : null
   return <>
     {assetClass !== UNDECLARED_CLASS && <span className="factor-card-kind">{assetClassLabel(assetClass, language)}</span>}
-    {frequency && <span className="factor-card-kind" data-tag="frequency" title={[translate(language, 'Bar frequency of the latest Run dataset', '最新运行数据集的K线周期'), source].filter(Boolean).join(' · ')} translate="no">{frequency}</span>}
+    {frequency && <span className="factor-card-kind" data-tag="frequency" title={[translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ')} translate="no">{frequency}</span>}
   </>
 }
 
@@ -55,7 +55,7 @@ function FactorKindTag({ assetClass, factor }: { assetClass: string; factor: Fac
   const frequency = factor.dataset?.frequency
   const source = factor.dataset?.id ? [factor.dataset.id, factor.dataset.version].filter(Boolean).join('@') : null
   const text = [assetClass !== UNDECLARED_CLASS ? assetClassLabel(assetClass, language) : null, frequency, uiText(factor.expression ? 'Expression' : 'Python')].filter(Boolean).join(' · ')
-  return <span className="factor-card-kind" data-tag="kind" title={frequency ? [translate(language, 'Bar frequency of the latest Run dataset', '最新运行数据集的K线周期'), source].filter(Boolean).join(' · ') : undefined} translate="no">{text}</span>
+  return <span className="factor-card-kind" data-tag="kind" title={frequency ? [translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ') : undefined} translate="no">{text}</span>
 }
 
 /** `node` with `note` as its hover title; unchanged without a note. */

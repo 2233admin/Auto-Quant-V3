@@ -292,7 +292,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   const cards = library(workspace, 'cards')
   const first = card(cards, rows[0].name)
   // The interval joins the card's one kind tag; its source dataset is in the title.
-  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the latest Run dataset · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
+  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the dataset of this Run · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
   assert.match(first, /Long-short mean per bar <span class="mono">\+0\.041%<\/span>/)
   assert.match(first, /data-metric="spreadMeanPerBar"/)
   // Per bar only: the Sharpe and observation count are not shown and nothing is annualised.
@@ -315,7 +315,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   setLanguage('zh')
   try {
     const zh = card(library(workspace, 'cards'), rows[0].name)
-    assert.match(zh, /title="最新运行数据集的K线周期 · us-equity-daily@v3"/)
+    assert.match(zh, /title="该运行数据集的K线周期 · us-equity-daily@v3"/)
     assert.match(zh, /多空每K线均值 <span class="mono">\+0\.041%<\/span>/)
   } finally { setLanguage('en') }
 })
