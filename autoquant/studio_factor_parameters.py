@@ -4,10 +4,16 @@ from .intake import OBSERVED_SCHEMA_VERSIONS, load_project_intake
 from .prediction_modes import MIN_CROSS_SECTIONAL_ASSETS
 from .recorded_datasets import recorded_dataset_reads
 from .studio_actions import _validation
+from .workspace import AutoQuantValidationError
 
 
 def base_interval(package):
     return package.get("baseInterval") or package["frequency"]
+
+
+def horizon_bars(package):
+    """Bar wording of a request horizon. Daily packages keep their frozen text."""
+    return "daily" if package["schemaVersion"] in (1, 4) else base_interval(package)
 
 
 def validate_horizon(horizon):
@@ -49,7 +55,11 @@ def parameter_support(package, request=None):
 
 @recorded_dataset_reads()
 def bound_parameter_support(project):
-    bound = load_project_intake(project)
+    try:
+        bound = load_project_intake(project)
+    except AutoQuantValidationError:
+        # A Project whose intake no longer verifies stays readable.
+        return None
     if not bound or bound["manifest"]["template"] != "ohlcv-factor-lab":
         return None
     return parameter_support(bound["dataset"], bound["request"])

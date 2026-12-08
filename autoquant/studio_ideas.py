@@ -24,6 +24,7 @@ from .studio_actions import (
 from . import intake
 from .studio_factor_parameters import (
     base_interval,
+    horizon_bars,
     bound_parameter_support,
     parameter_support,
     validate_horizon,
@@ -200,7 +201,7 @@ def request_for(project, package, horizon, assets):
             for a in package["assets"]
         ],
         "direction": "research-only",
-        "horizon": f"{horizon} completed {base_interval(package)} bars",
+        "horizon": f"{horizon} completed {horizon_bars(package)} bars",
         "horizonPolicy": {
             "primaryForwardBars": horizon,
             "diagnosticForwardBars": [5 if horizon != 5 else 20],
@@ -384,6 +385,8 @@ def analysis_preview(
         if (
             not problems
             and not inherited_groups
+            # Daily packages keep accepting groups for a temporal population.
+            and package["schemaVersion"] not in (1, 4)
             and not support["groupsSupported"]["supported"]
         ):
             raise _validation(

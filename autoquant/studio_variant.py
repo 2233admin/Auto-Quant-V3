@@ -26,6 +26,7 @@ from .studio_actions import (
 from .studio_data import checked_inputs, validated
 from .studio_factor_parameters import (
     base_interval,
+    horizon_bars,
     bound_parameter_support,
     validate_horizon,
 )
@@ -377,7 +378,7 @@ def prepare(service, body, *, held=False):
             }
         )
         if "horizon" in changes:
-            r["horizon"] = f"{h} completed {base_interval(package)} bars"
+            r["horizon"] = f"{h} completed {horizon_bars(package)} bars"
     cost = published_cost_model(study.definition.to_dict(), p.root_dir)
     bind_cost = cost is not None
     if "costModel" in changes:

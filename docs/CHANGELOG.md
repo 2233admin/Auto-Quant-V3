@@ -23,6 +23,13 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: a new observed-only (V5/V6) intake whose prediction asset is not
+the first non-context request asset now counts eligible observations on that
+asset's own clock and records `availability.predictionAsset`; its dataset and
+Study identity differ from what earlier versions produced for the same inputs,
+and earlier versions cannot read it. Existing Projects verify under their
+original rule.
+
 Unreleased: Studio binds V1–V6 Factor packages and reports which parameters can change. Strategy rows expose declared markets and validation trade counts; the Run sources endpoint serves frozen candidate code. See [[docs/STUDIO]].
 
 Unreleased: compact Factor figures use the Run's declared gross spread. The
