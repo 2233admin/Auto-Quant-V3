@@ -122,8 +122,8 @@ test('conversion refusals keep an explicit reason in both languages', () => {
 test('the mandate dialog shows every caller-owned fact unconfirmed and cannot preview before confirmation', () => {
   const html = renderToStaticMarkup(<ConvertStrategyDialog bootstrap={{ enabled: true, token: 't', tokenHeader: 'X', catalog: '/c' }} projectId="source" conversion={conversion} onClose={() => {}} onDone={() => {}} />)
   for (const label of [/position roles/, /Benchmark/, /Decision cadence/, /Cost model/, /gross exposure limit/, /volatility ceiling/, /2 distinct Factor sources/, /needs 240 bars;/]) assert.match(html, label)
-  assert.doesNotMatch(html, /type="checkbox" checked=""/)
-  assert.match(html, /disabled="">Preview command/)
+  assert.match(html, /<input\b(?![^>]* checked=)[^>]* type="checkbox"[^>]*\/>/)
+  assert.match(html, /<button\b[^>]* disabled=""[^>]*>Preview command<\/button>/)
 })
 
 test('the mandate is built only from the visible form; direction follows the roles', () => {

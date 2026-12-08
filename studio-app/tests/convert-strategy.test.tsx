@@ -149,7 +149,8 @@ test('the dialog shows every field with unit, Core bound and help, and starts wi
       ? [/Decision schedule/, /Cadence anchor/, /Position cap/, /maximum weight per asset/, /Reference NAV for capacity evidence/, /bps/, /Core bound:/, /0 ≤ x ≤ 1,000/, /0 &lt; x ≤ 1,000,000,000,000/, /1 ≤ x ≤ 252/, /no top-N selection, weighting scheme, minimum holding period or stop rule/]
       : [/决策时间表/, /频率锚点/, /持仓上限/, /容量证据的参考净值/, /Core 范围：/, /没有前 N 名选股、加权方式、最短持有期或止损规则/]) assert.match(html, text)
     assert.doesNotMatch(html, /aria-invalid/)
-    assert.match(html, /disabled="">(Preview command|预览命令)/)
+    const previewLabel = language === 'en' ? 'Preview command' : '预览命令'
+    assert.match(html, new RegExp(`<button\\b[^>]* disabled=""[^>]*>${previewLabel}</button>`))
     // The quality-gate facts stay in front of the form; the source may be intraday, so no bar frequency is claimed.
     assert.ok(html.indexOf('run-anchor') < html.indexOf('<fieldset'))
     assert.match(html, language === 'en' ? /260 bars, proven identical by hash/ : /260 根 K 线，哈希证明完全相同/)

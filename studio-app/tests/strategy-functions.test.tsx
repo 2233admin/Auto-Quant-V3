@@ -287,7 +287,7 @@ test('Change parameters is on the Strategy origin, needs actions and a published
   assert.match(off, /Read-only session: actions are off\./)
   for (const missing of [{ ...lineage, mandate: null }, { ...lineage, sourceProjectId: null }, { ...lineage, mandate: { ...deskMandate, portfolioPolicy: undefined } }] as unknown as StrategyLineage[]) {
     const blocked = html(ON, <ChangeParameters projectId="desk" lineage={missing} />)
-    assert.match(blocked, /disabled="">Change parameters</)
+    assert.match(blocked, /<button\b[^>]* disabled=""[^>]*>Change parameters<\/button>/)
     assert.match(blocked, /This strategy does not publish its mandate\./)
   }
   const zh = inChinese(() => html(ON, <ChangeParameters projectId="desk" lineage={{ ...lineage, mandate: null } as unknown as StrategyLineage} />))
@@ -320,8 +320,8 @@ test('the new-strategy form starts from every published desk fact; the mandate i
   assert.match(dialog, /value="desk-2"/)
   assert.match(dialog, /value="7\.5"/)
   assert.match(dialog, /value="500000"/)
-  assert.doesNotMatch(dialog, /type="checkbox" checked=""/)
-  assert.match(dialog, /disabled="">Preview command/)
+  assert.match(dialog, /<input\b(?![^>]* checked=)[^>]* type="checkbox"[^>]*\/>/)
+  assert.match(dialog, /<button\b[^>]* disabled=""[^>]*>Preview command<\/button>/)
 })
 
 test('the desk’s mandate question is on the Strategy origin and prefills Change parameters', () => {

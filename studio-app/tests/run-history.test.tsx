@@ -29,6 +29,17 @@ const rows = [run('f-1'), run('f-2', { verdict: 'REVERT' }), strategy('p-1'), st
 const noop = () => {}
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
 
+function assertFilterToggle(page: string, active: number) {
+  const toggles = [...page.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g)].filter(([, tag]) => tag.includes(' aria-controls="run-filters"'))
+  assert.equal(toggles.length, 1, 'one toggle controls the Run filters')
+  const [, tag, label] = toggles[0]
+  assert.match(tag, active ? / aria-expanded="true"/ : / aria-expanded="false"/)
+  assert.equal(label.replace(/<[^>]+>/g, ''), active ? `Filter${active}` : 'Filter')
+  const panel = /<div\b[^>]* id="run-filters"[^>]*>/.exec(page)?.[0]
+  assert.ok(panel, 'the controlled filter panel exists')
+  assert.equal(panel.includes(' hidden=""'), !active)
+}
+
 test('the basis preview carries exactly Core\'s comparability fields and required set', () => {
   const source = readFileSync(resolve(process.cwd(), 'autoquant/run_compare.py'), 'utf8')
   const fields = [...(/^FIELDS = \(([\s\S]*?)\)/m.exec(source)?.[1] ?? '').matchAll(/"([A-Za-z]+)"/g)].map(m => m[1])
@@ -103,8 +114,7 @@ test('the workspace page: the kind segment heads the object list, the filters fo
   const pane = /<nav class="run-objects" aria-label="Objects">([\s\S]*?)<\/nav>/.exec(out)?.[1] ?? ''
   assert.ok(pane.indexOf('role="radiogroup" aria-label="Object kind"') >= 0 && pane.indexOf('role="radiogroup"') < pane.indexOf('aria-label="Search objects"') && pane.indexOf('aria-label="Search objects"') < pane.indexOf('<ul>'), pane)
   // One Filter button with the folded filters (asset class, outcome, dates) beside the always visible Compare.
-  assert.match(out, /<button[^>]*aria-expanded="false"[^>]*aria-controls="run-filters"[^>]*>Filter<\/button>/)
-  assert.match(out, /<div id="run-filters" class="run-filters" hidden=""><div class="lib-filters">/)
+  assertFilterToggle(out, 0)
   assert.ok(out.indexOf('run-filter-toggle') < out.indexOf('Select two to four Runs to compare.'))
   assert.match(out, /aria-label="Lane"/)
   assert.ok(comboboxes(out).every(box => !['Project', 'Object kind'].includes(box.attr('aria-label') ?? '')))
@@ -116,7 +126,7 @@ test('the workspace page: the kind segment heads the object list, the filters fo
   assert.match(versions, /aria-label="Lane"/)
   assert.match(versions, /1 of 1 Runs/)
   // A set filter opens the panel and counts on the button.
-  assert.match(html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ filters: { ...emptyFilters, verdict: 'KEEP' } }} />), /aria-expanded="true" aria-controls="run-filters">Filter<span class="mono run-filter-count">1<\/span><\/button>/)
+  assertFilterToggle(html(<RunHistoryView history={{ rows, loading: false }} go={noop} initial={{ filters: { ...emptyFilters, verdict: 'KEEP' } }} />), 1)
 })
 
 test('history columns follow the reference order with published figures, a dash where none is published, and optional columns in the chooser', () => {
@@ -214,9 +224,17 @@ test('the pick column letters the selection, marks a Run off A\'s baseline with 
     const expected = `${language === 'en' ? 'Not on A’s evaluation baseline: ' : '与 A 的评估基线不一致或缺失：'}${fieldLabel('datasetHash')} (${reasonLabel('different')}), ${fieldLabel('horizon')} (${reasonLabel('missing')})`
     const marked = html(<>{pick.render(other)}</>)
     // A button (Tab, Enter) named by the note, opening the same note as visible text; not a hover-only title.
-    assert.match(marked, /<span class="run-basis"><span class="info"><button type="button" class="info-btn" aria-expanded="false" aria-controls="[^"]+" aria-label="([^"]+)"><span aria-hidden="true">≠<\/span><\/button>/)
-    assert.equal(/aria-label="([^"]+)"><span aria-hidden="true">≠/.exec(marked)?.[1], expected)
-    assert.ok(marked.includes(`<p>${expected}</p>`), marked)
+    const trigger = /(<button\b[^>]*>)<span aria-hidden="true">≠<\/span><\/button>/.exec(marked)?.[1] ?? ''
+    assert.match(trigger, / aria-expanded="false"/)
+    assert.doesNotMatch(trigger, / disabled=| tabindex="-1"/i)
+    assert.equal(/ aria-label="([^"]+)"/.exec(trigger)?.[1], expected)
+    const controls = / aria-controls="([^"]+)"/.exec(trigger)?.[1]
+    assert.ok(controls, 'the note button must identify its panel')
+    const region = /(<span\b[^>]* role="region"[^>]*>)<p>([^<]*)<\/p>/.exec(marked)
+    assert.ok(region, 'the baseline note has a text region')
+    assert.equal(/ id="([^"]+)"/.exec(region[1])?.[1], controls)
+    assert.match(region[1], / hidden=""/)
+    assert.equal(region[2], expected)
     assert.doesNotMatch(marked, /title=/)
   }
   setLanguage('en')
@@ -365,7 +383,7 @@ test('the asset class filter lists the published classes and intersects with the
   assert.match(page, /2 of 4 Runs/)
   // The object card counts the Runs the table lists for it under the filter; the filter panel opens on its own.
   assert.match(page, /title="Momentum desk"><span class="run-object-name" translate="no">Momentum desk<\/span><span class="run-object-meta"><span[^>]*>factor<\/span> · 2 Runs<\/span>/)
-  assert.match(page, /aria-expanded="true" aria-controls="run-filters">Filter<span class="mono run-filter-count">1<\/span>/)
+  assertFilterToggle(page, 1)
 })
 
 test('an active class absent from refreshed rows stays selected and can be cleared', () => {

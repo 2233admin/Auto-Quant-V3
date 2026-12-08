@@ -278,7 +278,9 @@ test('read-only: Apply and Restart are disabled with the reason as their title; 
   const on = actionsOn(<ProjectTuning project={project(session())} go={() => {}} initial={{ restart: true, trials: { data: trials() } }} />)
   assert.match(on, /<button(?![^>]*disabled)[^>]*title="Start a new Session for this Study: preview, then confirm\."[^>]*>Restart<\/button>/)
   assert.match(on, /<dialog class="adialog" aria-label="Confirm Start session"><form class="adialog-body"[\s\S]*<h2[^>]*>Start session<\/h2>[\s\S]*ohlcv-factor-quality/)
-  assert.match(inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)), /title="只读会话：操作已关闭。">重新发起<\/button>[\s\S]*>应用此参数<\/button>/)
+  const zh = inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />))
+  assert.match(zh, /<button\b(?=[^>]* disabled="")(?=[^>]* title="只读会话：操作已关闭。")[^>]*>重新发起<\/button>/)
+  assert.equal(count(zh, /<button\b(?=[^>]* disabled="")(?=[^>]* title="只读会话：操作已关闭。")[^>]*>应用此参数<\/button>/g), 6)
 })
 
 // ------------------------------------------------------------------- fallback

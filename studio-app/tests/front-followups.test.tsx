@@ -84,9 +84,13 @@ test('1: without archivedProjects the list falls back to the catalog restore tar
 test('1: collapsed, the Archived toggle still controls an element in the page; a failed catalog read shows one line', () => {
   const workspace = { ...syntheticWorkspace(syntheticFactors(1)), archivedProjects: [{ id: 'timing', name: 'BTC timing', kind: 'factor', archivedAt: null }] }
   const closed = library(workspace, { catalog: ready([]) })
-  const controls = /aria-expanded="false" aria-controls="([^"]+)">Archived \(1\)/.exec(closed)?.[1]
-  assert.equal(controls, 'factor-archived')
-  assert.match(closed, new RegExp(`<section class="factor-archived" id="${controls}" aria-label="Archived" hidden="">`))
+  const toggle = /(<button\b[^>]*>)Archived \(1\)<\/button>/.exec(closed)?.[1] ?? ''
+  assert.match(toggle, / aria-expanded="false"/)
+  const controls = / aria-controls="([^"]+)"/.exec(toggle)?.[1]
+  assert.ok(controls, 'Archived toggle must identify its panel')
+  const panel = /<section\b[^>]* aria-label="Archived"[^>]*>/.exec(closed)?.[0] ?? ''
+  assert.equal(/ id="([^"]+)"/.exec(panel)?.[1], controls)
+  assert.match(panel, / hidden=""/)
   assert.doesNotMatch(closed, /factor-catalog-error/)
   const failed = library(workspace, { catalog: { state: 'error', copy: { title: 'Could not load the available actions: connection lost.', detail: 'Could not reach Studio.' } } })
   assert.match(failed, /<p class="small factor-catalog-error" role="alert">Could not load the available actions: connection lost\. <span class="mono">Could not reach Studio\.<\/span><\/p>/)
@@ -215,15 +219,31 @@ test('3: each trial\'s hypothesis is a column when published, Core\'s baseline l
 
 test('3: a queued or running evaluation is an in-progress row after the trials; none without liveTrial', () => {
   const rows = [trialRow('run-0', 0), trialRow('run-1', 1)]
-  const page = tuning(payload(rows, { liveTrial: { jobId: 'job-42', status: 'running', hypothesis: 'Add a volume filter' } }))
-  const table = tableOf(page)
-  assert.match(table, /<tr class="tn-live" data-state="running"><th scope="row"><span class="tn-live-status">running<\/span><\/th><td colSpan="\d+"><span class="lib-hyp" title="Add a volume filter">Add a volume filter<\/span> · <span class="mono small" translate="no" title="Job">job-42<\/span><\/td><\/tr><\/tbody>/)
+  const trialRows = (table: string) => {
+    const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? ''
+    return body.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? []
+  }
+  const lastLiveRow = (table: string, status: string) => {
+    const rendered = trialRows(table)
+    assert.equal(rendered.length, rows.length + 1)
+    const live = rendered[rows.length]
+    assert.equal(/^<tr\b[^>]* data-state="([^"]+)"/.exec(live)?.[1], status)
+    return live
+  }
+  const table = tableOf(tuning(payload(rows, { liveTrial: { jobId: 'job-42', status: 'running', hypothesis: 'Add a volume filter' } })))
+  const live = lastLiveRow(table, 'running')
+  assert.match(live, /<th\b[^>]* scope="row"[^>]*><span[^>]*>running<\/span><\/th>/)
+  assert.match(live, /<td\b[^>]*><span[^>]* title="Add a volume filter"[^>]*>Add a volume filter<\/span> · <span(?=[^>]* translate="no")(?=[^>]* title="Job")[^>]*>job-42<\/span><\/td>/)
   // The live row spans the whole table under its first cell.
-  const span = Number(/colSpan="(\d+)"/.exec(table)?.[1])
+  const span = Number(/<td\b[^>]* colSpan="(\d+)"/.exec(live)?.[1])
   assert.equal(span + 1, (/<thead><tr>([\s\S]*?)<\/tr><\/thead>/.exec(table)?.[1].match(/<th /g) ?? []).length)
-  assert.match(inChinese(() => tableOf(tuning(payload(rows, { liveTrial: { jobId: 'job-1', status: 'queued' } })))), /<span class="tn-live-status">排队中<\/span><\/th><td colSpan="\d+"><span class="mono small" translate="no" title="任务">job-1<\/span>/)
-  assert.doesNotMatch(tuning(payload(rows)), /tn-live/)
-  assert.doesNotMatch(tuning(payload(rows, { liveTrial: null })), /tn-live/)
+  const queuedTable = inChinese(() => tableOf(tuning(payload(rows, { liveTrial: { jobId: 'job-1', status: 'queued' } }))))
+  const queued = lastLiveRow(queuedTable, 'queued')
+  assert.match(queued, /<th\b[^>]* scope="row"[^>]*><span[^>]*>排队中<\/span><\/th>/)
+  assert.match(queued, /<td\b[^>]*><span(?=[^>]* translate="no")(?=[^>]* title="任务")[^>]*>job-1<\/span><\/td>/)
+  for (const old of [payload(rows), payload(rows, { liveTrial: null })]) {
+    assert.equal(trialRows(tableOf(tuning(old))).length, rows.length)
+  }
   // A trial row whose Run evidence failed validation carries the badge in its parameters cell.
   const invalid = tableOf(tuning(payload([trialRow('run-0', 0), trialRow('run-1', 1, { points: undefined, curveKind: undefined, diagnostic: { code: 'studio.run-evidence-invalid', path: 'run-1', cause: 'factor.points' } })])))
   assert.match(invalid, /Evidence invalid · <code translate="no">factor\.points<\/code>/)
