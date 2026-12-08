@@ -1,29 +1,29 @@
-/* Shinka research pages in Direction H: existing tokens only, square corners, no pills. */
+/* Shinka research views: program source, wiki pages and paired research results. */
 .rs-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; font: var(--type-small); }
 .rs-kv dt { color: var(--muted); }
 .rs-kv dd { margin: 0; overflow-wrap: anywhere; }
 .rs-claim { font: var(--type-section); margin: 0; max-width: 72ch; }
-.rs-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--type-small-mono); color: var(--text); background: var(--raised); border: 1px solid var(--line); padding: var(--space-3); max-height: 28rem; overflow: auto; }
+.rs-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--type-small-mono); color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-tile); padding: var(--space-3); max-height: 28rem; overflow: auto; }
 .rs-ledger tr[data-role='context'] th { color: var(--muted); font-weight: 400; }
 .rs-frontier .rs-pt { fill: none; stroke: var(--stroke); stroke-width: 1; }
 .rs-frontier .rs-pt.is-mine { fill: var(--text); stroke: var(--text); }
 .rs-events li[data-mine] .kind { color: var(--text); }
 .rs-wiki { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .rs-wiki ul { margin: 0; padding: 0; display: grid; gap: 1px; }
-.rs-page-btn { width: 100%; display: flex; justify-content: space-between; gap: var(--space-2); text-align: left; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--text); cursor: pointer; }
+.rs-page-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-md); text-align: left; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-option); background: transparent; color: var(--text); font: var(--type-small); cursor: pointer; }
 .rs-page-btn:hover { border-color: var(--line-strong); }
 .rs-page-btn.is-on { border-color: var(--text); background: var(--raised); }
 .rs-library .library-title { margin-bottom: var(--space-4); }
 .rs-result-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.rs-result-controls select, .rs-result-controls input[type='file'] { max-width: 100%; }
-.rs-result-compare { border: 1px solid var(--line); padding: var(--space-4); min-width: 0; }
+.rs-result-controls :is(.ui-select, input[type='file']) { max-width: 100%; }
+.rs-result-controls input[type='file'] { font: var(--type-small); }
+.rs-result-compare { border: 1px solid var(--line); border-radius: var(--radius-card); padding: var(--space-4); min-width: 0; }
 .rs-result-compare > :first-child { margin-top: 0; }
 .rs-result-compare h2, .rs-result-compare h3 { font: var(--type-section); }
 .rs-result-compare[aria-label] > * + * { margin-top: var(--space-3); }
 .rs-result-compare details { border-top: 1px solid var(--line); padding-top: var(--space-2); overflow-wrap: anywhere; }
 .rs-result-compare summary { cursor: pointer; }
 .rs-variable { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(0, 3fr); gap: var(--space-2); }
-@media (max-width: 900px) { .rs-wiki { grid-template-columns: minmax(0, 1fr); } }
 .rs-diff span { display: block; }
 .rs-diff .is-add { color: var(--text); background: var(--raised); }
 .rs-diff .is-del { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
@@ -35,13 +35,6 @@
 .rs-lineage .rs-node.is-copy rect { stroke-dasharray: 1 1; }
 .rs-scrub { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
 .rs-scrub input { flex: 1; max-width: 32rem; accent-color: var(--text); }
-/* Narrow screens: the title bar grows and wraps instead of clipping the title and its description. */
-@media (max-width: 767px) {
-  .rs-library .library-title.sec-bar { flex-wrap: wrap; row-gap: var(--space-1); }
-  .rs-library .library-title p { flex-basis: 100%; white-space: normal; overflow: visible; }
-  .rs-library .library-title .mkw { display: none; }
-  .rs-page .pg-head h1 { overflow-wrap: anywhere; }
-}
 .md { font: var(--type-body); line-height: 1.6; overflow-wrap: anywhere; }
 .md h3, .md h4, .md h5 { font: var(--type-section); margin: var(--space-3) 0 var(--space-2); }
 .md p, .md ul, .md ol, .md blockquote { margin: 0 0 var(--space-2); }

@@ -3,7 +3,6 @@
 .lr.is-bad { border-left-color: var(--signal); }
 .lr-line { margin: 0; font: var(--type-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lr-body { display: grid; gap: var(--space-1); min-width: 0; overflow: hidden; }
-.lr .abtn { min-height: 24px; }
 .lp-note { margin: 0; }
 .lp-more > summary { cursor: pointer; width: max-content; font: var(--type-small); color: var(--muted); }
 .lp-more > summary:hover { color: var(--text); }
