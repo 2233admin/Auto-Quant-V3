@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { launchChrome, openPage, routesFor, waitFor } from './cdp.mjs'
+import { runControlProbe } from './smoke-controls.mjs'
 
 const argv = process.argv.slice(2)
 const arg = (name) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined }
@@ -105,6 +106,7 @@ async function main() {
     const scopeError = await page.evaluate('editorScope.verify().then(() => null, e => String(e))')
     if (scopeError) throw new Error(scopeError)
     console.log('ok   candidate check remains with its editor after navigation')
+    await runControlProbe(page)
     page.ws.close()
     console.log(`\n${routes.length - failures.length}/${routes.length} routes passed`)
     process.exitCode = failures.length ? 1 : 0
