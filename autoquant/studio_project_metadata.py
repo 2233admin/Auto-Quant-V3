@@ -69,11 +69,11 @@ def metadata(root, project):
 
 
 def archived_summary(project, display):
-    """List a validated archive without opening the Factor's research evidence."""
+    """List an archive from its Project manifest and Workspace display state."""
     return {
         "id": project.manifest.id,
         "name": display.get("name", project.manifest.name),
-        "kind": "factor",
+        "kind": project.manifest.kind,
         "archivedAt": display.get("archivedAt"),
     }
 

@@ -78,9 +78,13 @@ class ProjectManifest:
     description: str
     research_program: str
     directories: dict[str, str]
+    kind: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        fields = asdict(self)
+        if self.kind is None:
+            del fields["kind"]
+        return fields
 
 
 @dataclass(frozen=True)
@@ -153,6 +157,7 @@ def _strict_keys(
     raw: dict[str, Any],
     *,
     required: set[str],
+    optional: tuple[str, ...] = (),
     path: Path | str,
 ) -> list[ValidationIssue]:
     issues = [
@@ -161,7 +166,7 @@ def _strict_keys(
     ]
     issues.extend(
         _issue(f"{path}/{key}", "schema.unknown", f"Unknown field '{key}'")
-        for key in sorted(raw.keys() - required)
+        for key in sorted((raw.keys() - required).difference(optional))
     )
     return issues
 
@@ -269,7 +274,9 @@ def parse_project_manifest(raw: dict[str, Any], path: Path) -> ProjectManifest:
         "research_program",
         "directories",
     }
-    issues = _strict_keys(raw, required=required, path=path)
+    issues = _strict_keys(raw, required=required, optional=("kind",), path=path)
+    if "kind" in raw:
+        issues.extend(_valid_non_empty_string(raw["kind"], f"{path}/kind"))
     if raw.get("schema_version") != SCHEMA_VERSION:
         issues.append(
             _issue(
@@ -338,6 +345,7 @@ def parse_project_manifest(raw: dict[str, Any], path: Path) -> ProjectManifest:
         id=raw["id"],
         name=raw["name"].strip(),
         description=description,
+        kind=raw["kind"].strip() if "kind" in raw else None,
         research_program=raw["research_program"],
         directories={key: directories[key] for key in PROJECT_DIRECTORY_KEYS},
     )
@@ -900,7 +908,7 @@ def create_project(
     template: str = "blank",
     template_intake: Any | None = None,
 ) -> ProjectContext:
-    from .templates import PROJECT_TEMPLATE_IDS
+    from .templates import PROJECT_TEMPLATE_IDS, PROJECT_TEMPLATE_ROUTES
 
     if template not in PROJECT_TEMPLATE_IDS:
         raise AutoQuantValidationError(
@@ -928,6 +936,9 @@ def create_project(
         raise AutoQuantValidationError(
             [_issue("name", "schema.string", "Project name cannot be empty")]
         )
+    lanes = next(
+        route["lanes"] for route in PROJECT_TEMPLATE_ROUTES if route["id"] == template
+    )
     manifest = ProjectManifest(
         schema_version=SCHEMA_VERSION,
         id=project_id,
@@ -935,6 +946,7 @@ def create_project(
         description=description,
         research_program="research.md",
         directories=dict(DEFAULT_PROJECT_DIRECTORIES),
+        kind=lanes[0] if len(lanes) == 1 else template,
     )
     temporary = workspace.projects_dir / f".{project_id}.creating"
     if temporary.exists():
@@ -1098,6 +1110,10 @@ def create_or_intake_project(
         expected_inventory = _scaffold_inventory(expected)
         if (
             existing_structure != expected_structure
+            or (
+                existing.manifest.kind is not None
+                and existing.manifest.kind != expected.manifest.kind
+            )
             or actual_inventory != expected_inventory
         ):
             changed = sorted(
@@ -1257,6 +1273,7 @@ PROJECT_JSON_SCHEMA: dict[str, Any] = {
         "id": {"type": "string", "pattern": PROJECT_ID.pattern},
         "name": {"type": "string", "minLength": 1},
         "description": {"type": "string"},
+        "kind": {"type": "string", "minLength": 1, "pattern": r"\S"},
         "research_program": {"type": "string", "minLength": 1},
         "directories": {
             "type": "object",
