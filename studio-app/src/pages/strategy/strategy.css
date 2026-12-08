@@ -16,15 +16,15 @@
 .convert-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); }
 .convert-facts dt { color: var(--muted); }
 .convert-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.convert-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); border: 1px solid var(--line); padding: var(--space-3); margin: 0; }
+.convert-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-tile); padding: var(--space-3); margin: 0; }
 .convert-form > legend { padding: 0 var(--space-1); font-weight: 600; }
 .convert-form > p, .convert-form > table, .convert-form > .convert-wide, .convert-form > .convert-confirm { grid-column: 1 / -1; margin: 0; }
 .convert-field { display: grid; gap: var(--space-1); min-width: 0; }
 .convert-field > span { color: var(--muted); font-size: var(--size-small); }
-.convert-field input, .convert-field select, .convert-field textarea { width: 100%; box-sizing: border-box; }
-.convert-roles { border-collapse: collapse; }
+.convert-field :is(input, .ui-select, textarea) { width: 100%; box-sizing: border-box; }
+.convert-roles { border-collapse: collapse; font: var(--type-small); }
 .convert-roles caption { text-align: left; color: var(--muted); font-size: var(--size-small); padding-bottom: var(--space-1); }
-.convert-roles th { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; font-weight: 500; }
+.convert-roles th { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; font-weight: 400; color: var(--muted); }
 .convert-roles td { padding: var(--space-1) 0; }
 .convert-confirm { display: flex; gap: var(--space-2); align-items: flex-start; font-weight: 600; }
 /* Provenance: below the answer, a quiet two-column key/value table with label keys and hairlines between rows. */
@@ -42,8 +42,7 @@
 .convert-preview pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; height: auto; overflow: visible; }
 .strategy-workbench .wb-pane-head > .wb-pane-row { padding: 0; min-height: 40px; }
 .strategy-workbench .wb-pane-head .wb-pane-tabs { flex: 1; min-height: 40px; }
-.strategy-workbench .wb-pane-head .wb-tablist { flex: 1; gap: 0; }
-.strategy-workbench .wb-pane-head .wb-tab { flex: 1; height: 40px; }
+.strategy-workbench .wb-pane-head .wb-tablist, .strategy-workbench .wb-pane-head .wb-tab { flex: 1; }
 .strategy-panel .wb-pane-body { padding: var(--space-4) var(--space-6) var(--space-8); gap: var(--space-4); }
 .strategy-panel .wb-actions-row { margin-left: 0; gap: var(--space-2); }
 .strategy-panel .result-pair { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); margin-top: var(--space-2); }

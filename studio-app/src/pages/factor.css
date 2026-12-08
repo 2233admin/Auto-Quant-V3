@@ -15,18 +15,15 @@
 
 .legend { display: inline-flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font: var(--type-small); color: var(--muted); }
 .legend-item { display: inline-flex; align-items: center; gap: var(--space-1); }
-.seg button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 
 .datatable summary { cursor: pointer; font: var(--type-small); color: var(--muted); width: max-content; padding: var(--space-1) 0; }
 .datatable summary:hover { color: var(--text); }
 .datatable summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .datatable[open] .tablewrap { max-height: 320px; overflow: auto; margin-top: var(--space-2); }
 
-.empty { border: 1px dashed var(--line-strong); background: none; padding: var(--space-6); display: grid; gap: var(--space-2); justify-items: start; }
+.empty { border: 1px dashed var(--line-strong); border-radius: var(--radius-card); background: none; padding: var(--space-6); display: grid; gap: var(--space-2); justify-items: start; }
 .empty p { margin: 0; font: var(--type-body); max-width: 70ch; }
 
-.ledger th[scope='row'] { font-weight: 500; }
-.ledger th[scope='row'] .faint { font-weight: 400; }
 .ledger .basis { color: var(--muted); max-width: 52ch; }
 .ledger td:nth-child(2) { white-space: nowrap; }
 
@@ -43,12 +40,11 @@
 .hash { font-size: var(--size-label); word-break: break-all; }
 .stack { display: grid; gap: var(--space-6); }
 .stack .tbl caption { padding-top: 0; }
-@media (max-width: 800px) { .kv { grid-template-columns: 1fr; } }
 
 /* Factor workbench: right card (Run selector and links in the card header; charts and sections in its body). */
 .fr-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-4); width: 100%; min-width: 0; }
 .fr-head .runsel { flex: 1 1 160px; min-width: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.fr-head .runsel select { min-width: 0; width: 100%; }
+.fr-head .runsel .ui-select { min-width: 0; width: 100%; }
 .fr-status { min-width: 0; }
 .fr-status:not(.runrow) { display: grid; gap: var(--space-1); }
 .fr-head { flex: 1 1 auto; }
@@ -61,7 +57,7 @@
 .wb-pane .sec-cap { margin-bottom: var(--space-2); }
 
 /* Run selector bar and tab-panel details shared by the Factor tabs */
-.runsel--bar select { font: var(--type-small); height: 30px; padding: 0 var(--space-2); background: var(--raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-control); width: 100%; min-width: 0; max-width: 100%; }
+.runsel--bar .ui-select { width: 100%; min-width: 0; }
 .wb-tabpanel .cols { grid-template-columns: minmax(0, 1fr); }
 .wb-tabpanel .tbl caption .info { margin-left: var(--space-2); }
 .h-small .info { margin-left: var(--space-2); }

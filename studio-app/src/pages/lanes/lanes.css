@@ -30,7 +30,7 @@
 .lane-div .fl.neg { right: 50%; left: auto; background: none; opacity: .75; }
 
 .lane-corr { border-collapse: separate; border-spacing: 3px; font: var(--type-small); }
-.lane-corr th { font-weight: 500; color: var(--muted); text-align: left; padding: var(--space-1) var(--space-2) var(--space-1) 0; white-space: nowrap; }
+.lane-corr th { font-weight: 400; color: var(--muted); text-align: left; padding: var(--space-1) var(--space-2) var(--space-1) 0; white-space: nowrap; }
 .lane-corr thead th { font: var(--type-label); text-align: center; }
 .lane-corr td { border: 1px solid var(--line); text-align: center; padding: var(--space-2) var(--space-2); min-width: 76px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .lane-corr td.self { color: var(--muted); }
