@@ -18,13 +18,15 @@ def development_factor(explorer):
     ]
     cumulative = (explorer.get("quantilePath") or {}).get("cumulative") or {}
     result["quantilePath"] = {
+        "groups": 3,
         "cumulative": {
+            "groups": 3,
             "points": [
                 row
                 for row in cumulative.get("points", [])
                 if row.get("split") in ("train", "validation")
-            ]
-        }
+            ],
+        },
     }
     return result
 

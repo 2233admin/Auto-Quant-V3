@@ -20,6 +20,8 @@ from .factor_claims import (
     validate_factor_claim,
 )
 from .factor_derived import annualized, annualized_basis, ic_distribution
+from .factor_spread import annualization, declared_spread, partition
+from .factor_tearsheet_reader import load_tearsheet
 from .horizons import (
     RESEARCH_HORIZON,
     RESEARCH_HORIZON_JSON_SCHEMA,
@@ -3460,6 +3462,7 @@ def _quantile_summary(
             ]
             output.append(
                 {
+                    "groups": 3,
                     "horizon": horizon,
                     "split": split_name,
                     "role": SPLIT_ROLES[split_name],
@@ -3821,6 +3824,7 @@ def _cumulative_quantiles(quantiles: list[dict[str, Any]]) -> dict[str, Any]:
         set(),
     )
     return {
+        "groups": 3,
         "horizon": PRIMARY_HORIZON,
         "basis": CUMULATIVE_BASIS,
         "totalRows": len(series),
@@ -3913,6 +3917,8 @@ def _spread_summary(
                 "A per-bar return at or below -100% cannot be compounded",
             )
     return {
+        **partition(3),
+        "annualization": annualization(periods_per_year, return_outcome),
         "status": "available",
         "evaluationMode": evaluation_mode,
         "horizon": PRIMARY_HORIZON,
@@ -3967,6 +3973,7 @@ def _paths(
     }
     quantile_points = [row for row in quantiles if row["timestamp"] in selected_dates]
     return ic_path, {
+        "groups": 3,
         "totalRows": len(quantiles),
         "sampledRows": len(quantile_points),
         "timestampAnchors": len(selected_dates),
@@ -4296,6 +4303,19 @@ def _load_factor_diagnostics_unlocked(
             "factor.component-semantics",
             "Legacy Factor report cannot declare unavailable component evidence",
         )
+    sheet = load_tearsheet(run, point_limit=point_limit)
+    spread = (
+        declared_spread(
+            sheet, SPLIT_ROLES, _spread_basis(periods_per_year), periods_per_year
+        )
+        if sheet["status"] == "available"
+        else _spread_summary(
+            prediction_universe["evaluationMode"],
+            quantiles,
+            periods_per_year,
+            return_outcome=outcome_contract["kind"] == FORWARD_RETURN_OUTCOME,
+        )
+    )
     return {
         "schemaVersion": SCHEMA_VERSION,
         "kind": FACTOR_DIAGNOSTICS_KIND,
@@ -4353,12 +4373,8 @@ def _load_factor_diagnostics_unlocked(
             prediction_universe["evaluationMode"],
             quantiles,
         ),
-        "spreadSummary": _spread_summary(
-            prediction_universe["evaluationMode"],
-            quantiles,
-            periods_per_year,
-            return_outcome=outcome_contract["kind"] == FORWARD_RETURN_OUTCOME,
-        ),
+        "tearSheet": sheet,
+        "spreadSummary": spread,
         "quantileSummary": _quantile_summary(
             metrics,
             modern_outcome_contract=modern_outcome_contract,
@@ -4404,7 +4420,6 @@ def load_factor_diagnostics(
 
     from .cross_section_reader import load_cross_section
     from .factor_redundancy import load_factor_redundancy
-    from .factor_tearsheet_reader import load_tearsheet
     from .split_overlap import split_overlap
     from .trial_families import workspace_root_for
 
@@ -4429,7 +4444,6 @@ def load_factor_diagnostics(
     result["redundancy"] = load_factor_redundancy(
         project, run, workspace_root=workspace_root
     )
-    result["tearSheet"] = load_tearsheet(run, point_limit=point_limit)
     section = load_cross_section(run)
     result["crossSection"] = section
     handoff = {"blocked": False}
@@ -5154,6 +5168,10 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                 "splits",
             ],
             "properties": {
+                "groups": {"enum": [3, 5, 10]},
+                "long": {"enum": ["Q3", "Q5", "Q10"]},
+                "short": {"const": "Q1"},
+                "annualization": {"type": "object"},
                 "status": {"enum": ["available", "protocol-unavailable"]},
                 "horizon": {"type": "integer", "minimum": 1},
                 "periodsPerYear": _PERIODS_PER_YEAR_SCHEMA,
@@ -5255,6 +5273,7 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                 "cumulative",
             ],
             "properties": {
+                "groups": {"const": 3},
                 "cumulative": {
                     "type": "object",
                     "required": [
@@ -5265,6 +5284,7 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                         "points",
                     ],
                     "properties": {
+                        "groups": {"const": 3},
                         "horizon": {"type": "integer", "minimum": 1},
                         "basis": {"const": CUMULATIVE_BASIS},
                         "totalRows": {"type": "integer", "minimum": 0},

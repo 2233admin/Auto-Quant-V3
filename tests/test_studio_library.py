@@ -356,7 +356,9 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
                 self.assertEqual(card["groups"], 5)
                 end = [p for p in card["points"] if p["split"] == "validation"][-1]
                 self.assertEqual(end["timestamp"], validation["path"][-1]["timestamp"])
-                self.assertEqual(end["value"], validation["path"][-1]["grossCumulative"])
+                self.assertEqual(
+                    end["value"], validation["path"][-1]["grossCumulative"]
+                )
 
     def test_checked_in_sample_runs_stay_readable_without_a_frequency(self):
         root = Path(__file__).resolve().parents[1] / "projects/sample-research-desk"

@@ -971,6 +971,7 @@ def _factor_metric_layers(result: dict[str, Any]) -> dict[str, Any] | None:
                 )
             )
             validation_quantiles = quantiles.get(primary, {}).get("validation", {})
+            layers["validationQuantileGroups"] = 3
             layers["validationQuantileSpread"] = validation_quantiles.get(
                 "high_minus_low"
             )

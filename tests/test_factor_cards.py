@@ -87,7 +87,9 @@ class FactorCardTests(unittest.TestCase):
             },
             "quantilePath": {
                 "cumulative": {
-                    "points": [{"timestamp": "v", "split": "validation", "spread": 0.94}]
+                    "points": [
+                        {"timestamp": "v", "split": "validation", "spread": 0.94}
+                    ]
                 }
             },
         }
