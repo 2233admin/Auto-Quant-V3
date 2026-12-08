@@ -35,6 +35,10 @@ function classify(status: number, code: string): FailureKind {
 }
 
 export const REQUEST_TIMEOUT_MS = 15_000
+/** Previews and confirmations re-verify the Project's market data; a wide intraday panel takes longer than a read. */
+export const ACTION_TIMEOUT_MS = 120_000
+
+export const timeoutFor = (method: 'GET' | 'POST') => (method === 'POST' ? ACTION_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
 
 /** One call to an action or job route: token header, JSON body, a hard timeout, no silent failure. */
 export async function actionCall<T>(
@@ -46,10 +50,11 @@ export async function actionCall<T>(
 ): Promise<T> {
   const controller = new AbortController()
   let timedOut = false
+  const limit = timeoutFor(method)
   const timer = window.setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, REQUEST_TIMEOUT_MS)
+  }, limit)
   const onOuterAbort = () => controller.abort()
   signal?.addEventListener('abort', onOuterAbort)
   try {
@@ -72,7 +77,7 @@ export async function actionCall<T>(
   } catch (reason) {
     if (reason instanceof ActionHttpError) throw reason
     if (signal?.aborted) throw reason
-    if (timedOut) throw new ActionHttpError('timeout', 0, 'client.timeout', `Studio did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`)
+    if (timedOut) throw new ActionHttpError('timeout', 0, 'client.timeout', uiTemplate('Studio did not answer within {0} seconds.', [limit / 1000]))
     throw new ActionHttpError('network', 0, 'client.network', 'Could not reach Studio. The server may have stopped or the network connection dropped.')
   } finally {
     window.clearTimeout(timer)
