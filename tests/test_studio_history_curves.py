@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 from urllib.request import urlopen
 
 from autoquant import factor_explorer
+from autoquant.factor_tearsheet_reader import load_tearsheet
 from autoquant.run_history import history_row
 from autoquant.runs import list_runs, load_run
 from autoquant.studio import build_studio_snapshot, create_studio_server
@@ -74,46 +75,47 @@ class StudioHistoryCurvesTests(unittest.TestCase):
         (row,) = self.older_history_page(root)["rows"]
         self.assertEqual(row["id"], older)
 
-        # Compare to the older Run's full published evidence, not the latest card
-        # or another call to the history projection under test.
-        evidence = factor_explorer.factor_run_evidence(load_run(project, older))
-        points = evidence["quantilePath"]["cumulative"]["points"]
-        if not (
-            evidence["protocol"]["testRole"] == "visible-diagnostic"
-            and evidence["summary"]["testAudit"]
-        ):
-            points = [p for p in points if p["split"] != "test"]
-        self.assertGreater(len(points), 60)
-        sampled = [points[i * (len(points) - 1) // 59] for i in range(60)]
+        # Use the older Run's full tear sheet, not the latest card or another
+        # call to the history projection. Each split restarts its growth index.
+        sheet = load_tearsheet(load_run(project, older), point_limit=10_000)
+        self.assertEqual(sheet["status"], "available")
+        permitted = {"train", "validation", "test"}
+        self.assertTrue(row["testAuditVisible"])
         self.assertEqual(row["curveKind"], "long-short-growth")
-        self.assertEqual(
-            row["points"],
-            [
-                {"timestamp": p["timestamp"], "split": p["split"], "value": p["spread"]}
-                for p in sampled
-            ],
-        )
-
-        spread = evidence["spreadSummary"]
-        self.assertEqual(spread["status"], "available")
-        validation = next(s for s in spread["splits"] if s["split"] == "validation")
-        self.assertGreater(validation["observations"], 0)
-        self.assertEqual(
-            row["validationSpread"],
-            {
-                key: validation[key]
-                for key in (
-                    "meanPerBar",
-                    "sharpePerBar",
-                    "observations",
-                    "totalReturn",
-                    "maximumDrawdown",
-                    "annualizedReturn",
-                    "annualizedSharpe",
+        self.assertEqual(row["groups"], sheet["quantiles"])
+        points = row["points"]
+        self.assertGreater(sum(len(s["path"]) for s in sheet["splits"].values()), 60)
+        self.assertLessEqual(len(points), 60)
+        self.assertEqual({p["split"] for p in points}, permitted)
+        for split in permitted:
+            with self.subTest(split=split):
+                path = sheet["splits"][split]["path"]
+                levels = {p["timestamp"]: p["grossCumulative"] for p in path}
+                sampled = [p for p in points if p["split"] == split]
+                dates = [p["timestamp"] for p in sampled]
+                self.assertEqual(dates, sorted(set(dates)))
+                self.assertEqual(
+                    (dates[0], dates[-1]), (path[0]["timestamp"], path[-1]["timestamp"])
                 )
-                if validation[key] is not None
-            },
-        )
+                self.assertEqual(
+                    [p["value"] for p in sampled], [levels[t] for t in dates]
+                )
+
+        gross = sheet["splits"]["validation"]["derived"]["spread"]["gross"]
+        self.assertGreater(gross["observations"], 0)
+        spread = row["validationSpread"]
+        self.assertEqual(spread["groups"], sheet["quantiles"])
+        for field in (
+            "meanPerBar",
+            "sharpePerBar",
+            "observations",
+            "totalReturn",
+            "maximumDrawdown",
+        ):
+            self.assertEqual(spread[field], gross[field], field)
+        annualized = gross["annualized"] or {}
+        self.assertEqual(spread["annualizedReturn"], annualized.get("return"))
+        self.assertEqual(spread["annualizedSharpe"], annualized.get("sharpe"))
 
     def test_rejected_older_evidence_leaves_no_curve_or_factor_card_diagnostic(self):
         root, project, older, latest = self.desk
