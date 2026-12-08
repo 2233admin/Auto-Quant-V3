@@ -968,6 +968,7 @@ def _factor_metric_layers(result: dict[str, Any]) -> dict[str, Any] | None:
                 )
             )
             validation_quantiles = quantiles.get(primary, {}).get("validation", {})
+            layers["validationQuantileGroups"] = 3
             layers["validationQuantileSpread"] = validation_quantiles.get(
                 "high_minus_low"
             )
@@ -1623,6 +1624,9 @@ def _project_snapshot(
             )
         except AutoQuantValidationError as error:
             diagnostics.extend(_diagnostics(f"session:{summary.id}", error))
+    from .factor_run_roles import identify_factor_history
+
+    identify_factor_history(runs, sessions)
     verdicts = {"KEEP": 0, "REVERT": 0, "CRASH": 0}
     for item in sessions:
         for experiment in item["experiments"]:

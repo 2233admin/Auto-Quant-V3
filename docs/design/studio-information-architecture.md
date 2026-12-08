@@ -73,7 +73,7 @@ library. `?view=projects` opens the Projects page, a table with one row per Proj
 | Route | Page |
 | --- | --- |
 | `?view=projects` | Projects page: every Project of the Workspace, one row each with verdict, original question, latest Run and trial count (the table that was the Ideas home); not in the sidebar |
-| `?view=factors` | Default landing library: one compact card per Factor Project with verdict, validation headline, latest Run curve and retained trial count |
+| `?view=factors` | Default landing library: one compact card per Factor Project with the represented Run's identity, verdict, validation headline, curve and retained trial count |
 | `?view=factor&id=…` | Factor workbench: left editor (frozen question, locked parameters, expression, Run analysis), right result (run selector, action chips, status line, chart, metrics) |
 | `?view=strategies` | Portfolio Project cards with Defined/Backtested state, validation net headline metrics and development net-growth curve |
 | `?view=strategy&id=…` | Strategy workbench: tabs Backtest, Versions, Tuning, Analyses; `?view=portfolio&id=…` remains an alias |
@@ -126,11 +126,11 @@ venue-specific creation buttons. English five-state Factor filters consequently 
 
 A Factor card's title is the Project name, never the generic Study name. Its badge uses Supported, Inconclusive,
 Not tested or Could not be tested. Its one metric line names validation rank IC, HAC t and retained trials. The small
-curve is the latest Run's published cumulative high-minus-low spread, not a history of scalar metrics across Runs.
-The footer identifies Factor expression and the latest Run timestamp; missing timestamps say Not run. Asset-class and
-bar-frequency tags, and the latest Run's validation long-short mean per bar, appear only when published. Search matches
-the name, Project id, question, expression, description, request title and hypotheses, declared and prediction assets,
-asset class and the latest Run's dataset id. Verdict and asset-class tabs each count what selecting them would list
+curve shows the represented Run's published gross spread, not a history of scalar metrics across Runs.
+The library uses the Session leader for the latest Factor Study, otherwise the latest Run. It names a different
+latest attempt separately. The footer uses the represented Run's completion time; missing timestamps say Not run.
+Search matches the name, Project id, question, expression, description, request title and hypotheses, declared and prediction assets,
+asset class and the represented Run's dataset id. Verdict and asset-class tabs each count what selecting them would list
 under the search, split and other tab in effect.
 
 Strategy cards represent Projects with Portfolio Studies; RL and Allocation remain reachable through Runs. Their net return,
@@ -166,12 +166,10 @@ current admitted source before the workbench offers this action. Confirmation,
 stale-state checks and audit follow [[docs/design/studio-local-actions]].
 
 The Workspace summary carries bounded library projections, including at most 64 curve observations per card. No
-card fetches full Project or Run diagnostics. A Factor projection also carries the latest Run's `dataset` (`id`,
-`version`, `frequency`: the base interval the Run records, else the frequency of the single bound dataset snapshot
-whose hash matches the Project intake; each null when not published) and `validationSpread` (`meanPerBar`,
-`sharpePerBar`, `observations` of the validation long-short spread the factor explorer computed; null for a Run
-without a cross-sectional spread, or when the explorer is not the latest Run's). Both are read from data the
-projection already holds (`autoquant/studio_library.py`). Factor test points are removed before sampling unless both
+card fetches full Project or Run diagnostics. The Factor payload names the represented Run, its role, its `dataset`
+(`id`, `version` and verified `frequency`, each null when not published), and `validationSpread`. The spread and
+compact curve use the tear sheet's declared groups, with a labeled three-group fallback for older Runs. The shapes
+and unavailable states are specified in [[docs/STUDIO]]. Factor test points are removed before sampling unless both
 the actual audit and visible-diagnostic role exist; the browser applies the shared test gate again. Portfolio cards conservatively
 omit test points. Missing curves remain absent. Metric text is a single clipped line with its full text available in
 the DOM and tooltip, matching the compact reference rhythm. Colours and typography remain the workbench tokens.

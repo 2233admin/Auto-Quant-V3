@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import PurePosixPath
 
 from .file_stamps import file_stamp
@@ -53,7 +54,9 @@ def locked_snapshot_bytes(path, expected_hash):
         return raw
 
     try:
-        if _READ_MEMO.get() is None:
+        # A same-size Windows write with restored mtime can share the original
+        # NTFS ChangeTime tick. Verify the small external manifest itself.
+        if os.name == "nt" or _READ_MEMO.get() is None:
             return read()
         return _SNAPSHOT_BYTES.get(
             (path, expected_hash), lambda: file_stamp(path), read

@@ -649,12 +649,11 @@ surface and therefore rejects Session creation. Generic construction expresses
 that intent explicitly with `aq study create ... --no-editable`; do not pass an
 empty string through `--editable` or invent a placeholder candidate closure.
 
-The judge may also carry optional `periods_per_year`: caller-declared bars per
-year, a finite number from 1 to 525600 (for example 8760 for a 24/7 hourly
-series, 365 for a 24/7 daily series, roughly 240 to 252 for an exchange daily
-series). Core never infers it. When present it enters `studyHash` and Factor
-statistics also publish diagnostic annualized values; when absent the field is
-omitted, the bytes are unchanged and statistics stay per bar.
+The judge may also carry `periods_per_year`, a finite number from 1 to
+525600. An explicit declaration or a new fixed Factor intake's verified clock
+default enters `studyHash` and permits diagnostic annualized Factor statistics.
+A historical Study without this field keeps its bytes and per-bar figures.
+See [[docs/design/research-intake-and-dataset-snapshots]].
 
 A daily Factor Study with at most 256 dataset assets may set
 `judge.cross_section`. For example,

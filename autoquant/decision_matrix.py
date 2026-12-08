@@ -701,7 +701,7 @@ def _factor_specs() -> tuple[list[MetricSpec], str]:
             ),
             MetricSpec(
                 "validationQuantileSpread",
-                "High-minus-low return",
+                "High-minus-low return (3 groups)",
                 "quantiles",
                 "validation",
                 "percent",

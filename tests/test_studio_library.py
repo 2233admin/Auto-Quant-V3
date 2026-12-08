@@ -1,4 +1,4 @@
-"""Factor library projection: the latest Run's dataset and per-bar validation spread.
+"""Factor library projection: Run-bound dataset and per-bar validation spread.
 
 Synthetic payloads and the deterministic intake fixture (tests.intake_helpers) exercise the read model only; they are not
 research evidence.
@@ -141,7 +141,7 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
         self.assertEqual(self.factor()["updatedAt"], "2026-11-01T00:00:03Z")
         self.assertIsNone(self.factor(runs=False)["updatedAt"])
 
-    def test_latest_run_dataset_and_validation_spread_as_published(self):
+    def test_legacy_spread_is_tagged_and_not_annualized_from_frequency(self):
         factor = self.factor(observed={"intake": intake()})
         self.assertEqual(
             factor["dataset"],
@@ -156,6 +156,12 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
                 "observations": 61,
                 "totalReturn": 0.05,
                 "maximumDrawdown": -0.02,
+                "groups": 3,
+                "long": "Q3",
+                "short": "Q1",
+                "annualizedReturn": None,
+                "annualizedSharpe": None,
+                "annualization": {"status": "not-declared"},
             },
         )
         # Existing fields are unchanged.
@@ -265,7 +271,7 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
 
 
 class LibraryDatasetEndToEndTests(unittest.TestCase):
-    def test_intake_project_publishes_its_bound_snapshot_frequency_and_spread(self):
+    def test_intake_card_and_history_use_the_published_five_group_spread(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = initialize_workspace(Path(directory) / "workspace")
             staging = workspace.root_dir / "staging" / "pkg"
@@ -273,6 +279,10 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
             request, package = write_intake_inputs(
                 staging,
                 request_assets=("AAPL", "MSFT", "NVDA", "QQQ", "SPY"),
+                horizon_policy={
+                    "primaryForwardBars": 1,
+                    "diagnosticForwardBars": [1, 5, 10],
+                },
                 factor_policy={
                     "claim": "decision-signal",
                     "knownStyle": None,
@@ -284,12 +294,18 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
                 "momentum-factor",
                 template="ohlcv-factor-lab",
                 template_intake=prepare_project_intake(
-                    request, package, "ohlcv-factor-lab"
+                    request,
+                    package,
+                    "ohlcv-factor-lab",
+                    quantiles=5,
+                    periods_per_year=252,
                 ),
             )
+            # At this lookback, the five- and three-group validation means
+            # have opposite signs on the deterministic intake bars.
             (project.root_dir / "factors/candidate.py").write_text(
                 "import pandas as pd\n\ndef compute_factor(panel: pd.DataFrame) -> pd.Series:\n"
-                '    return (panel.groupby("asset")["close"].pct_change(5, fill_method=None)).rename("idea_factor")\n',
+                '    return (panel.groupby("asset")["close"].pct_change(25, fill_method=None)).rename("idea_factor")\n',
                 encoding="utf-8",
             )
             execute_study(project, "ohlcv-factor-quality")
@@ -299,26 +315,50 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
             factor["dataset"],
             {"id": "bounded-us-equities", "version": "2024-v1", "frequency": "1d"},
         )
-        published = next(
-            split
-            for split in observed["factorExplorer"]["spreadSummary"]["splits"]
-            if split["split"] == "validation"
+        explorer = observed["factorExplorer"]
+        sheet = explorer["tearSheet"]
+        self.assertEqual(sheet["quantiles"], 5)
+        validation = sheet["splits"]["validation"]
+        gross = validation["derived"]["spread"]["gross"]
+        tertiles = next(
+            s
+            for s in explorer["quantileSummary"]
+            if s["split"] == "validation" and s["horizon"] == sheet["primaryHorizon"]
         )
-        self.assertEqual(
-            factor["validationSpread"],
-            {
-                "meanPerBar": published["meanPerBar"],
-                "sharpePerBar": published["sharpePerBar"],
-                "observations": published["observations"],
-                "totalReturn": published["totalReturn"],
-                "maximumDrawdown": published["maximumDrawdown"],
-            },
+        self.assertEqual(tertiles["groups"], 3)
+        self.assertLess(tertiles["highMinusLow"], 0)
+        self.assertGreater(gross["meanPerBar"], 0)
+        header = explorer["spreadSummary"]
+        self.assertEqual(header["groups"], 5)
+        header_validation = next(
+            s for s in header["splits"] if s["split"] == "validation"
         )
-        self.assertEqual(
-            observed["runs"][0]["history"]["validationSpread"],
-            factor["validationSpread"],
-        )
-        self.assertGreater(factor["validationSpread"]["observations"], 0)
+        self.assertEqual(header_validation["meanPerBar"], gross["meanPerBar"])
+        expected = {
+            "observations": gross["observations"],
+            "meanPerBar": gross["meanPerBar"],
+            "sharpePerBar": gross["sharpePerBar"],
+            "totalReturn": gross["totalReturn"],
+            "maximumDrawdown": gross["maximumDrawdown"],
+            "groups": 5,
+            "long": "Q5",
+            "short": "Q1",
+            "annualization": {"status": "declared", "periodsPerYear": 252},
+            "annualizedReturn": gross["annualized"]["return"],
+            "annualizedSharpe": gross["annualized"]["sharpe"],
+        }
+        for name, card in (
+            ("library", factor),
+            ("history", observed["runs"][0]["history"]),
+        ):
+            with self.subTest(surface=name):
+                self.assertEqual(card["validationSpread"], expected)
+                self.assertEqual(card["groups"], 5)
+                end = [p for p in card["points"] if p["split"] == "validation"][-1]
+                self.assertEqual(end["timestamp"], validation["path"][-1]["timestamp"])
+                self.assertEqual(
+                    end["value"], validation["path"][-1]["grossCumulative"]
+                )
 
     def test_checked_in_sample_runs_stay_readable_without_a_frequency(self):
         root = Path(__file__).resolve().parents[1] / "projects/sample-research-desk"
@@ -333,17 +373,24 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
             },
         )
         explorer = observed["factorExplorer"]
-        if explorer["run"]["id"] == factor["evidence"]["runId"]:
-            published = next(
-                s
-                for s in explorer["spreadSummary"]["splits"]
-                if s["split"] == "validation"
-            )
+        self.assertEqual(explorer["tearSheet"]["status"], "not-published")
+        for payload in (explorer["spreadSummary"], factor["validationSpread"], factor):
             self.assertEqual(
-                factor["validationSpread"]["meanPerBar"], published["meanPerBar"]
+                (payload["groups"], payload["long"], payload["short"]), (3, "Q3", "Q1")
             )
-        else:
-            self.assertIsNone(factor["validationSpread"])
+        self.assertEqual(explorer["quantilePath"]["cumulative"]["groups"], 3)
+        spread = factor["validationSpread"]
+        self.assertEqual(spread["annualization"], {"status": "not-declared"})
+        self.assertIsNone(spread["annualizedReturn"])
+        self.assertIsNone(spread["annualizedSharpe"])
+        self.assertGreater(spread["observations"], 0)
+        horizon = explorer["protocol"]["primaryHorizon"]
+        published = next(
+            s
+            for s in explorer["quantileSummary"]
+            if s["split"] == "validation" and s["horizon"] == horizon
+        )
+        self.assertAlmostEqual(spread["meanPerBar"], published["highMinusLow"])
 
 
 if __name__ == "__main__":

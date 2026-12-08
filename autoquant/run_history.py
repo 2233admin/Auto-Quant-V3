@@ -75,6 +75,7 @@ def history_row(run):
     net = ((metrics.get("portfolio") or {}).get("validation") or {}).get("net") or {}
     return {
         "id": result["id"],
+        "runId": result["id"],
         "project": result["project"],
         "studyId": result["study"]["id"],
         "subject": result["subject"]["name"],

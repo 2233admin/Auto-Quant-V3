@@ -93,17 +93,20 @@ only while the complete Run tree, including its manifest, has the same file
 signature that bracketed verification. Each path is stamped from the file itself,
 not its directory listing: Studio checks file identity, size, write time and
 change time (NTFS ChangeTime on Windows). An incomplete initial signature requires
-a fresh read. The external dataset snapshot has its own stamp and expected hash.
+a fresh read. Studio checks the external dataset manifest against its expected
+digest. Windows reads and hashes those bytes even on a warm request because
+two same-size writes can share a ChangeTime tick. This does not open price files.
 Requests receive private Run data and their own validation-pair frames.
 Studio still reads live Project snapshots, peer inventories, family declarations,
 candidate source and job state; a target Project alone cannot validate the Run
 response's ETag. Direct Core reads outside Studio's memo still verify from disk.
-The Project snapshot parses Factor explorer artifacts only for its selected
-Run. History sorts and pages verified row headers first; only returned rows
-request their Run's compact curve and validation spread. A historical Run that
-never published explorer evidence produces neither figures nor an error. A
-failure validating declared evidence keeps the verified row and reports the
-Core cause and path instead of substituting an empty chart.
+The Project snapshot parses Factor explorer artifacts for its selected Run and,
+when different, the Factor library card's Session leader. History sorts and
+pages verified row headers first; only returned rows request their Run's
+compact curve and validation spread. A historical Run that never published
+explorer evidence produces neither figures nor an error. A failure validating
+declared evidence keeps the verified row and reports the Core cause and path
+instead of substituting an empty chart.
 
 The Run's recorded audit and `visible-diagnostic` role govern disclosure on
 cards, history and comparisons. An explicitly hidden Factor audit withholds the

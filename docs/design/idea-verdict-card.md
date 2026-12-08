@@ -42,6 +42,10 @@ Studio computes no significance test, threshold, portfolio verdict or new
 scientific decision. The detailed Factor page now also avoids “Does not hold”
 for failed qualification.
 
+The library card follows the current leader of the last Session on its Factor
+Study. It names a different latest Run and its own development verdict
+separately. History and the Run selector retain each Run's own figures.
+
 Each result keeps the original question in the left card and names the
 validation range and retained trial count in the answer. The question SHA-256,
 original wording, Core diagnosis and immutable Run link live in the existing

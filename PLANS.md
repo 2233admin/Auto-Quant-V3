@@ -74,7 +74,11 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+<<<<<<< HEAD
+| [[plans/run-bound-compact-factor]] | Match compact Factor spreads to the Run's declared partition and identify the Session leader on the library card. | 2026-12-08 |
+=======
 | [[plans/studio-observation-review-fixes]] | Qualify Studio market-data verification and distinguish withheld, missing and invalid Run evidence in PR #108. | 2026-12-08 |
+>>>>>>> origin/feat/studio-backend-followups
 | [[plans/studio-backend-followups]] | Serve route discovery without market data, isolate Project reads, and complete Studio history and action contracts. | 2026-12-08 |
 | [[plans/wide-hourly-factor-judge]] | Complete the wide hourly Factor Judge with unchanged scientific evidence. | 2026-12-08 |
 | [[plans/studio-factor-review]] | Keep invalid presentation state and historical evidence local to their rows, and preflight/recover confirmed Factor variants. | 2026-12-08 |

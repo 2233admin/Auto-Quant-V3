@@ -1,12 +1,33 @@
 """Run-bound chart points for Studio cards, comparisons and trial rows."""
 
+from .factor_spread import annualization, partition
 from .run_history import audit_visible, finite
 
 
-def sample_points(points):
-    if len(points) <= 60:
+def sample_points(points, limit=60):
+    if len(points) <= limit:
         return points
-    return [points[i * (len(points) - 1) // 59] for i in range(60)]
+    return [points[i * (len(points) - 1) // (limit - 1)] for i in range(limit)]
+
+
+def _declared_curve(sheet, splits):
+    # Each split's index starts from one. Keep both endpoints of each visible
+    # split rather than letting a later audit displace the validation endpoint.
+    paths = [
+        [
+            {
+                "timestamp": row["timestamp"],
+                "split": split,
+                "value": row["grossCumulative"],
+            }
+            for row in sheet["splits"][split]["path"]
+            if finite(row["grossCumulative"]) is not None
+        ]
+        for split in splits
+    ]
+    if sum(map(len, paths)) <= 60:
+        return [p for path in paths for p in path]
+    return [p for path in paths for p in sample_points(path, 60 // len(paths))]
 
 
 def factor_points(explorer, *, visible, compact=False):
@@ -27,6 +48,25 @@ def factor_points(explorer, *, visible, compact=False):
             for split in splits
             if finite((row.get(split) or {}).get("meanRankIc")) is not None
         ]
+    elif (
+        compact
+        and (sheet := explorer.get("tearSheet") or {}).get("status") == "available"
+    ):
+        points = (
+            _declared_curve(sheet, splits)
+            if sheet["outcome"] == "forward-return"
+            else []
+        )
+        return (
+            {
+                "curveKind": "long-short-growth",
+                **partition(sheet["quantiles"]),
+                "compounding": "split-local",
+                "points": points,
+            }
+            if points
+            else {"points": []}
+        )
     else:
         kind = "long-short-growth"
         rows = ((explorer.get("quantilePath") or {}).get("cumulative") or {}).get(
@@ -46,6 +86,13 @@ def factor_points(explorer, *, visible, compact=False):
                 }
                 for p in points
             ]
+        if points:
+            return {
+                "curveKind": kind,
+                **partition(3),
+                "compounding": "continuous",
+                "points": points,
+            }
     return {"curveKind": kind, "points": points} if points else {"points": []}
 
 
@@ -67,7 +114,12 @@ def validation_spread(explorer):
         "annualizedReturn",
         "annualizedSharpe",
     )
-    return {key: row[key] for key in fields if row.get(key) is not None}
+    return {
+        **partition(summary.get("groups", 3)),
+        "annualization": summary.get("annualization")
+        or annualization(summary.get("periodsPerYear")),
+        **{key: row.get(key) for key in fields},
+    }
 
 
 def compact_factor(run):

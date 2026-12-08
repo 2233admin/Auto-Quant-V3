@@ -34,7 +34,7 @@ IGNORED_SOURCE_NAMES = {".DS_Store", "__pycache__"}
 # Frozen Factor tear-sheet group counts a Study may declare; absent means 3.
 QUANTILE_CHOICES = (3, 5, 10)
 # Bars per year a Study may declare for diagnostic annualized Factor statistics.
-# The caller owns the number; Core never infers it. Absent means per bar only.
+# Fixed Factor intake can populate it; readers never infer it for old Studies.
 # The ceiling is one bar per minute of a 365-day year.
 PERIODS_PER_YEAR_MINIMUM = 1
 PERIODS_PER_YEAR_MAXIMUM = 525_600

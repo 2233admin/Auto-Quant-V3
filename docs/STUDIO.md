@@ -1015,13 +1015,10 @@ label, a one-sentence definition, how to read it (direction, typical ranges,
 caveats), how AutoQuant Core computes it, and optional reference libraries
 (Alphalens, JoinQuant `jqfactor_analyzer`). The wording is AutoQuant's own and
 states where Core differs from those libraries, for example the Newey–West
-lag of 5 in cross-sectional mode, three quantile groups instead of five, and
-per-bar long-short and IC IR figures, with annualized long-short and
-tear-sheet figures shown beside them only when the Study declares bars per
-year (`judge.periods_per_year`, set by `--periods-per-year` or by the optional
-Bars per year field beside the group count on the idea workbench's
-data-binding step, which sends nothing when left empty; Studio scales nothing
-and shows Core's published values). The popover adds
+lag of 5 in cross-sectional mode. Core publishes annualized long-short and
+tear-sheet figures only when the Study froze bars per year. The optional Bars
+per year field on the data-binding step overrides the intake clock default;
+Studio scales nothing. The popover adds
 the page's own context (protocol semantics, minimum observations, benchmark
 value) beneath the static definition. Catalogue text is static, so an
 explanation never quotes a Run value and cannot reveal a hidden test number.
@@ -1192,18 +1189,22 @@ have no Studio stage timings. See [[docs/design/studio-local-actions]].
 and `/api/v1/run-compare` `factors[]` carry the exact Run's `curveKind` and
 `points`, when available. Branch on `curveKind` **before** choosing axes:
 
-- `long-short-growth`: compare points retain `timestamp`, `split`, `role`,
-  `spread`, `low`, `middle`, `high` from `quantilePath.cumulative`. Compact
-  points are `{timestamp,split,value}` where `value` is the same spread level
-  (growth multiple before costs, not a split-rebased return).
+- `long-short-growth`: compact points are `{timestamp,split,value}`. On a Run
+  with a tear sheet, `value` is the published `grossCumulative`: a growth
+  multiple before costs, starting from one **within each split**. `groups`,
+  `long` and `short` beside the points identify the partition (for example
+  `5`, `"Q5"`, `"Q1"`). Legacy-only Runs keep the three-group index compounded
+  across splits. Compare retains its three-group `spread`, `low`, `middle` and
+  `high` points from `quantilePath.cumulative`, explicitly marked `groups:3`.
 - `rank-ic-by-horizon`: single-asset points are `{horizon,split,meanRankIc}`
   from `horizonProfile`, the bars of the Run hero. There is **no** timestamp,
   spread, growth multiple or P&L. Compare IC against zero, not one.
 
-Test points require a visible audit. From the permitted published path of N
-points compact readers keep all through 60, otherwise indices
-`floor(i*(N-1)/59)` for `i=0..59`, including both endpoints. Compare keeps
-the longer Run path. Missing evidence yields no curve kind and absent/empty points.
+Test points require both an actual audit and its visible-diagnostic role. The
+server filters splits before sampling. Declared curves keep up to 60 points,
+including both drawable endpoints of each permitted split. Legacy curves keep
+their evenly spaced sample through 60 points. Compare keeps the longer Run
+path. Missing evidence yields no curve kind and absent or empty points.
 The Project snapshot includes compact history figures only for its selected
 Factor and Portfolio explorers. Use `/api/v1/runs?offset=…&limit=…` for older rows: only Runs
 on the requested page need their explorer evidence. An old Run without that
@@ -1235,13 +1236,55 @@ A page beyond a published population retains `status:"published"` and its true t
 
 ### Validation long-short figures
 
-`rows[].validationSpread` (Run history) and `library.factor.validationSpread`
-copy the validation row of `spreadSummary.splits`: `meanPerBar`, `sharpePerBar`,
-`observations`, `totalReturn`, `maximumDrawdown`, `annualizedReturn` and
-`annualizedSharpe`, where published. Returns and drawdown are fractions, not
-percentages. Annualization uses the report's declared periods per year divided
-by its primary horizon; missing annualization is not zero. History omits the
-block without a validation spread; the existing library field remains nullable.
+`validationSpread` on Factor library cards, history rows and Session trial
+rows copies the validation row of the Run's `spreadSummary`. The header and
+compact readers all use `tearSheet.splits.validation.derived.spread.gross`
+when the Judge published a tear sheet, even when a reported value is null.
+Those statistics cover every eligible bar, not just the sampled points.
+Without a tear sheet the spread is the legacy three-group high minus low.
+A compact long-short curve carries `compounding`: `"split-local"` when each
+split's index restarts at one (tear sheet partition), `"continuous"` for the
+legacy three-group path that compounds across splits. Draw split-local curves
+one split at a time.
+
+The block carries `groups`, `long`, `short`, `observations`, `meanPerBar`,
+`sharpePerBar`, `totalReturn`, `maximumDrawdown`, `annualizedReturn` and
+`annualizedSharpe`. Returns and drawdown are fractions. The `annualization`
+object is `{"status":"declared","periodsPerYear":8760}` for an hourly 24/7
+return Study that froze 8,760 bars per year. New fixed Factor intakes default
+to the verified continuous base interval or the Portfolio session-clock
+convention. Explicit declarations take precedence. Observed clocks without
+a verified calendar do not supply a default, and neither does a session
+package that covers a single session date. Existing Runs are not backfilled:
+without a frozen basis the annualized fields are null and the status is
+`not-declared`. A declared basis on a non-return outcome has status
+`not-return-outcome`. History omits `validationSpread` without a spread;
+the library field is null.
+
+### Which Run a Factor card describes
+
+`library.factor.runId` identifies the Run for its verdict, validation figures,
+curve and completion time. For the latest Factor Study with Runs, the card
+uses the leader of its last verified Session in Core's Session list order.
+The source is the same `session.leader.runId` that supplies
+`decisionMatrix.session.leaderRunId`. A retained baseline has `role:"baseline"`;
+another leader has `role:"leader"`. Without a Session the card uses the latest
+Run (`role:"latest"`). An untested card has null `runId` and `role`.
+When the leader differs from the latest attempt, `latestRunId` and
+`latestVerdict` describe that attempt separately. Both verdict words use the
+Core development rule with the adjustment for the respective Run.
+
+Factor `runs[].history` and `/api/v1/runs` rows each carry their own `runId`.
+History uses `roleScope:"attempt"`: `role` is `baseline` for the Session
+baseline, `leader` for a candidate that became leader at its recorded `KEEP`,
+and `latest` for the measured attempt otherwise. If a later Session reuses
+the Run, its last Session reference supplies this context. `currentRole`
+separately identifies the Study's **current** baseline, leader or latest Run;
+it is null for an older non-anchor. For example an earlier REVERT is
+`{"role":"latest","roleScope":"attempt","currentRole":null}`. Do not use
+attempt roles to locate today's leader.
+The history endpoint keeps the recorded Experiment verdict (e.g. `KEEP`),
+not the library's development verdict (e.g. `Supported`).
 
 ### Archive or restore a Factor Project
 
@@ -1371,7 +1414,7 @@ request and Study. The daily V1/V4 intake contract accepts:
 | --- | --- |
 | `window:{start?,end?}` | Override a requested bound; `window:null` clears requested bounds. |
 | `horizon`, `referenceHorizons` | Primary forward bars (1–60) and additional sorted horizons. An empty array requests the primary only. |
-| `quantiles`, `periodsPerYear` | Fixed intake group count and annualization basis; null removes the declaration. |
+| `quantiles`, `periodsPerYear` | Fixed group count and annualization basis. Null clears an explicit override; new intake applies its clock default where available. |
 | `predictionAssets`, `assets`, `source` | Explicit prediction symbols, strict request asset records and an optional replacement staged package manifest. Otherwise the source package and original asset hashes must match. The package owns the full research universe. |
 | `crossSection` | Complete replacement using the wizard's `table`, `universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`, `minListedDays`, `winsorizeTailBps` and `neutralizeGroups` keys; null clears it. Inheritance requires a matching staged table digest when table-backed. |
 | `costModel` | Null removes costs; `{model:"linear-traded-notional-v1",baseCostBps,portfolioPolicy?}` binds the rate. Supply a complete caller-owned `portfolioPolicy` if the source request has none. Only the new explicitly costed Study locks the request dependency. |

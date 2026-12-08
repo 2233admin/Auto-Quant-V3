@@ -377,11 +377,11 @@ Leaving it out leaves the Study bytes unchanged and means 3 groups.
 freezes the caller-declared bars per year (a finite number from 1 to 525600,
 integer or decimal) as `judge.periods_per_year`, exactly as `aq study create
 --periods-per-year` does. Factor statistics then also publish diagnostic
-annualized values beside the per-bar ones (see `run factor` below). Core never
-infers the number from data, interval names or calendars: a 24/7 hourly series
-has 8760 bars per year, a 24/7 daily series 365, an exchange daily series
-roughly 240 to 252 depending on the market. Leaving it out leaves the Study
-bytes and `studyHash` unchanged and keeps per-bar statistics only.
+annualized values beside the per-bar ones (see `run factor` below).
+Without an override, a new Factor Lab or research desk Factor Study freezes
+the verified clock basis: 525600 divided by the continuous base minutes, or
+the Portfolio convention for session bars. Observed-only clocks have no
+default. Historical Studies are not changed or backfilled.
 
 For a daily V1 or V4 `ohlcv-factor-lab` package, `--start YYYY-MM-DD` and
 `--end YYYY-MM-DD` independently trim the snapshot, inclusively, before the
