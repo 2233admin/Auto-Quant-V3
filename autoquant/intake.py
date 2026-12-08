@@ -103,6 +103,7 @@ from .studies import (
     PERIODS_PER_YEAR_MESSAGE,
     snapshot_dataset,
     QUANTILE_CHOICES,
+    QUANTILE_CHOICE_MESSAGE,
     StudyContext,
     hash_file,
     hash_json,
@@ -1805,7 +1806,7 @@ def quantile_intake_issues(
     """
 
     if type(quantiles) is not int or quantiles not in QUANTILE_CHOICES:
-        return [_issue("quantiles", "schema.choice", "Quantiles must be 3, 5 or 10")]
+        return [_issue("quantiles", "schema.choice", QUANTILE_CHOICE_MESSAGE)]
     if template != "ohlcv-factor-lab":
         return [
             _issue(

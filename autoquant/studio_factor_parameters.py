@@ -3,6 +3,7 @@
 from .intake import OBSERVED_SCHEMA_VERSIONS, load_project_intake
 from .prediction_modes import MIN_CROSS_SECTIONAL_ASSETS
 from .recorded_datasets import recorded_dataset_reads
+from .studies import QUANTILE_CHOICES
 from .studio_actions import _validation
 from .workspace import AutoQuantValidationError
 
@@ -49,10 +50,14 @@ def parameter_support(package, request=None):
         if temporal and not daily
         else None,
     }
-    return {
+    support = {
         key: {"supported": reason is None, "reason": reason}
         for key, reason in reasons.items()
     }
+    support["groupsSupported"]["choices"] = (
+        [] if temporal else [groups for groups in QUANTILE_CHOICES if groups <= count]
+    )
+    return support
 
 
 @recorded_dataset_reads()

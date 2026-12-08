@@ -5,8 +5,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import jsonschema
+
+from autoquant.factor_explorer import (
+    FACTOR_DIAGNOSTICS_JSON_SCHEMA,
+    load_factor_diagnostics,
+)
+from autoquant.factor_tearsheet import quantile_count
 from autoquant.intake import prepare_project_intake
+from autoquant.runs import execute_study
 from autoquant.studies import QUANTILE_CHOICES, load_study
+from autoquant.studio_factor_parameters import parameter_support
 from autoquant.templates import OHLCV_STUDY_ID
 from autoquant.workspace import (
     AutoQuantValidationError,
@@ -23,23 +32,26 @@ class FactorLabIntakeQuantileTests(unittest.TestCase):
         directory.mkdir()
         return write_intake_inputs(directory, **options)
 
-    def _study(self, root: Path, name: str, quantiles: int | None, **options):
+    def _project(self, root: Path, name: str, quantiles: int | None, **options):
         request, package = self._inputs(root, name, **options)
         prepared = prepare_project_intake(
             request, package, "ohlcv-factor-lab", quantiles=quantiles
         )
-        project = create_project(
+        return create_project(
             initialize_workspace(root / f"{name}-workspace").root_dir,
             name,
             template=prepared.template,
             template_intake=prepared,
         )
+
+    def _study(self, root: Path, name: str, quantiles: int | None, **options):
+        project = self._project(root, name, quantiles, **options)
         study = load_study(project, OHLCV_STUDY_ID)
         manifest = json.loads(study.manifest_path.read_text(encoding="utf-8"))
         return study, manifest
 
     def test_the_allowed_set_is_the_study_set(self) -> None:
-        self.assertEqual(QUANTILE_CHOICES, (3, 5, 10))
+        self.assertEqual(QUANTILE_CHOICES, (3, 5, 10, 20))
 
     def test_an_explicit_count_reaches_the_frozen_judge_like_study_create(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -76,6 +88,83 @@ class FactorLabIntakeQuantileTests(unittest.TestCase):
             study, manifest = self._study(root, "plain", None)
             self.assertIsNone(study.definition.judge.quantiles)
             self.assertNotIn("quantiles", manifest["judge"])
+            self.assertEqual(study.definition.to_dict(), manifest)
+            self.assertEqual(quantile_count(manifest), 3)
+
+    def test_twenty_assets_publish_twenty_groups_in_verified_diagnostics(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            assets = tuple(f"AST{i:02d}" for i in range(20))
+            project = self._project(
+                Path(directory), "twenty", 20, assets=assets, request_assets=assets[:2]
+            )
+            run = execute_study(project, OHLCV_STUDY_ID)
+            frozen = json.loads((run.root_dir / "inputs/study.json").read_bytes())
+            self.assertEqual(frozen["judge"]["quantiles"], 20)
+            diagnostics = load_factor_diagnostics(project, run.result["id"])
+            jsonschema.validate(diagnostics, FACTOR_DIAGNOSTICS_JSON_SCHEMA)
+            sheet = diagnostics["tearSheet"]
+            self.assertEqual((sheet["status"], sheet["quantiles"]), ("available", 20))
+            rows = sheet["splits"]["validation"]["path"]
+            self.assertTrue(rows)
+            for row in rows:
+                self.assertEqual(row["groupSizes"], [1] * 20)
+                self.assertEqual(len(row["groupReturns"]), 20)
+                self.assertAlmostEqual(
+                    row["gross"], row["groupReturns"][19] - row["groupReturns"][0]
+                )
+            spread = diagnostics["spreadSummary"]
+            self.assertEqual(
+                (spread["groups"], spread["long"], spread["short"]), (20, "Q20", "Q1")
+            )
+
+    def test_twenty_groups_refused_for_nineteen_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            assets = tuple(f"AST{i:02d}" for i in range(19))
+            request, package = self._inputs(
+                Path(directory), "narrow", assets=assets, request_assets=assets[:2]
+            )
+            with self.assertRaises(AutoQuantValidationError) as caught:
+                prepare_project_intake(
+                    request, package, "ohlcv-factor-lab", quantiles=20
+                )
+            self.assertEqual(
+                [(issue.path, issue.code) for issue in caught.exception.issues],
+                [("quantiles", "study.quantile-population")],
+            )
+
+    def test_group_choices_follow_prediction_breadth_not_context_breadth(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            assets = tuple(f"AST{i:02d}" for i in range(20))
+            request, package = self._inputs(
+                Path(directory),
+                "context",
+                assets=assets,
+                request_assets=assets,
+                factor_policy={
+                    "claim": "decision-signal",
+                    "knownStyle": None,
+                    "predictionAssets": list(assets[:19]),
+                },
+            )
+            dataset = json.loads(package.read_bytes())
+            self.assertEqual(
+                parameter_support(dataset)["groupsSupported"],
+                {"supported": True, "reason": None, "choices": [3, 5, 10, 20]},
+            )
+            self.assertEqual(
+                parameter_support(dataset, json.loads(request.read_bytes()))[
+                    "groupsSupported"
+                ],
+                {"supported": True, "reason": None, "choices": [3, 5, 10]},
+            )
+            with self.assertRaises(AutoQuantValidationError) as caught:
+                prepare_project_intake(
+                    request, package, "ohlcv-factor-lab", quantiles=20
+                )
+            self.assertEqual(
+                [issue.code for issue in caught.exception.issues],
+                ["study.quantile-population"],
+            )
 
     def test_ten_groups_need_ten_assets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -159,7 +248,7 @@ class FactorLabIntakeQuantileTests(unittest.TestCase):
             self.assertEqual(refused.returncode, 2)
             self.assertEqual(json_output(refused)["error"]["code"], "cli.usage")
             self.assertIn(
-                "invalid choice: 4 (choose from 3, 5, 10)",
+                "invalid choice: 4 (choose from 3, 5, 10, 20)",
                 json_output(refused)["error"]["message"],
             )
             made = run_cli(*base, "--quantiles", "5", "--json")

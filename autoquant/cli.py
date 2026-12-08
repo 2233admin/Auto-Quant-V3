@@ -800,7 +800,7 @@ def build_parser() -> RaisingArgumentParser:
     study_create.add_argument(
         "--quantiles",
         type=int,
-        choices=(3, 5, 10),
+        choices=QUANTILE_CHOICES,
         help="Freeze Factor tear-sheet group count (default 3).",
     )
     study_create.add_argument(

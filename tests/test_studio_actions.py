@@ -2448,7 +2448,8 @@ class StudioActionsTests(unittest.TestCase):
                 if action["id"] == "project.intake"
             )
             self.assertEqual(
-                intake["params"]["quantiles"], {"type": "integer", "enum": [3, 5, 10]}
+                intake["params"]["quantiles"],
+                {"type": "integer", "enum": [3, 5, 10, 20]},
             )
 
             body = {

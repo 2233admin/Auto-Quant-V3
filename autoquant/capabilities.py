@@ -609,7 +609,7 @@ CLI_COMMANDS = [
                 "option",
                 "integer",
                 False,
-                "Frozen Factor tear-sheet groups: 3, 5 or 10; ohlcv-factor-lab only; absent means 3.",
+                "Frozen Factor tear-sheet groups: 3, 5, 10 or 20; ohlcv-factor-lab only; absent means 3.",
                 default="None",
             ),
             argument(
@@ -894,7 +894,7 @@ CLI_COMMANDS = [
                 "option",
                 "integer",
                 False,
-                "Frozen Factor tear-sheet groups: 3, 5 or 10; absent means 3.",
+                "Frozen Factor tear-sheet groups: 3, 5, 10 or 20; absent means 3.",
                 default="None",
             ),
             argument(

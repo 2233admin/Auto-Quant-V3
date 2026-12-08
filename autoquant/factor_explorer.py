@@ -38,6 +38,7 @@ from .studies import (
     PERIODS_PER_YEAR_MAXIMUM,
     PERIODS_PER_YEAR_MESSAGE,
     PERIODS_PER_YEAR_MINIMUM,
+    QUANTILE_CHOICES,
     valid_periods_per_year,
 )
 from .verified_reads import VerifiedReads
@@ -5168,8 +5169,8 @@ FACTOR_DIAGNOSTICS_JSON_SCHEMA: dict[str, Any] = {
                 "splits",
             ],
             "properties": {
-                "groups": {"enum": [3, 5, 10]},
-                "long": {"enum": ["Q3", "Q5", "Q10"]},
+                "groups": {"enum": list(QUANTILE_CHOICES)},
+                "long": {"enum": [f"Q{count}" for count in QUANTILE_CHOICES]},
                 "short": {"const": "Q1"},
                 "annualization": {"type": "object"},
                 "status": {"enum": ["available", "protocol-unavailable"]},
