@@ -183,6 +183,14 @@ def run_sources_payload(directory, project_id, query) -> dict[str, Any]:
     project = resolve_studio_project(directory, requested, project_id)
     with run_read_memo():
         run = load_run(project, run_id)
+    if run.result["project"]["id"] != requested:
+        raise AutoQuantValidationError(
+            [
+                ValidationIssue(
+                    run_id, "run.project", "Run belongs to a different Project"
+                )
+            ]
+        )
     # load_run verified every file (even those too large to present). Bind just
     # the candidate inventory to RunResult; never walk the live Project or inputs/.
     hashes = {

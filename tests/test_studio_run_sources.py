@@ -135,6 +135,17 @@ class RunSourcesTests(unittest.TestCase):
         self._serve(project_id="other-project")
         self._assert_error(self._query(run), 404, "run-sources.not-found")
 
+    def test_run_copied_into_a_different_project_is_not_its_candidate(self):
+        run = self._publish()
+        other = create_project(self.workspace.root_dir, "other-project", name="Other")
+        run.root_dir.rename(other.root_dir / "runs" / run.result["id"])
+        self._serve(project_id="other-project")
+        self._assert_error(
+            {"project": "other-project", "run": run.result["id"]},
+            409,
+            "run-sources.tampered",
+        )
+
     def test_missing_resources_are_distinct_from_invalid_queries(self):
         self._serve()
         query = {"project": "factor-project", "run": "run-unknown"}
