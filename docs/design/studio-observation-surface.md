@@ -47,6 +47,7 @@ The historical Run source route reads only the recorded editable closure of
 the verified Run. The current candidate, Judge, dependency and dataset files
 are not substitutes. Compact Strategy trade counts describe completed validation
 episodes on the represented Run; a missing count is not zero.
+Run history likewise copies annualized one-way turnover only from the represented Run's validation evidence with its own declared basis. Rank or group turnover is not one-way trading turnover. A missing figure is omitted, not reconstructed. Staged dataset market facets reflect declared package and asset metadata, never symbol conventions.
 
 The browser may sort, filter, select, render, and copy an exact Core-generated
 CLI command. It cannot create metrics or change verdicts. By default it also

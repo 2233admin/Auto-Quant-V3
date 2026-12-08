@@ -26,6 +26,8 @@ The existing hourly variant path preserves the full snapshot. Desk conversion ac
 
 Preview and invalid inputs must be side-effect free. Once a confirmed baseline starts, Core's existing accounting applies even to failed Runs.
 
+V2/V3 rederive higher bars from the retained base closes. XNYS partial edge sessions are refused. V5/V6 use the single prediction asset's effective span before checking context minima. Studio expands date-picker endpoints as UTC days; Core accepts explicit UTC instants. Desk V1 conversion couples the standalone Factor anchor, source bytes and inherited count. Reusing it for a Portfolio leader would misattribute evidence and trials; the separate Core proposal is documented rather than advertised as an action.
+
 ## Verification and progress
 
 - 2026-12-08 — Registered before implementation. The user requests local commits only.
