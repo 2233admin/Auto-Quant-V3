@@ -367,8 +367,8 @@ PERIODS_PER_YEAR_HELP = (
     "freeze caller-declared bars per year in the Study judge so Factor "
     "statistics also publish diagnostic annualized values (1..525600; for "
     "example 8760 for a 24/7 hourly series, 365 for a 24/7 daily series, "
-    "about 240-252 for an exchange daily series); Core never infers it; "
-    "absent means per-bar statistics only"
+    "about 240-252 for an exchange daily series); fixed Factor intakes default "
+    "to the verified clock when available; historical Runs use only frozen authority"
 )
 
 

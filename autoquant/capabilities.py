@@ -619,7 +619,7 @@ CLI_COMMANDS = [
                 False,
                 "Caller-declared bars per year frozen in the Study judge, 1..525600; "
                 "Factor statistics then also publish diagnostic annualized values; "
-                "Core never infers it; ohlcv-factor-lab only; absent means per bar only.",
+                "ohlcv-factor-lab override; otherwise fixed Factor intake uses the verified clock when available.",
                 default="None",
             ),
             *WINDOW_ARGUMENTS,

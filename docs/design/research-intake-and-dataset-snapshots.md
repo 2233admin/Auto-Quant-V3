@@ -497,6 +497,14 @@ its `per-asset` or `package-summary` source. Strict Allocation Explorer and
 Studio return that same Run-bound class context, so callers need not reopen
 snapshot files to interpret `mixed`.
 
+On new Factor Lab intakes and the Factor lane of a new research desk, the
+Study freezes `judge.periods_per_year` from the verified market clock. A
+continuous clock uses 525600 minutes divided by the base interval in minutes.
+A session clock uses the Portfolio annualization convention (252 for daily
+sessions). Observed-only V5/V6 clocks have no session or continuous calendar
+authority and supply no default. An explicit Factor Lab declaration overrides
+the default. No existing Study or Run is rewritten.
+
 Every Factor-capable intake writes the strict fixed
 `strategies/factor-population.json`. Core derives it from the normalized
 Factor policy and exact dataset universe. A decision-signal request explicitly
