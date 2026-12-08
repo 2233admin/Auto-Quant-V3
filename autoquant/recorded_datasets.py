@@ -64,25 +64,29 @@ def _inventory(project, root, definition):
     # Pre-intake Projects may have no snapshot manifest. Only use a verified
     # Run's identities for the *same* declared dataset and complete path set.
     if paths.keys() - recorded.keys():
-        from .runs import list_runs, load_run
-
-        declared = asdict(definition)
-        match = None
-        for item in reversed(list_runs(project)):
-            dataset = load_run(project, item.id).result["dataset"]
-            hashes = dataset.get("sourceHashes")
-            if (
-                isinstance(hashes, dict)
-                and hashes.keys() == paths.keys()
-                and all(dataset.get(k) == v for k, v in declared.items())
-                and all(hashes.get(k) == v for k, v in recorded.items())
-            ):
-                if match is not None and hashes != match:
-                    return None  # Multiple vintages; directory names cannot distinguish them.
-                match = hashes
-        # Untested/custom Study: keep the declaration readable, not a fake digest.
-        return match
+        return recorded_run_hashes(project, definition, paths, recorded)
     return {name: recorded[name] for name in paths}
+
+
+def recorded_run_hashes(project, definition, paths, known_hashes):
+    """Return one unambiguous Run reference for this exact dataset inventory."""
+    from .runs import list_runs, load_run
+
+    declared = asdict(definition)
+    match = None
+    for item in list_runs(project):
+        dataset = load_run(project, item.id).result["dataset"]
+        hashes = dataset.get("sourceHashes")
+        if (
+            isinstance(hashes, dict)
+            and hashes.keys() == paths.keys()
+            and all(dataset.get(k) == v for k, v in declared.items())
+            and all(hashes.get(k) == v for k, v in known_hashes.items())
+        ):
+            if match is not None and hashes != match:
+                return None  # Multiple vintages for the same declaration.
+            match = hashes
+    return match
 
 
 def recorded_dataset(project, root, definition):

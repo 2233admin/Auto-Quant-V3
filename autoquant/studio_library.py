@@ -15,6 +15,7 @@ from .research_verdict import factor_development_verdict
 from .selection import build_research_family, build_selection_adjustment
 from .studio_actions import _is_link, confine_workspace_path
 from .studio_factor_references import factor_references
+from .studio_market_data import recorded_market_data
 from .studio_frontier import portfolio_noise_frontier
 from .workspace import AutoQuantValidationError
 
@@ -239,6 +240,7 @@ def library_projection(project, snapshot, workspace_root):
             workspace_root,
             outcome=claim.get("outcome"),
         )
+        result["factor"]["buildStrategy"]["marketData"] = recorded_market_data()
     explorer = snapshot.get("portfolioExplorer") or {}
     if portfolio_ids or explorer:
         runs = sorted(

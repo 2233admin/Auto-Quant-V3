@@ -80,6 +80,14 @@ class StudioStrategyTests(unittest.TestCase):
         portfolio = next(l for l in program["lanes"] if l["id"] == "portfolio")
         factor = next(l for l in program["lanes"] if l["id"] == "factor")
         self.assertIs(portfolio["currentRun"], True)
+        marker = {"verification": "recorded-manifest"}
+        self.assertEqual(route["marketData"], marker)
+        self.assertEqual(program["marketData"], marker)
+        for lane in program["lanes"]:
+            self.assertEqual(lane["marketData"], marker)
+            self.assertEqual(lane["study"]["marketData"], marker)
+        for gate in program["progression"]["gates"]:
+            self.assertEqual(gate["marketData"], marker)
         self.assertEqual(route["mode"], "open")
         self.assertEqual(route["runId"], portfolio["latestRun"]["id"])
         self.assertEqual(route["factorRunId"], factor["latestRun"]["id"])

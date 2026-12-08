@@ -19,13 +19,19 @@ import tempfile
 import threading
 import unittest
 from collections import Counter
+from contextlib import ExitStack
+from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 from urllib.request import urlopen
 
 from autoquant import intake, intervals, studio
+from autoquant.runs import execute_study
+from autoquant.studies import create_study
+from autoquant.studio_market_data import project_data_check
 from autoquant.workspace import create_project, initialize_workspace
 from tests.intake_helpers import write_multi_interval_inputs
+from tests.study_helpers import make_project, study_definition
 
 FACTOR = "hourly-factor"
 SIBLING = "unrelated"
@@ -211,6 +217,109 @@ class StudioSnapshotReadTests(unittest.TestCase):
 
     def test_first_workspace_get_does_not_load_market_data(self):
         self.assert_cold_read(WORKSPACE)
+
+    def test_byte_check_uses_unambiguous_pre_intake_run_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            _, project = make_project(directory)
+            folder = project.root_dir / "data/bars"
+            folder.mkdir()
+            bars = folder / "AAA.csv"
+            bars.write_bytes(b"timestamp,close\n2026-01-01,1\n")
+            create_study(project, study_definition(dataset_paths=["bars/**"]))
+            missing = project_data_check(project)
+            self.assertFalse(missing["valid"])
+            self.assertEqual(
+                missing["diagnostics"][0]["code"], "studio.data-check-unavailable"
+            )
+            execute_study(project, "factor-quality")
+            self.assertTrue(project_data_check(project)["valid"])
+            bars.write_bytes(b"timestamp,close\n2026-01-01,2\n")
+            bad = project_data_check(project)
+            self.assertFalse(bad["valid"])
+            self.assertEqual(bad["diagnostics"][0]["path"], "bars/AAA.csv")
+
+    def test_same_size_substitution_requires_fresh_byte_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = shutil.copytree(self.fixture, Path(directory) / "desk")
+            bars = root / "projects" / FACTOR / "data/ohlcv/1h/ASSET00.csv"
+            original = bars.read_bytes()
+            # Change the least significant volume digit of the first bar. The
+            # new CSV is still well formed and has exactly the recorded size.
+            digit = original.index(b"\n", original.index(b"\n") + 1) - 1
+            self.assertTrue(original[digit : digit + 1].isdigit())
+            changed = (
+                original[:digit]
+                + (b"7" if original[digit : digit + 1] != b"7" else b"8")
+                + original[digit + 1 :]
+            )
+            with ExitStack() as stack:
+                server = stack.enter_context(studio.create_studio_server(root, port=0))
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                stack.callback(thread.join)
+                stack.callback(server.shutdown)
+
+                def get(endpoint):
+                    with urlopen(
+                        f"http://127.0.0.1:{server.server_port}{endpoint}", timeout=30
+                    ) as response:
+                        return json.load(response)
+
+                endpoint = f"/api/v1/project-data-check?project={FACTOR}"
+                clean = get(endpoint)
+                self.assertEqual(
+                    set(clean),
+                    {"projectId", "verification", "valid", "checkedAt", "diagnostics"},
+                )
+                self.assertEqual(
+                    (
+                        clean["projectId"],
+                        clean["verification"],
+                        clean["valid"],
+                        clean["diagnostics"],
+                    ),
+                    (FACTOR, "bytes", True, []),
+                )
+                self.assertIsNotNone(datetime.fromisoformat(clean["checkedAt"]).tzinfo)
+                bars.write_bytes(changed)
+                self.assertEqual(bars.stat().st_size, len(original))
+                marker = {"verification": "recorded-manifest"}
+                for path in (WORKSPACE, PROJECT):
+                    answer = get(path)
+                    self.assertTrue(answer["valid"], answer["diagnostics"])
+                    for project in answer["projects"]:
+                        self.assertEqual(project["marketData"], marker)
+                        self.assertTrue(project["valid"])
+                    if path == PROJECT:
+                        self.assertEqual(
+                            project["intake"]["study"]["marketData"], marker
+                        )
+                bad = get(endpoint)
+                self.assertFalse(bad["valid"])
+                self.assertIn(
+                    (str(bars), "intake.data-hash"),
+                    [(d["path"], d["code"]) for d in bad["diagnostics"]],
+                )
+                bars.write_bytes(original)
+                self.assertTrue(get(endpoint)["valid"])
+                for mismatch in ("size", "missing"):
+                    if mismatch == "size":
+                        bars.write_bytes(original + b"\n")
+                    else:
+                        bars.unlink()
+                    with self.subTest(mismatch=mismatch):
+                        for path in (PROJECT, WORKSPACE):
+                            answer = get(path)
+                            self.assertFalse(answer["valid"])
+                            project = next(
+                                p for p in answer["projects"] if p["id"] == FACTOR
+                            )
+                            self.assertFalse(project["valid"])
+                            if path == PROJECT:
+                                self.assertIn(
+                                    str(bars),
+                                    [d["path"] for d in project["diagnostics"]],
+                                )
 
 
 if __name__ == "__main__":

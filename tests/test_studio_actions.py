@@ -1526,7 +1526,9 @@ class StudioActionsTests(unittest.TestCase):
             workspace.root_dir,
             "factor-project",
             template="ohlcv-factor-lab",
-            template_intake=prepare_project_intake(request, package, "ohlcv-factor-lab"),
+            template_intake=prepare_project_intake(
+                request, package, "ohlcv-factor-lab"
+            ),
         )
         asset = project.root_dir / "data/ohlcv/AAPL.csv"
 

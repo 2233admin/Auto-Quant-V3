@@ -47,6 +47,9 @@ from .intake import (
 )
 from .holdouts import load_holdout_status
 from .recorded_datasets import recorded_dataset_reads
+from .studio_market_data import project_data_check, recorded_market_data
+from .studio_run_evidence import declares_explorer, evidence_diagnostics, row_diagnostic
+from .studio_snapshot_visibility import AUDIT_WITHHELD, factor_page_visible
 from .orientation import build_agent_work_brief
 from .portfolio_explorer import (
     DEFAULT_PORTFOLIO_POINTS,
@@ -349,17 +352,11 @@ def _diagnostics(
     ]
 
 
-def _explorer_issues(lane, run_id, error):
-    category = f"{lane}-explorer:{run_id}"
-    if isinstance(error, AutoQuantValidationError):
-        return _diagnostics(category, error)
+def _explorer_issues(lane, history, error):
+    issues = evidence_diagnostics(history["id"], error)
+    history["diagnostic"] = row_diagnostic(issues[0])
     return [
-        {
-            "category": category,
-            "path": run_id,
-            "code": "studio.run-evidence-unavailable",
-            "message": f"Cannot read optional {lane} evidence for this Run",
-        }
+        {"category": f"{lane}-explorer:{history['id']}", **issue} for issue in issues
     ]
 
 
@@ -1192,6 +1189,7 @@ def _project_snapshot(
     diagnostics.extend(issues)
     intake = intake_raw if isinstance(intake_raw, dict) else None
     if intake is not None:
+        intake["study"]["marketData"] = recorded_market_data()
         intake_command = (
             _command(
                 "run.execute",
@@ -1233,6 +1231,13 @@ def _project_snapshot(
             project,
             optional=True,
         )
+        if research_program_status is not None:
+            research_program_status["marketData"] = recorded_market_data()
+            for lane in research_program_status["lanes"]:
+                lane["marketData"] = recorded_market_data()
+                lane["study"]["marketData"] = recorded_market_data()
+            for gate in research_program_status["progression"]["gates"]:
+                gate["marketData"] = recorded_market_data()
     except AutoQuantValidationError as error:
         diagnostics.extend(_diagnostics("research-program", error))
     agent_work_brief_raw, issues = _read_category(
@@ -1290,6 +1295,8 @@ def _project_snapshot(
     else:
         dossier_status = None
         dossiers = []
+    if dossier_status is not None and dossier_status.get("latestDossier"):
+        dossier_status["latestDossier"]["marketData"] = recorded_market_data()
     if external_holdout is not None and dossier_status is not None:
         dossier_status = {
             **dossier_status,
@@ -1303,6 +1310,7 @@ def _project_snapshot(
             snapshot = load_study_dataset_snapshot(project, study)
             summary["dataset"] = study.definition.to_dict()["dataset"]
             summary["datasetHash"] = study.dataset_hash
+            summary["marketData"] = recorded_market_data()
             summary["researchRequest"] = study.definition.to_dict().get(
                 "research_request"
             )
@@ -1376,6 +1384,7 @@ def _project_snapshot(
         )
 
     factor_explorer = None
+    factor_withheld = None
     factor_candidate = current_program_run("factor")
     if research_program_status is None:
         factor_candidate = next(
@@ -1387,7 +1396,10 @@ def _project_snapshot(
             ),
             None,
         )
-    if factor_candidate is not None:
+    if factor_candidate is not None and declares_explorer(
+        factor_run := load_run(project, factor_candidate.id), "factor"
+    ):
+        history = next(r["history"] for r in runs if r["id"] == factor_candidate.id)
         try:
             factor_explorer = load_factor_diagnostics(
                 project,
@@ -1395,13 +1407,14 @@ def _project_snapshot(
                 point_limit=DEFAULT_FACTOR_POINTS,
                 workspace_root=workspace_root,
             )
-            history = next(r["history"] for r in runs if r["id"] == factor_candidate.id)
             history.update(
                 compact_evidence(factor_explorer, history["testAuditVisible"])
             )
+            if not factor_page_visible(factor_run, factor_explorer):
+                factor_withheld = {"code": AUDIT_WITHHELD, "runId": factor_candidate.id}
         except Exception as error:
             factor_explorer = None
-            diagnostics.extend(_explorer_issues("factor", factor_candidate.id, error))
+            diagnostics.extend(_explorer_issues("factor", history, error))
     portfolio_explorer = None
     portfolio_candidate = current_program_run("portfolio")
     if research_program_status is None:
@@ -1414,7 +1427,10 @@ def _project_snapshot(
             ),
             None,
         )
-    if portfolio_candidate is not None:
+    if portfolio_candidate is not None and declares_explorer(
+        load_run(project, portfolio_candidate.id), "portfolio"
+    ):
+        history = next(r["history"] for r in runs if r["id"] == portfolio_candidate.id)
         try:
             portfolio_explorer = load_portfolio_diagnostics(
                 project,
@@ -1423,15 +1439,10 @@ def _project_snapshot(
             )
             from .portfolio_cards import portfolio_points
 
-            history = next(
-                r["history"] for r in runs if r["id"] == portfolio_candidate.id
-            )
             history.update(portfolio_points(portfolio_explorer))
         except Exception as error:
             portfolio_explorer = None
-            diagnostics.extend(
-                _explorer_issues("portfolio", portfolio_candidate.id, error)
-            )
+            diagnostics.extend(_explorer_issues("portfolio", history, error))
     rl_explorer = None
     rl_candidate = current_program_run("rl")
     if research_program_status is None:
@@ -1585,6 +1596,7 @@ def _project_snapshot(
                     )
                 )
             authority = snapshot["authority"]
+            authority["marketData"] = recorded_market_data()
             if not authority["valid"]:
                 diagnostics.extend(
                     {
@@ -1788,6 +1800,7 @@ def _project_snapshot(
         "reviews": reviews,
         "intake": intake,
         "factorExplorer": factor_explorer,
+        **({"factorExplorerWithheld": factor_withheld} if factor_withheld else {}),
         "noiseFrontier": factor_noise_frontier(sessions, runs),
         "portfolioExplorer": portfolio_explorer,
         "rlExplorer": rl_explorer,
@@ -1797,6 +1810,7 @@ def _project_snapshot(
         "allocationExplorer": allocation_explorer,
         "commands": commands,
         "valid": not diagnostics,
+        "marketData": recorded_market_data(),
         "diagnostics": diagnostics,
         "counts": {
             "studies": len(studies),
@@ -1983,6 +1997,7 @@ def _observe_source(source, project_id, host=None):
             "workspace": workspace,
         },
         "valid": not diagnostics and all(project["valid"] for project in observations),
+        "marketData": recorded_market_data(),
         "diagnostics": diagnostics,
         "projects": observations,
         "archivedProjects": archived_projects,
@@ -2007,6 +2022,7 @@ def _project_summary(project: dict[str, Any]) -> dict[str, Any]:
         "library": project.get("library"),
         "research": project.get("research"),
         "valid": project["valid"],
+        "marketData": project["marketData"],
         "diagnostics": len(project.get("diagnostics") or []),
         "counts": project.get("counts") or {},
         "studies": [
@@ -2054,6 +2070,7 @@ def workspace_summary_from_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         "harness": snapshot["harness"],
         "source": snapshot["source"],
         "valid": snapshot["valid"],
+        "marketData": snapshot["marketData"],
         "diagnostics": snapshot["diagnostics"],
         "projects": [_project_summary(item) for item in snapshot["projects"]],
         "archivedProjects": snapshot.get("archivedProjects", []),
@@ -2154,10 +2171,9 @@ def build_run_diagnostics(
         point_limit=DEFAULT_FACTOR_POINTS,
         workspace_root=None if direct else root,
     )
-    from .run_history import test_audit_visible
     from .studio_snapshot_visibility import development_factor
 
-    visible = test_audit_visible(load_run(project, requested_run).result["metrics"])
+    visible = factor_page_visible(load_run(project, requested_run), diagnostics)
     return {
         "schemaVersion": SCHEMA_VERSION,
         "kind": "autoquant-studio-run",
@@ -2792,6 +2808,17 @@ def _handler(
                         with_actions=True,
                     )
                     return
+                if path == "/api/v1/project-data-check":
+                    from .studio_charts import _one, resolve_studio_project
+
+                    query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                    project = resolve_studio_project(
+                        directory, _one(query, "project"), project_id
+                    )
+                    self._json(
+                        HTTPStatus.OK, project_data_check(project), head_only=head_only
+                    )
+                    return
                 if path == "/api/v1/project":
                     ids = parse_qs(urlsplit(self.path).query).get("id") or []
                     requested = ids[0] if len(ids) == 1 else None
@@ -2824,7 +2851,7 @@ def _handler(
                             failure(
                                 ActionError(
                                     409,
-                                    "studio.audit-withheld",
+                                    AUDIT_WITHHELD,
                                     "Full Factor evidence includes a withheld test audit. Use Run history or Compare for validation evidence.",
                                 )
                             ),
@@ -3103,6 +3130,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
         "harness",
         "source",
         "valid",
+        "marketData",
         "diagnostics",
         "projects",
     ],
@@ -3152,6 +3180,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
             },
         },
         "valid": {"type": "boolean"},
+        "marketData": {"$ref": "#/$defs/marketData"},
         "diagnostics": {
             "type": "array",
             "items": {"$ref": "#/$defs/diagnostic"},
@@ -3177,7 +3206,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
                 "properties": {
                     "id": {"type": "string"},
                     "name": {"type": "string"},
-                    "kind": {"const": "factor"},
+                    "kind": {"type": ["string", "null"]},
                     "archivedAt": {"type": ["string", "null"]},
                 },
             },
@@ -3195,6 +3224,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
         },
     },
     "$defs": {
+        "marketData": {"const": {"verification": "recorded-manifest"}},
         "diagnostic": {
             "type": "object",
             "additionalProperties": False,
@@ -3203,6 +3233,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
                 "category": {"type": "string", "minLength": 1},
                 "path": {"type": "string", "minLength": 1},
                 "code": {"type": "string", "minLength": 1},
+                "cause": {"type": "string", "minLength": 1},
                 "message": {"type": "string", "minLength": 1},
             },
         },
@@ -3261,6 +3292,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
                 "allocationExplorer",
                 "commands",
                 "valid",
+                "marketData",
                 "diagnostics",
                 "counts",
                 "studies",
@@ -3295,6 +3327,15 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
                 "reviews": {"type": "array"},
                 "intake": {"type": ["object", "null"]},
                 "factorExplorer": {"type": ["object", "null"]},
+                "factorExplorerWithheld": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["code", "runId"],
+                    "properties": {
+                        "code": {"const": AUDIT_WITHHELD},
+                        "runId": {"type": "string", "minLength": 1},
+                    },
+                },
                 "noiseFrontier": {"type": "object"},
                 "library": {"type": ["object", "null"]},
                 "research": {
@@ -3314,6 +3355,7 @@ STUDIO_SNAPSHOT_JSON_SCHEMA: dict[str, Any] = {
                     "items": {"type": "object"},
                 },
                 "valid": {"type": "boolean"},
+                "marketData": {"$ref": "#/$defs/marketData"},
                 "diagnostics": {
                     "type": "array",
                     "items": {"$ref": "#/$defs/diagnostic"},

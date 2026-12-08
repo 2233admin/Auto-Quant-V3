@@ -7,6 +7,7 @@ from .run_compare import check_set_size, compare_protocols
 from .run_history import history_page
 from .run_set_compare import gated_factor as _gated_factor
 from .run_set_compare import run_set_comparison
+from .studio_run_evidence import declares_explorer, evidence_diagnostics, row_diagnostic
 from .workspace import AutoQuantValidationError, ValidationIssue
 
 
@@ -109,7 +110,7 @@ def _history_curves(rows, directory, project_id):
                 "validation_net_sharpe",
             ):
                 continue
-            if row.get("curveKind") and row.get("points"):
+            if "diagnostic" in row or (row.get("curveKind") and row.get("points")):
                 continue  # Already projected from the selected Run in this snapshot.
             try:
                 pid = row["project"]["id"]
@@ -118,13 +119,14 @@ def _history_curves(rows, directory, project_id):
                 project = projects[pid]
                 if metric == "validation_mean_ic":
                     row.update(compact_factor(load_run(project, row["id"])))
-                else:
+                elif declares_explorer(load_run(project, row["id"]), "portfolio"):
                     row.update(
                         portfolio_points(load_portfolio_diagnostics(project, row["id"]))
                     )
-            except Exception:
-                # Keep the verified row even if its optional evidence is unreadable.
-                continue
+            except Exception as error:
+                row["diagnostic"] = row_diagnostic(
+                    evidence_diagnostics(row["id"], error)[0]
+                )
 
 
 def serve_history(
@@ -172,6 +174,8 @@ def serve_history(
         else:
             payload = comparison_payload(snapshot(), query, directory, project_id)
         handler._json(200, payload, head_only=head_only)
+    except AutoQuantValidationError:
+        raise
     except (ValueError, IndexError) as error:
         raise AutoQuantValidationError(
             [ValidationIssue(path, "run-history.query", str(error))]

@@ -14,6 +14,7 @@ from autoquant.intake import (
     prepare_project_intake,
 )
 from autoquant.mandates import PORTFOLIO_MANDATE, build_portfolio_mandate
+from autoquant.market_data_identity import snapshot_market_identity
 from autoquant.recorded_datasets import recorded_dataset_reads
 from autoquant.studies import hash_file, load_study
 from autoquant.workspace import (
@@ -87,6 +88,35 @@ class IntakeRecordedReadTests(unittest.TestCase):
             "study.dataset-file-hash",
             {issue.code for issue in bound_error.exception.issues},
         )
+
+    def test_snapshot_sizes_are_optional_but_must_cover_exactly_the_recorded_files(
+        self,
+    ):
+        project = self.project()
+        intake = load_project_intake(project)
+        study = load_study(project, intake["study"]["id"])
+        path = project.root_dir / intake["manifest"]["datasetSnapshotPath"]
+        snapshot = intake["dataset"].copy()
+        sizes = snapshot.pop("normalizedFileSizes")
+        self.assertEqual(
+            snapshot_market_identity(snapshot),
+            snapshot_market_identity(intake["dataset"]),
+        )
+        path.write_text(json.dumps(snapshot), encoding="utf-8")
+        with forbid_market_opens(), recorded_dataset_reads():
+            self.assertEqual(load_study_dataset_snapshot(project, study), snapshot)
+            for invalid in ({}, {**sizes, "unexpected": 1}, dict.fromkeys(sizes, True)):
+                with self.subTest(sizes=invalid):
+                    path.write_text(
+                        json.dumps({**snapshot, "normalizedFileSizes": invalid}),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(AutoQuantValidationError) as error:
+                        load_study_dataset_snapshot(project, study)
+                    self.assertIn(
+                        "intake.snapshot-file-sizes",
+                        {i.code for i in error.exception.issues},
+                    )
 
     def test_observation_requires_bound_hash_and_file(self):
         project = self.project()

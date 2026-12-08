@@ -1,5 +1,18 @@
 """Keep unexposed Run audits out of Studio read models."""
 
+from .run_history import test_audit_visible
+
+AUDIT_WITHHELD = "studio.audit-withheld"
+
+
+def factor_page_visible(run, explorer):
+    metrics = run.result["metrics"]
+    # Pre-integrity Factor pages already published their audit. This exception
+    # applies only to a verified full explorer, not to comparison or card data.
+    if "research_integrity" not in metrics:
+        return bool(explorer["summary"].get("testAudit"))
+    return test_audit_visible(metrics)
+
 
 def development_factor(explorer):
     """Only the development fields consumed by Factor comparisons, never a full explorer."""
@@ -68,15 +81,18 @@ def gate_project_audits(project):
     runs = {run["id"]: run for run in project["runs"]}
     visible = {key for key, run in runs.items() if run["history"]["testAuditVisible"]}
     for run_id, run in runs.items():
+        if run_id in visible:
+            continue
+        run["summary"] = "Full Run summary withheld with the test audit."
         layers = run.get("metricLayers")
-        if (
-            run_id not in visible
-            and layers
-            and layers["kind"] in ("factor", "portfolio", "rl-policy")
+        if isinstance(layers, dict) and layers.get("kind") in (
+            "factor",
+            "portfolio",
+            "rl-policy",
         ):
             run["metricLayers"] = _development_layers(layers)
-            # A legacy Judge's free-text summary need not be validation-only.
-            run["summary"] = "Full Run summary withheld with the test audit."
+        else:
+            run.pop("metricLayers", None)
     for lane in (project.get("researchProgramStatus") or {}).get("lanes", []):
         latest = lane.get("latestRun")
         if latest and latest["id"] in runs and latest["id"] not in visible:
@@ -92,6 +108,8 @@ def gate_project_audits(project):
         ("rlExplorer", None),
     ):
         explorer = project[key]
+        if key == "factorExplorer" and not project.get("factorExplorerWithheld"):
+            continue
         if explorer and explorer["run"]["id"] not in visible:
             run = runs.get(explorer["run"]["id"])
             diagnosis = (explorer.get(section) or {}).get("diagnosis")
