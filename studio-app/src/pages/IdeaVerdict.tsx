@@ -15,6 +15,8 @@ import { FactorHero, spreadGroups } from './GroupReturn'
 import { signedNumber } from '../design/signConvention'
 import { FactorComparisons } from './FactorComparisons'
 import { readingOrder } from '../metrics/catalogue'
+import { FactorValuesCard } from './FactorValues'
+import { TearGroupStats } from './TearGroupStats'
 
 export type IdeaVerdictState = 'Supported' | 'Inconclusive' | 'Could not be tested'
 
@@ -45,7 +47,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   const adjustment = boundEvidence?.selectionAdjustment
   const family = boundEvidence?.researchFamily
   const count = family?.totalExecutions ?? integrity?.researchFamily?.totalExecutions ?? project.runs.filter(r => r.studyId === 'ohlcv-factor-quality').length
-  const failedJob = job && isTerminal(job.status) && job.status !== 'succeeded' && ['session.start', 'session.check', 'experiment.evaluate'].includes(job.actionId)
+  const failedJob = job && isTerminal(job.status) && job.status !== 'succeeded' && ['session.start', 'session.check', 'experiment.evaluate', 'factor.variant'].includes(job.actionId)
   const failedRun = run && run.status !== 'succeeded'
   const binding: IdeaBinding = idea.bindings.find(b => b.runId === run?.id && !!run) ?? idea.bindings.find(b => b.jobId === job?.jobId) ?? idea.bindings[0] ?? idea
   const pending = !!busy || (job && !isTerminal(job.status))
@@ -90,21 +92,24 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     ...(showEvidence && !pending && study.summary.validation ? [{ label: uiText("Rank IC"), value: signedNumber(study.summary.validation.meanRankIc, 4), signed: true, focal: true, metric: 'meanRankIc' as const }] : []),
     { label: uiText("Trials"), value: String(count), metric: 'trialsCounted' },
   ]} />
+  const sheet = study?.tearSheet
+  const groupStats = showEvidence && sheet?.status === 'available' ? sheet.splits?.validation?.derived : undefined
   return <PaneCard label={uiText("Idea verdict")}>
     <div className="idea-answer">
+      {/* Reference order: run selector, run actions, one-line stage status, then the evidence. */}
       <div className="idea-run-selector" data-measure="selector">
         <select aria-label={uiText("Analysis Run")} value={run?.id ?? ''} onChange={e => onSelectRun?.(e.target.value)}>
           {!runs.length && <option value="">{uiText(word)}</option>}
           {runs.map((r, i) => <option key={r.id} value={r.id}>{r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id} · {r.id === run?.id && !loading ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested")}{uiText(" · Trial ")}{runs.length - i}</option>)}
         </select>
         {!answered && runFacts}
-        <div className="idea-action-chips" data-measure="chips"><ActionRow secondary={[
+      </div>
+      <div className="idea-action-chips" data-measure="chips"><ActionRow align="start" secondary={[
         { label: uiText("Parameters"), onClick: () => setParameters(true) },
-        ...(sections ? [{ label: uiText("Tuning"), href: routeHref({ view: 'tuning', id: project.id }) }, { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
+        ...(sections ? [{ label: uiText("AI optimise"), href: routeHref({ view: 'tuning', id: project.id }) }, { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
         ...(run && !pending ? [{ ...printAction(), label: uiText("Export PDF"), ariaLabel: uiText("Export PDF") }, { label: uiText("Export JSON"), onClick: exportJson }] : []),
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
       ]} /></div>
-      </div>
       <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : loading || !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={statusText}
         percent={liveMeasured || (measuredDone && !pending) ? undefined : pending ? null : loading ? undefined : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
         details={job?.stageMode === 'measured' && (liveMeasured || !pending) && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>
@@ -114,7 +119,14 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       : !hasAttempt ? <div className="idea-empty"><p>{uiText("Define the factor on the left, then run one bounded analysis.")}</p></div>
       : <><div className="answer-strip" data-measure="answer"><VerdictBar tone={status === 'Supported' ? 'ok' : status === 'Could not be tested' ? 'bad' : 'warn'} word={status} children={status === 'Supported' ? uiText('Development evidence only') : undefined} detail={uiText(sentence)}
           reasons={readingOrder({ range: validation && !failedJob && !failedRun ? range : null, horizon: study?.protocol.primaryHorizon ?? '—', executions: count, sources: family?.uniqueSourceTrials ?? count, adjustment: adjustment?.passes === true ? 'passes' : adjustment?.passes === false ? 'fails' : 'none' }).map(text => ({ tone: 'info' as const, text }))} />{runFacts}</div>
-        {showEvidence && <><div className="result-pair"><div className="result-figure"><FactorHero key={study.run.id} study={study} minHeight={200} /></div><section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /></section></div><FactorComparisons study={study} runs={runs} projectId={project.id} />{sections && <div className="idea-sections" data-measure="sections">{sections}</div>}</>}
+        {showEvidence && <>
+          <div className="idea-hero result-figure" data-measure="hero"><FactorHero key={study.run.id} study={study} minHeight={200} /></div>
+          <section className="idea-core-metrics" data-measure="metrics" aria-label={uiText("Core metrics")}><h2 className="set-title">{uiText("Core metrics")}</h2><MetricGrid groups={ideaMetricGroups(study, project)} /></section>
+          <FactorValuesCard key={study.run.id} projectId={project.id} runId={study.run.id} />
+          {groupStats && <section className="idea-groups" data-measure="groups" aria-label={uiText('Group returns')}><TearGroupStats derived={groupStats} scope={uiTemplate('Validation · {0}-bar primary horizon', [sheet?.primaryHorizon ?? study.protocol.primaryHorizon])} /></section>}
+          <FactorComparisons study={study} runs={runs} projectId={project.id} />
+          {sections && <div className="idea-sections" data-measure="sections">{sections}</div>}
+        </>}
         {study && <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={study.summary.validation?.meanRankIc} />}
         {build}
         {run?.id && <RunTools projectId={project.id} runId={run.id} />}

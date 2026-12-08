@@ -285,9 +285,9 @@ test('result keeps every action secondary; editor always owns the primary', () =
   assert.match(answer(), /<details class="idea-evidence"><summary>Question identity and evidence/)
 })
 
-test('result order is selector, actions, status, one-line verdict, chart, metrics', () => {
+test('result order is selector, actions, status, one-line verdict, chart, metrics, latest values', () => {
   const html = answer()
-  const markers = ['idea-run-selector', 'idea-action-chips', 'idea-status', 'wb-verdict', 'wb-chart', 'idea-core-metrics']
+  const markers = ['idea-run-selector', 'idea-action-chips', 'idea-status', 'wb-verdict', 'wb-chart', 'idea-core-metrics', 'idea-values']
   const positions = markers.map(m => html.indexOf(m))
   assert.ok(positions.every((n, i) => n >= 0 && (!i || n > positions[i - 1])))
   assert.match(html, /Analysis Run/)
@@ -477,11 +477,13 @@ test('loading a finished Run’s evidence is not an analysis in progress, and a 
   assert.match(idle, /stages-list/, 'the finished job keeps its stages while nothing else runs')
 })
 
-test('with the full report passed in, the result pane renders it and offers tuning, versions and PDF export instead of a link away', () => {
+test('with the full report passed in, the result pane renders it and offers AI optimise, versions and PDF export instead of a link away', () => {
   setLanguage('en')
   const full = answer({ sections: <p>FULL REPORT</p> })
   assert.match(full, /<div class="idea-sections" data-measure="sections"><p>FULL REPORT<\/p><\/div>/)
-  for (const label of ['Tuning', 'Versions', 'Export PDF', 'Export JSON']) assert.ok(full.includes(`>${label}<`), label)
+  for (const label of ['AI optimise', 'Versions', 'Export PDF', 'Export JSON']) assert.ok(full.includes(`>${label}<`), label)
+  assert.match(full, /href="\/\?view=tuning&amp;id=idea"/, 'AI optimise still opens the tuning page')
+  assert.doesNotMatch(full, />Tuning</)
   assert.match(full, /href="#tab-versions"/, 'Versions opens the versions tab')
   assert.match(full, /aria-label="Export PDF"/, 'the accessible name matches the visible label')
   assert.doesNotMatch(full, /Open diagnostics/)

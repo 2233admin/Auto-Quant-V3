@@ -104,11 +104,11 @@
 .idea-answer { display: flex; flex-direction: column; gap: 0; }
 /* Run line: the Run select on the left, the result actions on the right, a hairline under it. */
 .idea-run-selector { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); height: auto; min-height: 32px; padding: 0 0 var(--space-2); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
-.idea-run-selector select { min-width: 0; flex: 1 1 220px; max-width: 420px; height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); }
+.idea-run-selector select { min-width: 0; flex: 1 1 220px; max-width: none; height: 32px; padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: transparent; color: var(--text); font: var(--type-body); }
 .idea-run-selector .wb-stats { flex: none; gap: var(--space-2); }
 .idea-run-selector .wb-stat + .wb-stat { padding-left: var(--space-2); }
 .idea-run-selector .wb-stat dd { font: var(--type-small); }
-.idea-action-chips { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 28px; }
+.idea-action-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 28px; padding-top: var(--space-2); }
 .idea-action-chips .wb-actions-row { margin-left: 0; }
 .idea-action-chips .abtn { border-radius: var(--radius-control); padding-inline: var(--space-3); font: var(--type-small); }
 .idea-status { margin: var(--space-2) 0 0; height: 28px; flex: none; }
@@ -123,7 +123,19 @@
 .idea-answer .wb-chart-head { border: 0; padding-top: var(--space-3); }
 .idea-answer .wb-chart-table { border: 0; }
 .idea-core-metrics { margin: 0; padding: 0; border: 0; border-radius: 0; }
-.idea-answer .result-pair { margin-top: var(--space-4); }
+.idea-answer > .idea-hero { margin-top: var(--space-4); }
+.idea-answer > .idea-core-metrics, .idea-answer > .idea-values, .idea-answer > .idea-groups { margin-top: var(--space-6); }
+/* Reference layout: figures carry their own titles, so the bare "Figure A" labels go; export links stay. */
+.idea-answer .figure-label, .idea-answer .figure-caption:not(:has(.figure-export)) { display: none; }
+.idea-values-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-bottom: var(--space-2); border-bottom: 1px solid var(--line-strong); }
+.idea-values-head .sec-bar { margin: 0; }
+.idea-values-pager { display: inline-flex; align-items: center; gap: var(--space-1); }
+.idea-values-pager .abtn { min-width: 28px; height: 28px; padding: 0; justify-content: center; }
+.idea-values > p { padding-top: var(--space-2); }
+.idea-values .tablewrap { max-height: 640px; overflow: auto; }
+.idea-values-table { width: 100%; }
+.idea-values-table th[scope='row'] { font-weight: 400; text-align: left; }
+.idea-groups .tear-derived { margin: 0; }
 .idea-core-metrics > .set-title { padding-bottom: var(--space-2); border-bottom: 1px solid var(--line-strong); }
 .idea-core-metrics .set-title { padding: 0; }
 .idea-core-metrics .idea-conclusion { margin: var(--space-1) 0 var(--space-2); }

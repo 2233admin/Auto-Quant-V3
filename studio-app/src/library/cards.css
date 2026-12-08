@@ -165,3 +165,28 @@
 .factor-card-line .mono { font: var(--type-small-mono); color: var(--text); }
 .factor-card-line .signed-value.type-value-focal { font: var(--type-small-mono); font-weight: 600; }
 .factor-card footer { padding-top: var(--space-2); border-top: 1px solid var(--line); }
+
+/* Header right: one kind tag ("Equity · 1h · Expression") and the quiet archive icon; the verdict is a footer tag. */
+.factor-card header { flex-wrap: nowrap; align-items: center; }
+.factor-card h3 { flex: 1 1 auto; }
+.factor-card-tags { flex: none; align-items: center; }
+.factor-card-archive { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--faint); cursor: pointer; }
+.factor-card-archive:hover { color: var(--text); background: var(--hover); }
+.factor-card-archive[aria-disabled='true'] { cursor: not-allowed; opacity: .45; }
+.factor-card-archive[aria-disabled='true']:hover { color: var(--faint); background: transparent; }
+.factor-card-archive:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.factor-card footer .factor-card-state { padding: 0 var(--space-2); border: 1px solid var(--line-strong); font: var(--type-label); }
+.factor-card-trend .library-spark { flex: none; }
+
+/* One toolbar row: create, asset-class segments with counts, search filling the rest, then Filter and sort. */
+.factors-library .factor-controls { flex-wrap: nowrap; }
+.factors-library .factor-controls .library-facets { flex: none; }
+.factors-library .factor-controls input { flex: 1 1 auto; }
+.factor-more { flex: none; }
+/* Archived Projects, last in the Filter and sort panel, each with Restore. */
+.factor-archived { flex-basis: 100%; display: grid; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.factor-archived h3 { margin: 0; font: var(--type-label); color: var(--muted); }
+.factor-archived p { margin: 0; }
+.factor-archived ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+.factor-archived li { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-small); }
+.factor-archived-name { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

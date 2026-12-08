@@ -1,21 +1,35 @@
-import { coreWord, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import { useMemo, useState } from 'react'
-import type { ProjectSnapshot, ProjectSummary, SessionSnapshot, TrialRow, WorkspaceSummary } from '../api'
-import { Info } from '../components/Info'
-import { MetricTile } from '../components/MetricTile'
-import { Section } from '../design/layout'
-import { num, plural, pct, ret, when } from '../format'
-import { Notice } from '../Notice'
+import { coreWord, getLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
+import { useOptionalActions } from '../actions/ActionsContext'
+import { StartSessionDialog } from '../actions/StartSessionDialog'
+import { Progress } from '../components/motion/Progress'
+import { useReservedRows } from '../components/reserve'
+import { Loading } from '../components/States'
+import { Glyph } from '../design/icons'
+import { signedNumber, signRole } from '../design/signConvention'
+import { num, pct, plural, ret, when } from '../format'
+import { FactorVariantDialog } from '../pages/FactorVariantDialog'
+import { openLaunchedVariant, type VariantLaunch } from '../pages/factorVariant'
 import type { NeighborConfig } from '../pages/portfolio/portfolioTypes'
 import { routeHref } from '../route'
+import { Modal } from '../shell/Modal'
 import { loadState, sessionOf, useAllProjects, type Loaded } from './data'
-import { useReservedRows } from '../components/reserve'
 import { DataTable, type Col } from './DataTable'
+import { libraryKind } from './LibraryCards'
 import { Empty, LoadNote, PageHead } from './parts'
-import { Loading } from '../components/States'
-import { AttemptMatrix, MatrixLegend, TrialSpend } from './TuningMatrix'
-import { AttemptRunChart, OverlaidCurves } from './TuningCurves'
-import { attemptsOf, currentPicks, declaredSelectionSplit, togglePick } from './tuningAttempts'
+import { RunKindSegment, type RunKind } from './RunFilters'
+import { searchObjects, type RunObject } from './RunHistory'
+import { useRead } from './runHistoryApi'
+import { AttemptMatrix, decisionWord, MARK, MatrixLegend, TrialSpend } from './TuningMatrix'
+import { AttemptRunChart, TrialCurvesCard } from './TuningCurves'
+import {
+  attemptsOf, currentPicks, declaredSelectionSplit, isFactorTrial, isPortfolioTrial, parameterPairs, parameterName, parameterText, sessionProgress,
+  togglePick, trialDecision, trialFigures, type SessionProgress, type TuningState,
+} from './tuningAttempts'
+import './runHistory.css'
+import './tuning.css'
+
 /** Trial as the Session decision matrix publishes it; `metrics` is only read for display. */
 type Trial = TrialRow & { metrics?: Record<string, number | null> }
 type Matrix = {
@@ -26,95 +40,326 @@ type Matrix = {
   trials?: Trial[]
 }
 
-type Phase = 'queued' | 'running' | 'done' | 'failed'
-
-/** Maps the server's trial status string to a counter. Unknown words count as failed so nothing is silently dropped. */
-export function phaseOf(t: Pick<TrialRow, 'status' | 'verdict'>): Phase {
-  const s = t.status.toLowerCase()
-  if (s === 'succeeded' && t.verdict !== 'CRASH') return 'done'
-  if (s === 'queued' || s === 'pending' || s === 'proposed') return 'queued'
-  if (s === 'running' || s === 'started' || s === 'in-progress') return 'running'
-  return 'failed'
-}
-
 const matrixOf = (s: SessionSnapshot): Matrix | null => (s.decisionMatrix as Matrix | null | undefined) ?? null
 const trialsOf = (s: SessionSnapshot): Trial[] => matrixOf(s)?.trials ?? []
 
-// ----------------------------------------------------------------------------------------------- index
+/** The read of `/api/v1/session-trials`: undefined while loading, `error` the backend's reason. */
+export type TrialsState = { data?: SessionTrials; error?: string }
 
-type Task = { key: string; project: ProjectSummary; session: SessionSnapshot; id: string; status: string; studyId: string; metric: string | null; trials: Trial[]; updated: string | null }
+// ----------------------------------------------------------------------------------------------- list pane
 
-function tasksOf(all: Loaded[]): Task[] {
-  return all.flatMap((l) =>
-    (l.project?.sessions ?? []).map((session) => {
-      const s = sessionOf(session)
-      return {
-        key: `${l.summary.id}/${s.id}`,
-        project: l.summary,
-        session,
-        id: s.id,
-        status: s.status,
-        studyId: s.studyId,
-        metric: matrixOf(session)?.objective?.metric ?? null,
-        trials: trialsOf(session),
-        updated: session.session?.updatedAt ?? null,
-      }
-    }),
-  )
+const updatedOf = (s: SessionSnapshot) => s.session?.updatedAt ?? s.session?.createdAt ?? ''
+
+/** Every Project with at least one Session, the newest Session update first; `count` is its Sessions. */
+export function tuningObjects(all: Loaded[]): RunObject[] {
+  return all.flatMap((l) => {
+    const sessions = l.project?.sessions ?? []
+    if (!sessions.length) return []
+    const latestAt = sessions.map(updatedOf).reduce((a, b) => (b > a ? b : a), '') || l.summary.latestRunAt || ''
+    return [{ id: l.summary.id, name: l.project?.name ?? l.summary.name, kind: libraryKind(l.project ?? l.summary) ?? '', count: sessions.length, latestAt }]
+  }).sort((a, b) => b.latestAt.localeCompare(a.latestAt) || a.name.localeCompare(b.name))
 }
 
-export function TuningIndex({ all, go }: { all: Loaded[]; go: (href: string) => void }) {
-  const language = useLanguage()
-  const t = (en: string, zh: string) => translate(language, en, zh)
-  const rows = useMemo(() => tasksOf(all), [all])
+/** The list pane: name search, the kind segment, the count and one card per Project (name, kind, tuning tasks, last update). */
+export function TuningObjectList({ objects, selected, onSelect, kind, onKind, query, onQuery }: { objects: RunObject[]; selected: string; onSelect: (project: string) => void; kind: string; onKind: (kind: RunKind) => void; query: string; onQuery: (query: string) => void }) {
+  const listed = searchObjects(objects, query)
+  return <nav className="run-objects tn-objects" aria-label={uiText('Projects')}>
+    <input className="run-object-search" type="search" aria-label={uiText('Search objects')} placeholder={uiText('Search name')} value={query} onChange={(e) => onQuery(e.target.value)} />
+    <RunKindSegment kind={kind} onSelect={onKind} />
+    <p className="small muted run-object-count">{uiTemplate('{0} objects', [listed.length])}</p>
+    <ul>
+      {listed.map((o) => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
+        <span className="run-object-name" translate="no">{o.name}</span>
+        <span className="run-object-meta">{o.kind && <><span className="run-object-kind">{uiText(o.kind)}</span> · </>}{uiTemplate('{0} tuning tasks', [o.count])}</span>
+        <span className="run-object-time mono">{when(o.latestAt)}</span>
+      </button></li>)}
+    </ul>
+  </nav>
+}
+
+/**
+ * Where the page starts; tests render it in a given state. `project` is the chosen Project (else the first card),
+ * `session` the chosen Session (else the newest), `apply` an open variant dialog, `restart` an open start dialog and
+ * `trials` a `/api/v1/session-trials` answer used instead of a fetch.
+ */
+export type TuningInitial = { project?: string; session?: string; kind?: RunKind; apply?: TrialRef; restart?: boolean; trials?: TrialsState }
+
+export function TuningPage({ workspace, id, go }: { workspace: WorkspaceSummary | null; id?: string; go: (href: string) => void }) {
+  const all = useAllProjects(workspace)
+  return <TuningView key={id ?? ''} all={all} go={go} initial={id ? { project: id } : undefined} />
+}
+
+/** Per Project, the chosen Session id; per `project/session`, the attempt-matrix picks. */
+export type Held = { session: Record<string, string>; picks: Record<string, string[]> }
+
+/**
+ * The Project to keep selected: the first card shown when nothing is chosen yet, or when the chosen one (a route's
+ * Project) turned out not to exist once every Project loaded; otherwise the choice stands.
+ */
+export function pinnedProject(chosen: string | null, selected: string, unknown: boolean): string | null {
+  return selected && (chosen === null || unknown) ? selected : chosen
+}
+
+/** Master-detail: Projects with a Session on the left, the selected Project's tuning tasks on the right. */
+export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: string) => void; initial?: TuningInitial }) {
+  const [kind, setKind] = useState<RunKind>(initial?.kind ?? '')
+  const [query, setQuery] = useState('')
+  const [chosen, setChosen] = useState<string | null>(initial?.project ?? null)
+  // The chosen Session and the matrix picks live here: a Project shows the loading placeholder while a new Run reloads it.
+  const [held, setHeld] = useState<Held>({ session: {}, picks: {} })
   const { loading } = loadState(all)
-  const reserved = useReservedRows('tuning-index', loading > 0 ? null : rows.length, 4)
-  const href = (t: Task) => routeHref({ view: 'tuning', id: t.project.id })
-  const count = (t: Task, p: Phase) => t.trials.filter((x) => phaseOf(x) === p).length
-  const cols: Col<Task>[] = [
-    {
-      id: 'session',
-      label: t('Tuning task (Session)', '调优任务（会话）'),
-      rowHeader: true,
-      sort: (t) => t.id,
-      render: (t) => (
-        <>
-          <a href={href(t)} className="mono" translate="no">{t.id.replace(/^session-/, '')}</a>
-          <span className="faint small" translate="no">{t.project.name}</span>
-        </>
-      ),
-    },
-    { id: 'study', label: t('Study', '研究'), sort: (t) => t.studyId, render: (t) => <span className="mono small" translate="no">{t.studyId}</span> },
-    { id: 'status', label: t('Status', '状态'), sort: (t) => t.status, render: (t) => t.status ? uiText(t.status) : '—' },
-    { id: 'objective', label: t('Objective', '目标'), sort: (t) => t.metric, render: (row) => (row.metric ? <span className="mono small" translate="no">{row.metric}</span> : <span className="faint small">{t('not published', '未发布')}</span>) },
-    { id: 'trials', label: uiText('Session evaluated Runs (including baseline)'), align: 'r', sort: (t) => t.session.selectionIntegrity?.evaluatedRuns ?? null, render: (t) => t.session.selectionIntegrity?.evaluatedRuns ?? '—' },
-    { id: 'done', label: uiText('Done (displayed rows)'), align: 'r', sort: (t) => count(t, 'done'), render: (t) => count(t, 'done') },
-    { id: 'failed', label: uiText('Failed (displayed rows)'), align: 'r', sort: (t) => count(t, 'failed'), render: (t) => count(t, 'failed') },
-    { id: 'updated', label: t('Updated (UTC)', '更新时间 (UTC)'), sort: (t) => t.updated, render: (t) => <span className="mono">{when(t.updated)}</span> },
-  ]
+  const everything = useMemo(() => tuningObjects(all), [all])
+  const objects = kind ? everything.filter((o) => o.kind === kind) : everything
+  const selected = objects.find((o) => o.id === chosen)?.id ?? objects[0]?.id ?? ''
+  const unknown = chosen !== null && loading === 0 && !everything.some((o) => o.id === chosen)
+  // Projects arrive one at a time: the first card shown stays selected when a newer one arrives above it.
+  useEffect(() => {
+    const next = pinnedProject(chosen, selected, unknown)
+    if (next !== chosen) setChosen(next)
+  }, [chosen, selected, unknown])
+  const project = all.find((l) => l.summary.id === selected)?.project ?? null
+  const projectIds = useMemo(() => all.map((l) => l.summary.id), [all])
+  const reserved = useReservedRows('tuning-index', loading > 0 ? null : everything.length, 4)
+  const missing = !!initial?.project && loading === 0 && !everything.some((o) => o.id === initial.project)
+  const lede = project ? <><span translate="no">{project.name}</span> · {uiTemplate('{0} tuning tasks', [project.sessions.length])}</> : undefined
   return (
-    <div className="pg">
-      <PageHead
-        icon="tuning" micro="TUNING"
-        title={t('Tuning tasks', '调优任务')}
-        lede={language === 'zh' ? `${rows.length} 个会话` : plural(rows.length, 'Session')}
-        info={<p>{t('A Session is the closest thing here to a tuning task: a baseline and its recorded candidate trials.', '会话包含一个基线及其记录的候选试验。')}</p>}
-      />
+    <div className="pg tuning">
+      <PageHead icon="tuning" micro="TUNING" title={uiText('Tuning tasks')} lede={lede} />
       <LoadNote all={all} />
-      {loading > 0 ? (
-        // Rows arrive one Project at a time; showing them as they come re-sorted and pushed the list down on every
-        // reply. The placeholder is as tall as the table was last time, and the table replaces it in one step.
+      {missing && <p className="small muted" role="status">{uiText('This Project has no Session.')}</p>}
+      {everything.length === 0 && loading > 0 ? (
         <Loading minHeight={84 + 49 * reserved} />
-      ) : rows.length === 0 ? (
-        <Empty kind="message">{t('No Session in this Workspace.', '此工作区没有会话。')}</Empty>
+      ) : everything.length === 0 ? (
+        <Empty kind="message">{uiText('No Session in this Workspace.')}</Empty>
       ) : (
-        <DataTable rows={rows} cols={cols} rowKey={(t) => t.key} href={href} go={go} initial={{ id: 'updated', dir: -1 }} caption={uiText("Sessions across all Projects")} />
+        <div className="run-split tn-split">
+          <TuningObjectList objects={objects} selected={selected} onSelect={setChosen} kind={kind} onKind={setKind} query={query} onQuery={setQuery} />
+          <div className="run-panel tn-panel">
+            {project
+              ? <ProjectTuning key={project.id} project={project} go={go} initial={!initial?.project || initial.project === project.id ? initial : undefined} held={held} onHeld={setHeld} projectIds={projectIds} />
+              : <Empty kind="message">{uiText('No tuning task of this kind.')}</Empty>}
+          </div>
+        </div>
       )}
     </div>
   )
 }
 
-// ----------------------------------------------------------------------------------------------- detail
+// ----------------------------------------------------------------------------------------------- one Project
+
+/** The Project's Sessions, the most recently updated first. */
+export const sessionChoices = (sessions: SessionSnapshot[]) => [...sessions].sort((a, b) => updatedOf(b).localeCompare(updatedOf(a)))
+
+/** A task in the dropdown: updated time, Study and objective metric. */
+export const taskLabel = (s: SessionSnapshot) => `${when(updatedOf(s) || null)} · ${sessionOf(s).studyId || '—'} · ${matrixOf(s)?.objective?.metric ?? '—'}`
+
+/**
+ * The selected Project: the task dropdown and Restart, then the chosen Session. Restart previews and confirms
+ * `session.start` for the Session's Study; Apply previews and confirms `factor.variant` from one trial, then opens the new
+ * Project. Both are disabled with the reason as their title when actions are off.
+ */
+export function ProjectTuning({ project, go, initial, held, onHeld, projectIds }: { project: ProjectSnapshot; go: (href: string) => void; initial?: TuningInitial; held?: Held; onHeld?: (update: (held: Held) => Held) => void; projectIds?: string[] }) {
+  const actions = useOptionalActions()
+  const b = actions?.state.mode === 'on' ? actions.state.bootstrap : null
+  const sessions = useMemo(() => sessionChoices(project.sessions), [project.sessions])
+  // Without a page holding them (as in tests) the chosen Session and the picks are this pane's own.
+  const [own, setOwn] = useState<Held>({ session: initial?.session ? { [project.id]: initial.session } : {}, picks: {} })
+  const state = held && onHeld ? { held: { session: { ...own.session, ...held.session }, picks: held.picks }, update: onHeld } : { held: own, update: setOwn }
+  const chosen = state.held.session[project.id] ?? ''
+  const [restart, setRestart] = useState(!!initial?.restart)
+  const [apply, setApply] = useState<TrialRef | null>(initial?.apply ?? null)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const session = sessions.find((s) => sessionOf(s).id === chosen) ?? sessions[0]
+  const sid = session ? sessionOf(session).id : ''
+  const studyId = session ? sessionOf(session).studyId : ''
+  const fetched = useRead<SessionTrials>(sid && !initial?.trials ? `/api/v1/session-trials?${new URLSearchParams({ project: project.id, session: sid })}` : undefined)
+  const trials: TrialsState | undefined = initial?.trials ?? fetched
+  const offReason = !actions || actions.state.mode === 'off' ? uiText('Read-only session: actions are off.') : actions.state.mode === 'loading' ? uiText('Loading…') : null
+  const actionReason = offReason ?? (busy ? uiText('Wait for the current action to finish.') : null)
+  const restartReason = actionReason ?? (studyId ? null : uiText('This Session names no Study.'))
+  // A launched variant is followed while this pane is shown; leaving it aborts the follow, which then never navigates.
+  const following = useRef<AbortController | null>(null)
+  useEffect(() => () => following.current?.abort(), [])
+  const followApplied = async (launched: VariantLaunch) => {
+    setApply(null)
+    if (!b) return
+    actions?.setActiveJobId(launched.jobId)
+    following.current?.abort()
+    const controller = (following.current = new AbortController())
+    setBusy(true); setFailure('')
+    await openLaunchedVariant(b, launched, controller.signal, (href) => { actions?.jobFinished(); go(href) }, setFailure)
+    if (!controller.signal.aborted) setBusy(false)
+  }
+  if (!session) return <Empty>{uiText('This Project has no Session.')}</Empty>
+  return (
+    <>
+      <div className="tn-taskbar">
+        <select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid} onChange={(e) => { const next = e.target.value; state.update((h) => ({ ...h, session: { ...h.session, [project.id]: next } })) }}>
+          {sessions.map((s) => <option key={sessionOf(s).id} value={sessionOf(s).id}>{taskLabel(s)}</option>)}
+        </select>
+        <button type="button" className="abtn tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{uiText('Restart')}</button>
+      </div>
+      {failure && <pre className="cmd small" role="alert">{failure}</pre>}
+      <SessionView key={sid} project={project} session={session} go={go} trials={trials} picks={state.held.picks[`${project.id}/${sid}`]}
+        onPicks={(picks) => state.update((h) => ({ ...h, picks: { ...h.picks, [`${project.id}/${sid}`]: picks } }))} onApply={setApply} applyReason={actionReason} />
+      {project.portfolioExplorer && <section className="tn-card" aria-labelledby="tn-neighborhood">
+        <header className="tn-card-head"><h2 id="tn-neighborhood">{uiText('Parameter neighborhood')}</h2></header>
+        <Neighborhood project={project} />
+      </section>}
+      <Modal open={restart && !!b} onClose={() => setRestart(false)} label={uiText('Confirm Start session')} className="adialog">
+        {restart && b && studyId && <StartSessionDialog project={project} bootstrap={b} studyId={studyId} onClose={() => setRestart(false)} onLaunched={(jobId) => { setRestart(false); actions?.setActiveJobId(jobId) }} />}
+      </Modal>
+      <Modal open={!!apply && !!b} onClose={() => setApply(null)} label={uiText('Save as new study and run')} className="adialog">
+        {apply && b && <FactorVariantDialog b={b} projectId={project.id} study={studyId} session={null} trial={apply} taken={projectIds} lines={[]} onClose={() => setApply(null)} onLaunched={(launched) => void followApplied(launched)} />}
+      </Modal>
+    </>
+  )
+}
+
+// ----------------------------------------------------------------------------------------------- one Session
+
+const STATE_WORD: Record<TuningState, string> = { finished: 'Tuning finished', running: 'Tuning running', stopped: 'Tuning stopped', open: 'Tuning open' }
+const STATE_GLYPH = { finished: 'supported', running: 'inconclusive', stopped: 'error', open: 'selected' } as const
+
+/** One line of state, the finished and failed counts, the share finished as a bar; the attempt details fold below. */
+export function StatusCard({ progress, children }: { progress: SessionProgress; children?: ReactNode }) {
+  return (
+    <section className="tn-card tn-status" data-state={progress.state} aria-label={uiText(STATE_WORD[progress.state])}>
+      <div className="tn-status-line">
+        <Glyph kind={STATE_GLYPH[progress.state]} signal={progress.state === 'stopped'} />
+        <strong title={progress.reason ?? undefined}>{uiText(STATE_WORD[progress.state])}</strong>
+        {progress.percent !== null && <span className="tn-status-pct mono">{progress.percent.toFixed(1)}%</span>}
+      </div>
+      {progress.total > 0
+        ? <>
+          <p className="small muted tn-status-counts">{uiTemplate('{0}/{1} attempts finished · {2} failed', [progress.finished, progress.total, progress.failed])}</p>
+          <Progress value={progress.percent} label={uiText('Finished attempts')} />
+        </>
+        : <p className="small muted tn-status-counts">{uiText('This Session has no recorded trials yet.')}</p>}
+      {children}
+    </section>
+  )
+}
+
+const rowLabel = (r: SessionTrialRow) => (r.sequence === 0 || r.role === 'baseline' ? uiText('Baseline') : `#${r.sequence}`)
+const none = <span className="run-none">—</span>
+const percentCell = (v: number | null, signed: boolean) => v === null ? none : <span className="run-figure" data-sign={signed ? signRole(v) : undefined}>{signedNumber(v * 100, 2, '%')}</span>
+const numberCell = (v: number | null, digits: number) => v === null ? none : <span className="run-figure">{v.toFixed(digits)}</span>
+
+/**
+ * The parameter table's columns: # with the decision glyph (the Run link), the parameters, the objective value, then the
+ * figures the rows publish (Portfolio `validationNet`, else the Factor `validationSpread`), then Apply on Factor rows.
+ */
+export function trialColumns({ rows, projectId, family, metric, onApply, applyReason }: { rows: SessionTrialRow[]; projectId: string; family: string | null; metric: string | null; onApply: (trial: TrialRef) => void; applyReason: string | null }): Col<SessionTrialRow>[] {
+  const baseline = rows.find((r) => r.sequence === 0 || r.role === 'baseline')
+  const portfolio = rows.some(isPortfolioTrial)
+  const figure = (r: SessionTrialRow) => trialFigures(r)
+  const cols: Col<SessionTrialRow>[] = [
+    {
+      id: 'seq', label: '#', rowHeader: true, sort: (r) => r.sequence, render: (r) => {
+        const d = trialDecision(r)
+        const word = decisionWord(d, r.verdict ?? '', (en, zh) => translate(getLanguage(), en, zh))
+        return <a className="tn-seq" href={routeHref({ view: 'run', id: projectId, run: r.trial.run })} title={[word, r.status ? uiValue(r.status) : null, r.trial.run].filter(Boolean).join(' · ')}>
+          <Glyph kind={MARK[d].glyph} signal={MARK[d].signal} /><span className="mono">{r.sequence === 0 ? 'B' : r.sequence}</span><span className="sr-only"> {word}</span>
+        </a>
+      },
+    },
+    {
+      id: 'params', label: uiText('Parameters'), render: (r) => {
+        const { pairs, same } = parameterPairs(r, baseline)
+        const all = Object.entries(r.parameters ?? {}).map(([k, v]) => `${parameterName(k)}=${parameterText(v)}`).join('\n')
+        return pairs.length
+          ? <span className={`tn-params mono${same ? ' is-same' : ''}`} translate="no" title={same ? `${uiText('Same parameters as the baseline')}\n${all}` : all}>{pairs.map(([k, v]) => `${k}=${v}`).join(' · ')}</span>
+          : none
+      },
+    },
+    { id: 'objective', label: uiText('Objective value'), title: metric ?? undefined, align: 'r', sort: (r) => r.objectiveValue ?? null, render: (r) => numberCell(r.objectiveValue ?? null, 4) },
+    { id: 'return', label: uiText('Total return'), align: 'r', sort: (r) => figure(r).totalReturn, render: (r) => percentCell(figure(r).totalReturn, true) },
+    { id: 'sharpe', label: uiText(portfolio ? 'Sharpe' : 'Annualized Sharpe'), align: 'r', sort: (r) => figure(r).sharpe, render: (r) => numberCell(figure(r).sharpe, 3) },
+    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: (r) => figure(r).maxDrawdown, render: (r) => percentCell(figure(r).maxDrawdown, false) },
+  ]
+  if (portfolio) cols.push({ id: 'sortino', label: uiText('Sortino'), align: 'r', sort: (r) => figure(r).sortino, render: (r) => numberCell(figure(r).sortino, 3) })
+  if (rows.some((r) => isFactorTrial(r, family))) {
+    cols.push({
+      id: 'apply', label: uiText('Action'), render: (r) => isFactorTrial(r, family)
+        ? <button type="button" className="abtn tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</button>
+        : null,
+    })
+  }
+  return cols
+}
+
+/** Default order: the objective value, best first by the objective's direction. */
+export const objectiveSort = (direction: string | undefined) => ({ id: 'objective', dir: direction === 'minimize' ? 1 : -1 } as const)
+
+/**
+ * One Session: the status card (counts from the Project snapshot, attempt details folded), the curves and the parameter
+ * table from `/api/v1/session-trials`. When that read fails the table falls back to the snapshot's decision matrix.
+ */
+export function SessionView({ project, session, go, trials, picks: held, onPicks, onApply = () => {}, applyReason = null }: {
+  project: ProjectSnapshot; session: SessionSnapshot; go: (href: string) => void; trials?: TrialsState
+  picks?: string[]; onPicks?: (picks: string[]) => void; onApply?: (trial: TrialRef) => void; applyReason?: string | null
+}) {
+  const language = useLanguage()
+  const tr = (en: string, zh: string) => translate(language, en, zh)
+  const m = matrixOf(session)
+  const matrixTrials = trialsOf(session)
+  const attempts = useMemo(() => attemptsOf(session), [session])
+  const [own, setOwn] = useState<string[]>()
+  const [released, setReleased] = useState<string | null>(null)
+  const picks = currentPicks(onPicks ? held : own, attempts)
+  const toggle = (runId: string) => {
+    const next = togglePick(picks, runId)
+    if (onPicks) onPicks(next.picks)
+    else setOwn(next.picks)
+    setReleased(next.released)
+  }
+  const rows = trials?.data?.trials
+  // With the trial list loaded every attempt it names is a table row, so no cell says it is missing from the table.
+  const listed = rows ? new Set(rows.map((r) => r.trial.run)) : null
+  const cells = listed ? attempts.map((a) => ({ ...a, inMatrix: listed.has(a.runId) })) : attempts
+  const s = sessionOf(session)
+  const metric = rows?.find((r) => r.objective?.metric)?.objective?.metric ?? m?.objective?.metric ?? null
+  const direction = rows?.find((r) => r.objective?.direction)?.objective?.direction ?? m?.objective?.direction
+  const family = m?.metricFamily ?? null
+  const split = declaredSelectionSplit(session)
+  return (
+    <>
+      <StatusCard progress={sessionProgress(session, attempts)}>
+        {attempts.length > 0 && <details className="tn-details">
+          <summary>{uiText('Attempt details')}</summary>
+          <p className="muted small">{uiText("Session ")}<span className="mono" translate="no">{s.id}</span> · {s.status ? uiText(s.status) : uiText("status not published")}{uiText(" · Study ")}<span className="mono" translate="no">{s.studyId}</span>
+            {m?.objective && <>{uiText(" · objective: ")}{m.objective.direction ?? '—'} <span className="mono" translate="no">{m.objective.metric ?? '—'}</span>{typeof m.objective.minimumImprovement === 'number' && <>{uiText(", minimum improvement ")}{m.objective.minimumImprovement}</>}</>}
+          </p>
+          <TrialSpend session={session} shown={attempts.length} />
+          <MatrixLegend attempts={cells} picks={picks} />
+          <AttemptMatrix attempts={cells} picks={picks} metric={metric} onToggle={toggle} released={released} />
+          <AttemptRunChart attempts={attempts} metric={metric} split={split} />
+        </details>}
+      </StatusCard>
+      <TrialCurvesCard rows={rows} error={trials?.error} labelOf={rowLabel} marked={picks} />
+      <section className="tn-card" aria-labelledby="tn-params">
+        <header className="tn-card-head">
+          <h2 id="tn-params">{uiText('Parameter combinations')}</h2>
+          {rows && <span className="small muted">{uiTemplate('{0} rows', [rows.length])}</span>}
+        </header>
+        {trials?.error ? <>
+          <p className="small muted" role="alert">{uiText('Core could not list the trials of this Session:')} <span className="mono">{trials.error}</span></p>
+          {matrixTrials.length > 0
+            ? <Ranking trials={matrixTrials} direction={m?.objective?.direction} projectId={project.id} go={go} picks={picks} />
+            : <p className="muted small">{tr('No decision matrix rows for this Session.', '此会话没有决策矩阵行。')}</p>}
+        </> : !rows ? <Loading minHeight={84 + 49 * Math.min(Math.max(1, attempts.length), 10)} />
+          : rows.length === 0 ? <Empty>{uiText('This Session has no recorded trials yet.')}</Empty>
+          : <DataTable rows={rows} cols={trialColumns({ rows, projectId: project.id, family, metric, onApply, applyReason })} rowKey={(r) => r.trial.run}
+              href={(r) => routeHref({ view: 'run', id: project.id, run: r.trial.run })} go={go} initial={objectiveSort(direction)}
+              caption={uiText('Parameter combinations')} selected={(r) => picks.includes(r.trial.run)} className="tn-table" />}
+      </section>
+    </>
+  )
+}
+
+// ----------------------------------------------------------------------------------------------- fallback and neighborhood
 
 type Ranked = Trial & { rank: number | null }
 
@@ -125,19 +370,7 @@ function rankTrials(trials: Trial[], direction: string | undefined): Ranked[] {
   return trials.map((t) => ({ ...t, rank: rank.get(t.runId) ?? null }))
 }
 
-function Counters({ trials }: { trials: Trial[] }) {
-  const language = useLanguage()
-  const n = (p: Phase) => trials.filter((t) => phaseOf(t) === p).length
-  return (
-    <dl className="lib-counters">
-      <MetricTile label={translate(language, 'Queued', '排队中')} value={String(n('queued'))} />
-      <MetricTile label={translate(language, 'Running', '运行中')} value={String(n('running'))} />
-      <MetricTile label={translate(language, 'Done', '已完成')} value={String(n('done'))} />
-      <MetricTile label={translate(language, 'Failed', '失败')} value={String(n('failed'))} />
-    </dl>
-  )
-}
-
+/** The decision matrix rows of the Project snapshot, shown when the trial list cannot be read. */
 function Ranking({ trials, direction, projectId, go, picks }: { trials: Trial[]; direction?: string; projectId: string; go: (href: string) => void; picks: string[] }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
@@ -174,9 +407,6 @@ function Neighborhood({ project }: { project: ProjectSnapshot }) {
   const nb = project.portfolioExplorer?.parameterNeighborhood
   const data = nb?.validation
   const configs = data?.configurations ?? []
-  if (!project.portfolioExplorer) {
-    return <p className="muted">{tr('This Project has no Portfolio Run.', '此项目没有组合运行记录。')}</p>
-  }
   if (!nb || nb.available === false || configs.length === 0) {
     return <p className="muted">{tr('The Portfolio Run does not publish a parameter neighborhood', '组合运行没有发布参数邻域')}</p>
   }
@@ -202,106 +432,4 @@ function Neighborhood({ project }: { project: ProjectSnapshot }) {
         <a href={routeHref({ view: 'portfolio', id: project.id })}>{uiText("Open the Portfolio page")}</a></p>
     </>
   )
-}
-
-/**
- * One Session of the tuning view. The page passes `picks` and `onPicks` so the user's picks outlive a remount (the
- * workspace poll shows Loading whenever a new Run lands); without them the view keeps its own picks, as in tests.
- */
-export function SessionView({ project, session, go, picks: held, onPicks }: { project: ProjectSnapshot; session: SessionSnapshot; go: (href: string) => void; picks?: string[]; onPicks?: (picks: string[]) => void }) {
-  const language = useLanguage()
-  const tr = (en: string, zh: string) => translate(language, en, zh)
-  const m = matrixOf(session)
-  const trials = trialsOf(session)
-  const attempts = useMemo(() => attemptsOf(session), [session])
-  const [own, setOwn] = useState<string[]>()
-  const [released, setReleased] = useState<string | null>(null)
-  const picks = currentPicks(onPicks ? held : own, attempts)
-  const toggle = (runId: string) => {
-    const next = togglePick(picks, runId)
-    if (onPicks) onPicks(next.picks)
-    else setOwn(next.picks)
-    setReleased(next.released)
-  }
-  const s = sessionOf(session)
-  const fam = session.selectionIntegrity?.researchFamily
-  const metric = m?.objective?.metric ?? null
-  const split = declaredSelectionSplit(session)
-  return (
-    <>
-      <p className="muted small">{uiText("Session ")}<span className="mono" translate="no">{s.id}</span> · {s.status ? uiText(s.status) : uiText("status not published")}{uiText(" · Study ")}<span className="mono" translate="no">{s.studyId}</span>
-        {m?.objective && <>{uiText(" · objective: ")}{m.objective.direction ?? '—'} <span className="mono" translate="no">{m.objective.metric ?? '—'}</span>{typeof m.objective.minimumImprovement === 'number' && <>{uiText(", minimum improvement ")}{m.objective.minimumImprovement}</>}</>}
-      </p>
-      {attempts.length === 0 ? (
-        <Empty>{tr('This Session has no recorded trials yet.', '此会话还没有记录试验。')}</Empty>
-      ) : (
-        <>
-          {trials.length > 0 && <Section title={tr('Counters', '试验计数')} id="tn-counters">
-            <Counters trials={trials} />
-            <p className="muted small">
-              <Info label={tr('About the counters', '关于计数')}>
-                <p>
-                  {tr('Counted from finished trials.', '根据已完成的试验计数。')}{' '}
-                  {tr('Trials are written when they finish, so Queued and Running stay at 0 unless the server publishes a live queue.', '试验完成后才会记录，因此除非服务端发布实时队列，排队中和运行中数量会保持为零。')}
-                  {m?.scope && m.scope.omittedCandidateTrials > 0 && <> {language === 'zh' ? `此视图省略了 ${m.scope.omittedCandidateTrials} 次候选试验（上限 ${m.scope.trialLimit}）。` : uiTemplate("{0} candidate trials are omitted from this view (limit {1}).", [m.scope.omittedCandidateTrials, m.scope.trialLimit])}</>}
-                  {fam && <> {language === 'zh' ? `此研究族共计 ${fam.totalExecutions} 次执行。` : uiTemplate("{0} executions are counted in this research family.", [fam.totalExecutions])}</>}
-                </p>
-              </Info>
-            </p>
-          </Section>}
-          <Section title={tr('Attempt status', '尝试状态')} id="tn-matrix">
-            <TrialSpend session={session} shown={attempts.length} />
-            <MatrixLegend attempts={attempts} picks={picks} />
-            <AttemptMatrix attempts={attempts} picks={picks} metric={metric} onToggle={toggle} released={released} />
-          </Section>
-          <Section title={tr('Curves', '曲线')} id="tn-curves">
-            <OverlaidCurves projectId={project.id} attempts={attempts} picks={picks} family={m?.metricFamily ?? null} />
-            <AttemptRunChart attempts={attempts} metric={metric} split={split} />
-          </Section>
-          <Section title={tr('Ranked values', '结果排名')} id="tn-ranking">
-            {trials.length > 0
-              ? <Ranking trials={trials} direction={m?.objective?.direction} projectId={project.id} go={go} picks={picks} />
-              : <p className="muted small">{tr('No decision matrix rows for this Session.', '此会话没有决策矩阵行。')}</p>}
-          </Section>
-        </>
-      )}
-    </>
-  )
-}
-
-function Detail({ workspace, all, id, go }: { workspace: WorkspaceSummary | null; all: Loaded[]; id: string; go: (href: string) => void }) {
-  const language = useLanguage()
-  const tr = (en: string, zh: string) => translate(language, en, zh)
-  const item = all.find((l) => l.summary.id === id)
-  const [chosen, setChosen] = useState('')
-  // Picks per Session live here: Detail stays mounted while a new Run reloads the Project, SessionView does not.
-  const [picksBySession, setPicksBySession] = useState<Record<string, string[]>>({})
-  if (!workspace || (item && item.state === 'loading')) return <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
-  if (!item) return <div className="pg"><Notice kind="error" label={uiText("Error")} title={uiText("Unknown Project.")} subtitle={id} /><p><a href={routeHref({ view: 'tuning' })}>{uiText("Back to tuning tasks")}</a></p></div>
-  const project = item.project
-  if (!project) return <div className="pg"><Notice kind="error" label={uiText("Error")} title={uiText("Could not load this Project")} subtitle={id} /></div>
-  const sessions = project.sessions
-  const session = sessions.find((s) => sessionOf(s).id === chosen) ?? sessions[0]
-  return (
-    <div className="pg">
-      <PageHead icon="tuning" micro="TUNING" title={`${tr('Tuning', '调优')} · ${project.name}`} lede={language === 'zh' ? `${sessions.length} 个会话` : plural(sessions.length, 'Session')} info={<p>{tr('The per-trial view reads the Session decision matrix; nothing is run or changed from here.', '逐次试验视图读取会话决策矩阵；此处不会运行或修改内容。')}</p>} />
-      {sessions.length > 1 && (
-        <label className="lib-field">
-          <span>{tr('Session', '会话')}</span>
-          <select value={sessionOf(session).id} onChange={(e) => setChosen(e.target.value)}>
-            {sessions.map((s) => <option key={sessionOf(s).id} value={sessionOf(s).id}>{sessionOf(s).id} ({uiValue(sessionOf(s).status)})</option>)}
-          </select>
-        </label>
-      )}
-      {session ? <SessionView key={sessionOf(session).id} project={project} session={session} go={go} picks={picksBySession[sessionOf(session).id]} onPicks={(picks) => setPicksBySession((all) => ({ ...all, [sessionOf(session).id]: picks }))} /> : <Empty>{tr('This Project has no Session.', '此项目没有会话。')}</Empty>}
-      <Section title={tr('Parameter neighborhood', '参数邻域')} id="tn-neighborhood">
-        <Neighborhood project={project} />
-      </Section>
-    </div>
-  )
-}
-
-export function TuningPage({ workspace, id, go }: { workspace: WorkspaceSummary | null; id?: string; go: (href: string) => void }) {
-  const all = useAllProjects(workspace)
-  return id ? <Detail workspace={workspace} all={all} id={id} go={go} /> : <TuningIndex all={all} go={go} />
 }

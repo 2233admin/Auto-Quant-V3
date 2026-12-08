@@ -178,7 +178,11 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
 /** The parameters a researcher sets first; `compact` shows these as a two-column grid and folds the rest. */
 const PRIMARY_PARAMS = ['window', 'horizon', 'groups', 'direction', 'universe']
 
-export function StudyParams({ study, request = null, intake, aside, footer, compact = false }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode; compact?: boolean }) {
+/**
+ * `editor` (compact only) replaces the five primary rows with the factor page's draft controls for a new Study; this
+ * panel itself stays read-only, and the frozen-value lock and its "why frozen" note then apply to the folded rows only.
+ */
+export function StudyParams({ study, request = null, intake, aside, footer, compact = false, editor }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode; compact?: boolean; editor?: ReactNode }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
   const [open, setOpen] = useState(true)
@@ -206,12 +210,12 @@ export function StudyParams({ study, request = null, intake, aside, footer, comp
   return (
     <section className={compact ? 'sp sp--compact' : 'sp'} aria-labelledby={heading}>
       <div className="sp-head">
-        <span className="wb-lock" role="img" aria-label={tr('Locked', '已锁定')}><Icon name="lock" /></span>
+        {!editor && <span className="wb-lock" role="img" aria-label={tr('Locked', '已锁定')}><Icon name="lock" /></span>}
         <h3 className="sp-title" id={heading}>{tr('Analysis parameters', '分析参数')}</h3>
         {studyId && <span className="sp-study small faint">{tr('frozen by Study', '由研究冻结')} <span className="mono" translate="no">{studyId}</span></span>}
-        <Info label={tr('Analysis parameters: why frozen', '分析参数：为何冻结')}>
+        {!editor && <Info label={tr('Analysis parameters: why frozen', '分析参数：为何冻结')}>
           <p>{uiText("Fixed by the Study so results stay comparable. The analysis window, horizon, splits and universe cannot be changed here; only the candidate source and the hypothesis can.")}</p>
-        </Info>
+        </Info>}
         <span className="sp-tools">
           {aside}
           <button type="button" className="wb-link" aria-expanded={open} aria-controls={body} onClick={() => setOpen((v) => !v)}>
@@ -222,7 +226,7 @@ export function StudyParams({ study, request = null, intake, aside, footer, comp
       <div id={body} hidden={!open}>
         {compact
           ? <>
-            <dl className="sp-rows">{rows.filter(r => PRIMARY_PARAMS.includes(r.id)).map(rowOf)}</dl>
+            {editor ?? <dl className="sp-rows">{rows.filter(r => PRIMARY_PARAMS.includes(r.id)).map(rowOf)}</dl>}
             <details className="sp-more"><summary>{tr('More parameters', '更多参数')}</summary><dl className="sp-rows">{rows.filter(r => !PRIMARY_PARAMS.includes(r.id)).map(rowOf)}</dl></details>
           </>
           : <dl className="sp-rows">{rows.map(rowOf)}</dl>}

@@ -19,6 +19,9 @@ from autoquant.factor_runtime import (
     factor_contract,
     values_to_wide,
 )
+from autoquant.factor_artifact_csv import write_factor_csvs
+from autoquant.factor_evidence_tables import coverage_by_asset, quantile_artifact
+from autoquant.factor_rank_targets import RankTargets
 from autoquant.factor_redundancy import validation_pairs
 from autoquant.factor_tearsheet import publish_tearsheet
 from autoquant.factor_cross_section import CROSS_SECTION_ARTIFACT, declare_cross_section, mask_components, publish_cross_section
@@ -769,26 +772,17 @@ def _component_evidence(
         for name in names
     }
 
-    def target_daily(
-        panel: pd.DataFrame,
-        horizon: int,
-        *,
-        constant_left_value: float | None = None,
-    ) -> pd.Series:
-        if temporal:
-            return _temporal_daily(
-                panel,
-                outcome_panels[horizon],
-                split_masks[horizon],
-                rank=True,
-                constant_left_value=constant_left_value,
-            )
-        return daily_rank_correlation(
-            panel,
-            outcome_panels[horizon],
-            minimum_assets=MIN_ASSETS_PER_DATE,
-            constant_left_value=constant_left_value,
-        )
+    targets = None if temporal else RankTargets(outcome_panels)
+
+    def target_daily(panel, *, constant_left_value=None):
+        if targets is not None:
+            return targets.correlations(panel, minimum_assets=MIN_ASSETS_PER_DATE,
+                                        constant_left_value=constant_left_value)
+        return {
+            h: _temporal_daily(panel, outcome_panels[h], split_masks[h], rank=True,
+                               constant_left_value=constant_left_value)
+            for h in HORIZONS
+        }
 
     def split_quality(
         daily: pd.Series,
@@ -819,13 +813,7 @@ def _component_evidence(
             minimum_assets=MIN_ASSETS_PER_DATE,
         )
 
-    raw_daily = {
-        name: {
-            horizon: target_daily(score_panels[name], horizon)
-            for horizon in HORIZONS
-        }
-        for name in names
-    }
+    raw_daily = {name: target_daily(score_panels[name]) for name in names}
     raw_quality = {
         name: {
             str(horizon): {
@@ -931,14 +919,7 @@ def _component_evidence(
                 minimum_assets=MIN_ASSETS_PER_DATE,
             )
         )
-        residual_daily = {
-            horizon: target_daily(
-                residual,
-                horizon,
-                constant_left_value=0.0,
-            )
-            for horizon in HORIZONS
-        }
+        residual_daily = target_daily(residual, constant_left_value=0.0)
         residual_quality[name] = {
             "peer": peer,
             "selection": (
@@ -984,10 +965,7 @@ def _component_evidence(
                 {name: score_panels[name] for name in names},
                 common_available=common_available,
             )
-        full_blend_daily = {
-            horizon: target_daily(full_blend, horizon)
-            for horizon in HORIZONS
-        }
+        full_blend_daily = target_daily(full_blend)
         full_blend_quality = {
             str(horizon): {
                 split: split_quality(
@@ -1028,10 +1006,7 @@ def _component_evidence(
                 common_available=common_available,
             )
         )
-        leave_daily = {
-            horizon: target_daily(leave_one_out, horizon)
-            for horizon in HORIZONS
-        }
+        leave_daily = target_daily(leave_one_out)
         quality = {
             str(horizon): {
                 split: split_quality(
@@ -1440,20 +1415,10 @@ def _factor_qualification(
         "style_neutral_candidate": residual_panel,
         "equal_rank_blend": blend_panel,
     }
+    targets = RankTargets(outcome_panels)
     daily = {
-        signal: {
-            horizon: daily_rank_correlation(
-                panel,
-                outcome_panels[horizon],
-                minimum_assets=MIN_ASSETS_PER_DATE,
-                constant_left_value=(
-                    0.0
-                    if signal == "style_neutral_candidate"
-                    else None
-                ),
-            )
-            for horizon in HORIZONS
-        }
+        signal: targets.correlations(panel, minimum_assets=MIN_ASSETS_PER_DATE,
+                                    constant_left_value=(0.0 if signal == "style_neutral_candidate" else None))
         for signal, panel in panels.items()
     }
     horizon_quality = {
@@ -1758,6 +1723,9 @@ def _evaluate() -> tuple[
 
     try:
         panel = build_factor_panel(frames, universe=universe)
+        # Only a declared cross-section still needs the per-asset frames.
+        if "cross_section" not in study["judge"]:
+            frames.clear()
         factor_evaluation = evaluate_factor(module, panel)
         factor_panel = values_to_wide(
             panel,
@@ -1766,12 +1734,9 @@ def _evaluate() -> tuple[
         )
     except FactorRuntimeError as error:
         raise JudgeFailure(error.code, str(error)) from error
-    coverage = {
-        asset: float(
-            factor_evaluation.values.loc[panel["asset"] == asset].notna().mean()
-        )
-        for asset in universe
-    }
+    coverage = coverage_by_asset(
+        factor_evaluation.values, panel["asset"], universe
+    )
     source_factor_panel = factor_panel
     source_close_panel = pd.DataFrame(close_by_asset).reindex(
         source_factor_panel.index
@@ -1801,6 +1766,7 @@ def _evaluate() -> tuple[
         factor_panel, cross_section = declare_cross_section(study, factor_panel, frames, evaluation_mode, factor_claim, os.environ["AUTOQUANT_PROJECT_ROOT"])
     except FactorRuntimeError as error:
         raise JudgeFailure(error.code, str(error)) from error
+    del frames
     timeline = pd.DatetimeIndex(research_factor_panel.index)
     split_masks, split_protocol, base_split_labels = purged_split_masks(
         timeline,
@@ -1939,21 +1905,13 @@ def _evaluate() -> tuple[
     )
     component_panels = mask_components(component_panels, cross_section)
     component_coverage = (
-        {
-            name: {
-                asset: float(
-                    components.values.loc[
-                        panel["asset"] == asset,
-                        name,
-                    ].notna().mean()
-                )
-                for asset in universe
-            }
-            for name in components.values.columns
-        }
-        if components is not None
-        else {}
+        coverage_by_asset(components.values, panel["asset"], universe)
+        if components is not None else {}
     )
+    # Do not retain all aligned interval columns through the tear sheet.
+    api_contract = factor_contract(factor_evaluation)
+    causality_cuts = list(factor_evaluation.causality_cuts)
+    del panel, components, factor_evaluation
     component_evidence = (
         _component_evidence(
             component_declarations,
@@ -2198,7 +2156,7 @@ def _evaluate() -> tuple[
     turnover = float(ranked.diff().abs().mean(axis=1).dropna().mean())
     metrics = {
         "validation_mean_ic": validation_mean_ic,
-        "factor_api": factor_contract(factor_evaluation),
+        "factor_api": api_contract,
         "research_horizon": research_horizon,
         "factor_claim": factor_claim,
         "factor_outcome": outcome_contract,
@@ -2380,9 +2338,9 @@ def _evaluate() -> tuple[
                 "visible diagnostic evidence; never enters candidate selection"
             ),
         },
-        "causalityAuditCuts": list(factor_evaluation.causality_cuts),
+        "causalityAuditCuts": causality_cuts,
         "componentCausalityAuditCuts": (
-            list(factor_evaluation.causality_cuts)
+            causality_cuts
             if component_evidence is not None
             else []
         ),
@@ -2425,38 +2383,7 @@ def _evaluate() -> tuple[
     )
     availability_evidence.index.name = "timestamp"
 
-    quantile_rows: list[dict[str, Any]] = []
-    for horizon in HORIZONS:
-        for split in ("train", "validation", "test"):
-            selected = quantile_daily[horizon].reindex(
-                split_masks[horizon][split].index[
-                    split_masks[horizon][split]
-                ]
-            ).dropna()
-            for timestamp, row in selected.iterrows():
-                quantile_rows.append(
-                    {
-                        "timestamp": timestamp,
-                        "split": split,
-                        "horizon": horizon,
-                        "low": float(row["low"]),
-                        "middle": float(row["middle"]),
-                        "high": float(row["high"]),
-                        "high_minus_low": float(row["high_minus_low"]),
-                    }
-                )
-    quantile_evidence = pd.DataFrame(
-        quantile_rows,
-        columns=[
-            "timestamp",
-            "split",
-            "horizon",
-            "low",
-            "middle",
-            "high",
-            "high_minus_low",
-        ],
-    )
+    quantile_evidence = quantile_artifact(quantile_daily, split_masks)
     return (
         metrics,
         report,
@@ -2498,42 +2425,8 @@ def main() -> None:
             json.dumps(report, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        daily_artifact = daily_evidence.copy()
-        daily_artifact.index = [
-            timestamp_label(value) for value in daily_artifact.index
-        ]
-        daily_artifact.index.name = "timestamp"
-        quantile_artifact = quantile_evidence.copy()
-        quantile_artifact["timestamp"] = quantile_artifact["timestamp"].map(
-            timestamp_label
-        )
-        qualification_artifact = qualification_evidence.copy()
-        qualification_artifact.index = [
-            timestamp_label(value) for value in qualification_artifact.index
-        ]
-        qualification_artifact.index.name = "timestamp"
-        availability_artifact = availability_evidence.copy()
-        availability_artifact.index = [
-            timestamp_label(value)
-            for value in availability_artifact.index
-        ]
-        availability_artifact.index.name = "timestamp"
-        daily_artifact.to_csv(
-            artifacts / "daily-factor-evidence.csv",
-            float_format="%.17g",
-        )
-        quantile_artifact.to_csv(
-            artifacts / "factor-quantiles.csv",
-            index=False,
-            float_format="%.17g",
-        )
-        qualification_artifact.to_csv(
-            artifacts / "factor-qualification.csv",
-            float_format="%.17g",
-        )
-        availability_artifact.to_csv(
-            artifacts / "factor-availability.csv",
-        )
+        write_factor_csvs(artifacts, daily_evidence, quantile_evidence,
+                          qualification_evidence, availability_evidence)
         if component_evidence is not None:
             (artifacts / "factor-components.json").write_text(
                 json.dumps(component_evidence, indent=2, sort_keys=True) + "\n",
