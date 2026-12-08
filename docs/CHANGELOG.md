@@ -23,6 +23,11 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: compact Factor figures use the Run's declared gross spread. The
+library identifies the Session leader and a different latest attempt. New
+fixed Factor intakes freeze a verified annualization basis; historical Runs
+retain their original authority. See [[plans/run-bound-compact-factor]].
+
 Unreleased: the hourly Factor Judge reconciles each materialized interval
 without repeated normalization and batches its cross-sectional evidence.
 New intakes fix bounded panel-size deadlines before evaluation; existing
