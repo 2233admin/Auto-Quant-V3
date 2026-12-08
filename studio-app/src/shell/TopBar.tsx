@@ -1,3 +1,4 @@
+import { Button, IconButton, Segmented } from '../components/ui'
 import { translate, uiText, uiValue, useLanguage } from '../i18n'
 import { useState } from 'react'
 import { Glyph, Icon, Mark } from '../design/icons'
@@ -18,13 +19,13 @@ type ChoiceProps<T extends string> = {
 
 function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <Segmented role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button key={o.value} className="ui-segment" type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {uiValue(o.text)}
         </button>
       ))}
-    </div>
+    </Segmented>
   )
 }
 
@@ -74,9 +75,7 @@ function LiveToggle({ data }: { data: ShellData }) {
   const language = useLanguage()
   const label = data.live ? translate(language, 'Pause automatic refresh', '暂停自动刷新') : translate(language, 'Resume automatic refresh', '恢复自动刷新')
   return (
-    <button type="button" className="live-toggle" aria-label={label} title={label} aria-pressed={!data.live} onClick={() => data.setLive(!data.live)}>
-      <Icon name={data.live ? 'pause' : 'play'} />
-    </button>
+    <IconButton type="button" className="live-toggle" aria-label={label} title={label} aria-pressed={!data.live} onClick={() => data.setLive(!data.live)}><Icon name={data.live ? 'pause' : 'play'} /></IconButton>
   )
 }
 
@@ -119,19 +118,13 @@ export function TopBar({ crumbs, data, theme, onTheme, onSearch }: Props) {
         </ol>
       </nav>
       <div className="tools">{tools}</div>
-      <button type="button" className="top-button top-search" aria-label={uiText("Search")} aria-keyshortcuts="Control+K" onClick={onSearch}>
-        <Icon name="search" />
-      </button>
-      <button type="button" className="top-button top-settings" aria-haspopup="dialog" onClick={() => setSettings(true)}>
-        {t('Display', '显示')}
-      </button>
+      <IconButton type="button" className="top-button top-search" aria-label={uiText("Search")} aria-keyshortcuts="Control+K" onClick={onSearch}><Icon name="search" /></IconButton>
+      <Button type="button" className="top-button top-settings" aria-haspopup="dialog" onClick={() => setSettings(true)}>{t('Display', '显示')}</Button>
       <Modal open={settings} onClose={() => setSettings(false)} label={t('Display', '显示')} className="sheet">
         <div className="sheet-body">
           <div className="sheet-head">
             <h2>{t('Display', '显示')}</h2>
-            <button type="button" className="top-button" onClick={() => setSettings(false)}>
-              {t('Close', '关闭')}
-            </button>
+            <Button type="button" className="top-button" onClick={() => setSettings(false)}>{t('Close', '关闭')}</Button>
           </div>
           <div className="sheet-tools">{tools}</div>
         </div>

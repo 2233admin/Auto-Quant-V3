@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { setLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useRef, useState, type ReactNode } from 'react'
 import { useReservedRows } from '../components/reserve'
@@ -66,7 +67,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           <span className="nav-short">{t('Assistant', '助手')}</span>
           <span className="nav-idx mk" aria-hidden="true">01</span>
         </a>}
-        <button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></button>
+        <Button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></Button>
         {recentRows > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
         {(
           <ul className="raildirs" aria-label={uiText("Open recent")}>
@@ -97,7 +98,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           </a>
         ))}
       </nav>
-      <button type="button" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")} aria-expanded={!narrow} disabled={compact} title={compact ? uiText("The sidebar is compact at this viewport width.") : undefined}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i><span>{uiText("Collapse")}</span></button>
+      <Button type="button" variant="ghost" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")} aria-expanded={!narrow} disabled={compact} title={compact ? uiText("The sidebar is compact at this viewport width.") : undefined}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i><span>{uiText("Collapse")}</span></Button>
       <nav className="railbottom" aria-label={uiText("Workspace")}>
         <a className={route.view === 'attention' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'attention' })} aria-current={route.view === 'attention' ? 'page' : undefined}>
           <Icon name="attention" />

@@ -1,3 +1,4 @@
+import { Button } from './components/ui'
 import { uiText, useLanguage } from './i18n'
 import { useEffect, useState } from 'react'
 import { ActionsProvider } from './actions/ActionsContext'
@@ -220,7 +221,7 @@ export default function App() {
           </main>
       </FloatingShell>
       <TabBar route={route} data={data} />
-      {assistantContext && <button className="abtn assistant-ask" type="button" onClick={() => setAskAssistant(true)}>{uiText("Ask Assistant")}</button>}
+      {assistantContext && <Button className="assistant-ask" type="button" onClick={() => setAskAssistant(true)}>{uiText("Ask Assistant")}</Button>}
       {askAssistant && assistantContext && <AssistantDrawer key={JSON.stringify(assistantContext)} workspace={data.workspace} context={assistantContext} onClose={() => setAskAssistant(false)} />}
       <Palette open={palette} onClose={() => setPalette(false)} projects={data.workspace?.projects ?? []} go={go} />
     </div>
