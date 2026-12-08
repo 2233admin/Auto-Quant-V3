@@ -20,9 +20,11 @@
 .lib-tbl--runs.run-default-columns :is(th, td) { padding-inline: var(--space-1); }
 .run-default-columns thead .run-pick-cell { width: 3rem; }
 .run-default-columns thead .run-return-cell { width: 5.25rem; }
-.run-default-columns thead .run-sharpe-cell { width: 4rem; }
-.run-default-columns thead .run-drawdown-cell { width: 6.5rem; }
-.run-default-columns thead .run-metric-cell { width: 7.25rem; }
+.run-default-columns thead .run-sharpe-cell { width: 3.5rem; }
+.run-default-columns thead .run-drawdown-cell { width: 5.5rem; }
+/* The window is the row's identity: both dates always show in full (23 mono characters). */
+.run-default-columns thead .run-window-cell { width: 11.75rem; }
+.run-default-columns thead .run-metric-cell { width: 6.5rem; }
 .run-default-columns thead .run-started-cell { width: 6.5rem; }
 .lib-tbl--runs tbody td.run-status-cell { white-space: normal; }
 .run-status-cell .run-evidence-invalid { display: inline-block; max-width: 100%; height: auto; min-height: var(--control-xs); white-space: normal; overflow-wrap: anywhere; }
@@ -65,7 +67,7 @@
 .lib-tbl--runs .run-basis .info-btn { color: var(--muted); }
 .lib-tbl--runs .run-dataset { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 /* Reference columns: the window is the row's link, figures are tabular, status is a pill, the curve a sparkline. */
-.lib-tbl--runs .run-window-cell .run-window { display: block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; color: var(--text); text-decoration: none; }
+.lib-tbl--runs .run-window-cell .run-window { display: block; color: var(--text); text-decoration: none; }
 .lib-tbl--runs .run-window-cell .run-window:hover { text-decoration: underline; text-underline-offset: 3px; }
 .lib-tbl--runs .run-window:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .lib-tbl--runs .run-figure { font: var(--type-small-mono); }

@@ -80,17 +80,22 @@ function FactorMetricLine({ project }: { project: ProjectSummary }) {
     return <p className="factor-card-line" data-line="spread" title={spreadTitle(spread)}>
       <span>{uiText('Return')}</span> <SignedValue value={percent(spread.totalReturn)} digits={2} unit="%" focal />
       <span> · {uiText('Sharpe')} </span>{titled(basis, <SignedValue value={spread.annualizedSharpe} digits={2} focal />)}
-      <span> · {uiText('Annualized')} </span>{titled(basis, <SignedValue value={percent(spread.annualizedReturn)} digits={2} unit="%" focal />)}
-      <Info metrics={['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']} label={t('Card metric definitions', '卡片指标定义')} />
+      <span className="factor-card-seg"> · {uiText('Annualized')} {titled(basis, <SignedValue value={percent(spread.annualizedReturn)} digits={2} unit="%" focal />)}
+        <Info metrics={['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']} label={t('Card metric definitions', '卡片指标定义')} />
+      </span>
     </p>
   }
   // Core's per-bar mean of the validation long-short spread; shown as published, never annualised.
   const spreadMean = spread?.meanPerBar
   return <p className="factor-card-line">
     <span>{uiText('Validation rank IC')}</span> <span data-sign-area="library-headline"><SignedValue value={validation?.meanRankIc} digits={3} focal /></span>
-    <span> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span> · {uiText('Trials')} <span className="mono">{factor.trials}</span></span>
-    {finite(spreadMean) && <span> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span></span>}
-    <Info metrics={['meanRankIc', 'hacT', 'trialsCounted', ...(finite(spreadMean) ? ['spreadMeanPerBar' as const] : [])]} label={t('Card metric definitions', '卡片指标定义')} />
+    <span className="factor-card-seg"> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span></span>
+    <span className="factor-card-seg"> · {uiText('Trials')} <span className="mono">{factor.trials}</span>
+      {!finite(spreadMean) && <Info metrics={['meanRankIc', 'hacT', 'trialsCounted']} label={t('Card metric definitions', '卡片指标定义')} />}
+    </span>
+    {finite(spreadMean) && <span className="factor-card-seg"> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span>
+      <Info metrics={['meanRankIc', 'hacT', 'trialsCounted', 'spreadMeanPerBar']} label={t('Card metric definitions', '卡片指标定义')} />
+    </span>}
   </p>
 }
 

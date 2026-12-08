@@ -128,6 +128,8 @@
 .factor-card-trend { flex-wrap: nowrap; justify-content: space-between; min-height: 36px; }
 .factor-card-line { margin: 0; min-width: 0; font: var(--type-small); color: var(--muted); }
 .factor-card-line .mono { font: var(--type-small-mono); color: var(--text); }
+/* A metric and its help button wrap as one unit, so "?" never sits alone on a line. */
+.factor-card-seg { white-space: nowrap; }
 .factor-card-line .signed-value.type-value-focal { font: var(--type-small-mono); font-weight: 600; }
 .factor-card footer { padding-top: var(--space-2); border-top: 1px solid var(--line); }
 

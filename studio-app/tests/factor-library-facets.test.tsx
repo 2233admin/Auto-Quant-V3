@@ -259,7 +259,7 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
   assert.match(card, /<footer><span[^>]*data-state="Supported"[^>]*>Supported<\/span>/)
   // One metric line: the headline figure, its t statistic and the trial count, each with its definition.
   assert.match(card, /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
-  assert.match(card, /HAC t <span class="mono">2\.3<\/span> · Trials <span class="mono">/)
+  assert.match(card, /HAC t <span class="mono">2\.3<\/span><\/span><span class="factor-card-seg"> · Trials <span class="mono">/)
   for (const id of ['meanRankIc', 'hacT', 'trialsCounted']) assert.match(card, new RegExp(`data-metric="${id}"`))
   assert.doesNotMatch(card, /factor-card-metrics|Hit rate/)
   // The whole card opens the Factor; the footer carries the verdict and the update time.
@@ -340,7 +340,7 @@ test('a card with the validation spread figures shows return, Sharpe and annuali
   rows[2].library!.factor!.validationSpread = { meanPerBar: 0.0002, sharpePerBar: 0.1, observations: 50 }
   const cards = library(syntheticWorkspace(rows), 'cards')
   const first = cardNamed(cards, rows[0].name)
-  assert.ok(first.includes(`<p class="factor-card-line" data-line="spread" title="Validation long-short spread"><span>Return</span> ${figure('+12.34%', 'positive')}<span> · Sharpe </span>${figure('−0.50', 'negative')}<span> · Annualized </span>${figure('+5.67%', 'positive')}`), first)
+  assert.ok(first.includes(`<p class="factor-card-line" data-line="spread" title="Validation long-short spread"><span>Return</span> ${figure('+12.34%', 'positive')}<span> · Sharpe </span>${figure('−0.50', 'negative')}<span class="factor-card-seg"> · Annualized ${figure('+5.67%', 'positive')}`), first)
   for (const id of ['tearSeriesTotalReturn', 'tearAnnualizedSharpe', 'tearAnnualizedReturn']) assert.match(first, new RegExp(`data-metric="${id}"`))
   assert.doesNotMatch(first, /Validation rank IC|HAC t|−8\.00%/)
   const second = cardNamed(cards, rows[1].name)
@@ -356,7 +356,7 @@ test('a card with the validation spread figures shows return, Sharpe and annuali
   assert.doesNotMatch(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[0].name), /12\.34|data-line="spread"/)
   setLanguage('zh')
   try {
-    assert.match(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[1].name), /<span>收益<\/span>[\s\S]*<span> · 夏普 <\/span>[\s\S]*<span> · 年化 <\/span>/)
+    assert.match(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[1].name), /<span>收益<\/span>[\s\S]*<span> · 夏普 <\/span>[\s\S]*<span class="factor-card-seg"> · 年化 /)
   } finally { setLanguage('en') }
 })
 
