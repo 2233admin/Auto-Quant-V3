@@ -48,6 +48,7 @@ export function ConfirmActionDialog({
   sessions,
   preferred,
   fixedHypothesis,
+  title,
   onClose,
   onLaunched,
 }: {
@@ -58,6 +59,8 @@ export function ConfirmActionDialog({
   preferred: string | undefined
   /** The Factor page owns the hypothesis field; the dialog then shows it read-only. */
   fixedHypothesis?: string
+  /** The page's name for the evaluation (the Strategy page says Run backtest); defaults to Run analysis. */
+  title?: string
   onClose: () => void
   onLaunched: (jobId: string) => void
 }) {
@@ -165,7 +168,7 @@ export function ConfirmActionDialog({
       }}
     >
       <header className="adialog-head">
-        <h2 id={ids.title}>{uiText("Run analysis")}</h2>
+        <h2 id={ids.title}>{title ?? uiText("Run analysis")}</h2>
         <p className="small muted">{uiText("Project: ")}<span translate="no">{project.name}</span></p>
       </header>
 

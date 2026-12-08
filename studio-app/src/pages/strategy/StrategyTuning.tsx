@@ -3,17 +3,26 @@ import { uiTemplate, uiText, uiValue } from '../../i18n'
 import { MetricGrid } from '../../components/workbench'
 import { Empty } from '../../components/States'
 import { Info } from '../../components/Info'
+import { ProjectTuning } from '../../library/Tuning'
 import { fn, up } from '../portfolio/pfmt'
 import { frontierAbsent, frontierUnavailableReason, PortfolioNoiseFrontierChart } from '../NoiseFrontier'
 
-/** A neighborhood is a context stress, not a search result or a parameter recommendation. */
-export function StrategyTuning({ project }: { project: ProjectSnapshot }) {
+/**
+ * The Portfolio Study's Session attempts (trials, parameters, hypotheses, validation figures, curves; Restart), then the
+ * context blocks. A neighborhood is a context stress, not a search result or a parameter recommendation.
+ */
+export function StrategyTuning({ project, go = () => {} }: { project: ProjectSnapshot; go?: (href: string) => void }) {
   const neighborhood = project.portfolioExplorer?.parameterNeighborhood
   const evidence = project.library?.strategy?.evidence
+  const studyId = project.library?.strategy?.studyId
   const adjustment = evidence?.selectionAdjustment
   const statistics = adjustment?.statistics
   const frontier = evidence?.noiseFrontier ?? { ...frontierAbsent(), kind: 'portfolio-net-sharpe' as const }
   return <div className="vstack">
+    {studyId && <section className="strategy-attempts" aria-labelledby="strategy-attempts">
+      <h2 className="type-section" id="strategy-attempts">{uiText('Session attempts')}</h2>
+      <ProjectTuning project={project} go={go} study={studyId} neighborhood={false} />
+    </section>}
     <h2 className="type-section">{uiText('Parameter neighborhood')}<Info label={uiText('About the neighborhood')}>{uiText('The neighborhood is context only. Core publishes no selection-adjusted result for individual cells, so their raw rankings and best values are withheld here.')}</Info></h2>
     {neighborhood?.available ? <p>{uiTemplate('{0} predeclared configurations; base {1}.', [neighborhood.policy?.configurationCount ?? '—', neighborhood.policy?.baseConfigurationId ?? '—'])}</p>
       : <Empty title={uiText('No evidence in this Project')}><p>{uiText('No parameter neighborhood is published for this Portfolio Run.')}</p></Empty>}

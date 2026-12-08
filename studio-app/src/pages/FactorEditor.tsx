@@ -19,6 +19,7 @@ import { CopyButton } from '../actions/CopyButton'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
 import { useCatalog, type CatalogLoad } from '../actions/useCatalog'
 import type { ActionsBootstrap, CatalogSession } from '../actions/types'
+import { SessionRecovery } from './FactorEditorState'
 import { CodeField } from '../components/CodeField'
 import { Info } from '../components/Info'
 import { sessionTrialLabel } from '../components/TrialCounter'
@@ -265,8 +266,8 @@ function OneLine({ kind, children, text, action }: { kind?: 'error' | 'ok' | 'in
   )
 }
 
-/** This Session's past trials, read-only, from the Project snapshot. */
-function History({ project, sessionId }: { project: ProjectSnapshot; sessionId: string | null }) {
+/** This Session's past trials, read-only, from the Project snapshot. `valueLabel` names the Session objective column. */
+function History({ project, sessionId, valueLabel }: { project: ProjectSnapshot; sessionId: string | null; valueLabel: string }) {
   const row = project.sessions.find((s) => (s.session?.id ?? s.id) === sessionId)
   const experiments = [...(row?.experiments ?? [])].sort((a, b) => b.sequence - a.sequence)
   const trials = [...(row?.decisionMatrix?.trials ?? [])].sort((a, b) => b.sequence - a.sequence)
@@ -279,7 +280,7 @@ function History({ project, sessionId }: { project: ProjectSnapshot; sessionId: 
           <tr>
             <th scope="col">#</th>
             <th scope="col">{uiText("Verdict")}</th>
-            <th scope="col" className="r">{uiText("Validation IC")}</th>
+            <th scope="col" className="r">{valueLabel}</th>
             <th scope="col">{experiments.length > 0 ? uiText("Time (UTC)") : uiText("Role")}</th>
           </tr>
         </thead>
@@ -317,31 +318,55 @@ type Note = { kind: 'ok' | 'error' | 'info'; text: string } | null
 
 /** The left card of the Factor workbench. */
 export function FactorEditor({ project, study }: { project: ProjectSnapshot; study: Tested }) {
+  return <SessionCandidateEditor project={project} studyId={study.run.studyId} study={study} />
+}
+
+/** Labels a page sets on the shared editor; each defaults to the Factor workbench's own label. */
+export type EditorCopy = { run?: string; value?: string; placeholder?: string; confirmTitle?: string }
+/** A Session blocked because its authority went stale; Core can start a fresh Session beside it. */
+const STALE_SESSION = /\bis stale\b/
+
+/** The Study's Session that takes the candidate. After a restart the stale Session stays active beside the fresh one; recovery prefers the fresh one. */
+export function pickSession(own: CatalogSession[], recover: boolean): CatalogSession | null {
+  return own.find((s) => s.available) ?? (recover ? own.find((s) => !STALE_SESSION.test(s.blockedBy ?? '')) : undefined) ?? own[0] ?? null
+}
+
+/** The engine's stale reason for the picked Session, from the catalog block or the candidate read; null when it is not stale. */
+export function staleReasonOf(picked: CatalogSession | null, doc: Pick<CandidateDoc, 'editable' | 'blockedReason'> | null): string | null {
+  return [picked && !picked.available ? picked.blockedBy : null, doc && !doc.editable ? doc.blockedReason : null].find((r): r is string => !!r && STALE_SESSION.test(r)) ?? null
+}
+
+/**
+ * The candidate editor of one Study's Session: edit, Save, Check, then the counted evaluation behind a preview and a
+ * second confirmation. `study` adds the Factor parameter panel; `recover` offers Restart for a stale Session.
+ */
+export function SessionCandidateEditor({ project, studyId, study, recover = false, copy }: { project: ProjectSnapshot; studyId: string; study?: Tested; recover?: boolean; copy?: EditorCopy }) {
   const { state } = useActions()
   const catalog = useCatalog(project.id)
-  const studyId = study.run.studyId
 
   // Which Session takes the candidate: an active Session of this Study, as the server's catalog lists it.
   const studyOf = useMemo(() => new Map(project.sessions.map((s) => [s.session?.id ?? s.id, s.session?.studyId ?? s.studyId])), [project.sessions])
   const sessions = catalog.state === 'ready' ? catalog.target.sessions : []
   const own = sessions.filter((s) => studyOf.get(s.session) === studyId)
-  const picked = own.find((s) => s.available) ?? own[0] ?? null
+  const picked = pickSession(own, recover)
   const sessionId = picked?.session ?? null
   // With actions off the catalog is unavailable; a read-only look still needs a Session id from the snapshot.
   const readOnlySession = state.mode === 'off' ? project.sessions.find((s) => (s.session?.studyId ?? s.studyId) === studyId) : undefined
   const loadSession = sessionId ?? (readOnlySession ? readOnlySession.session?.id ?? readOnlySession.id ?? null : null)
-  return <CandidateEditor key={JSON.stringify([project.id, studyId, loadSession])} project={project} study={study} catalog={catalog} picked={picked} loadSession={loadSession} />
+  return <CandidateEditor key={JSON.stringify([project.id, studyId, loadSession])} project={project} studyId={studyId} study={study} catalog={catalog} picked={picked} loadSession={loadSession} recover={recover} copy={copy} />
 }
 
-function CandidateEditor({ project, study, catalog, picked, loadSession }: {
+function CandidateEditor({ project, studyId, study, catalog, picked, loadSession, recover, copy }: {
   project: ProjectSnapshot
-  study: Tested
+  studyId: string
+  study?: Tested
   catalog: CatalogLoad & { reload: () => void }
   picked: CatalogSession | null
   loadSession: string | null
+  recover: boolean
+  copy?: EditorCopy
 }) {
   const { state, setActiveJobId, activeJobId, version } = useActions()
-  const studyId = study.run.studyId
   const sessionId = picked?.session ?? null
   const bootstrap = state.mode === 'on' ? state.bootstrap : null
 
@@ -355,6 +380,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
   const [conflict, setConflict] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [startOpen, setStartOpen] = useState(false)
+  const [restartOpen, setRestartOpen] = useState(false)
   const [mark, setMark] = useState<CheckMark | null>(null)
   const language = useLanguage()
   const hypRef = useRef<HTMLTextAreaElement>(null)
@@ -384,6 +410,9 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
   const doc = load.state === 'ready' ? load.doc : null
   const dirty = !!doc && draft !== doc.source
   const editable = !!doc && doc.editable && state.mode === 'on' && !!sessionId
+  // Recovery: the engine's stale reason, shown once beside Restart; the field stays typeable so Restart can carry the draft.
+  const staleReason = recover && state.mode === 'on' ? staleReasonOf(picked, doc) : null
+  const typing = editable || (!!staleReason && !!doc)
   const hypProblem = validateHypothesis(hypothesis, HYP_MIN, HYP_MAX)
   const showHypProblem = touched && hypProblem
   const activeJob = catalog.state === 'ready' ? catalog.target.activeJob : null
@@ -480,6 +509,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
     reason = `${catalog.title} ${catalog.detail}`
     retry = true
   } else if (activeJob) reason = `Blocked: job ${activeJob} is already running in this Project.`
+  else if (staleReason) reason = 'Restart the session to save or run.'
   else if (picked && !picked.available && !(dirty && STALE_DISK_BLOCK.test(picked.blockedBy ?? ''))) reason = picked.blockedBy ?? 'Blocked: this Session cannot take a candidate right now.'
   else if (load.state === 'loading') reason = 'Loading…'
   else if (load.state === 'error') reason = `Could not read the candidate: ${load.message}`
@@ -516,11 +546,13 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
       ? { label, onClick, title, ariaLabel }
       : { label, title, ariaLabel, disabled: true, disabledReason: shortBlock(blocked), ...(shortBlock(blocked) !== blocked ? { reasonTitle: blocked } : {}) }
   const primary = button(
-    noSession ? 'Start session' : phase === 'saving' ? 'Saving…' : phase === 'checking' ? 'Checking…' : 'Run analysis',
+    noSession ? 'Start session' : phase === 'saving' ? 'Saving…' : phase === 'checking' ? 'Checking…' : copy?.run ?? 'Run analysis',
     () => (noSession ? setStartOpen(true) : void runAnalysis()),
     (noSession ? !canStart : reason !== null || busy) ? mainReason ?? 'A job is already running in this Project.' : null,
   )
-  const saveReason = !editable
+  const saveReason = staleReason
+    ? 'Restart the session to save or run.'
+    : !editable
     ? 'Nothing to save: the candidate is read-only.'
     : !dirty
       ? 'Nothing to save: there are no unsaved changes.'
@@ -529,7 +561,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
         : busy
           ? 'Wait for the current step to finish.'
           : null
-  const checkReason = !editable ? 'Nothing to check: the candidate is read-only.' : busy ? 'Wait for the current step to finish.' : null
+  const checkReason = staleReason ? 'Restart the session to save or run.' : !editable ? 'Nothing to check: the candidate is read-only.' : busy ? 'Wait for the current step to finish.' : null
   const secondary: ActionButton[] = [
     button(<>{SAVE_ICON}{btnText('Save')}</>, () => void save(), saveReason, 'Save the candidate', 'Save'),
     button(<>{CHECK_ICON}{btnText('Check')}</>, () => void checkAfterSave(), checkReason, dirty ? 'Check saves your edits first, then checks the saved file.' : 'Check the saved candidate', 'Check'),
@@ -574,9 +606,12 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
         <div className="fe" onKeyDown={(e) => { if (e.key === 'Escape' && expanded) setExpanded(false) }}>
           <div className={`fe-scroll${expanded ? ' is-expanded' : ''}`} role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
             {tab === 'history' ? (
-              <History project={project} sessionId={sessionId ?? loadSession} />
+              <History project={project} sessionId={sessionId ?? loadSession} valueLabel={copy?.value ?? uiText("Validation IC")} />
             ) : (
               <>
+                {staleReason && !expanded && (
+                  <SessionRecovery reason={staleReason} actions={on} command={OFF_COMMAND} onRestart={() => setRestartOpen(true)} busy={busy} carriesDraft={dirty} />
+                )}
                 {hypoVisible && !expanded && (
                   <div className="fe-hypo">
                     <div className="fe-hypo-head">
@@ -592,7 +627,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
                       rows={2}
                       value={hypothesis}
                       maxLength={HYP_MAX + 50}
-                      placeholder={uiText("A 20-bar lookback ranks next-bar returns better than 10-bar")}
+                      placeholder={copy?.placeholder ?? uiText("A 20-bar lookback ranks next-bar returns better than 10-bar")}
                       title={showHypProblem ? hypProblem ?? undefined : uiTemplate("{0} to {1} characters. Ctrl+Enter runs the analysis.", [HYP_MIN, HYP_MAX])}
                       aria-invalid={showHypProblem ? true : undefined}
                       aria-describedby={ids.hypNote}
@@ -603,7 +638,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
                   </div>
                 )}
 
-                {!expanded && (
+                {!expanded && study && (
                 <StudyParams
                   study={study}
                   aside={
@@ -621,13 +656,21 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
                   }
                 />
                 )}
+                {!expanded && !study && (sessionId ?? loadSession) && (
+                  <p className="fe-sid small">
+                    <span className="fe-trial-chip">{sessionTrialLabel(integrity)}</span>{' '}
+                    <span className="muted">{uiText("Study")}</span> <span className="mono" translate="no">{studyId}</span>{' · '}
+                    <span className="muted">{uiText("Session")}</span> <span className="mono" translate="no">{sessionId ?? loadSession}</span>{' '}
+                    <CopyButton text={sessionId ?? loadSession ?? ''} label={uiText("Copy id")} />
+                  </p>
+                )}
 
                 <section className="fe-cand" aria-labelledby="fe-cand">
                   <div className="fe-cand-head">
                     <h2 className="fe-h" id="fe-cand">{uiText("Candidate factor")}</h2>
-                    {doc && editable && <span className={`fe-chip${dirty ? ' is-dirty' : ''}`} role="status">{dirty ? uiText("Unsaved changes") : uiText("Saved")}</span>}
+                    {doc && typing && <span className={`fe-chip${dirty ? ' is-dirty' : ''}`} role="status">{dirty ? uiText("Unsaved changes") : uiText("Saved")}</span>}
                     {doc && editable && <CheckBadge state={checked} />}
-                    {doc && editable && dirty && (
+                    {doc && typing && dirty && (
                       <button type="button" className="abtn abtn--quiet fe-reset" onClick={() => { setDraft(doc.source); setConflict(false) }}>{uiText("Reset to saved")}</button>
                     )}
                     {doc && (
@@ -656,7 +699,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
 
                   {doc ? (
                     <div className="fe-code" onKeyDownCapture={runShortcut}>
-                      <CodeField rows={9} label={uiText("Candidate source")} value={draft} onChange={setDraft} readOnly={!editable} />
+                      <CodeField rows={9} label={uiText("Candidate source")} value={draft} onChange={setDraft} readOnly={!typing} />
                     </div>
                   ) : load.state === 'loading' ? (
                     <p className="small muted">{uiText("Loading…")}</p>
@@ -674,7 +717,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
         </div>
       </PaneCard>
 
-      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} label={uiText("Confirm Run analysis")} className="adialog">
+      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} label={copy?.confirmTitle ?? uiText("Confirm Run analysis")} className="adialog">
         {catalog.state === 'ready' && bootstrap && picked && (
           <ConfirmActionDialog
             project={project}
@@ -683,6 +726,7 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
             sessions={[picked]}
             preferred={picked.session}
             fixedHypothesis={hypothesis}
+            title={copy?.confirmTitle}
             onClose={() => setConfirmOpen(false)}
             onLaunched={(jobId) => {
               setConfirmOpen(false)
@@ -705,6 +749,23 @@ function CandidateEditor({ project, study, catalog, picked, loadSession }: {
           />
         )}
       </Modal>
+      {recover && (
+        <Modal open={restartOpen} onClose={() => setRestartOpen(false)} label={uiText("Restart session")} className="adialog">
+          {restartOpen && bootstrap && (
+            <StartSessionDialog
+              project={project}
+              bootstrap={bootstrap}
+              studyId={studyId}
+              draft={staleReason && dirty && doc && sessionId ? { restartFrom: sessionId, baseSha256: doc.sha256, source: draft } : undefined}
+              onClose={() => setRestartOpen(false)}
+              onLaunched={(jobId) => {
+                setRestartOpen(false)
+                setActiveJobId(jobId)
+              }}
+            />
+          )}
+        </Modal>
+      )}
     </>
   )
 }

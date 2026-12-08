@@ -3775,5 +3775,14 @@
   "Long-short {0} · validation": "多空 {0} · 验证集",
   "Long-short {0} · test audit": "多空 {0} · 测试审计",
   "Creates the strict Factor Project with the selected factor files. No Session or trial.": "以所选因子文件创建严格的因子项目。不创建会话，也不计试验。",
-  "Creates a new Factor Project. Starts its baseline unless intakeOnly is requested for a required family declaration.": "新建因子项目。除非为所需的试验族声明请求了 intakeOnly，否则启动其基线。"
+  "Creates a new Factor Project. Starts its baseline unless intakeOnly is requested for a required family declaration.": "新建因子项目。除非为所需的试验族声明请求了 intakeOnly，否则启动其基线。",
+  "Code": "代码",
+  "Code versions": "代码版本",
+  "Backtests": "回测记录",
+  "Run backtest": "运行回测",
+  "Session attempts": "会话尝试",
+  "This Project has no Portfolio Study.": "此项目没有组合研究。",
+  "Change parameters": "修改参数",
+  "Change parameters: new strategy": "修改参数：新建策略",
+  "This strategy does not publish its mandate.": "此策略未发布其授权。"
 }
