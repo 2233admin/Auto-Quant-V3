@@ -104,12 +104,12 @@ export function StartSessionDialog({
               </dl>
               {trial && (
                 <div className="trial atrial" role="note">
-                  <p className="trial-head">{uiText("The research family has ")}{trial.currentFamilyTrials ?? 0}{uiText(" counted source ")}{trial.currentFamilyTrials === 1 ? uiText("trial") : uiText("trials")}{uiText(" now.")}</p>
-                  <p className="small">{trial.notice ? `${trial.notice[0].toUpperCase()}${trial.notice.slice(1)}.` : uiText("Starting a Session opens a trial family.")}</p>
+                  <p className="trial-head">{uiTemplate('Counted source trials in this research family: {0}', [trial.currentFamilyTrials ?? 0])}</p>
+                  <p className="small">{trial.notice ? uiText(`${trial.notice[0].toUpperCase()}${trial.notice.slice(1)}.`) : uiText("Starting a Session opens a trial family.")}</p>
                 </div>
               )}
               {carried !== null && <p className="small">{uiTemplate('Draft carried to the new Session: {0} bytes', [carried])}</p>}
-              <p className="small muted">{ready.writes}{uiText(" Time limit ")}{Math.round(ready.timeoutSeconds / 60)}{uiText(" minutes, then the process is stopped.")}</p>
+              <p className="small muted">{uiText(ready.writes)}{uiText(" Time limit ")}{Math.round(ready.timeoutSeconds / 60)}{uiText(" minutes, then the process is stopped.")}</p>
             </>
           )}
         </section>
