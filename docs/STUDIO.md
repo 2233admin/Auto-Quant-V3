@@ -85,12 +85,33 @@ construction policy. See
 [[docs/design/studio-information-architecture]] and
 [[docs/design/studio-local-actions]].
 
-Workspace and Project GETs inspect the recorded market-data identity; they do
-not open normalized or staged price files. A bound intake says
-`"marketDataVerification":"recorded-manifest"`. The Strategy route is an
-invitation to preview, not proof that the files still match. Preview and the
-executing Core command check the actual bytes. A Project read builds only the
-requested Project, even in a Workspace with multiple Projects.
+### Check the Project's market data
+
+Workspace and Project snapshots put `marketData:{"verification":"recorded-manifest"}`
+beside `valid`. The same qualifier accompanies the intake Study's `current`,
+the research program's `currentRun` and the Strategy route. These reads check
+the request, manifest hashes, Study bindings and normalized file inventory.
+They use `stat` to check existence and recorded byte lengths without opening
+normalized or staged price files. A missing file or a size mismatch makes the
+Project invalid; its diagnostics name the file. Older manifests without byte
+lengths support only the existence check. Studio never backfills their sizes.
+
+A same-size replacement can still produce `valid:true` in both snapshots.
+To verify the bytes now, request `GET /api/v1/project-data-check?project=P`.
+It checks only `P`, using Core's strict intake and Study dataset readers,
+including interval reconciliation for a bound multi-interval intake. It does
+not reuse the snapshot cache or run during a snapshot read. Example response:
+
+```json
+{"projectId":"timing","verification":"bytes","valid":false,"checkedAt":"2026-12-08T08:00:00+00:00","diagnostics":[{"path":"data/ohlcv/BTC.csv","code":"intake.data-hash","message":"Normalized asset hash mismatch"}]}
+```
+
+`checkedAt` is the UTC time of the check. A successful check has an empty
+`diagnostics` array. Without a dataset manifest, a matching, unambiguous
+immutable Run's file hashes can supply the reference; without a reference the
+check returns `valid:false`, not a claim of byte verification. Conversion
+preview, Factor variant creation and Session start each check the actual
+bytes independently and refuse a same-size substitution in bound data.
 
 ## Run history and comparison
 
@@ -143,13 +164,16 @@ audit and visible-diagnostic role; test metric pairs require both Runs to pass t
 gate. Comparison is read-only development evidence, without selection, promotion
 or trading authority. See [[docs/design/run-comparability]].
 
-Without a visible audit, Project snapshots withhold the mixed full-period
-Factor, Portfolio or RL explorer. Run history and library cards retain their
-validation figures. `runs[].history.validationDiagnosis` retains a Factor or
-Portfolio diagnosis only when it explicitly excludes test. The full Factor
-Run endpoint returns `409 studio.audit-withheld` rather than a partial explorer;
-Run history and Compare remain available for that Run. A matrix comparison
-to a hidden baseline cannot disclose its audit value.
+When the selected Factor audit is withheld, the Project returns
+`factorExplorer:null` and `factorExplorerWithheld:{code:"studio.audit-withheld",runId}`.
+The full Factor Run endpoint returns HTTP 409 with the same code. A legacy
+Factor Run that predates `research_integrity` keeps its full verified Factor
+page if the explorer contains its published audit. This exception does not
+expose its test numbers on cards, history rows or comparisons. Studio withholds
+mixed-period Portfolio and RL explorers without a visible audit, and redacts
+a hidden Run's free-text summary even when it has no known metric layers.
+`runs[].history.validationDiagnosis` can retain a diagnosis that explicitly
+excludes test. A matrix comparison to a hidden baseline cannot disclose its audit.
 
 `?view=compare&project=P&a=A&b=B[&c=C][&d=D]` (with optional `projectB`,
 `projectC`, `projectD` owners) compares up to four Runs in one column each.
@@ -1033,13 +1057,16 @@ aq schema session-completion --json
 aq schema session-decision-matrix --json
 ```
 
-The HTTP projection exposes only:
+Read-only HTTP routes include:
 
 - `GET /`
 - `GET /assets/studio.css`
 - `GET /assets/studio.js`
 - `GET /api/v1/health`
 - `GET /api/v1/snapshot`
+- `GET /api/v1/workspace`
+- `GET /api/v1/project?id=P`
+- `GET /api/v1/project-data-check?project=P` (fresh market-data verification)
 - `GET /api/v1/run-chart?project=P&id=RUN[&b=RUN_B][&asset=A][&maxBars=N]`
   (the `aq run chart` payload)
 - `GET /api/v1/run-feature-space?project=P&id=RUN[&bar=N][&asset=A]`
@@ -1218,8 +1245,11 @@ block without a validation spread; the existing library field remains nullable.
 
 ### Archive or restore a Factor Project
 
-`GET /api/v1/workspace` excludes archived Projects from `projects` and lists
-them separately, for example:
+`GET /api/v1/workspace` on a Workspace-wide server lists **all** archived
+Projects separately from active `projects`. `GET /api/v1/project?id=P` reads
+only `P`: its archive list contains `P` if archived, otherwise it is empty.
+`kind` is the value in the Project's `autoquant.json`, or `null` when an older
+manifest has none. For example:
 
 ```json
 {"archivedProjects":[{"id":"timing","name":"BTC timing","kind":"factor","archivedAt":"2026-12-08T02:00:00Z"}]}
@@ -1280,10 +1310,13 @@ source belongs to the Portfolio lane and does not qualify.
 tests candidate source revisions against a single fixed Study; it does not
 publish a grid of candidate hyperparameters. `sequence:0` is the baseline,
 followed by every Experiment, including REVERT and CRASH, not just the leader.
-If optional evidence is unreadable, the endpoint still returns HTTP 200. The
-affected row keeps its verified Run/Experiment fields and any readable
-parameters. Instead of figures it carries
-`diagnostic:{code:"studio.trial-evidence-unavailable",path:<run-id>}`.
+Run history and Session trials keep verified rows when optional figures cannot
+be read. A failed integrity check drops the figures and adds
+`diagnostic:{code:"studio.run-evidence-invalid",path,cause}` with Core's path
+and error code. A reader failure without a Core issue uses the exception type
+as `cause` and the Run id as `path`; an unavailable reader uses
+`studio.run-evidence-unavailable`. A Run that never declared explorer evidence
+has no curve **and no diagnostic**. Readable trial parameters remain available.
 Each row has `trial:{session,run}`, `sequence`, `experimentId` (null for the
 baseline), `role` (`baseline` or `candidate`), `verdict` (null or the Experiment
 verdict), Run `status`, `sourceHash`, `objective:{metric,direction,minimumImprovement}`,
@@ -1365,7 +1398,8 @@ A digest-only receipt is published with the new Project. A mismatched receipt,
 changed inputs or an existing Session prevents reuse. No Runs are deleted.
 Resume also compares every governed `factors/**` path and its bytes with the
 previewed source; added, missing or edited files refuse resume rather than
-being overwritten.
+being overwritten. Python's `__pycache__` directories and compiled `*.pyc`
+files are not candidate source and do not prevent resume.
 
 **When the target needs a family declaration:** A 409
 `trial-gate.family-declaration-required` creates nothing. Preview the same

@@ -23,6 +23,11 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: Studio labels recorded market-data checks, detects changed file
+sizes and offers a fresh byte check for one Project. History and trial rows
+distinguish invalid evidence from missing figures, and Project snapshots name
+withheld Factor audits. See [[docs/STUDIO]].
+
 Unreleased: the hourly Factor Judge reconciles each materialized interval
 without repeated normalization and batches its cross-sectional evidence.
 New intakes fix bounded panel-size deadlines before evaluation; existing

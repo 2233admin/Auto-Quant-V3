@@ -6,7 +6,7 @@
 
 ## Outcome and scope
 
-Studio distinguishes the recorded market-data identity from a fresh byte check, and hidden or invalid Run evidence from evidence never published. PR #108 changes backend reads only; it does not change Judges, existing evidence or the application bundle.
+Studio distinguishes the recorded market-data identity from a fresh byte check, and hidden or invalid Run evidence from evidence never published. PR #108 changes the backend and records file sizes and Project kinds on new manifests. It does not change Judges, existing evidence or the application bundle.
 
 ## Acceptance and work
 
@@ -18,3 +18,9 @@ Studio distinguishes the recorded market-data identity from a fresh byte check, 
 ## Findings and decisions
 
 Snapshots must not parse or hash normalized bars. File metadata can disprove the recorded identity, but matching names and sizes cannot prove it. An explicit check or an action is the boundary for byte verification.
+
+The earlier snapshot formats have hashes but no lengths. New materializations
+record lengths; older manifests are not rewritten or guessed. Project manifests
+likewise lacked a display kind: a new optional field preserves explicit values,
+including a null archive classification when a legacy manifest has no field.
+The Factor-page legacy exception does not change compact audit gates.

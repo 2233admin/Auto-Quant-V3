@@ -100,15 +100,17 @@ candidate source and job state; a target Project alone cannot validate the Run
 response's ETag. Direct Core reads outside Studio's memo still verify from disk.
 The Project snapshot parses Factor explorer artifacts only for its selected
 Run. History sorts and pages verified row headers first; only returned rows
-request their Run's compact curve and validation spread. Missing historical
-explorer evidence is not a Project validation error.
+request their Run's compact curve and validation spread. A historical Run that
+never published explorer evidence produces neither figures nor an error. A
+failure validating declared evidence keeps the verified row and reports the
+Core cause and path instead of substituting an empty chart.
 
-The Run's recorded audit and `visible-diagnostic` role govern disclosure, not
-the explorer's default labels. Without both, Studio withholds mixed-period
-explorers and test metrics, including comparisons against a hidden baseline.
-History retains the verified Run and its permitted development evidence. An
-unreadable optional curve never removes another Run's row; no repair writes
-to the historical Run.
+The Run's recorded audit and `visible-diagnostic` role govern disclosure on
+cards, history and comparisons. An explicitly hidden Factor audit withholds the
+full explorer, names the Run in `factorExplorerWithheld` and returns the same
+`studio.audit-withheld` code on the Run GET. Only the original full Factor page
+retains a verified published audit from a Run predating `research_integrity`.
+Hidden Run summaries are redacted independently of metric-layer format.
 
 Project and Workspace snapshots observe the **recorded dataset**, not the live
 contents of its market files. Studio verifies the intake request, dataset
@@ -117,9 +119,13 @@ dataset without an intake manifest it can use an immutable Run's source
 hashes only for a matching declared dataset and file set. Without a recorded
 identity it leaves the digest unavailable. It does not hash or parse OHLCV
 to infer an interval, compute a fresh metric, or decide a Strategy route.
-`intake.marketDataVerification:"recorded-manifest"` distinguishes this from
-strict Core intake; action preview and the executing CLI still verify the
-actual dataset. A Project GET resolves its id under the effective Projects
+Every Project summary and observation qualifies validity and derived currentness
+with `marketData:{"verification":"recorded-manifest"}`. Missing normalized
+files and discrepancies with recorded byte lengths invalidate the observation.
+Same-size changes need a hash check. The uncached `project-data-check` GET
+checks actual bytes for one Project; it never runs during snapshot construction.
+Conversion preview, variant and Session start retain strict Core checks.
+A Project GET resolves its id under the effective Projects
 directory and builds one observation. Desk-wide family and peer evidence may
 still reference other Projects; their detail snapshots are not built.
 
@@ -154,7 +160,7 @@ shows its last update rather than claiming liveness.
 
 - the packaged application shell and fixed CSS/JavaScript assets;
 - a health response;
-- the versioned snapshot response.
+- versioned read models and the on-demand byte check for one Project.
 
 There is no arbitrary path, artifact download, mutation, command, or shell
 endpoint. Standalone responses set a restrictive Content Security Policy,

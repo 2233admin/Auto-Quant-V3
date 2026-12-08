@@ -487,6 +487,11 @@ the Study-owned namespace. The supplied Judge must read the Study's own
 data closure; the Project's root `data/ohlcv` is not a substitute. V5/V6
 remain exclusive to Factor Project intake.
 
+New snapshots record `normalizedFileSizes`, a map from each `normalizedPath`
+to its byte length. Studio can reject missing or resized files without opening
+them. Older snapshots remain immutable and lack this size check. Sizes do not
+replace the normalized SHA-256 hashes or change market-content comparisons.
+
 The initial Study declares `ohlcv/**`; a Study-owned vintage declares its
 namespaced closure. In either case canonical CSV, snapshot, and README bytes
 all enter `datasetHash`, Run identity, Session locks, and Reports. Editing any
