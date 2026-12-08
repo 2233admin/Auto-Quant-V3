@@ -62,7 +62,7 @@ function ActionsSection({ workspace }: { workspace: WorkspaceSummary }) {
   const root = workspace.source.rootDir
   return (
     <section className="set-sec" aria-labelledby="set-actions">
-      <SectionBar as="h2" id="set-actions" icon="lock" micro="ACTIONS">{t('Actions', '操作权限')}</SectionBar>
+      <SectionBar as="h2" id="set-actions" icon="lock">{t('Actions', '操作权限')}</SectionBar>
       <p>
         <Glyph kind={on ? 'supported' : 'empty'} /> {on ? t('On: Studio can start local jobs from the Project pages.', '已开启：Studio 可以从项目页面启动本地任务。') : STATE_COPY.readOnlyReason}
       </p>
@@ -111,7 +111,7 @@ function WorkspaceSection({ workspace }: { workspace: WorkspaceSummary }) {
   const ws = workspace.source.workspace
   return (
     <section className="set-sec" aria-labelledby="set-workspace">
-      <SectionBar as="h2" id="set-workspace" icon="folder" micro="WORKSPACE">{t('Workspace', '工作区')}</SectionBar>
+      <SectionBar as="h2" id="set-workspace" icon="folder">{t('Workspace', '工作区')}</SectionBar>
       <KV
         rows={[
           [t('Path', '路径'), workspace.source.rootDir, true],
@@ -158,7 +158,7 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
           <ActionsSection workspace={workspace} />
           <WorkspaceSection workspace={workspace} />
           <section className="set-sec" aria-labelledby="set-rules">
-            <SectionBar as="h2" id="set-rules" icon="check" micro="RULES">{t('Research rules', '研究规则')}</SectionBar>
+            <SectionBar as="h2" id="set-rules" icon="check">{t('Research rules', '研究规则')}</SectionBar>
             <ul>
               {RULES.map((r, i) => (
                 <li key={r}>{language === 'zh' ? ['试验按研究族计数，记录不会删除。', '封存的留出集只能打开一次。', '审计完成前不显示测试数字。', '判决由固定判定器产生。'][i] : r}</li>
@@ -166,7 +166,7 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
             </ul>
           </section>
           <section className="set-sec" aria-labelledby="set-about">
-            <SectionBar as="h2" id="set-about" icon="doc" micro="ABOUT">{t('About', '关于')}</SectionBar>
+            <SectionBar as="h2" id="set-about" icon="doc">{t('About', '关于')}</SectionBar>
             <KV rows={[['Studio', version, true]]} />
             <p className="small">
               <a href="/legacy">{t('Open Legacy Studio', '打开旧版 Studio')}</a>

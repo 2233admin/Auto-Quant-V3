@@ -57,8 +57,6 @@
 .brand-text b { font: var(--type-nav); font-weight: 700; color: var(--text); line-height: 1.2; }
 .brand-text small { font: 400 11px/16px var(--font-sans); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .floating-shell .nav svg.icon { width: 16px; height: 16px; }
-.nav-idx { margin-left: auto; color: var(--faint); opacity: 0.8; }
-.nav.is-on .nav-idx { color: var(--muted); }
 .floating-shell .rail-new svg.icon { width: 16px; height: 16px; }
 .rail-collapse-box { display: grid; place-items: center; width: var(--control-sm); height: var(--control-sm); margin: 0 -4px; border: 1px solid var(--line-strong); border-radius: var(--radius-icon); color: var(--muted); }
 .rail-collapse-box svg.icon { width: 16px; height: 16px; }
@@ -71,10 +69,9 @@
 .floating-shell .rail.mo-hl::before { border-radius: var(--radius-option); background: linear-gradient(var(--text), var(--text)) left / 3px 100% no-repeat, var(--selected); }
 .floating-shell .rail.mo-hl::after { border-radius: var(--radius-option); background: linear-gradient(var(--line-strong), var(--line-strong)) left / 2px 100% no-repeat, var(--hover); }
 .floating-shell .rail.is-narrow .brand { padding: 0; justify-content: center; }
-.floating-shell .rail.is-narrow .brand-text, .floating-shell .rail.is-narrow .nav-idx, .floating-shell .rail.is-narrow .search .lang, .floating-shell .rail.is-narrow .search span { display: none; }
+.floating-shell .rail.is-narrow .brand-text, .floating-shell .rail.is-narrow .search .lang, .floating-shell .rail.is-narrow .search span { display: none; }
 .floating-shell .rail.is-narrow .nav { padding: var(--space-2) 0; }
 .floating-shell .rail.is-narrow .rail-collapse { justify-content: center; padding: 0; }
-.floating-shell .nav-idx { display: none; }
 .railitem.is-reserve { display: flex; align-items: center; }
 .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--control); }
 .floating-shell .nav.is-on .icon { color: inherit; }

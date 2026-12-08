@@ -31,7 +31,7 @@ export function RedundancyTable({ projectId, redundancy }: { projectId: string; 
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   return <section className="redundancy-evidence" aria-label={tr('Comparable factors', '可比因子')}>
-    <SectionBar as="h2" icon="factors" micro="OVERLAP">{tr('Comparable factors · validation only', '可比因子 · 仅验证集')}</SectionBar>
+    <SectionBar as="h2" icon="factors">{tr('Comparable factors · validation only', '可比因子 · 仅验证集')}</SectionBar>
     {redundancy?.status === 'available' ? <div className="tablewrap"><table className="tbl">
       <thead><tr><th scope="col">{tr('Factor', '因子')}</th><th scope="col" className="r">{tr('Overlap correlation', '重叠相关性')} <Info metric="overlapCorrelation" /></th><th scope="col" className="r">{tr('Residual rank IC', '剩余秩 IC')} <Info metric="residualRankIc" /></th><th scope="col" className="r">{tr('Observations / residual', '观测数 / 残差')}</th></tr></thead>
       <tbody>{redundancy.peers.map(p => <tr key={`${p.projectId}/${p.studyId}/${p.sourceHash}`}>

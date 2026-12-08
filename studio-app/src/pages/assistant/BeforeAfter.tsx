@@ -35,7 +35,7 @@ export function BeforeAfterView({ table }: { table: TrialTable }) {
           <tbody>
             {table.rows.map((row) => (
               <tr key={row.key}>
-                <th scope="row">{row.label}{row.primary && <> <span className="mk" translate="no">PRIMARY</span></>}</th>
+                <th scope="row">{row.label}{row.primary && <> · {t('Primary objective', '主目标')}</>}</th>
                 <td className="r mono">{cell(row.before, t('Not published', '未发布'))}</td>
                 <td className="r mono">{pending ? <><span aria-hidden="true">—</span><span className="sr-only">{t('Not run yet', '尚未运行')}</span></> : cell(row.after, t('Not published', '未发布'))}</td>
               </tr>

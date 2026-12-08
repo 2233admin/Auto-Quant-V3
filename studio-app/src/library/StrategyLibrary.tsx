@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import type { ProjectSummary, WorkspaceSummary } from '../api'
 import { BuildStrategyAction } from '../actions/BuildStrategyAction'
 import { routeHref } from '../route'
-import { Contour } from '../design/marks'
 import { GroupMean, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitle, LibraryViewControls, strategyMetricLine, type LibraryColumn, type LibrarySection, groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './LibraryCards'
 import { assetClassLabel, assetClassOfRequest, assetClassOptions } from './factorFacets'
 import { facetRows } from './libraryView'
@@ -81,6 +80,5 @@ export function StrategyLibrary({ workspace, go }: { workspace: WorkspaceSummary
       options={[{ value: '', label: uiText('Select a source factor') }, ...factors.map(p => ({ value: p.id, label: p.name }))]} /></label>
       {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <Button type="button" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</Button>}
     </aside>
-    <Contour className="library-topo" width={1200} height={640} seed={23} opacity={0.05} />
   </div>
 }

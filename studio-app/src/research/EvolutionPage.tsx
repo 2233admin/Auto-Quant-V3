@@ -56,21 +56,21 @@ function Body({ r, run, p, tick, go }: { r: EvolutionRun; run: RunKey; p?: strin
   return (
     <>
       <HeroTiles items={tiles(r)} label={uiText("Run numbers")} />
-      <Section title={uiText("Progress over generations")} id="ev-progress" icon={<Icon name="analysis" />} micro="PROGRESS"><Progress r={r} /></Section>
-      <Section title={uiText("Lineage")} id="ev-lineage" icon={<Icon name="versions" />} micro="LINEAGE">
+      <Section title={uiText("Progress over generations")} id="ev-progress" icon={<Icon name="analysis" />}><Progress r={r} /></Section>
+      <Section title={uiText("Lineage")} id="ev-lineage" icon={<Icon name="versions" />}>
         <label className="rs-scrub small">
           <span>{uiTemplate("Generation {0} of {1}", [upTo, max])}</span>
           <input type="range" min={0} max={max} value={upTo} onChange={(e) => setUpTo(Number(e.target.value))} aria-label={uiText("Generation scrubber")} />
         </label>
         <LineageTree programs={programs} bestPath={r.bestPath ?? []} upTo={upTo} selected={selected} onSelect={select} />
       </Section>
-      <Section title={uiText("Program inspector")} id="ev-inspector" icon={<Icon name="doc" />} micro="INSPECTOR">
+      <Section title={uiText("Program inspector")} id="ev-inspector" icon={<Icon name="doc" />}>
         {detail.state === 'ready' ? <ProgramInspector data={detail.data} onSelect={select} /> : <p className="muted small">{detail.state === 'error' ? detail.message : uiText("Loading…")}</p>}
       </Section>
-      <Section title={uiText("Prompt evolution")} id="ev-prompts" icon={<Icon name="params" />} micro="PROMPTS" fold defaultOpen={(r.prompts?.length ?? 0) > 0}><PromptTree run={run} prompts={r.prompts ?? []} tick={tick} /></Section>
-      <Section title={uiText("Meta-analysis")} id="ev-meta" icon={<Icon name="folder" />} micro="META" fold><MetaNotes run={run} files={r.metaFiles ?? []} tick={tick} /></Section>
-      <Section title={uiText("Throughput")} id="ev-throughput" icon={<Icon name="runs" />} micro="THROUGHPUT" fold><Throughput stages={r.throughput?.stages ?? []} perHour={r.throughput?.perHour ?? null} wallHours={r.throughput?.wallHours ?? null} /></Section>
-      <Section title={uiText("Programs")} id="ev-programs" icon={<Icon name="runs" />} micro="PROGRAMS" caption={uiTemplate("Up to generation {0}.", [upTo])}>
+      <Section title={uiText("Prompt evolution")} id="ev-prompts" icon={<Icon name="params" />} fold defaultOpen={(r.prompts?.length ?? 0) > 0}><PromptTree run={run} prompts={r.prompts ?? []} tick={tick} /></Section>
+      <Section title={uiText("Meta-analysis")} id="ev-meta" icon={<Icon name="folder" />} fold><MetaNotes run={run} files={r.metaFiles ?? []} tick={tick} /></Section>
+      <Section title={uiText("Throughput")} id="ev-throughput" icon={<Icon name="runs" />} fold><Throughput stages={r.throughput?.stages ?? []} perHour={r.throughput?.perHour ?? null} wallHours={r.throughput?.wallHours ?? null} /></Section>
+      <Section title={uiText("Programs")} id="ev-programs" icon={<Icon name="runs" />} caption={uiTemplate("Up to generation {0}.", [upTo])}>
         <ProgramsTable rows={programs.filter((x) => x.generation <= upTo)} href={(x) => href(x.id)} go={go} selected={selected} />
       </Section>
     </>

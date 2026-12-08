@@ -19,7 +19,6 @@ export function Section({
   defaultOpen,
   className,
   icon,
-  micro,
   children,
 }: {
   title: string
@@ -28,14 +27,12 @@ export function Section({
   fold?: boolean
   defaultOpen?: boolean
   className?: string
-  /** Direction H header bar: icon, title and an uppercase micro-label. Plain heading when omitted. */
   icon?: ReactNode
-  micro?: string
   children: ReactNode
 }) {
   const cls = `sec${fold ? ' sec--fold' : ''}${icon ? ' sec--bar' : ''}${className ? ` ${className}` : ''}`
   // Same markup as SectionBar (design/marks); inlined so this layout module keeps no dependency on marks.
-  const heading = icon ? <h2 className="sec-bar" id={id}>{icon}<span className="sec-bar-title">{title}</span>{micro && <span className="mk sec-bar-micro" aria-hidden="true">{micro}</span>}</h2> : <h2 id={id}>{title}</h2>
+  const heading = icon ? <h2 className="sec-bar" id={id}>{icon}<span className="sec-bar-title">{title}</span></h2> : <h2 id={id}>{title}</h2>
   if (!fold) {
     return (
       <section className={cls} aria-labelledby={id}>

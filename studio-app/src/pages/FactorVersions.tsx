@@ -123,7 +123,6 @@ export function FactorVersions({ project, studyId, shownRunId, runHref, others =
       title={tr(`Versions of Study ${studyId}`, `研究 ${studyId} 的版本`)}
       id="sec-versions"
       icon={<Icon name="versions" />}
-      micro="VERSIONS"
     >
       {others && <OtherStudies project={project} studyId={studyId} />}
       {set.sessions === 0 ? (

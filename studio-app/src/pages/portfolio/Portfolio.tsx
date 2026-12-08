@@ -68,11 +68,6 @@ const SHORT: Record<string, string> = {
   informationRatio: 'Information ratio',
 }
 
-/** Uppercase micro-labels shown next to each metric's Chinese label (direction H). Decorative, never the only name. */
-const MICRO: Record<string, string> = {
-  totalReturn: 'NET RET', annualReturn: 'NET ANN', sharpe: 'NET SR', sortino: 'NET SORT', maximumDrawdown: 'MAX DD', calmar: 'CALMAR',
-  annualVolatility: 'VOL', expectedShortfall95: 'ES 95', positiveRate: 'POS RATE', activeAnnualReturn: 'ACTIVE', informationRatio: 'IR',
-}
 
 const fmtMetric = (m: Metric, x: number | null | undefined) => (m.kind === 'pct' ? (m.key === 'maximumDrawdown' || m.key.endsWith('Return') ? sp(x) : up(x, 1)) : fn(x))
 
@@ -85,21 +80,19 @@ export function portfolioMetricGroups(pf: PortfolioDiagnostics, split: Split): M
   return [
     {
       heading: label,
-      micro: `METRICS / ${split === 'validation' ? 'VALID' : 'TEST'}`,
       label: uiTemplate("Core numbers, {0} split", [uiText(split)]),
       tiles: [
         ...METRICS.filter((m) => m.key !== 'calmar' || finite(v.net?.calmar)).map((m) => {
           const bench = v.benchmark?.[m.key]
           return {
             label: SHORT[m.key] ?? m.label,
-            micro: MICRO[m.key],
             value: fmtMetric(m, v.net?.[m.key]),
             info: m.vsBench && finite(bench) ? <p>{uiValue(m.label)}{uiText(". Benchmark value: ")}{fmtMetric(m, bench)}.</p> : m.label,
             metric: m.metric,
           }
         }),
-        { label: uiText("1-way turnover / yr"), micro: 'TURNOVER', value: finite(f?.annualizedOneWayTurnover) ? `${fn(f?.annualizedOneWayTurnover, 1)}x` : '—', info: 'Annualized one-way turnover: traded notional per year, one way.', metric: 'turnover' },
-        { label: uiText("Total cost drag"), micro: 'COST', value: up(f?.totalCostDrag, 2), info: `Total cost drag at ${finite(f?.baseCostBps) ? `${fn(f?.baseCostBps, 1)} bps` : '—'} per one-way trade.`, metric: 'costDrag' },
+        { label: uiText("1-way turnover / yr"), value: finite(f?.annualizedOneWayTurnover) ? `${fn(f?.annualizedOneWayTurnover, 1)}x` : '—', info: 'Annualized one-way turnover: traded notional per year, one way.', metric: 'turnover' },
+        { label: uiText("Total cost drag"), value: up(f?.totalCostDrag, 2), info: `Total cost drag at ${finite(f?.baseCostBps) ? `${fn(f?.baseCostBps, 1)} bps` : '—'} per one-way trade.`, metric: 'costDrag' },
       ],
     },
   ]
@@ -112,11 +105,11 @@ export function portfolioMetricGroups(pf: PortfolioDiagnostics, split: Split): M
 export function portfolioVerdictStats(netSplit: PerfSummary | null | undefined, benchSharpe: number | null | undefined, effective: Split): { focal?: VerdictStat; stats: VerdictStat[] } {
   if (!netSplit) return { stats: [] }
   return {
-    focal: { label: uiText("Net Sharpe"), micro: 'NET SHARPE', metric: 'netSharpe', value: signedNumber(netSplit.sharpe), signed: true, hint: uiTemplate("{0} split, after costs", [uiText(effective)]) },
+    focal: { label: uiText("Net Sharpe"), metric: 'netSharpe', value: signedNumber(netSplit.sharpe), signed: true, hint: uiTemplate("{0} split, after costs", [uiText(effective)]) },
     stats: [
-      { label: uiText("Net return"), micro: 'NET RET', metric: 'netTotalReturn', value: signedNumber(netSplit.totalReturn == null ? null : netSplit.totalReturn * 100, 2, '%'), hint: uiTemplate("Total return, {0} split, after costs", [uiText(effective)]) },
-      { label: uiText("Max drawdown"), micro: 'MAX DD', metric: 'maxDrawdown', value: signedNumber(netSplit.maximumDrawdown == null ? null : netSplit.maximumDrawdown * 100, 2, '%'), hint: uiTemplate("{0} split", [uiText(effective)]) },
-      { label: uiText("Benchmark Sharpe"), micro: 'BM SR', metric: 'netSharpe', value: signedNumber(benchSharpe), hint: uiTemplate("Benchmark, {0} split", [uiText(effective)]) },
+      { label: uiText("Net return"), metric: 'netTotalReturn', value: signedNumber(netSplit.totalReturn == null ? null : netSplit.totalReturn * 100, 2, '%'), hint: uiTemplate("Total return, {0} split, after costs", [uiText(effective)]) },
+      { label: uiText("Max drawdown"), metric: 'maxDrawdown', value: signedNumber(netSplit.maximumDrawdown == null ? null : netSplit.maximumDrawdown * 100, 2, '%'), hint: uiTemplate("{0} split", [uiText(effective)]) },
+      { label: uiText("Benchmark Sharpe"), metric: 'netSharpe', value: signedNumber(benchSharpe), hint: uiTemplate("Benchmark, {0} split", [uiText(effective)]) },
     ],
   }
 }
@@ -331,7 +324,6 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       label={uiText("Results")}
       status={
         <div className="runrow fr-status">
-          <span className="mk runmk" translate="no">Run</span>
           {selector}
           {runRow && (
             <StatusLine
@@ -356,7 +348,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
         </div>
         <div className="rp-right">
           {points.length >= 2 ? (
-            <FigureCard label={uiText("FIG A")} subtitle={uiText("Published net growth and drawdown.")} caption={portfolioCaption(netSplit?.totalReturn, effective, testVisible)} development title={uiText("Growth and drawdown")} micro="EQUITY" info={<PortfolioChartInfo transitions={transitions.map((r) => r.timestamp)} note={hiddenNote} />} toggle={splitControl} minHeight={260}>
+            <FigureCard label={uiText("FIG A")} subtitle={uiText("Published net growth and drawdown.")} caption={portfolioCaption(netSplit?.totalReturn, effective, testVisible)} development title={uiText("Growth and drawdown")} info={<PortfolioChartInfo transitions={transitions.map((r) => r.timestamp)} note={hiddenNote} />} toggle={splitControl} minHeight={260}>
               {() => <PortfolioChart points={points} windows={windows} transitions={transitions.map((r) => r.timestamp)} totalRows={pf.path?.totalRows} sampledRows={pf.path?.sampledRows} />}
             </FigureCard>
           ) : (

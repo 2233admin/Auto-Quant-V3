@@ -21,14 +21,9 @@
   /* White-on-black primary surface: the button face, the tag square, the logo tile. */
   --contrast: #f2f2f2;
   --on-contrast: #080808;
-  /* Section header bar and verdict ground. */
-  --bar: #2e2e2e;
-  --bar-text: #ffffff;
+  /* Evidence surfaces. */
   --verdict-bg: #161616;
   --notice-error-bg: #1c1c1c;
-  --hatch-ink: rgba(255, 255, 255, 0.07);
-  --contour-ink: #ffffff;
-  --brk: rgba(255, 255, 255, 0.55);
   /* Score ramp for lineage: lowest score -> best score. */
   --ramp-0: #606066;
   --ramp-1: #f1f1f3;
@@ -61,13 +56,8 @@
   --grid: #d0d0d0;
   --contrast: #111111;
   --on-contrast: #f4f4f4;
-  --bar: #d6d6d6;
-  --bar-text: #111111;
   --verdict-bg: #ffffff;
   --notice-error-bg: #ececec;
-  --hatch-ink: rgba(0, 0, 0, 0.09);
-  --contour-ink: #000000;
-  --brk: rgba(0, 0, 0, 0.55);
   --ramp-0: #8d8d90;
   --ramp-1: #18181b;
   --up: #b3294a;
@@ -84,14 +74,14 @@
   /* Four roles, each swappable in one place:
      --font-heading  upright page and section headings.
      --font-sans     body and UI prose (Noto Sans SC).
-     --font-display  Latin micro-labels, big numbers (0xProto).
+     --font-display  compact UI labels and big numbers (0xProto).
      --font-mono     numbers, ids, hashes, code (0xProto). */
   --font-heading: var(--font-sans);
   --font-sans: 'Noto Sans SC Variable', 'Noto Sans SC Fallback', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
   --font-display: '0xProto', '0xProto Fallback', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
   --font-mono: '0xProto', '0xProto Fallback', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
 
-  /* Type scale, one role per line: weight size/line-height family. Nothing renders below 10px (the micro-label). */
+  /* Type scale, one role per line: weight size/line-height family. */
   --type-micro: 400 10px/16px var(--font-display);
   --type-label: 400 12px/18px var(--font-sans);
   --type-small: 400 12px/20px var(--font-sans);
@@ -111,7 +101,7 @@
   --size-body: 14px;
   --size-small: 12px;
   --size-label: 12px;
-  /* Uppercase tracked micro-label: always sits next to its Chinese label, never replaces it. */
+  /* Tracking for compact rail and date labels. */
   --micro-tracking: 0.16em;
   --sign-positive: var(--up);
   --sign-negative: var(--dn);
@@ -135,11 +125,8 @@
   --control-xs: 20px;
   --control-sm: 24px;
   --control-md: 32px;
-  --chamfer: 0px;
   --rule: 1px;
-  --hatch: repeating-linear-gradient(135deg, var(--hatch-ink) 0 1px, transparent 1px 5px);
   --overlay-scrim: rgb(0 0 0 / 50%);
-  --scan-ink: rgb(255 255 255 / 40%);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --mo-ease: var(--ease-out);
@@ -175,9 +162,9 @@
     --bg: #ffffff; --rail: #ffffff; --raised: #ffffff; --hover: #eeeeee; --selected: #e4e4e4;
     --line: #c8c8c8; --line-strong: #8a8a8a; --text: #000000; --muted: #333333; --faint: #555555;
     --signal: #000000; --signal-graphic: #000000; --stroke: #6a6a6a; --grid: #cccccc;
-    --contrast: #000000; --on-contrast: #ffffff; --bar: #e4e4e4; --bar-text: #000000;
-    --verdict-bg: #ffffff; --notice-error-bg: #f0f0f0; --hatch-ink: rgb(0 0 0 / 0.09); --contour-ink: #000000;
-    --brk: rgb(0 0 0 / 0.55); --ramp-0: #8d8d90; --ramp-1: #18181b; --up: #b3294a; --dn: #1b7f58; --warn: #333333;
+    --contrast: #000000; --on-contrast: #ffffff;
+    --verdict-bg: #ffffff; --notice-error-bg: #f0f0f0;
+    --ramp-0: #8d8d90; --ramp-1: #18181b; --up: #b3294a; --dn: #1b7f58; --warn: #333333;
     --card: #ffffff; --control: transparent; --border: rgb(0 0 0 / 0.2); --border-control: rgb(0 0 0 / 0.3);
     --seg-on: #171717; --seg-on-text: #ffffff;
   }

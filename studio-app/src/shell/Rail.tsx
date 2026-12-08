@@ -57,7 +57,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
         <span className="brand-text">
           <b>{uiText("AutoQuant Studio")}</b>
           {/* Always present so the title does not move when the workspace name arrives. */}
-          <small className="trunc mk" translate="no">{data.workspace?.source.workspace?.name ?? ' '}</small>
+          <small className="trunc" translate="no">{data.workspace?.source.workspace?.name ?? ' '}</small>
         </span>
       </a>
       <nav aria-label={uiText("Sections")}>
@@ -65,7 +65,6 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           <Icon name="assistant" />
           <span className="nav-label">{t('Assistant', '助手')}</span>
           <span className="nav-short">{t('Assistant', '助手')}</span>
-          <span className="nav-idx mk" aria-hidden="true">01</span>
         </a>}
         <Button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></Button>
         {recentRows > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
@@ -89,12 +88,11 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           </ul>
         )}
         <div className="railhead" aria-hidden="true">{uiText("Workspace")}</div>
-        {LIBRARY_NAV.filter((item) => item.view !== 'assistant').map((item, index) => (
+        {LIBRARY_NAV.filter((item) => item.view !== 'assistant').map((item) => (
           <a key={item.view} className={route.view === item.view ? 'nav is-on' : 'nav'} href={routeHref({ view: item.view })} aria-current={route.view === item.view ? 'page' : undefined}>
             <Icon name={item.icon} />
             <span className="nav-label">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库' } as Record<string, string>)[item.view] ?? item.label)}</span>
             <span className="nav-short">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行', tuning: '调优', research: '课题', knowledge: '资料' } as Record<string, string>)[item.view] ?? item.label)}</span>
-            <span className="nav-idx mk" aria-hidden="true">{String(index + (hosted ? 1 : 2)).padStart(2, '0')}</span>
           </a>
         ))}
       </nav>

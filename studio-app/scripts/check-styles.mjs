@@ -142,6 +142,7 @@ function checkScript(file, source, report) {
         const value = ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : attr.initializer
         for (const text of literals(value)) {
           if (name === 'className' && file !== `${ui}PageHeader.tsx` && /(?:^|\s)(?:pg-head|library-title|wb-title-card|rp-lhead)(?:\s|$)/.test(text.text)) at(text, 'Use <PageHeader> from components/ui instead of a legacy page header.')
+          if (name === 'className' && /(?:^|\s)(?:mk|mkw)(?:\s|$)/.test(text.text)) at(text, 'Remove the retired Direction H micro-label class; keep meaningful content.')
           if (file.startsWith(ui)) continue
           if (name === 'type' && /^checkbox$/i.test(text.text)) at(text, 'Use <Checkbox> from components/ui instead of a native checkbox.')
           if (name === 'className' && /(?:^|\s)(?:abtn[\w-]*|btn(?:--[\w-]+)?)(?:\s|$)/.test(text.text)) at(text, 'Replace the legacy button class with <Button> or <IconButton> from components/ui.')

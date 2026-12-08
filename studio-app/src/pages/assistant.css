@@ -130,8 +130,6 @@
 .assistant-drawer .oa-local { margin: 0 var(--space-3) var(--space-3); }
 .assistant-inspector .sec-bar { margin: var(--space-3) 0 0; }
 .assistant-inspector .sec-bar:first-child { margin-top: 0; }
-.assistant-inspector .sec-bar::after { width: 48px; }
-.assistant-inspector .sec-bar .sec-bar-micro { display: none; }
 .assistant-conversation-head > svg.icon { width: 16px; height: 16px; flex: none; color: var(--muted); }
 .assistant-inspector > .sec-bar { border-top: 0; font: var(--type-section); font-weight: 400; }
 .assistant-inspector > .sec-bar:not(:first-child) { border-top: 0; font: var(--type-section); font-weight: 400; }

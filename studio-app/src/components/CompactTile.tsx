@@ -27,7 +27,6 @@ export function CompactTile({
   toneReason,
   info,
   metric,
-  micro,
   title,
 }: {
   label: string
@@ -39,8 +38,6 @@ export function CompactTile({
   info?: ReactNode
   /** Catalogue id: the "?" then opens the shared definition, with `info` as this page's context. */
   metric?: MetricId
-  /** Short uppercase English micro-label shown next to the Chinese label (direction H). */
-  micro?: string
   /** Hover title of the value, for example Core's reason a figure is null. */
   title?: string
 }) {
@@ -49,7 +46,6 @@ export function CompactTile({
     <div className="ct">
       <dt className="ct-label">
         <span className="ct-label-text">{uiValue(label)}</span>
-        {micro && <i className="mk ct-micro" aria-hidden="true">{micro}</i>}
         {metric ? <Info metric={metric} label={label} extra={info} /> : info && <Info label={uiTemplate("{0}: definition", [uiText(label)])}>{info}</Info>}
       </dt>
       <dd className="ct-right" title={title}>

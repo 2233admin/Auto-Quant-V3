@@ -181,9 +181,8 @@ export function ResultCardView({ project, run, state, table }: { project: string
   const t = (en: string, zh: string) => translate(language, en, zh)
   const data = state.kind === 'ready' ? state.data : null
   return (
-    <article className="assistant-result ch" aria-live="off" aria-label={t(`Result card for Run ${run}`, `运行 ${run} 的结果卡`)}>
+    <article className="assistant-result" aria-live="off" aria-label={t(`Result card for Run ${run}`, `运行 ${run} 的结果卡`)}>
       <header className="assistant-result-head">
-        <span className="mk" translate="no">RESULT</span>
         {data && <strong>{data.laneWord}</strong>}
         <code className="mono" translate="no">{run}</code>
         {data?.status && <span className="assistant-result-status">{uiValue(data.status)}</span>}

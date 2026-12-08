@@ -125,6 +125,8 @@ Only circular help marks use `50%`. Buttons use 12px medium text; single-line fi
 
 ## Direction H (owner decision 2026-11-04)
 
+2026-12-07 起被参照外观取代；微标签、角括号、纹理、hatch 已删除。
+
 DECIDED (owner, 2026-11-04, after comparing rendered mock-ups A to H and reviewing `result.html` of direction H: "good, just change the fonts"). Direction H supersedes direction B's VISUAL layer only; every structural decision of direction B stays: flat rail with one right hairline, aligned library rows, a Factor library that lists only Factor Projects, the answer strip first on result pages with provenance below, no box in a box, the 4 / 8 / 12 / 16 / 24 / 32 spacing scale.
 
 - Reference: QUBE (PandaAI) skeleton, Tsutomu Nihei industrial look, original Endfield-style graphic assets. The owner reversed the earlier "structure only" rule: QUBE colours and structure may now be followed. Nothing is copied or traced from a game, a wiki or a font; every mark and pictogram is our own drawing.

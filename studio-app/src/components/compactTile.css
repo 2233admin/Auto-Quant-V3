@@ -10,4 +10,3 @@
 .ct-tone { display: inline-flex; align-items: center; gap: var(--space-1); }
 .ct-note { overflow: hidden; text-overflow: ellipsis; max-width: 11ch; }
 .ct .info-body { z-index: 6; }
-.ct-micro { font-size: 9px; }

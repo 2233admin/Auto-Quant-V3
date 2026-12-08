@@ -1,7 +1,7 @@
 /* Factor and Strategy libraries, direction B: an aligned list on the ground, one row per object, hairlines between
    rows, numbers right-aligned in tabular mono, one strong rule under the toolbar. Tokens only. */
 .floating-shell .page:has(.object-library) { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
-.floating-shell .object-library { display: block; max-width: none; position: relative; padding: var(--space-6) var(--space-6) var(--space-8); }
+.floating-shell .object-library { display: block; max-width: none; padding: var(--space-6) var(--space-6) var(--space-8); }
 
 
 /* Toolbar on one row: create (primary) and secondary left, verdict tabs, then split, search right-aligned. */
@@ -14,13 +14,13 @@
 
 /* ---- The list ---- */
 .library-list { min-width: 0; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
-.library-table { width: 100%; border-collapse: collapse; table-layout: fixed; counter-reset: row; }
+.library-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .library-table th, .library-table td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; font: var(--type-small); color: var(--text); }
 .library-table thead th { color: var(--muted); white-space: nowrap; }
 .library-heading { display: flex; align-items: center; gap: var(--space-1); }
 .library-table :is(.r, .end) .library-heading { justify-content: flex-end; }
 .library-table .r, .library-table .end, .library-table .library-num, .library-table .library-focal, .library-table .library-curve, .library-table .library-updated { text-align: right; }
-.library-row { cursor: pointer; counter-increment: row; }
+.library-row { cursor: pointer; }
 .library-row:hover > * { background: var(--hover); }
 .library-name { display: table-cell; min-width: 0; }
 /* A comfortable row already spans several lines, so the name wraps instead of hiding its distinguishing tail. */
@@ -74,11 +74,6 @@
   .library-list--factor [data-column='curve'], .library-list--factor .library-curve { display: none; }
 }
 
-.factors-library {
-  --factor-grid-line: color-mix(in srgb, var(--grid) 40%, transparent);
-  background-image: linear-gradient(to right, var(--factor-grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--factor-grid-line) 1px, transparent 1px);
-  background-size: 8px 8px;
-}
 .factors-library .library-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); border: 0; margin-bottom: var(--space-3); padding: 0; }
 .factor-controls, .factor-facets, .factor-order { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
 .factors-library .factor-controls input[type='search'] { flex: 1 1 auto; min-width: 0; margin-left: 0; }
@@ -156,14 +151,6 @@
 .factor-archived-at { color: var(--muted); font: var(--type-small-mono); }
 /* The action catalog could not load: one line with Studio's reason. */
 .factor-catalog-error { flex-basis: 100%; margin: 0; color: var(--signal); }
-.object-library > * { position: relative; z-index: 1; }
-.object-library > .library-topo { position: absolute; z-index: 0; inset: auto 0 0 0; width: 100%; height: 64%; pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, currentColor 40%); mask-image: linear-gradient(to bottom, transparent, currentColor 40%); }
-.library-table tbody { counter-reset: none; }
-.library-row > :first-child { background-repeat: no-repeat; background-size: 0 0; background-image: linear-gradient(var(--text), var(--text)), linear-gradient(var(--text), var(--text)), linear-gradient(var(--text), var(--text)), linear-gradient(var(--text), var(--text)); background-position: left top, left top, left bottom, left bottom; }
-.library-row > :last-child { background-repeat: no-repeat; background-size: 0 0; background-image: linear-gradient(var(--text), var(--text)), linear-gradient(var(--text), var(--text)), linear-gradient(var(--text), var(--text)), linear-gradient(var(--text), var(--text)); background-position: right top, right top, right bottom, right bottom; }
-.library-row:hover > :first-child, .library-row:hover > :last-child { background-size: 1px 8px, 8px 1px, 1px 8px, 8px 1px; }
-.library-row:hover > :not(:first-child):not(:last-child) { background: var(--hover); }
 .library-sort { all: unset; display: inline-flex; align-items: center; min-height: var(--control-sm); gap: var(--space-1); cursor: pointer; color: inherit; font: inherit; white-space: nowrap; }
 .library-sort:hover { color: var(--text); }
 .library-sort:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -181,7 +168,6 @@
 .library-list[data-density='compact'] .library-spark { height: 16px; width: 88px; }
 .library-list[data-density='compact'] .library-focal .signed-value { font-weight: 600; }
 .library-list[data-density='compact'] .library-table .library-overlap .factor-overlap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.library-list[data-density='compact'] .library-row > :first-child, .library-list[data-density='compact'] .library-row > :last-child { background-size: 0 0; }
 .library-spark-area { pointer-events: none; }
 @keyframes fx-xfade { from { opacity: 0; } to { opacity: 1; } }
 html[data-fx='1'] .library-body { animation: fx-xfade 220ms var(--ease-out) backwards; }

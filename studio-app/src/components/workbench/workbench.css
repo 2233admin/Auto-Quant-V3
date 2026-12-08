@@ -280,10 +280,7 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .runrow .wb-status-text { font-weight: 400; color: var(--muted); }
 .runrow .wb-bar { display: none; }
 .verdict-block { display: grid; min-width: 0; }
-.verd { --chamfer-line: var(--stroke); isolation: isolate; display: flex; align-items: center; gap: var(--space-6); min-height: 128px; padding: var(--space-4) var(--space-6); background: var(--verdict-bg); border: 1px solid var(--stroke); border-radius: var(--radius-card); }
-.verd::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--text); }
-.verd .topo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-.scan { display: none; }
+.verd { display: flex; align-items: center; gap: var(--space-6); min-height: 128px; padding: var(--space-4) var(--space-6); background: var(--verdict-bg); border: 1px solid var(--stroke); border-radius: var(--radius-card); }
 .verd .vi { display: grid; place-items: center; width: 32px; height: 32px; flex: none; background: var(--contrast); color: var(--on-contrast); }
 .verd .vi svg.icon { width: 16px; height: 16px; }
 .verd .vt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
@@ -293,7 +290,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .verd .vn { display: flex; gap: var(--space-8); align-items: flex-end; flex: none; margin: 0; }
 .verd .vn > div { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; }
 .verd .vn dt { font: var(--type-label); color: var(--muted); line-height: 16px; }
-.verd .vn dt .mk { display: block; margin-bottom: var(--space-1); }
 .verd .vn dd { margin: 0; }
 .verd .vn dd:not([data-sign]) { color: var(--text); }
 .verd .vn .big { padding-right: var(--space-8); border-right: 1px solid var(--stroke); }
@@ -309,7 +305,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .wb-chart-head .wb-chart-legend { padding-top: var(--space-2); }
 .wb-chart-bar .wb-chart-title { flex: none; white-space: nowrap; }
 .wb-chart-bar .wb-split { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
-.wb-chart:hover .regmark .reg { stroke: var(--text); }
 .wb-tabpanel > section {
   margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .wb-tabpanel > section:first-child { margin-top: 0; }

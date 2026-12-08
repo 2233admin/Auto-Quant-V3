@@ -129,3 +129,9 @@ test('native checkboxes belong to the UI library', () => {
   assert.match(result.output, /Other\.tsx:1: Use <Checkbox>/)
   assert.doesNotMatch(result.output, /Checkbox\.tsx:/)
 })
+
+test('retired decoration classes are disallowed even in shared components', () => {
+  const result = check({ 'components/ui/Marks.tsx': '<b className="mk" />;\n<i className={on ? "aux mkw" : "metric"} />' })
+  assert.equal(result.status, 1)
+  for (const line of [1, 2]) assert.match(result.output, new RegExp(`Marks\\.tsx:${line}: Remove the retired`))
+})

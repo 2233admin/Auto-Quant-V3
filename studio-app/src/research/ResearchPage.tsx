@@ -63,22 +63,22 @@ function Body({ id, d, h, synthetic, go }: { id: string; d: Direction; h: Resear
         </HeroLine>
         <HeroTiles items={tiles(d)} label={uiText("Direction numbers")} />
       </div>
-      <Section title={uiText("Research results")} id="rs-results" icon={<Icon name="runs" />} micro="RESEARCH RESULTS">
+      <Section title={uiText("Research results")} id="rs-results" icon={<Icon name="runs" />}>
         <ResearchResults key={id} id={id} direction={d} synthetic={synthetic} />
       </Section>
-      <Section title={uiText("Hypotheses")} id="rs-hyp" icon={<Icon name="doc" />} micro="HYPOTHESES">
+      <Section title={uiText("Hypotheses")} id="rs-hyp" icon={<Icon name="doc" />}>
         <DataTable rows={d.hypotheses} cols={hypothesisCols(d)} rowKey={(row) => row.id} href={hrefOf} go={go} caption={uiText("Hypotheses of this direction")} selected={(row) => row.id === h.id} />
       </Section>
-      <Section title={uiText("Trials and noise frontier")} id="rs-trials" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
+      <Section title={uiText("Trials and noise frontier")} id="rs-trials" icon={<Icon name="tuning" />}>
         {d.trial_points.length ? <TrialFrontier points={d.trial_points} frontier={d.frontier} selected={h.id} /> : <p className="muted">{uiText("No evaluated program yet.")}</p>}
       </Section>
       <div className="cols cols--3-2">
-        <Section title={uiTemplate("Claim · {0}", [h.id])} id="rs-claim" icon={<Icon name="doc" />} micro="CLAIM">
+        <Section title={uiTemplate("Claim · {0}", [h.id])} id="rs-claim" icon={<Icon name="doc" />}>
           <Claim h={h} />
           <h3 className="pj-sub">{uiText("Frozen before the trials")}</h3>
           <Criteria h={h} />
         </Section>
-        <Section title={uiText("Verdict")} id="rs-verdict" icon={<Icon name="check" />} micro="VERDICT">
+        <Section title={uiText("Verdict")} id="rs-verdict" icon={<Icon name="check" />}>
           <div className="vstack">
             <Verdict h={h} d={d} />
             <h3 className="pj-sub">{uiText("Lockbox")}</h3>
@@ -86,13 +86,13 @@ function Body({ id, d, h, synthetic, go }: { id: string; d: Direction; h: Resear
           </div>
         </Section>
       </div>
-      <Section title={uiTemplate("Check ledger · {0}", [h.id])} id="rs-ledger" icon={<Icon name="analysis" />} micro="LEDGER">
+      <Section title={uiTemplate("Check ledger · {0}", [h.id])} id="rs-ledger" icon={<Icon name="analysis" />}>
         <Ledger rows={h.ledger} />
       </Section>
-      <Section title={uiText("Experiments")} id="rs-exp" icon={<Icon name="runs" />} micro="EXPERIMENTS">
+      <Section title={uiText("Experiments")} id="rs-exp" icon={<Icon name="runs" />}>
         <Experiments h={h} runHref={(eid) => routeHref({ view: 'research', id, h: h.id, e: eid })} />
       </Section>
-      <Section title={uiText("Results ledger")} id="rs-events" icon={<Icon name="versions" />} micro="RESULTS.TSV" fold caption={uiTemplate("{0} recent events; agent rounds {1}.", [d.events.length, vocab(d.rounds.state)])}>
+      <Section title={uiText("Results ledger")} id="rs-events" icon={<Icon name="versions" />} fold caption={uiTemplate("{0} recent events; agent rounds {1}.", [d.events.length, vocab(d.rounds.state)])}>
         <Events d={d} selected={h.id} />
       </Section>
     </>

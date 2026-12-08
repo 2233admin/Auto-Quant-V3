@@ -11,7 +11,7 @@ const LONG_LABEL = 16
 const pad = (n: number, cols: number) => (cols - (n % cols)) % cols
 
 /** `info` adds a "?" next to the heading (accessible name `infoLabel`, default "About <heading>"). */
-export type MetricGroup = { heading: string; label?: string; info?: ReactNode; infoLabel?: string; micro?: string; tiles: Parameters<typeof CompactTile>[0][] }
+export type MetricGroup = { heading: string; label?: string; info?: ReactNode; infoLabel?: string; tiles: Parameters<typeof CompactTile>[0][] }
 
 /**
  * Metric groups (heading + CompactTileGrid). Fixed columns: 3 from 1280px viewport width, 2 below, last row padded. Put
@@ -23,7 +23,7 @@ export function MetricGrid({ groups, hiddenNote }: { groups: MetricGroup[]; hidd
     <div className="wb-metrics">
       {groups.map((g) => (
         <div key={g.heading} className={`wb-metric-group${g.tiles.some((t) => t.label.length > LONG_LABEL) ? ' has-long' : ''}`}>
-          <SectionBar as="h3" icon="analysis" className="wb-metric-h" micro={g.micro}>
+          <SectionBar as="h3" icon="analysis" className="wb-metric-h">
             {uiValue(g.heading)}
             {g.info && (
               <>

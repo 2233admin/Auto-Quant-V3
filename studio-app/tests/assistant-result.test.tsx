@@ -290,7 +290,7 @@ test('the card is Chinese in zh and keeps the same numbers', () => {
 test('only the latest cards of a turn are shown and the rest point to Artifacts', () => {
   const refs: RunRef[] = Array.from({ length: MAX_CARDS_PER_TURN + 2 }, (_, i) => ({ project: 'p1', run: `run-${i + 1}`, at: '2026-11-22T10:00:00Z' }))
   const markup = html(<TurnCards refs={refs} snapshots={{}} />)
-  assert.equal((markup.match(/class="assistant-result /g) ?? []).length, MAX_CARDS_PER_TURN)
+  assert.equal((markup.match(/<article\b[^>]*aria-label="Result card for Run /g) ?? []).length, MAX_CARDS_PER_TURN)
   assert.doesNotMatch(markup, />run-1</)
   assert.match(markup, new RegExp(`>run-${MAX_CARDS_PER_TURN + 2}<`))
   assert.match(markup, /2 earlier Runs from this turn are listed under Artifacts\./)
@@ -346,7 +346,7 @@ test('after a counted trial the table lists the previous kept result beside this
   assert.match(markup, /This trial/)
   assert.match(markup, /0\.0423/)
   assert.match(markup, /0\.0383/)
-  assert.match(markup, /PRIMARY/)
+  assert.match(markup, /Mean rank IC · Primary objective/)
   assert.match(markup, /Verdict/)
   assert.match(markup, /REVERT/)
   assert.match(markup, /−0\.0040/, 'the primary-objective change is the server\'s own number, formatted only')

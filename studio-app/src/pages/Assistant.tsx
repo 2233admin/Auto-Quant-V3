@@ -503,9 +503,9 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
           </form>
         </section>
         <aside className="assistant-inspector" aria-label={uiText("Research context")}>
-          <SectionBar as="h2" icon="analysis" micro="OVERVIEW">{t('Research overview', '研究概览')}</SectionBar>
+          <SectionBar as="h2" icon="analysis">{t('Research overview', '研究概览')}</SectionBar>
           <div className="assistant-stage" role="status"><span>{t('Current step', '当前步骤')}</span><strong>{uiValue(stage)}</strong></div>
-          <SectionBar as="h2" icon="params" micro="CONTEXT">{t('Research context', '研究上下文')}</SectionBar>
+          <SectionBar as="h2" icon="params">{t('Research context', '研究上下文')}</SectionBar>
           <label htmlFor={projectField}>{t('Project', '项目')}
             <Select id={projectField} value={boundProject ?? ''} disabled={!!context || !!session || busy} onChange={setProject}
               options={[
@@ -516,13 +516,13 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
           </label>
           {context?.study && <p>{t('Study', '研究')} <span className="mono">{context.study}</span></p>}
           {context?.run && <p>{t('Run', '运行')} <span className="mono">{context.run}</span></p>}
-          <SectionBar as="h2" icon="params" micro="INTAKE">{t('Intake fields', '六项清单')}</SectionBar>
+          <SectionBar as="h2" icon="params">{t('Intake fields', '六项清单')}</SectionBar>
           <IntakeFields value={intake} onChange={setIntake} disabled={!!session || busy} />
           <label htmlFor={budgetField}>{t('Trial budget', '试验预算')}
             <input id={budgetField} type="number" min={0} max={100} step={1} value={session?.trialBudget ?? budget} disabled={!!session || busy} onChange={(event) => setBudget(Math.max(0, Math.min(100, Math.floor(Number(event.target.value) || 0))))} />
           </label>
           {session && <p className="assistant-subtle">{uiTemplate('{0} of {1} trials spent or reserved.', [session.usedTrials, session.trialBudget])}</p>}
-          <SectionBar as="h2" icon="doc" micro="ARTIFACTS">{t('Artifacts', '研究成果')}</SectionBar>
+          <SectionBar as="h2" icon="doc">{t('Artifacts', '研究成果')}</SectionBar>
           <ArtifactLinks session={session} />
         </aside>
       </div>

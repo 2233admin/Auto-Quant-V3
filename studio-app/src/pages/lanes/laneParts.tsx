@@ -124,7 +124,7 @@ export function ShareBars({ rows, label, markLabel, fillLabel }: { rows: ShareRo
             <span className="nm">{r.name}</span>
             <span className="tr" aria-hidden>
               <span className="fl" style={{ width: pct(r.share) }} />
-              {finite(r.mark) && <span className="mk" style={{ left: pct(r.mark) }} />}
+              {finite(r.mark) && <span className="share-marker" style={{ left: pct(r.mark) }} />}
             </span>
             <span className="vl">{uiValue(r.text)}</span>
           </li>

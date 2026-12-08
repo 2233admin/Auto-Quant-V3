@@ -307,65 +307,65 @@ export function FactorEvidenceSections({ study, project, selectRef }: { study: F
                 <>
                   <RedundancyTable projectId={project.id} redundancy={study.redundancy} />
                   <FactorTearSheet study={study} />
-                  <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />} micro="IC / TIME">
+                  <Section title={tr('Information coefficient over time', '信息系数随时间变化')} id="sec-ic" icon={<Icon name="analysis" />}>
                     <IcOverTime study={study} />
                   </Section>
                   {study.icDistribution && (
-                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />} micro="IC / DISTRIBUTION">
+                    <Section title={tr('IC distribution', 'IC 分布')} id="sec-ic-distribution" icon={<Icon name="analysis" />}>
                       <IcDistribution study={study} />
                     </Section>
                   )}
-                  <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />} micro="NOISE FRONTIER">
+                  <Section title={tr('Selection and noise', '选择与噪声')} id="sec-noise" icon={<Icon name="tuning" />}>
                     <NoiseSection frontier={frontier} runIc={runIc} runId={study.run.id} />
                   </Section>
-                  <Section title={tr('Quantile returns', '分组收益')} id="sec-quantiles" icon={<Icon name="strategies" />} micro="QUANTILES">
+                  <Section title={tr('Quantile returns', '分组收益')} id="sec-quantiles" icon={<Icon name="strategies" />}>
                     <Quantiles study={study} />
                   </Section>
-                  <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />} micro="HEADLINE">
+                  <Section title={tr('All headline figures', '全部核心指标')} id="sec-headline" icon={<Icon name="factors" />}>
                     <HeadlineMetrics splits={headlineSplits} horizon={study.protocol.primaryHorizon} defs={study.protocol.semantics} />
                   </Section>
                 </>
               ),
               checks: (
                 <>
-                  <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />} micro="REASONS">
+                  <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />}>
                     <VerdictReasons study={study} adjustment={adjustment} />
                   </Section>
-                  <Section title={tr('Check ledger', '检查记录')} id="sec-ledger" icon={<Icon name="check" />} micro="LEDGER">
+                  <Section title={tr('Check ledger', '检查记录')} id="sec-ledger" icon={<Icon name="check" />}>
                     <Ledger checks={checks} />
                   </Section>
-                  <Section title={tr('Qualification diagnosis', '资格诊断')} id="sec-qualification" icon={<Icon name="doc" />} micro="QUALIFICATION">
+                  <Section title={tr('Qualification diagnosis', '资格诊断')} id="sec-qualification" icon={<Icon name="doc" />}>
                     <QualificationBlock study={study} />
                   </Section>
                 </>
               ),
               stability: (
                 <>
-                  <Section title={tr('Chronological folds', '时间分折')} id="sec-folds" icon={<Icon name="versions" />} micro="FOLDS">
+                  <Section title={tr('Chronological folds', '时间分折')} id="sec-folds" icon={<Icon name="versions" />}>
                     <FoldTable study={study} />
                   </Section>
-                  <Section title={tr('Horizon profile', '预测周期概览')} id="sec-horizons" icon={<Icon name="runs" />} micro="HORIZONS">
+                  <Section title={tr('Horizon profile', '预测周期概览')} id="sec-horizons" icon={<Icon name="runs" />}>
                     <HorizonTable study={study} />
                   </Section>
-                  <Section title={tr('Stability: regime, asset, style', '稳定性：市场状态、资产与风格')} id="sec-stability" icon={<Icon name="params" />} micro="STABILITY">
+                  <Section title={tr('Stability: regime, asset, style', '稳定性：市场状态、资产与风格')} id="sec-stability" icon={<Icon name="params" />}>
                     <StabilityTables study={study} />
                   </Section>
-                  <Section title={tr('Data coverage', '数据覆盖')} id="sec-coverage" icon={<Icon name="folder" />} micro="COVERAGE">
+                  <Section title={tr('Data coverage', '数据覆盖')} id="sec-coverage" icon={<Icon name="folder" />}>
                     <CoverageTable study={study} />
                   </Section>
                 </>
               ),
               provenance: (
                 <>
-                  <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />} micro="PROTOCOL">
+                  <Section title={tr('Protocol', '研究协议')} id="sec-protocol" icon={<Icon name="lock" />}>
                     <DeclaredCrossSectionPanel study={study} />
                     {study.crossSection?.status !== 'available' && study.splitOverlap && <OverlapReport report={study.splitOverlap} />}
                     <ProtocolBox study={study} />
                   </Section>
-                  <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />} micro="PROVENANCE">
+                  <Section title={tr('Provenance', '来源信息')} id="sec-provenance" icon={<Icon name="folder" />}>
                     <ProvenanceBox study={study} row={runRow} />
                   </Section>
-                  <Section title={tr('Run errors', '运行错误')} id="sec-errors" icon={<Icon name="warn" />} micro="ERRORS">
+                  <Section title={tr('Run errors', '运行错误')} id="sec-errors" icon={<Icon name="warn" />}>
                     <RunErrors row={runRow} />
                   </Section>
                   <NotPublished />
