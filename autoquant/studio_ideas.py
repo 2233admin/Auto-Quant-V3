@@ -22,6 +22,12 @@ from .studio_actions import (
     validate_save_params,
 )
 from . import intake
+from .studio_factor_parameters import (
+    base_interval,
+    bound_parameter_support,
+    parameter_support,
+    validate_horizon,
+)
 from .cross_section_contract import preview_counts
 from .horizons import normalize_horizon_policy, validate_horizon_capacity
 from .prediction_modes import PredictionModeError, build_factor_population
@@ -92,17 +98,14 @@ def package_info(service, relative):
             422, "studio.dataset", "Select a dataset manifest under Workspace staging"
         )
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        manifest_bytes = path.read_bytes()
+        data = json.loads(manifest_bytes.decode("utf-8"))
         if (
             not isinstance(data, dict)
             or data.get("kind") != "autoquant-ohlcv-dataset-package"
         ):
             raise ValueError("not a dataset package")
-        if data.get("schemaVersion") != 1:
-            raise ValueError(
-                "This first-idea flow currently supports aligned daily V1 packages only; use CLI intake for other contracts"
-            )
-        digest = hashlib.sha256(path.read_bytes())
+        digest = hashlib.sha256(manifest_bytes)
         for asset in data["assets"]:
             raw = Path(asset["path"])
             if raw.is_absolute() or ".." in raw.parts:
@@ -151,9 +154,15 @@ def datasets(service):
                             "sha256": digest,
                             "id": data["id"],
                             "assets": [a["symbol"] for a in data["assets"]],
-                            "provider": data["provider"]["name"],
+                            "provider": ", ".join(
+                                s["provider"]["name"] for s in data["sources"]
+                            )
+                            if "sources" in data
+                            else data["provider"]["name"],
                             "adjustment": data["priceAdjustment"],
-                            "frequency": data["frequency"],
+                            "frequency": base_interval(data),
+                            "schemaVersion": data["schemaVersion"],
+                            "parameterSupport": parameter_support(data),
                         }
                     )
                 except ActionError as error:
@@ -185,13 +194,13 @@ def request_for(project, package, horizon, assets):
         "assets": [
             {
                 "symbol": a["symbol"],
-                "assetClass": package["assetClass"],
+                "assetClass": a.get("assetClass", package["assetClass"]),
                 "venue": a["venue"],
             }
             for a in package["assets"]
         ],
         "direction": "research-only",
-        "horizon": f"{horizon} completed daily bars",
+        "horizon": f"{horizon} completed {base_interval(package)} bars",
         "horizonPolicy": {
             "primaryForwardBars": horizon,
             "diagnosticForwardBars": [5 if horizon != 5 else 20],
@@ -345,15 +354,43 @@ def _staged_previews(service, window, frames, threshold, selected, selected_prev
 
 
 def analysis_preview(
-    service, params, request, package, manifest, project_root, frames=None
+    service,
+    params,
+    request,
+    package,
+    manifest,
+    project_root,
+    frames=None,
+    *,
+    inherited_groups=False,
 ):
     bounds, options, argv = _analysis_options(service, params)
     universe = [a["symbol"] for a in package["assets"]]
+    support = parameter_support(package, request)
+    if (
+        package["schemaVersion"] in intake.OBSERVED_SCHEMA_VERSIONS
+        and len((request.get("factorPolicy") or {}).get("predictionAssets", [])) != 1
+    ):
+        raise _validation(
+            "request/factorPolicy/predictionAssets",
+            "request.observed-bar-target",
+            "Observed-only packages require exactly one prediction asset",
+        )
     problems = []
     if "quantiles" in params:
         problems += intake.quantile_intake_issues(
             TEMPLATES[1], params["quantiles"], request, universe
         )
+        if (
+            not problems
+            and not inherited_groups
+            and not support["groupsSupported"]["supported"]
+        ):
+            raise _validation(
+                "quantiles",
+                support["groupsSupported"]["reason"],
+                "Factor groups require a cross-sectional prediction population",
+            )
     if "periodsPerYear" in params:
         try:
             problems += intake.periods_per_year_intake_issues(
@@ -365,20 +402,24 @@ def analysis_preview(
             ) from exc
     if problems:
         raise ActionError(422, "validation.failed", problems[0].message, problems)
-    if package["schemaVersion"] not in (1, 4):
+    if not support["windowSupported"]["supported"]:
         if bounds:
             raise _validation(
                 "window",
-                "intake.window-unsupported",
+                support["windowSupported"]["reason"],
                 "Only daily V1/V4 Factor Lab intake supports a requested window.",
             )
         if options:
             raise _validation(
                 "judge/cross_section",
-                "study.cross-section-daily",
+                support["crossSectionSupported"]["reason"],
                 "A declaration needs daily V1/V4 data.",
             )
-        return argv, {"crossSectionPreview": {"tables": []}}, ""
+        return (
+            argv,
+            {"parameterSupport": support, "crossSectionPreview": {"tables": []}},
+            "",
+        )
     if frames is None:
         frames = {
             a["symbol"]: intake._canonical_frame(
@@ -463,6 +504,7 @@ def analysis_preview(
     protocol = intake.creation_protocol(
         window, bounds or None, declaration, raw, counts
     )
+    protocol["parameterSupport"] = support
     if raw is not None:
         selected = (
             Path(options["cross_section_table"]),
@@ -546,10 +588,7 @@ def prepare(service, body):
         package, digest = package_info(service, params.get("dataset"))
         horizon = params.get("horizon")
         assets = params.get("predictionAssets")
-        if type(horizon) is not int or not 1 <= horizon <= 60:
-            raise ActionError(
-                422, "validation.failed", "Choose a forward horizon from 1 to 60 bars"
-            )
+        validate_horizon(horizon)
         universe = [a["symbol"] for a in package["assets"]]
         if (
             not isinstance(assets, list)
@@ -813,6 +852,7 @@ def idea_view(service, project_id):
     return {
         **binding(service, project),
         "bound": request is not None,
+        "parameterSupport": bound_parameter_support(project),
         "request": request,
         "frozen": bool(records or all_runs),
         "bindings": records,

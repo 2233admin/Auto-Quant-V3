@@ -600,6 +600,18 @@ class PreparedAsset:
     source_id: str | None = None
 
 
+def _legacy_observed_target(request):
+    # Unmarked V5/V6 availability records used the first non-context request asset.
+    return next(
+        (
+            a["symbol"]
+            for a in request["assets"]
+            if a.get("positionRole") != "context-only"
+        ),
+        None,
+    )
+
+
 @dataclass(frozen=True)
 class PreparedIntake:
     template: str
@@ -673,15 +685,8 @@ class PreparedIntake:
         if not self.multi_interval:
             return 252
         if self.observed_intraday:
-            requested = {
-                item["symbol"]: item.get("positionRole")
-                for item in self.request["assets"]
-            }
-            target = next(
-                asset
-                for asset in self.assets
-                if requested.get(asset.symbol) != "context-only"
-            )
+            symbol = self.request["factorPolicy"]["predictionAssets"][0]
+            target = next(asset for asset in self.assets if asset.symbol == symbol)
             return infer_annualization_periods(target.frame["timestamp"])
         return infer_annualization_periods(self.assets[0].frame["timestamp"])
 
@@ -3334,17 +3339,15 @@ def materialize_intake_dataset(
         snapshot["intervalSurface"] = intake.interval_surface
         if intake.observed_intraday:
             snapshot["panelPolicy"] = dict(OBSERVED_PANEL_POLICY)
-            target_symbol = next(
-                item["symbol"]
-                for item in intake.request["assets"]
-                if item.get("positionRole") != "context-only"
-            )
+            target_symbol = intake.request["factorPolicy"]["predictionAssets"][0]
             target_dates = observed_intraday_dates[intake.universe.index(target_symbol)]
             snapshot["availability"] = _daily_panel_availability_from_dates(
                 observed_intraday_dates,
                 minimum_assets_per_factor_timestamp=1,
                 eligible_dates=target_dates,
             )[1]
+            if target_symbol != _legacy_observed_target(intake.request):
+                snapshot["availability"]["predictionAsset"] = target_symbol
     else:
         snapshot["frequency"] = intake.package["frequency"]
         if intake.ragged_daily:
@@ -4489,6 +4492,25 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     )
     snapshot = _read_json(snapshot_path, "dataset snapshot")
     issues.extend(_validate_snapshot(snapshot, snapshot_path))
+    availability_target = _legacy_observed_target(request)
+    observed_availability = snapshot.get("availability")
+    marked_target = (
+        snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS
+        and isinstance(observed_availability, dict)
+        and "predictionAsset" in observed_availability
+    )
+    if marked_target:
+        predictions = (request.get("factorPolicy") or {}).get("predictionAssets")
+        if predictions != [observed_availability["predictionAsset"]]:
+            issues.append(
+                _issue(
+                    snapshot_path,
+                    "intake.snapshot-availability",
+                    "Observed availability must name the bound prediction asset",
+                )
+            )
+        else:
+            availability_target = predictions[0]
     if "requestedWindow" in manifest:
         bounds = manifest["requestedWindow"]
         if (
@@ -4831,20 +4853,14 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
         ordered_dates = [
             observed_dates_by_symbol[symbol] for symbol in snapshot["universe"]
         ]
-        target_symbol = next(
-            (
-                item["symbol"]
-                for item in request["assets"]
-                if item.get("positionRole") != "context-only"
-            ),
-            None,
-        )
-        target_dates = observed_dates_by_symbol.get(target_symbol, [])
+        target_dates = observed_dates_by_symbol.get(availability_target, [])
         _, availability = _daily_panel_availability_from_dates(
             ordered_dates,
             minimum_assets_per_factor_timestamp=1,
             eligible_dates=target_dates,
         )
+        if marked_target:
+            availability["predictionAsset"] = availability_target
         if snapshot.get("availability") != availability:
             issues.append(
                 _issue(
@@ -4898,16 +4914,11 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
     mandate_path = project.root_dir / PORTFOLIO_MANDATE
     if requires_mandate or mandate_path.exists() or mandate_path.is_symlink():
         mandate = load_portfolio_mandate(mandate_path)
-        target_symbol = None
-        if snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS:
-            target_symbol = next(
-                (
-                    item["symbol"]
-                    for item in request["assets"]
-                    if item.get("positionRole") != "context-only"
-                ),
-                None,
-            )
+        target_symbol = (
+            availability_target
+            if snapshot.get("schemaVersion") in OBSERVED_SCHEMA_VERSIONS
+            else None
+        )
         annualization = _snapshot_annualization(
             snapshot,
             snapshot_path,

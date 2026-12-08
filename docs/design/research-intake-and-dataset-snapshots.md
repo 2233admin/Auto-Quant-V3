@@ -273,8 +273,8 @@ V5 accepts a base-only observed Factor panel from `1m` through `1d`:
 }
 ```
 
-V5 is accepted only by `ohlcv-factor-lab`. Every request asset must declare a
-position role and exactly one may be non-context. Per-asset classes must match
+V5 is accepted only by `ohlcv-factor-lab`. Its decision-signal request must
+name exactly one prediction asset, independently of position roles. Per-asset classes must match
 the Research Request; the top-level class is the common class or `mixed`.
 Prices remain finite and strictly positive. Volume is finite and
 non-negative; `unavailable-zero` requires every stored volume value to be
@@ -441,6 +441,10 @@ per-asset class and volume semantics, union/intersection/coverage facts, and
 the target-owned eligible observation count. Materialized files live under
 the declared base interval only. Loading revalidates hashes, non-negative
 volume, per-asset availability, and the complete snapshot summary.
+When the prediction asset differs from the first non-context request asset,
+new snapshots bind `availability.predictionAsset` to the prediction symbol.
+An unmarked historical summary is verified against the original first-non-context
+rule; it is not recalculated on a different target. Neither rule grants position authority.
 V6 additionally freezes its source vector and each asset's source id;
 load-time verification rejects unknown or unused sources and source metadata
 drift through the content-locked snapshot identity.

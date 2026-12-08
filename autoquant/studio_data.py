@@ -19,6 +19,7 @@ from .intake import SAFE_SYMBOL, _validate_package_manifest, normalize_ohlcv
 from .runs import list_runs
 from .sessions import list_sessions
 from .studio_actions import ActionError, _is_link, _params_object
+from .studio_factor_parameters import validate_horizon
 from .studio_ideas import (
     ANALYSIS_PARAMS,
     analysis_preview,
@@ -270,10 +271,7 @@ def _bundle(service, body):
         manifest_path = path
     horizon, population = params.get("horizon"), params.get("predictionAssets")
     universe = [a["symbol"] for a in package["assets"]]
-    if type(horizon) is not int or not 1 <= horizon <= 60:
-        raise ActionError(
-            422, "validation.failed", "Choose a forward horizon from 1 to 60 bars"
-        )
+    validate_horizon(horizon)
     if (
         not isinstance(population, list)
         or not population
@@ -286,19 +284,7 @@ def _bundle(service, body):
             "Choose an explicit prediction population from the dataset",
         )
     request = request_for(project, package, horizon, population)
-    if package["schemaVersion"] != 1:
-        request["horizon"] = (
-            f"{horizon} completed {package.get('baseInterval', package.get('frequency'))} bars"
-        )
     request["question"] = question
-    request["assets"] = [
-        {
-            "symbol": a["symbol"],
-            "assetClass": a.get("assetClass", package["assetClass"]),
-            "venue": a["venue"],
-        }
-        for a in package["assets"]
-    ]
     validate_research_request(request)
     flags, protocol, table_hash = analysis_preview(
         service, params, request, package, manifest_path, target, frames

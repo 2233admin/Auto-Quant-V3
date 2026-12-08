@@ -8,7 +8,7 @@ Status: a bounded Studio development-evidence slice. Related contracts:
 Ideas creates a dedicated Project with the caller's original question in its
 description and research.md, using an allowlisted `aq project create` argv.
 The Factor workbench opens before any Run exists. It binds a caller-selected
-staged daily V1 package through `aq project intake`, including an explicit
+staged V1–V6 Factor package through `aq project intake`, including an explicit
 prediction population and primary forward-return horizon. Unselected assets
 are context. The fixed additional five-bar diagnostic (twenty when primary is
 five) is displayed before binding and has no selection authority. This slice
@@ -153,5 +153,6 @@ Staged packages must be under the served Workspace's staging directory.
 Discovery ignores links and rejects escaped asset paths; strict Core intake
 still validates the full package. With no supported package, Studio shows an
 exact PowerShell command to copy a complete manifest-and-CSV directory into
-staging. Studio never downloads or manufactures market data. Other package
-versions remain available through CLI intake, not this first-idea form.
+staging. Studio never downloads or manufactures market data. The bound package
+and prediction population determine parameter support. Intraday packages can
+seed a new Project without acquiring date-only window or eligibility semantics.

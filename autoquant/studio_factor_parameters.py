@@ -1,0 +1,55 @@
+"""Creation-time Factor capabilities; these describe inputs, never Run evidence."""
+
+from .intake import OBSERVED_SCHEMA_VERSIONS, load_project_intake
+from .prediction_modes import MIN_CROSS_SECTIONAL_ASSETS
+from .recorded_datasets import recorded_dataset_reads
+from .studio_actions import _validation
+
+
+def base_interval(package):
+    return package.get("baseInterval") or package["frequency"]
+
+
+def validate_horizon(horizon):
+    if type(horizon) is not int or not 1 <= horizon <= 60:
+        raise _validation(
+            "params/horizon",
+            "horizon.policy",
+            "Choose a forward horizon from 1 to 60 bars",
+        )
+
+
+def parameter_support(package, request=None):
+    """Static eligibility. Core checks the supplied values and split capacity."""
+    version = package["schemaVersion"]
+    daily = version in (1, 4)
+    count = len(package["assets"])
+    policy = (request or {}).get("factorPolicy") or {}
+    if policy.get("claim") == "decision-signal":
+        count = len(policy["predictionAssets"])
+    temporal = version in OBSERVED_SCHEMA_VERSIONS or count < MIN_CROSS_SECTIONAL_ASSETS
+    section = None
+    if not daily:
+        section = "study.cross-section-daily"
+    elif len(package["assets"]) > 256:
+        section = "study.cross-section-universe"
+    elif temporal:
+        section = "intake.cross-section-mode"
+    reasons = {
+        "windowSupported": None if daily else "intake.window-unsupported",
+        "crossSectionSupported": section,
+        "horizonSupported": None,
+        "groupsSupported": "study.quantile-population" if temporal else None,
+    }
+    return {
+        key: {"supported": reason is None, "reason": reason}
+        for key, reason in reasons.items()
+    }
+
+
+@recorded_dataset_reads()
+def bound_parameter_support(project):
+    bound = load_project_intake(project)
+    if not bound or bound["manifest"]["template"] != "ohlcv-factor-lab":
+        return None
+    return parameter_support(bound["dataset"], bound["request"])
