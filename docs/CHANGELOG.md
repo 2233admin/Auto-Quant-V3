@@ -66,6 +66,10 @@ include switching to a historical Run that the server had not parsed at startup.
 Run and dataset snapshot cache hits now check each file's own change time and
 identity, including on Windows when a modification preserves size and write time.
 
+Unreleased: Studio reuses verified Factor diagnostics and directional peer
+comparisons after writes. A Project read can finish while the Workspace is
+building a different Project. See [[plans/studio-snapshot-reuse]].
+
 Unreleased: Studio keeps the Workspace visible when display metadata is corrupt,
 checks a Factor variant's target family before intake, and resumes a matching
 intake after a refused baseline. Historical Factor curves load on the requested

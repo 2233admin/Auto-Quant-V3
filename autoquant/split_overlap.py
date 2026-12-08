@@ -4,6 +4,7 @@ from datetime import datetime, time, timezone
 from heapq import nlargest
 import json
 from pathlib import Path
+from .observation_inputs import observe_runs
 
 
 SCAN_LIMIT = 200
@@ -46,6 +47,7 @@ def _earlier_manifests(projects, before, manifest_name):
     # list_runs verifies the entire artifact tree of every Run. Rank terminal
     # manifest headers first; only shortlisted results may supply evidence.
     for project_id, project in projects.items():
+        observe_runs(project)
         runs_dir = project.root_dir / project.manifest.directories["runs"]
         for entry in runs_dir.iterdir():
             if (

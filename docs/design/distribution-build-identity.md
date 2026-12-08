@@ -97,6 +97,9 @@ source checkout and its wheel retain the same runtime closure hash.
 
 Changing any included runtime byte changes `sourceHash`. Changing only docs,
 tests, plans, immutable sample evidence, or generated caches does not.
+The process can reuse the digest while every included path has the same size
+and nanosecond modification time. This shortcut applies only to installed code;
+it does not validate Run evidence, and it does not cache Git provenance.
 
 ## Evidence and release boundary
 

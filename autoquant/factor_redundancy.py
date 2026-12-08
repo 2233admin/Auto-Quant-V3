@@ -30,6 +30,7 @@ ARTIFACT_KIND = "factor-validation-pairs"
 MAX_BYTES = 64 * 1024 * 1024
 MAX_ROWS = 1_000_000
 _PAIR_FRAMES = VerifiedReads(48, max_rows=MAX_ROWS)
+_PAIR_STATISTICS = VerifiedReads(256)
 
 
 def validation_pairs(factors, outcomes, mask, horizon):
@@ -252,7 +253,8 @@ def _cross_sectional_scores(joined):
         joined.index.nlevels == 2
         and "asset" in joined.index.names
         and joined.index.is_unique
-        and joined.index.get_level_values("asset").inferred_type in ("integer", "string")
+        and joined.index.get_level_values("asset").inferred_type
+        in ("integer", "string")
         and all(joined[col].dtype in (np.float32, np.float64) for col in columns)
     ):
         for _, rows in groups:
@@ -459,7 +461,13 @@ def load_factor_redundancy(project, run, *, workspace_root=None, peer_projects=N
             "sourceHash": peer.result["subject"]["sourceHash"],
         }
         try:
-            statistics = pair_diagnostics(target, _pairs(peer), mode)
+            statistics = run_projection(
+                _PAIR_STATISTICS,
+                run,
+                ("validation", mode),
+                lambda: pair_diagnostics(target, _pairs(peer), mode),
+                peers=(peer,),
+            )
             result["peers"].append({**identity, **statistics})
         except (
             OSError,

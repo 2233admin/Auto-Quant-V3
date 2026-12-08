@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .cli_contract import CliCommandError
+from .observation_inputs import observe_budget_window
 from .trial_families import (
     _parse_time,
     _read_cached_json,
@@ -113,9 +114,12 @@ def prospective_gate(root, project_id, study_id, fingerprint, *, confirmed):
 
 def _budget_state(policy, family, planned, now):
     current = now or datetime.now(timezone.utc)
-    start = current - timedelta(days=policy["windowDays"])
+    window = timedelta(days=policy["windowDays"])
+    start = current - window
     times = family["trialTimes"] if family else []
-    used = sum(1 for value in times if _parse_time(value) >= start)
+    counted = [t for value in times if (t := _parse_time(value)) >= start]
+    used = len(counted)
+    observe_budget_window(counted, window)
     limit = policy["maxCountedTrialsPerFamily"]
     reason = None
     if family and family["declarationRequired"]:

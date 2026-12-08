@@ -23,6 +23,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import progress
+from .observation_inputs import observe_runs
 from .cross_section_contract import echo_issue, protocol_freeze_issue
 from .intervals import (
     AGGREGATION_METHOD,
@@ -129,9 +130,10 @@ def _write_json(path: Path, value: Any) -> None:
     )
 
 
-def _harness_source_hash(
-    package_root: Path | None = None, *, _cache: VerifiedReads = VerifiedReads(8)
-) -> str:
+_HARNESS_SOURCES = VerifiedReads(8)
+
+
+def _harness_source_hash(package_root: Path | None = None) -> str:
     """Reuse the content digest only while the installed source inventory matches."""
     root = package_root or Path(__file__).resolve().parent
     files: dict[str, tuple[int, int]]
@@ -172,7 +174,7 @@ def _harness_source_hash(
             {f"autoquant/{name}": hash_file(root / name) for name in files}
         )
 
-    return _cache.get(str(root.absolute()), signature, compute)[1]
+    return _HARNESS_SOURCES.get(str(root.absolute()), signature, compute)[1]
 
 
 def harness_identity() -> dict[str, Any]:
@@ -1855,34 +1857,46 @@ def _studio_run(project, run_id):
 
     signature, data = _VERIFIED_RUNS.get(root, lambda: tree_signature(root), verify)
     context = RunContext(root, *marshal.loads(data))
-    _READ_MEMO.get()[("verified", id(context))] = signature
+    _READ_MEMO.get()[("verified", id(context))] = (
+        signature,
+        hash_json(context.manifest),
+    )
     return context
 
 
-def run_projection(cache, run, options, compute):
-    """Cache only projections of a Run verified in this Studio read scope."""
+def run_projection(cache, run, options, compute, *, peers=()):
+    """Only verified, ordered Run inputs may share a derived value in Studio."""
     memo = _READ_MEMO.get()
-    stamp = memo.get(("verified", id(run))) if memo is not None else None
-    if stamp is None:
+    inputs = (run, *peers)
+    verified = (
+        [memo.get(("verified", id(item))) for item in inputs]
+        if memo is not None
+        else []
+    )
+    if not verified or any(entry is None or entry[0] is None for entry in verified):
         return compute()
 
     def signature():
-        if tree_signature(run.root_dir) != stamp:
-            raise AutoQuantValidationError(
-                [
-                    _issue(
-                        run.root_dir,
-                        "run.tampered",
-                        "Immutable Run files changed during verification",
-                    )
-                ]
-            )
-        return stamp
+        for item, (stamp, _) in zip(inputs, verified):
+            if tree_signature(item.root_dir) != stamp:
+                raise AutoQuantValidationError(
+                    [
+                        _issue(
+                            item.root_dir,
+                            "run.tampered",
+                            "Immutable Run files changed during verification",
+                        )
+                    ]
+                )
+        # The stamps guard verification; the manifests bind the table contents.
+        return tuple(digest for _, digest in verified)
 
-    return cache.get((run.root_dir, options), signature, compute)[1]
+    key = tuple((item.root_dir, digest) for item, (_, digest) in zip(inputs, verified))
+    return cache.get((key, options), signature, compute)[1]
 
 
 def load_run(project: ProjectContext, run_id: str) -> RunContext:
+    observe_runs(project)
     if _READ_MEMO.get() is None:
         return _load_run_uncached(project, run_id)
     return _memoized(
@@ -1892,6 +1906,7 @@ def load_run(project: ProjectContext, run_id: str) -> RunContext:
 
 
 def list_runs(project: ProjectContext, study_id: str | None = None) -> list[RunSummary]:
+    observe_runs(project)
     return list(
         _memoized(
             ("runs", str(project.root_dir), study_id),

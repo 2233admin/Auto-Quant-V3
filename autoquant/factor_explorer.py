@@ -162,6 +162,7 @@ AVAILABILITY_COLUMNS = [
 ]
 _HORIZON_CONFIGURATION_LOCK = threading.RLock()
 _FACTOR_CORES = VerifiedReads(32)
+_CROSS_SECTIONS = VerifiedReads(32)
 
 
 def _configure_horizons(
@@ -4444,7 +4445,9 @@ def load_factor_diagnostics(
     result["redundancy"] = load_factor_redundancy(
         project, run, workspace_root=workspace_root
     )
-    section = load_cross_section(run)
+    section = copy.deepcopy(
+        run_projection(_CROSS_SECTIONS, run, (), lambda: load_cross_section(run))
+    )
     result["crossSection"] = section
     handoff = {"blocked": False}
     if section["status"] == "available":

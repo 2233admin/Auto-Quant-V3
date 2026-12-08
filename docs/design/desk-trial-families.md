@@ -102,6 +102,9 @@ unions the ledger with a live scan of the effective Workspace Projects, so a
 desk created before this change is counted without rewriting any Run, Report
 or Dossier. Frozen holdout targets are skipped: they re-evaluate already
 counted sources and do not search.
+Within a Studio snapshot, all Sessions share the same live Study index for
+that Workspace. The next snapshot scans afresh. The cache does not persist
+trial decisions, declarations, or cutoff-filtered counts.
 
 ## Counting
 

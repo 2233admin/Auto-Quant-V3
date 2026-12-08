@@ -12,6 +12,7 @@ import threading
 import time
 import webbrowser
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http import HTTPStatus
@@ -49,6 +50,7 @@ from .holdouts import load_holdout_status
 from .recorded_datasets import recorded_dataset_reads
 from .studio_market_data import project_data_check, recorded_market_data
 from .studio_run_evidence import declares_explorer, evidence_diagnostics, row_diagnostic
+from .studio_snapshot_cache import RevisionCache, snapshot_revisions
 from .studio_snapshot_visibility import AUDIT_WITHHELD, factor_page_visible
 from .orientation import build_agent_work_brief
 from .portfolio_explorer import (
@@ -1944,6 +1946,32 @@ def _session_commands(
     return commands
 
 
+_OBSERVATIONS = ContextVar("studio_snapshot_observations", default=None)
+
+
+def _observe_project(project, root, workspace):
+    from .studio_library import library_projection
+    from .studio_research import research_summary
+    from .studio_snapshot_visibility import gate_project_audits
+
+    def build():
+        result = _project_snapshot(project, root if workspace else None)
+        result["library"] = library_projection(project, result, root)
+        gate_project_audits(result)
+        result["research"] = research_summary(project.root_dir)
+        return result
+
+    scope = _OBSERVATIONS.get()
+    if scope is None:
+        return build()
+    cache, revisions = scope
+    if project.root_dir not in revisions.local:
+        return build()  # Discovered while building; next GET takes a fresh inventory.
+    return cache.get(
+        project.root_dir, revisions.project(project.root_dir), revisions.runs, build
+    )
+
+
 def build_studio_snapshot(
     directory: str | Path,
     *,
@@ -1972,23 +2000,16 @@ def _observe_source(source, project_id, host=None):
         if workspace.get("defaultProject") in archived:
             workspace["defaultProject"] = None
     with run_read_memo(), recorded_dataset_reads():
-        observations = [
-            _project_snapshot(project, root if workspace else None)
-            for project in projects
-        ]
-        from .studio_library import library_projection
-        from .studio_research import research_summary
-        from .studio_snapshot_visibility import gate_project_audits
-
-        for project, observation in zip(projects, observations):
-            observation["library"] = library_projection(project, observation, root)
-            gate_project_audits(observation)
-            observation["research"] = research_summary(project.root_dir)
+        observations = []
+        for project in projects:
+            observation = _observe_project(project, root, workspace)
             if workspace is not None:
                 display, _ = displays[project.manifest.id]
-                observation.update(
-                    {k: display[k] for k in ("name", "description") if k in display}
-                )
+                observation = {
+                    **observation,
+                    **{k: display[k] for k in ("name", "description") if k in display},
+                }
+            observations.append(observation)
     harness = harness_identity()
     snapshot = {
         "schemaVersion": SCHEMA_VERSION,
@@ -2266,24 +2287,6 @@ def _walk_fingerprint(paths: list[Path]) -> str:
     return digest.hexdigest()
 
 
-def _fingerprint_paths(directory: Path, scope_id: str | None) -> list[Path]:
-    root = directory.expanduser().absolute()
-    if (root / PROJECT_MANIFEST).is_file():
-        return [root]
-    workspace = load_workspace(root.resolve())
-    base = workspace.projects_dir
-    paths = [
-        root / WORKSPACE_MANIFEST,
-        workspace.configuration_path,
-        root / ".autoquant/studio-projects",
-        root / "staging",
-        confined_path(base, scope_id, "project") if scope_id else base,
-    ]
-    # The Workspace-level research library (studio_research.py) is part of
-    # the Workspace's observed state.
-    return paths if scope_id else [*paths, root / "library"]
-
-
 class _CachedPayload:
     __slots__ = ("payload", "body", "etag", "fingerprint")
 
@@ -2297,20 +2300,12 @@ class _CachedPayload:
 
 
 class SnapshotCache:
-    """Per-server cache of verified Studio payloads, one entry per key.
-
-    A request recomputes the file fingerprint and reuses the entry only when
-    it is unchanged. Concurrent requests for one key share a single rebuild.
-    Failed builds are never cached. The fingerprint is taken before the build,
-    so a write racing a build leaves a stale fingerprint and the next request
-    rebuilds.
-    """
+    """Cache response envelopes separately from their finalized Project observations."""
 
     def __init__(self, directory: Path) -> None:
         self._directory = directory
-        self._entries: dict[Any, _CachedPayload] = {}
-        self._locks: dict[Any, threading.Lock] = {}
-        self._guard = threading.Lock()
+        self._responses = RevisionCache(32)
+        self._projects = RevisionCache(64)
 
     def get(
         self,
@@ -2318,21 +2313,27 @@ class SnapshotCache:
         scope_id: str | None,
         build: Callable[[], dict[str, Any]],
     ) -> _CachedPayload:
-        try:
-            fingerprint = _walk_fingerprint(
-                _fingerprint_paths(self._directory, scope_id)
+        with run_read_memo():
+            scope = _OBSERVATIONS.get()
+            revisions = (
+                scope[1]
+                if scope is not None
+                else snapshot_revisions(self._directory, scope_id, harness_identity())
             )
-        except AutoQuantValidationError:
-            return _CachedPayload(build(), "")
-        with self._guard:
-            lock = self._locks.setdefault(key, threading.Lock())
-        with lock:
-            entry = self._entries.get(key)
-            if entry is not None and entry.fingerprint == fingerprint:
-                return entry
-            entry = _CachedPayload(build(), fingerprint)
-            self._entries[key] = entry
-            return entry
+            if revisions is None:
+                return self._responses.get(
+                    key, None, {}, lambda: _CachedPayload(build(), "")
+                )
+            fingerprint = hash_json(revisions.endpoint(scope_id))
+
+            def publish():
+                token = _OBSERVATIONS.set((self._projects, revisions))
+                try:
+                    return _CachedPayload(build(), fingerprint)
+                finally:
+                    _OBSERVATIONS.reset(token)
+
+            return self._responses.get(key, fingerprint, revisions.runs, publish)
 
 
 class _RequestActivity:

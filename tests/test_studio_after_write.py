@@ -84,9 +84,12 @@ class StudioAfterWriteTests(unittest.TestCase):
         target = self.publish(self.target).result["id"]
         old = publish_scaled(-1)
         self.start_server()
+
         # Count real cache misses, not calls to lookup functions that can hit.
         def spy(module, name):
-            return self.enterContext(patch.object(module, name, wraps=getattr(module, name)))
+            return self.enterContext(
+                patch.object(module, name, wraps=getattr(module, name))
+            )
 
         pairs = spy(factor_redundancy, "pair_diagnostics")
         cores = spy(factor_explorer, "_load_factor_diagnostics_unlocked")
