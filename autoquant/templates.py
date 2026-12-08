@@ -910,7 +910,7 @@ def _apply_ohlcv_factor_lab(
             [],
             timeouts.judge,
             quantiles=intake.quantiles if intake is not None else None,
-            periods_per_year=intake.periods_per_year if intake is not None else None,
+            periods_per_year=intake.factor_periods_per_year if intake else None,
             cross_section=intake.cross_section if intake is not None else None,
         ),
         objective=_FACTOR_LAB_OBJECTIVE,
@@ -1883,6 +1883,7 @@ def _apply_ohlcv_research_desk(
                     ],
                     [],
                     timeouts.judge,
+                    periods_per_year=intake.factor_periods_per_year if intake else None,
                 ),
                 objective=StudyObjective(
                     "validation_mean_ic",

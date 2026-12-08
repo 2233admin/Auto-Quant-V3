@@ -59,6 +59,7 @@ from .intervals import (
     BASE_INTERVAL,
     CONTINUOUS_AGGREGATION_METHOD,
     CONTINUOUS_TERMINAL_POLICY,
+    INTERVAL_MINUTES,
     IntervalContractError,
     OBSERVED_PANEL_POLICY,
     SESSION_TERMINAL_POLICY,
@@ -614,8 +615,7 @@ class PreparedIntake:
     # Frozen Factor tear-sheet group count for ohlcv-factor-lab; None leaves
     # the Study judge without the field, which means three groups.
     quantiles: int | None = None
-    # Caller-declared bars per year for ohlcv-factor-lab; None leaves the Study
-    # judge without the field, which means per-bar statistics only.
+    # Explicit Factor override; otherwise use the verified intake clock if known.
     periods_per_year: int | float | None = None
     requested_window: dict[str, str] | None = None
     cross_section: dict[str, Any] | None = None
@@ -683,6 +683,20 @@ class PreparedIntake:
             )
             return infer_annualization_periods(target.frame["timestamp"])
         return infer_annualization_periods(self.assets[0].frame["timestamp"])
+
+    @property
+    def factor_periods_per_year(self) -> int | float | None:
+        """Annualization to freeze in a new Factor Study, never on read."""
+        if self.periods_per_year is not None:
+            return self.periods_per_year
+        clock = self.package["market"]["clock"]
+        if clock == "continuous":
+            # Use the validated base cadence, not the spacing of sampled rows.
+            return 365 * 24 * 60 // INTERVAL_MINUTES[self.package["baseInterval"]]
+        if clock == "session":
+            return self.annualization_periods
+        # Observed-only packages bind bar timestamps, not a market calendar.
+        return None
 
 
 def _validate_v1_package_manifest(
@@ -1825,8 +1839,7 @@ def periods_per_year_intake_issues(
     """Refuse a bars-per-year declaration the frozen Study could not carry.
 
     The number lands in the Study judge exactly as ``aq study create
-    --periods-per-year`` writes it, so the bounds are the Study's own. Core
-    never infers it; the caller owns it.
+    --periods-per-year`` writes it, so the bounds are the Study's own.
     """
 
     if not valid_periods_per_year(periods_per_year):
