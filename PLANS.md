@@ -20,7 +20,6 @@ invariants live in `docs/design/`.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
-| [[plans/studio-control-scale]] | Unify Studio control geometry and interactions and reject legacy controls in CI. | 2026-12-09 |
 | [[plans/studio-snapshot-reuse]] | Reuse verified Run computations and isolate Studio snapshot rebuilds after writes. | 2026-12-08 |
 | [[plans/declared-factor-cross-section]] | Freeze a daily Factor Study's window and cross-section before evaluation; reconcile the result to the actual pairs and report measured progress. | 2026-12-07 |
 | [[plans/factor-result-r2]] | Show signal-delay decay, the latest cross-section, the declared-group hero, group excess and a print view, with annualized figures only when the Study declares bars per year. | 2026-12-07 |
@@ -76,6 +75,7 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/studio-control-scale]] | Unify Studio control geometry and interactions and reject legacy controls in CI. | 2026-12-09 |
 | [[plans/studio-component-style-ownership]] | Preserve computed styles while moving seven Studio override sheets into component and token owners. | 2026-12-09 |
 | [[plans/studio-function-gaps]] | Bind new Factor windows on timestamped bars, repair failed first candidates, and hand verified evidence identifiers to the host. | 2026-12-08 |
 | [[plans/studio-factor-package-parity]] | Bind strict Factor packages in Studio, advertise editable parameters, and expose compact Strategy and frozen candidate evidence. | 2026-12-08 |
