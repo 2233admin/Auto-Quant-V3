@@ -1242,6 +1242,10 @@ compact readers all use `tearSheet.splits.validation.derived.spread.gross`
 when the Judge published a tear sheet, even when a reported value is null.
 Those statistics cover every eligible bar, not just the sampled points.
 Without a tear sheet the spread is the legacy three-group high minus low.
+A compact long-short curve carries `compounding`: `"split-local"` when each
+split's index restarts at one (tear sheet partition), `"continuous"` for the
+legacy three-group path that compounds across splits. Draw split-local curves
+one split at a time.
 
 The block carries `groups`, `long`, `short`, `observations`, `meanPerBar`,
 `sharpePerBar`, `totalReturn`, `maximumDrawdown`, `annualizedReturn` and
@@ -1250,7 +1254,8 @@ object is `{"status":"declared","periodsPerYear":8760}` for an hourly 24/7
 return Study that froze 8,760 bars per year. New fixed Factor intakes default
 to the verified continuous base interval or the Portfolio session-clock
 convention. Explicit declarations take precedence. Observed clocks without
-a verified calendar do not supply a default. Existing Runs are not backfilled:
+a verified calendar do not supply a default, and neither does a session
+package that covers a single session date. Existing Runs are not backfilled:
 without a frozen basis the annualized fields are null and the status is
 `not-declared`. A declared basis on a non-return outcome has status
 `not-return-outcome`. History omits `validationSpread` without a spread;

@@ -367,6 +367,16 @@ def annualization_periods(index: Iterable[Any]) -> int:
     return max(1, round(252 * float(counts.median())))
 
 
+def spans_sessions(index: Iterable[Any]) -> bool:
+    """True when the bars cover more than one session date.
+
+    A single session shows no overnight gap, so the session convention above
+    would read it as a continuous market.
+    """
+
+    return pd.DatetimeIndex(index).normalize().nunique() > 1
+
+
 def _normalize_ohlcv_values(
     frame: pd.DataFrame,
     *,

@@ -61,6 +61,7 @@ def factor_points(explorer, *, visible, compact=False):
             {
                 "curveKind": "long-short-growth",
                 **partition(sheet["quantiles"]),
+                "compounding": "split-local",
                 "points": points,
             }
             if points
@@ -86,7 +87,12 @@ def factor_points(explorer, *, visible, compact=False):
                 for p in points
             ]
         if points:
-            return {"curveKind": kind, **partition(3), "points": points}
+            return {
+                "curveKind": kind,
+                **partition(3),
+                "compounding": "continuous",
+                "points": points,
+            }
     return {"curveKind": kind, "points": points} if points else {"points": []}
 
 

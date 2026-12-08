@@ -87,6 +87,19 @@ class FactorIntakeClockTests(unittest.TestCase):
         for other in (PORTFOLIO_STUDY_ID, RL_STUDY_ID):
             self.assertNotIn("periods_per_year", self.judge(project, other))
 
+    def test_one_session_day_has_no_overnight_gap_to_read_a_clock_from(self):
+        import pandas as pd
+
+        from autoquant.intervals import annualization_periods, spans_sessions
+
+        day = pd.date_range("2026-03-02 14:31", periods=390, freq="min", tz="UTC")
+        two = day.append(day + pd.Timedelta(days=1))
+        # The Portfolio convention alone would call the single day a 24/7 market.
+        self.assertEqual(annualization_periods(day), 525600)
+        self.assertFalse(spans_sessions(day))
+        self.assertTrue(spans_sessions(two))
+        self.assertEqual(annualization_periods(two), 252 * 390)
+
     def test_explicit_fractional_override_wins_over_a_verified_clock(self):
         inputs = write_multi_interval_inputs(self.root)
         project = self.project("override", inputs, periods_per_year=250.5)

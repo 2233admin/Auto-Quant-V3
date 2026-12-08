@@ -167,9 +167,12 @@ def library_projection(project, snapshot, workspace_root):
         if session:
             leader_id = session["session"]["leader"]["runId"]
             selected = next(
-                r
-                for r in runs
-                if r["id"] == leader_id and r["studyId"] == latest["studyId"]
+                (
+                    r
+                    for r in runs
+                    if r["id"] == leader_id and r["studyId"] == latest["studyId"]
+                ),
+                latest,
             )
         explorer = snapshot.get("factorExplorer") or {}
         secondary = {}

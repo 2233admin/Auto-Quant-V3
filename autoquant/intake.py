@@ -70,6 +70,7 @@ from .intervals import (
     aggregate_interval_ohlcv,
     aggregate_completed_ohlcv,
     annualization_periods as infer_annualization_periods,
+    spans_sessions,
     canonical_interval_surface,
     configurable_interval_surface,
     interval_surface,
@@ -694,6 +695,8 @@ class PreparedIntake:
             # Use the validated base cadence, not the spacing of sampled rows.
             return 365 * 24 * 60 // INTERVAL_MINUTES[self.package["baseInterval"]]
         if clock == "session":
+            if not spans_sessions(self.assets[0].frame["timestamp"]):
+                return None
             return self.annualization_periods
         # Observed-only packages bind bar timestamps, not a market calendar.
         return None

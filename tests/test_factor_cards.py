@@ -63,6 +63,7 @@ class FactorCardTests(unittest.TestCase):
                 explorer["protocol"]["testRole"] = role
                 card = compact_evidence(explorer, run_audit=audit)
                 self.assertEqual(card["curveKind"], "long-short-growth")
+                self.assertEqual(card["compounding"], "split-local")
                 self.assertEqual(
                     (card["groups"], card["long"], card["short"]), (5, "Q5", "Q1")
                 )
@@ -76,6 +77,17 @@ class FactorCardTests(unittest.TestCase):
             (compare["groups"], compare["long"], compare["short"]), (3, "Q3", "Q1")
         )
         self.assertEqual(compare["points"], [legacy])
+
+    def test_legacy_three_group_curve_says_it_compounds_across_splits(self):
+        point = {"timestamp": "v", "split": "validation", "spread": 0.94}
+        explorer = {
+            "protocol": {"testRole": "visible-diagnostic"},
+            "summary": {"validation": {}, "testAudit": {"meanRankIc": 0.9}},
+            "quantilePath": {"cumulative": {"points": [point]}},
+        }
+        card = compact_evidence(explorer, run_audit=True)
+        self.assertEqual((card["groups"], card["long"], card["short"]), (3, "Q3", "Q1"))
+        self.assertEqual(card["compounding"], "continuous")
 
     def test_empty_declared_paths_do_not_borrow_a_legacy_curve(self):
         explorer = {
