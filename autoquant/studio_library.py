@@ -188,8 +188,10 @@ def library_projection(project, snapshot, workspace_root):
             except Exception:
                 # Optional leader diagnostics must not replace it with another Run's evidence.
                 explorer = {}
+        # The Session's selection evidence describes its leader only.
+        leads = session and selected["id"] == session["session"]["leader"]["runId"]
         run, evidence, exact, verdict = _factor_result(
-            project, selected, explorer, session
+            project, selected, explorer, session if leads else None
         )
         qualification = explorer.get("factorQualification") or {}
         claim = qualification.get("claim") or {} if exact else {}
