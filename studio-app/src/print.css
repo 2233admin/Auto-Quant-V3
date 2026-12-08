@@ -17,6 +17,8 @@
      always holds the value it is counting to, so paper shows that value even when printed mid-count. */
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .wb-title-card::after, .runrow::after, .wb-pane-head::after, .mo-hl::before, .mo-hl::after { content: none !important; }
+  /* The moving active fill is screen-only. Keep the selected value legible even when background printing is off. */
+  .ui-segment:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) { color: var(--text) !important; background: none !important; text-decoration: underline; }
   .countup > .countup-frame, .countup > .countup-reserve { display: none !important; }
   .countup > .countup-final { visibility: visible !important; }
   /* A closed collapse is a 0fr grid row (hidden on screen too); paged layout gives that row its content height, so it
@@ -24,7 +26,7 @@
   .mo-collapse:not([data-open]) { display: none !important; }
 
   /* ---- App shell: navigation, top bar, theme and language switches, assistant, floating buttons, pane splitter ---- */
-  .skip, .rail, .top, .tabbar, .assistant-ask, .assistant-drawer, .jobdock, .palette, .wb-split[role='separator'] { display: none !important; }
+  .skip, .rail, .top, .tabbar, .assistant-ask, .assistant-drawer, .jobdock, .palette, .ui-listbox, .wb-split[role='separator'] { display: none !important; }
   .shell, .floating-shell, .shell .main { display: block !important; min-height: 0 !important; padding: 0 !important; background: none !important; }
   .floating-shell .page, .shell .page { margin: 0 !important; padding: 0 !important; min-height: 0 !important; overflow: visible !important; border: 0 !important; }
 
@@ -62,11 +64,11 @@
 
   /* Controls: actions, Run and split selectors, chart kind toggles, "?" help, disclosure links, any other button. */
   .wb-shell:has(.print-header) :is(.wb-resultbar, .wb-actions, .wb-tools, .strategy-build, .info, .wb-chart-toggle, .wb-seg-setting,
-    .wb-seg, .seg, .runsel, label:has(> select), .wb-link, .linklike, .figure-export, .regmark, button:not([role='tab']), select) { display: none !important; }
+    .ui-segmented:not([role='tablist']), .runsel, label:has(> .ui-select), .wb-link, .linklike, .figure-export, .regmark, button:not([role='tab'])) { display: none !important; }
   /* Only the tab on show is printed; its name stays as the label of what follows. */
   .wb-shell:has(.print-header) .wb-tab:not([aria-selected='true']) { display: none !important; }
-  .wb-shell:has(.print-header) .wb-tab[aria-selected='true'] { padding: 0 0 1mm !important; border: 0 !important; border-bottom: 2px solid var(--text) !important; color: var(--text) !important; }
-  .wb-shell:has(.print-header) .wb-tablist { overflow: visible !important; }
+  .wb-shell:has(.print-header) .wb-tab[aria-selected='true'] { padding: 0 0 1mm !important; border: 0 !important; border-bottom: 2px solid var(--text) !important; border-radius: 0; background: none !important; color: var(--text) !important; text-decoration: none; }
+  .wb-shell:has(.print-header) .wb-tablist { overflow: visible !important; border: 0; padding: 0; background: none; }
   .wb-shell:has(.print-header) .sec--fold > details > summary::after { content: none !important; }
 
   /* Headline figure above its numbers, not beside them: the number list is longer than the figure. */

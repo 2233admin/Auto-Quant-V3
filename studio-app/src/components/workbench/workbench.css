@@ -13,15 +13,16 @@
 
 /* ---- Pane ---- */
 /* Panes sit on the ground; columns are separated by one hairline, not by boxes. */
-.wb-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 0; border-radius: 0; background: transparent; overflow: hidden; }
+.wb-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 0; border-radius: var(--radius-card); background: transparent; }
 @media (min-width: 1000px) {
+  .wb-pane { overflow: hidden; }
   .wb-shell:not(.is-single) { column-gap: 0; }
   .wb-shell:not(.is-single) > .wb-col + .wb-col { border-left: 1px solid var(--line); padding-left: var(--space-3); }
   .wb-shell:not(.is-single) > .wb-col:first-child { padding-right: var(--space-3); }
 }
 .wb-pane-head { container-type: inline-size; position: relative; z-index: 2; flex: none; border-bottom: 1px solid var(--line-strong); background: var(--bg); }
-.wb-pane-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); min-height: 44px; padding: 0 var(--space-2); }
-.wb-pane-tabs { min-width: 0; max-width: 100%; flex: 0 0 auto; align-self: stretch; display: flex; min-height: 44px; }
+.wb-pane-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-2); }
+.wb-pane-tabs { min-width: 0; max-width: 100%; flex: 0 0 auto; align-self: stretch; display: flex; align-items: center; min-height: 44px; }
 .wb-pane-actions { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; }
 .wb-pane-actions > .wb-actions { flex: 1 1 auto; }
 .wb-pane-actions .wb-actions-row { justify-content: flex-end; }
@@ -34,53 +35,35 @@
   .wb-pane-row:has(.wb-actions-row) .wb-actions-row { flex: 0 0 auto; flex-wrap: nowrap; }
 }
 @container (max-width: 420px) {
-  .wb-pane-tabs .wb-tab { padding: 0 var(--space-1); font: var(--type-small); }
-  .wb-pane-tabs .wb-tablist { gap: 0; }
   .wb-actions-row { gap: var(--space-1); }
 }
 .wb-pane-status:empty { display: none; }
 /* position: relative keeps absolutely positioned descendants (the .sr-only captions) inside this scroll box; without it they resolve to <body> and stretch the document by thousands of pixels. */
-.wb-pane-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-3); display: grid; align-content: start; gap: var(--space-3); }
+.wb-pane-body { position: relative; flex: 1 1 auto; min-height: 0; padding: var(--space-3); display: grid; align-content: start; gap: var(--space-3); }
 .wb-pane-body > * { min-width: 0; }
-.wb-pane-body.is-flush { padding: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0; }
-.wb-pane-body.is-flush > * { flex: 1; min-height: 0; }
+.wb-pane-body.is-flush { padding: 0; display: flex; flex-direction: column; gap: 0; }
+.wb-pane-body.is-flush > * { flex: 1; min-height: 320px; }
 .wb-pane-body:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-@media (max-width: 999px) {
-  .wb-pane { overflow: visible; }
-  .wb-pane-body, .wb-pane-body.is-flush { overflow: visible; }
-  .wb-pane-body.is-flush > * { min-height: 320px; }
-  .wb-pane-row { flex-wrap: wrap; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+@media (min-width: 1000px) {
+  .wb-pane-row { padding-block: 0; }
+  .wb-pane-body { overflow: auto; }
+  .wb-pane-body.is-flush { overflow: hidden; }
+  .wb-pane-body.is-flush > * { min-height: 0; }
 }
 
-/* ---- Tabs ---- */
+/* Tabs keep a scrollable single row when a narrow pane also holds actions. The shared segmented control owns appearance. */
 .wb-tabs { display: grid; gap: var(--space-3); }
-.wb-tablist { scrollbar-width: none; display: flex; gap: var(--space-1); align-self: stretch; overflow-x: auto; overflow-y: hidden; min-width: 0; }
-.wb-tab { padding: 0 var(--space-3); border: 0; border-bottom: 3px solid transparent; color: var(--muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); font: var(--type-body); background: transparent; }
-.wb-tab:hover { color: var(--text); }  /* the hover wash and the underline are the sliding indicators of .mo-hl--tabs */
-.wb-tab[aria-selected='true'] { color: var(--text); font-weight: 500; }
-.wb-tab:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.wb-tab-badge { margin-left: var(--space-1); padding: 0; border: 0; color: var(--signal); font: var(--type-label-mono); }
+.wb-tablist.ui-segmented { min-width: 0; max-width: 100%; scrollbar-width: none; overflow-x: auto; overflow-y: hidden; }
+.wb-tab { flex: none; }
+.wb-tab-badge { font: var(--type-label-mono); }
 .wb-tabpanel { display: grid; gap: var(--space-4); min-width: 0; }
 .wb-tabpanel:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
 .wb-tabpanel > * { min-width: 0; }
-.wb-tabs > .wb-tablist { border-bottom: 1px solid var(--line-strong); }
-.wb-tabs > .wb-tablist .wb-tab { padding-top: var(--space-2); padding-bottom: var(--space-2); margin-bottom: -1px; }
-
-/* ---- Segmented toggle ---- */
-.wb-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-control); overflow: hidden; }
-.wb-seg-opt { min-height: 26px; padding: 0 var(--space-3); border: 0; border-right: 1px solid var(--line-strong); background: transparent; color: var(--muted); font: var(--type-small); cursor: pointer; white-space: nowrap; }
-.wb-seg-opt:last-child { border-right: 0; }
-.wb-seg-opt:hover { color: var(--text); }
-.wb-seg-opt[aria-checked='true'] { color: var(--text); font-weight: 600; }
-.wb-seg-opt:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.wb-tabs > .wb-tablist { justify-self: start; }
 
 /* ---- Action row ---- */
 .wb-actions-row { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; margin-left: auto; }
-.wb-actions-row .abtn { white-space: nowrap; min-height: 32px; padding-inline: var(--space-4); }
 .wb-actions-chip { margin-left: auto; font: var(--type-small); color: var(--muted); white-space: nowrap; }
-.wb-actions .abtn[aria-disabled='true'] { border-style: dashed; cursor: not-allowed; }
-.wb-actions .abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wb-actions .abtn--primary:hover:not([aria-disabled='true']) { background: var(--seg-on); opacity: 0.9; }
 
 /* ---- Verdict bar ---- */
 /* The verdict reads as a line with one rule under it; Inconclusive keeps its dashed rule, failure its signal rule. */
@@ -115,7 +98,7 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 
 .wb-status-pct { flex: none; min-width: 3em; text-align: right; }
 .wb-status-time { flex: none; }
-.wb-status-line .abtn { min-height: 24px; flex: none; margin-left: auto; }
+.wb-status-line .ui-button { flex: none; margin-left: auto; }
 .wb-status-more { font: var(--type-small); }
 .wb-status-more summary { cursor: pointer; color: var(--muted); width: max-content; }
 .wb-status-more summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -170,8 +153,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 /* ---- Run tools: the analysis views of the Run on show ---- */
 .wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; }
 .wb-tools-label { font: var(--type-label); color: var(--muted); margin-right: var(--space-1); }
-.wb-tools .abtn { display: inline-flex; align-items: center; padding: 0 var(--space-3); color: var(--text); text-decoration: none; }
-.wb-tools .abtn:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
 
 /* ---- Stat chips: headline numbers beside the Run selector ---- */
 .wb-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; min-width: 0; font: var(--type-small); }
@@ -186,14 +167,12 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 /* The selector gives way first: it shares the line with the result actions down to 144px (the date and time of the
    Run still show; the status line under it names the Run in full) before the actions wrap below it. */
 .wb-resultbar > .runsel { flex: 1 1 144px; max-width: 440px; min-width: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.wb-resultbar > .runsel select { min-width: 0; width: 100%; }
+.wb-resultbar > .runsel .ui-select { min-width: 0; width: 100%; }
 .wb-resultbar > .wb-stats { flex: 0 1 auto; }
 .wb-resultbar > .wb-split { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-small); color: var(--muted); }
 
 /* Result action row under the selector: left-aligned labelled buttons, links look like quiet buttons. */
 .wb-actions--start .wb-actions-row { margin-left: 0; justify-content: flex-start; }
-.wb-actions-row a.abtn { display: inline-flex; align-items: center; text-decoration: none; }
-.wb-actions-row a.abtn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .wb-pane-status > .wb-actions { display: block; }
 .wb-pane-status > .wb-actions > .wb-actions-row { margin-bottom: var(--space-1); }
 .wb-pane-status { display: grid; gap: var(--space-1); }
@@ -201,9 +180,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 /* A text label beside an icon appears only when the card is wide enough; the icon button keeps its aria-label either way. */
 .wb-btn-text { display: none; margin-left: var(--space-2); }
 @container (min-width: 460px) { .wb-btn-text { display: inline; } }
-
-/* A disabled primary stays visibly the primary: solid outline and weight, not a dashed ghost. */
-.wb-actions .abtn--primary[aria-disabled='true'] { border-style: solid; font-weight: 600; }
 
 /* ---- Fact chips: row variant ---- */
 .wb-chiprow { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; }
@@ -220,10 +196,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .wb-facts-head .wb-link:hover { color: var(--text); }
 .wb-facts-more .wb-fact dd { overflow-wrap: anywhere; }
 .wb-facts-more .wb-fact { padding: var(--space-1) 0; }
-
-/* Result action row: visible button outlines so the links read as buttons. */
-.wb-actions--start .abtn--quiet { color: var(--text); border-color: var(--border-control); background: var(--control); }
-.wb-actions--start .abtn--quiet[aria-disabled='true'] { color: var(--faint); }
 
 /* ---- Answer strip (direction B): verdict and its reason left, the headline numbers right, one rule under ---- */
 .wb-pane-body { container-type: inline-size; }
@@ -254,15 +226,12 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 
 /* ---- Run line: selector left, result actions right ---- */
 .wb-resultbar > .wb-actions-row, .wb-resultbar .wb-actions-row { margin-left: auto; flex: none; }
-/* Result actions read as buttons: an outline, text colour; the primary keeps its inverted fill. */
-.wb-resultbar .abtn--quiet { color: var(--text); padding-inline: var(--space-3); border-color: var(--border-control); background: var(--control); }
-/* Compact result actions fit beside the selector in both supported languages. */
-.wb-resultbar .wb-actions-row .abtn--quiet { padding-inline: var(--space-2); }
-.wb-resultbar .abtn--quiet[aria-disabled='true'] { color: var(--faint); }
 
 /* ---- Splitter between the two panes (drag, arrows, Home / End, double-click reset). The columns come from the inline
    grid-template-columns; the handle is a 17px track with a 1px rule that thickens on hover, focus and drag. ---- */
+.wb-shell.has-split > .wb-split { display: none; }
 @media (min-width: 1000px) {
+  .wb-shell.has-split > .wb-split { display: block; }
   .wb-shell.has-split > .wb-col, .wb-shell.has-split > .wb-col:first-child { padding: 0; border: 0; }
   .wb-split { position: relative; z-index: 3; cursor: col-resize; touch-action: none; outline: none; }
   .wb-split::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: var(--line); }
@@ -272,7 +241,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
   .wb-split:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   .wb-shell.is-dragging { user-select: none; cursor: col-resize; }
 }
-@media (max-width: 999px) { .wb-split { display: none; } }
 .wb-chart-title strong { font: var(--type-section); }
 .wb-stat dd.type-value { font: var(--type-value); }
 .wb-stat dd.type-value-focal { font: var(--type-value-focal); }
@@ -298,7 +266,6 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .comparison-value { white-space: nowrap; }
 .comparison-value.is-subject { font-weight: 600; }
 .wb-seg-setting { min-width: 0; }
-.wb-seg-setting .wb-seg-opt:disabled { color: var(--faint); cursor: not-allowed; border-style: dashed; }
 .wb-seg-setting > p { margin-top: var(--space-1); }
 .metadata-tree { display: grid; gap: var(--space-1); margin: 0; min-width: 0; }
 .metadata-tree > div { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: var(--space-2); }
@@ -308,13 +275,12 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .runrow { display: flex; align-items: center; gap: var(--space-4); min-height: 40px; padding: 0 var(--space-6); position: relative; font: var(--type-nav); }
 .wb-pane-status:has(> .runrow) { padding: 0; }
 .runrow .runsel { margin: 0; display: block; flex: 0 1 auto; }
-.runrow .runsel select { height: 32px; font: var(--type-value); border: 0; background: transparent; padding: 0 var(--space-2); }
 .runrow .wb-status { flex: 1; }
 .runrow .wb-status-line { min-height: 0; }
 .runrow .wb-status-text { font-weight: 400; color: var(--muted); }
 .runrow .wb-bar { display: none; }
 .verdict-block { display: grid; min-width: 0; }
-.verd { --chamfer-line: var(--stroke); isolation: isolate; display: flex; align-items: center; gap: var(--space-6); min-height: 128px; padding: var(--space-4) var(--space-6); background: var(--verdict-bg); border: 1px solid var(--stroke); }
+.verd { --chamfer-line: var(--stroke); isolation: isolate; display: flex; align-items: center; gap: var(--space-6); min-height: 128px; padding: var(--space-4) var(--space-6); background: var(--verdict-bg); border: 1px solid var(--stroke); border-radius: var(--radius-card); }
 .verd::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--text); }
 .verd .topo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .scan { display: none; }
@@ -344,13 +310,7 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .wb-chart-bar .wb-chart-title { flex: none; white-space: nowrap; }
 .wb-chart-bar .wb-split { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .wb-chart:hover .regmark .reg { stroke: var(--text); }
-.wb-resultbar .abtn, .wb-pane-head .abtn { min-height: 28px; height: 28px; }
 .wb-tabpanel > section {
-  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); background: var(--card); }
+  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
 .wb-tabpanel > section:first-child { margin-top: 0; }
 .wb-tabpanel > section > .sec-bar { margin-top: 0; }
-.wb-actions .abtn { border-radius: 999px; }
-.wb-actions-row .abtn:not(:where(.abtn--primary)) { color: var(--muted); }
-.wb-actions-row .abtn:hover:not(:where(.abtn--primary)) { color: var(--text); }
-.wb-actions-row a.abtn:hover:not(:where(.abtn--primary)) { color: var(--text); }
-.wb-actions .abtn[aria-disabled='true']:not(:where(.abtn--primary)) { color: var(--faint); }

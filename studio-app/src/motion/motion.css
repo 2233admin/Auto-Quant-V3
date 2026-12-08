@@ -12,7 +12,6 @@ html[data-fx='1'] .library-row > :last-child { transition: background-size 140ms
 html[data-fx='1'] .regmark .reg { transition: stroke 140ms linear; }
 html[data-fx='1'] .nav .icon { transition: transform 140ms var(--ease-out); }
 html[data-fx='1'] .nav:hover .icon { transform: translateX(2px); }
-html[data-fx='1'] .abtn--primary:hover:not(:disabled)::after { opacity: 1; animation: fx-sweep 420ms var(--ease-out); }
 
 /* ---- Entrances ---- */
 html[data-fx='1'] .sec-bar { animation: fx-wipe 320ms var(--ease-out) backwards; }
@@ -20,13 +19,13 @@ html[data-fx='1'] .sec-bar::after { animation: fx-hatch 380ms var(--ease-out) 12
 html[data-fx='1'] .wb-title-card::after, html[data-fx='1'] .runrow::after, html[data-fx='1'] .wb-pane-head::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--stroke); transform-origin: left; pointer-events: none; animation: fx-hairline 800ms var(--ease-out) backwards; }
 html[data-fx='1'] .runrow::after { animation-delay: 120ms; }
-html[data-fx='1'] .library-row, html[data-fx='1'] .ct, html[data-fx='1'] .wb-actions-row .abtn,
+html[data-fx='1'] .library-row, html[data-fx='1'] .ct, html[data-fx='1'] .wb-actions-row > :is(button, a),
 html[data-fx='1'] .strategy-origin .convert-facts > *, html[data-fx='1'] .rp-right .wb-chart-head ~ * { animation: fx-rise 260ms var(--ease-out) backwards; }
 html[data-fx='1'] .verd { animation: fx-rise 260ms var(--ease-out) 80ms backwards; }
 html[data-fx='1'] .verd::before { transform-origin: top; animation: fx-grow 360ms var(--ease-out) 220ms backwards; }
 html[data-fx='1'] .verd .brk i { animation: fx-snap 260ms var(--ease-out) 240ms backwards; }
 html[data-fx='1'] .verd .scan { display: block; position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: linear-gradient(90deg, transparent calc(100% - 1px), rgb(255 255 255 / 0.4) 0); animation: fx-scan 550ms linear 380ms backwards; }
+  background: linear-gradient(90deg, transparent calc(100% - 1px), var(--scan-ink) 0); animation: fx-scan 550ms linear 380ms backwards; }
 html[data-fx='1'] .bar9 { animation: fx-ticks 420ms steps(14, end) 160ms backwards; }
 html[data-fx='1'] .fx-draw { stroke-dasharray: 1; animation: fx-draw 700ms var(--ease-out) 150ms backwards; }
 html[data-fx='1'] .fx-draw.fx-late { animation-delay: 300ms; }
@@ -67,10 +66,10 @@ html[data-fx='1'] .ct:nth-child(13) { animation-delay: 560ms; }
 html[data-fx='1'] .ct:nth-child(14) { animation-delay: 585ms; }
 html[data-fx='1'] .ct:nth-child(15) { animation-delay: 610ms; }
 html[data-fx='1'] .ct:nth-child(16) { animation-delay: 635ms; }
-html[data-fx='1'] .wb-actions-row .abtn:nth-child(1) { animation-delay: 140ms; }
-html[data-fx='1'] .wb-actions-row .abtn:nth-child(2) { animation-delay: 180ms; }
-html[data-fx='1'] .wb-actions-row .abtn:nth-child(3) { animation-delay: 220ms; }
-html[data-fx='1'] .wb-actions-row .abtn:nth-child(4) { animation-delay: 260ms; }
+html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(1) { animation-delay: 140ms; }
+html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(2) { animation-delay: 180ms; }
+html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(3) { animation-delay: 220ms; }
+html[data-fx='1'] .wb-actions-row > :is(button, a):nth-child(4) { animation-delay: 260ms; }
 
 @keyframes fx-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes fx-hatch { from { transform: translateX(72px); } }
@@ -83,7 +82,6 @@ html[data-fx='1'] .wb-actions-row .abtn:nth-child(4) { animation-delay: 260ms; }
 @keyframes fx-draw { from { stroke-dashoffset: 1; } }
 @keyframes fx-reveal { from { transform: scaleX(0); } }
 @keyframes fx-fade { from { opacity: 0; } }
-@keyframes fx-sweep { to { transform: translateX(260%); } }
 @keyframes fx-drift { from { transform: translate(0, 0); } to { transform: translate(-6px, 4px); } }
 @keyframes fx-blink { 0%, 90%, 100% { opacity: 1; } 95% { opacity: 0.35; } }
 

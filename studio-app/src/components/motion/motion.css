@@ -11,11 +11,11 @@
   content: ''; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; opacity: 0;
 }
 .mo-hl::before {
-  width: var(--mo-a-w, 0px); height: var(--mo-a-h, 0px); border-radius: var(--mo-a-r, 0);
+  width: var(--mo-a-w, 0px); height: var(--mo-a-h, 0px);
   transform: translate(var(--mo-a-x, 0px), var(--mo-a-y, 0px));
 }
 .mo-hl::after {
-  width: var(--mo-h-w, 0px); height: var(--mo-h-h, 0px); border-radius: var(--mo-h-r, 0);
+  width: var(--mo-h-w, 0px); height: var(--mo-h-h, 0px);
   transform: translate(var(--mo-h-x, 0px), var(--mo-h-y, 0px)); background: var(--hover);
   transition: opacity .14s linear;
 }
@@ -24,17 +24,14 @@
 .mo-hl[data-mo-h='enter']::after, .mo-hl[data-mo-h='on']::after { opacity: 1; }
 .mo-hl[data-mo-h='on']::after { transition: transform var(--mo-dur) var(--mo-ease), width var(--mo-dur) var(--mo-ease), height var(--mo-dur) var(--mo-ease), opacity .14s linear; }
 
-/* Tabs: the active indicator is the 2px underline. */
+/* Library filter tabs use the underline. Workbench tabs and radios use the pill fill owned by ui.css. */
 .mo-hl--tabs::before { border-radius: 0; height: 2px; background: var(--text); transform: translate(var(--mo-a-x, 0px), calc(var(--mo-a-y, 0px) + var(--mo-a-h, 0px) - 2px)); }
 .mo-hl--tabs::after { border-radius: 0; }
-/* Segmented toggle: the active indicator is the selected fill. */
-.mo-hl--seg::before { background: var(--selected); border-radius: 0; }
-.mo-hl--seg::after { border-radius: 0; }
 /* Table rows: the hover bar is a faint wash drawn above the cells (sticky, opaque cells would hide it underneath). */
 .mo-hl--overlay::after { z-index: 3; background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 0; }
 
 /* Motion setting off (or system + reduced motion): final states at once. */
-html[data-fx='0'] .mo-hl::before, html[data-fx='0'] .mo-hl::after { transition: none !important; }
+html[data-fx='0'] .mo-hl::before, html[data-fx='0'] .mo-hl::after { transition: none; }
 
 
 /* ---- Collapse / AutoHeight ---- */
@@ -70,11 +67,10 @@ html[data-fx='0'] .mo-copy-icon > svg { transition: none; }
 
 
 /* ---- Theme switch: colours cross-fade for the length of one toggle (class set by startThemeTransition) ---- */
-.mo-theme-anim, .mo-theme-anim *, .mo-theme-anim *::before, .mo-theme-anim *::after {
-  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease !important;
+html[data-fx='1'].mo-theme-anim, html[data-fx='1'].mo-theme-anim *,
+html[data-fx='1'].mo-theme-anim *::before, html[data-fx='1'].mo-theme-anim *::after {
+  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease;
 }
-/* Motion setting off (or system + reduced motion): final states at once. */
-html[data-fx='0'] .mo-theme-anim, html[data-fx='0'] .mo-theme-anim *, html[data-fx='0'] .mo-theme-anim *::before, html[data-fx='0'] .mo-theme-anim *::after { transition: none !important; }
 
 
 /* DataTable rows: opaque sticky row headers keep their own fill, the wash above does the hovering. */
@@ -88,7 +84,8 @@ html[data-fx='0'] .mo-theme-anim, html[data-fx='0'] .mo-theme-anim *, html[data-
 .mo-demo-sub { margin: 0; font: var(--type-small); font-weight: 600; color: var(--muted); }
 .mo-demo-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .mo-demo-list { list-style: none; margin: 0; padding: 0; width: min(100%, 22rem); }
-.mo-demo-list li { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); cursor: default; }
+.mo-demo-list li, .mo-demo-list.mo-hl::after { border-radius: var(--radius-option); }
+.mo-demo-list li { padding: var(--space-2) var(--space-3); cursor: default; }
 .mo-demo-pad p, .mo-demo-pad { margin: 0; padding: var(--space-1) var(--space-3); font: var(--type-small); }
 .mo-demo-auto { width: min(100%, 22rem); border: 1px solid var(--line-strong); }
 .mo-demo-bar { width: min(100%, 22rem); }
