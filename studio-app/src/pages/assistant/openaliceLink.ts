@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useHosted } from '../../actions/ActionsContext'
+import { uiText } from '../../i18n'
 import type { ProjectSnapshot, RunRow, SessionSnapshot } from '../../api'
 
 /**
@@ -83,7 +85,8 @@ export async function openHandoff(context: HandoffContext, win: Opener = window)
   const tab = win.open('', '_blank')
   try {
     const url = await handoffUrl(context)
-    if (!tab) { win.open(url, '_blank', 'noopener'); return }
+    // A second attempt outside the click is blocked too, and `noopener` hides whether it opened.
+    if (!tab) throw new Error(uiText('The browser blocked the new tab. Allow pop-ups for Studio and try again.'))
     tab.opener = null
     tab.location.href = url
   } catch (error) {
@@ -92,12 +95,16 @@ export async function openHandoff(context: HandoffContext, win: Opener = window)
   }
 }
 
-/** A page's hand-off buttons: `open` follows `openHandoff`; `error` is why the last hand-off could not open. */
+/** A page's hand-off buttons: `open` follows `openHandoff`, one at a time; `error` is why the last one could not open; `available` is false inside a host. */
 export function useHandoff() {
+  const hosted = useHosted()
   const [error, setError] = useState('')
+  const busy = useRef(false)
   const open = (context: HandoffContext) => {
+    if (busy.current) return
+    busy.current = true
     setError('')
-    openHandoff(context).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    openHandoff(context).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))).finally(() => { busy.current = false })
   }
-  return { open, error }
+  return { open, error, available: !hosted }
 }

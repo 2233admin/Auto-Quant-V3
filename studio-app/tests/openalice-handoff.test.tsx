@@ -89,8 +89,8 @@ test('the new tab opens inside the click and goes to OpenAlice once Studio answe
   assert.deepEqual(opened.splice(0), [['', '_blank']])
   assert.equal(ok.opener, null)
   assert.equal(ok.location.href, `${DESK}?project=timing`)
-  await openHandoff({ project: 'timing' }, opener(null))
-  assert.deepEqual(opened.splice(0), [['', '_blank'], [`${DESK}?project=timing`, '_blank', 'noopener']], 'a blocked pop-up opens the link directly')
+  await assert.rejects(openHandoff({ project: 'timing' }, opener(null)), /blocked the new tab/, 'a blocked pop-up is reported, not retried silently')
+  assert.deepEqual(opened.splice(0), [['', '_blank']])
 
   globalThis.fetch = (async () => new Response(JSON.stringify({ ok: false, error: { code: 'studio.failed', message: 'Studio failed' } }), { status: 500 })) as unknown as typeof fetch
   const failing = tab()

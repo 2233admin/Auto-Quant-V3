@@ -113,8 +113,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       </div>
       <div className="idea-action-chips" data-measure="chips"><ActionRow align="start" secondary={[
         { label: uiText("Parameters"), onClick: () => setParameters(true) },
-        ...(sections ? [{ label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, studyId, run, 'optimise')) }, { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
-        ...((failedRun || failedJob) && !pending ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, studyId, run, 'fix')) }] : []),
+        ...(sections ? [...(handoff.available ? [{ label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, studyId, run, 'optimise')) }] : []), { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
+        ...(handoff.available && (failedRun || failedJob) && !pending ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, studyId, run, 'fix')) }] : []),
         ...(run && !pending ? [{ ...printAction(), label: uiText("Export PDF"), ariaLabel: uiText("Export PDF") }, { label: uiText("Export JSON"), onClick: exportJson }] : []),
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
       ]} />{handoff.error && <p className="small sig" role="alert">{handoff.error}</p>}</div>
