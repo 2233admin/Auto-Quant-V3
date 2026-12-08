@@ -14,7 +14,8 @@
 .fe-line.is-error .fe-line-t { color: var(--signal); }
 .fe-line > * { flex: none; }
 .fe-line > .fe-line-t { flex: 1 1 auto; }
-.fe-line .abtn { min-height: 22px; padding: 0 var(--space-2); font-size: var(--size-label); }
+.fe-line .abtn { padding: 0 var(--space-2); font-size: var(--size-label); }
+.fe-line .abtn:not(:where(.wb-pane-head .abtn, .wb-resultbar .abtn)) { min-height: 22px; }
 .fe-more { font: var(--type-small); color: var(--muted); }
 
 .fe-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2); }

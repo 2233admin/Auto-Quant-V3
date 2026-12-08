@@ -19,7 +19,7 @@ Move screen declarations and theme tokens. Preserve the DOM, interaction states,
 ## Acceptance and work
 
 - [x] Compare two independent full-route captures of the unchanged real workspace at 1440×900 in both themes.
-- [ ] Merge tokens and component rules in batches, rebuilding and comparing to the original capture before each commit.
+- [x] Merge tokens and component rules in batches, rebuilding and comparing to the original capture before each commit.
 - [ ] Remove obsolete imports, selectors and documentation references. Run Studio checks and record the final evidence.
 
 ## Verification
@@ -29,3 +29,5 @@ The read-only server serves the unchanged built CSS. Each capture waits for the 
 The workspace tuning page pins the first arriving Project. Selecting the first card after the list settles makes its detail panel repeatable without ignoring any style. Two serial captures of the unchanged build matched exactly: 72 routes and 46,409 visible elements per theme.
 
 The token batch moved the final screen and paper palettes, typography, spacing, radii and sign switch into `design/tokens.css`. Its rebuilt package matched the baseline on all 72 routes in both themes; no properties or elements were excluded.
+
+The chart and library batch and the final shared-component batch also matched the original capture. The latter initially differed at two Project Session identifier headings per theme; the page now preserves their monospace face. All seven overlay imports are gone, with no fallback override sheet.

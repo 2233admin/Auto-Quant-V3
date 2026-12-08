@@ -8,7 +8,7 @@
 .pg .notice { max-width: none; }
 
 /* Two columns for naturally paired blocks; a single column below 1100px. */
-.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--card-gap); }
 .cols--3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .cols--2-3 { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .cols > * { min-width: 0; }
@@ -34,13 +34,13 @@
   grid-column: full; position: sticky; top: 52px; z-index: 5; background: var(--bg);
   padding: var(--space-2) max(var(--gutter), calc((100% - var(--page-max)) / 2)); margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
 }
-.secnav ul { display: flex; width: max-content; max-width: 100%; gap: var(--space-1); margin: 0; padding: var(--space-1); list-style: none; overflow-x: auto; border: 1px solid var(--line-strong); background: var(--raised); }
+.secnav ul { display: flex; width: max-content; max-width: 100%; margin: 0; list-style: none; overflow-x: auto; border: 1px solid var(--border-control); gap: 2px; padding: 2px; background: var(--control); }
 .secnav a {
   display: block; padding: var(--space-1) var(--space-3); color: var(--muted); text-decoration: none;
   font: var(--type-small); white-space: nowrap;
 }
 .secnav a:hover { color: var(--text); background: var(--hover); }
-.secnav a[aria-current='location'] { color: var(--text); background: var(--selected); }
+.secnav a[aria-current='location'] { background: var(--seg-on); color: var(--seg-on-text); }
 .secnav a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 /* Summary band: verdict, headline numbers and next move, compact, above the fold. */
 .band { display: grid; gap: var(--space-3); border: 0; border-bottom: 1px solid var(--line-strong); background: transparent; padding: 0 0 var(--space-4); }
@@ -50,7 +50,6 @@
 .band .verdict--fail { border-left-color: var(--signal); }
 .band .verdict--inconclusive { border-left-color: var(--warn); }
 .band .cmd { background: var(--bg); }
-.band .sec h2 { border-bottom-color: var(--line); }
 
 /* Folded sections: the whole heading row is the control. */
 .sec--fold > details > summary {
@@ -58,7 +57,7 @@
   padding-bottom: var(--space-2); border-bottom: 1px solid var(--line);
 }
 .sec--fold > details > summary::-webkit-details-marker { display: none; }
-.sec--fold > details > summary h2 { margin: 0; padding: 0; border: 0; }
+.sec--fold > details > summary h2 { margin: 0; padding: 0; }
 .sec--fold > details > summary .sec-cap { margin: 0; flex: 1; }
 .sec--fold > details > summary::after { content: 'Show'; margin-left: auto; font: var(--type-label); color: var(--faint); }
 .sec--fold > details[open] > summary::after { content: 'Hide'; }
@@ -89,3 +88,8 @@ html[lang="zh-CN"] .sec--fold > details[open] > summary::after { content: 'æ”¶èµ
 .pg-top .runsel { margin-top: 0; }
 .pg-top .runsel a { min-width: 0; }
 .pg-top nav { justify-self: end; max-width: 100%; }
+.cols > section.sec {
+  margin-top: var(--card-gap); padding: var(--card-pad); border: 1px solid var(--border); background: var(--card); }
+.cols > section.sec > h2 { margin-top: 0; }
+.sec--fold > details > summary h2:not(:where(.sec-bar)) { border: 0; }
+.band .sec h2:not(:where(.sec-bar)) { border-bottom-color: var(--line); }

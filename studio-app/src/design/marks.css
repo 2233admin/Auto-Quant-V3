@@ -1,0 +1,27 @@
+/* Shared section titles and decorative marks rendered by design/marks.tsx. */
+.mk { font: var(--type-micro); letter-spacing: var(--micro-tracking); text-transform: uppercase; color: var(--faint); white-space: nowrap; font-style: normal; }
+.sec-bar-title { font: var(--type-section); min-width: 0; display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text); }
+.sec-bar h1, .sec-bar h2, .sec-bar h3, .sec-bar strong { font: var(--type-section); color: var(--text); }
+.ch { position: relative; clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, 0 100%); }
+.ch::after { content: ''; position: absolute; top: 0; right: 0; width: var(--chamfer); height: var(--chamfer); pointer-events: none;
+  background: linear-gradient(to bottom left, transparent calc(50% + 0.5px), var(--chamfer-line, var(--line-strong)) calc(50% + 0.5px), var(--chamfer-line, var(--line-strong)) calc(50% + 1.7px), transparent calc(50% + 1.7px)); }
+.sec-bar { position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--space-3); background: transparent; color: var(--text); padding: 0; min-height: 32px; border-bottom: 1px solid var(--border); }
+.sec-bar::after { position: absolute; right: 0; top: 0; bottom: 0; width: 72px; pointer-events: none; background: var(--hatch); content: none; }
+.sec-bar > svg.icon { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.sec-bar-micro { margin-left: auto; color: var(--muted); display: none; }
+.sec-bar .wb-chart-toggle { margin-left: auto; position: relative; z-index: 1; }
+.sec-bar .sec-bar-micro + .wb-chart-toggle { margin-left: var(--space-3); }
+.mkw { align-items: center; flex: none; margin-left: auto; position: relative; z-index: 1; display: none; }
+.bar9 { color: var(--faint); margin-right: 14px; flex: none; }
+.brk { position: absolute; inset: 0; pointer-events: none; }
+.brk i { position: absolute; width: 10px; height: 10px; border: 0 solid var(--brk); }
+.brk i:nth-child(1) { left: 5px; top: 5px; border-width: 1px 0 0 1px; --bx: -5px; --by: -5px; }
+.brk i:nth-child(2) { right: 13px; top: 5px; border-width: 1px 1px 0 0; --bx: 5px; --by: -5px; }
+.brk i:nth-child(3) { left: 5px; bottom: 5px; border-width: 0 0 1px 1px; --bx: -5px; --by: 5px; }
+.brk i:nth-child(4) { right: 5px; bottom: 5px; border-width: 0 1px 1px 0; --bx: 5px; --by: 5px; }
+.regmark { position: absolute; pointer-events: none; z-index: 2; color: var(--faint); }
+.regmark .reg { stroke: var(--faint); }
+.regmark-tl { top: 2px; left: 2px; }
+.regmark-tr { top: 2px; right: 2px; }
+.regmark-bl { bottom: 2px; left: 2px; }
+.regmark-br { bottom: 2px; right: 2px; }

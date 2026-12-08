@@ -83,7 +83,7 @@
      section before it. Chrome honours break-before: avoid only against a sibling, so the tab wrappers give way and the
      sections and the note share one flow. */
   .wb-shell:has(.print-header) :is(.wb-tabs, .wb-tabpanel) { display: contents !important; }
-  .wb-shell:has(.print-header) .wb-tabpanel > :first-child { margin-top: 4mm; }
+  .wb-shell:has(.print-header) .wb-tabpanel > :first-child:not(section) { margin-top: 4mm; }
   .wb-shell:has(.print-header) .fr-note { margin-top: 4mm !important; break-before: avoid; break-inside: avoid; }
 
   /* ---- Run identity at the top of the first page ---- */

@@ -133,6 +133,8 @@
   --hatch: repeating-linear-gradient(135deg, var(--hatch-ink) 0 1px, transparent 1px 5px);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mo-ease: var(--ease-out);
+  --mo-dur: .26s;
   --focus-ring: 2px solid var(--text);
   --pane-pad: var(--space-3);
   --card-pad: var(--space-3) var(--space-4);

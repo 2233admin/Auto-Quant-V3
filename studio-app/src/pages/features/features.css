@@ -2,7 +2,7 @@
 .fs-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; }
 .fs-toolbar p { margin: 0; }
 .fs-presets { display: flex; gap: var(--space-1); }
-.fs-presets .abtn[aria-pressed='true'] { background: var(--contrast); color: var(--on-contrast); }
+.fs-presets .abtn[aria-pressed='true'] { color: var(--on-contrast); }
 .fs-bar { display: flex; align-items: center; gap: var(--space-2); font: var(--type-small); }
 .fs-bar input { width: 7em; font: var(--type-small-mono); }
 .fs-stage { position: relative; height: min(64vh, 620px); min-height: 320px; margin-top: var(--space-2); border: var(--rule) solid var(--line); background: var(--raised); }

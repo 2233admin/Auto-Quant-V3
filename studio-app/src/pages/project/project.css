@@ -1,5 +1,6 @@
 /* Project research blocks: ledger, trial matrix, trajectory, selection evidence, question, reports. */
 .pj-sub { font: var(--type-section); margin: var(--space-4) 0 var(--space-2); }
+.pj-sub.mono { font-family: var(--font-mono); }
 .pj-sub:first-child { margin-top: 0; }
 .pj-na { color: var(--faint); font: var(--type-body); }
 .chip { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: var(--type-label); white-space: nowrap; }

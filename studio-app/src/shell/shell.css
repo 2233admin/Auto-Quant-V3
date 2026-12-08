@@ -25,7 +25,7 @@
 .faint { color: var(--faint); }
 .small { font-size: var(--size-small); line-height: 18px; }
 
-kbd { font: var(--type-label-mono); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 0; padding: 0 var(--space-1); white-space: nowrap; }
+kbd { border: 1px solid var(--line-strong); white-space: nowrap; border-radius: 0; font: var(--type-micro); letter-spacing: 0.06em; color: var(--faint); padding: 0 6px; }
 
 /* ---- Rail ---- */
 .rail {
@@ -103,7 +103,7 @@ a.railitem:hover { color: var(--text); }
 .crumbs li + li::before { content: '/'; color: var(--faint); }
 .crumbs a { max-width: 300px; color: var(--muted); text-decoration: none; }
 .crumbs a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.crumbs .is-here { max-width: 420px; color: var(--text); font-weight: 500; }
+.crumbs .is-here { max-width: 420px; color: var(--text); font-family: var(--font-sans); font-weight: 600; }
 .tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; font-size: var(--size-small); }
 /*
  * The run page's four view tabs leave a long run name a few characters per line below about 1280 px:
@@ -127,13 +127,9 @@ a.railitem:hover { color: var(--text); }
 }
 .live-toggle:hover { background: var(--hover); color: var(--text); }
 .live-toggle[aria-pressed='true'] { color: var(--text); background: var(--raised); box-shadow: none; }
-.seg { display: flex; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--line-strong); border-radius: 0; }
-.seg button {
-  padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: 0; background: none;
-  color: var(--muted); font: var(--type-small); white-space: nowrap; cursor: pointer;
-}
-.seg button:hover { color: var(--text); }
-.seg button[aria-pressed='true'] { color: var(--text); border-color: var(--stroke); background: var(--raised); }
+.seg { border-radius: 0; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-control); background: var(--control); height: auto; }
+.seg button { border-radius: 0; white-space: nowrap; cursor: pointer; height: 26px; padding: 0 var(--space-3); border: 0; background: transparent; color: var(--muted); font: var(--type-small); font-weight: 500; }
+.seg button[aria-pressed='true'] { background: var(--seg-on); color: var(--seg-on-text); font-weight: 500; }
 .top-mark, .top-button { display: none; }
 .top-button {
   align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 var(--space-2);
@@ -147,11 +143,7 @@ a.railitem:hover { color: var(--text); }
 .dmeta-item { display: inline-flex; align-items: center; gap: var(--space-1); }
 
 /* ---- Ctrl K palette ---- */
-.palette {
-  width: min(640px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 120px)); margin: 12vh auto auto; padding: 0;
-  border: 1px solid var(--line-strong); border-radius: var(--radius-float); background: var(--raised); color: var(--text);
-  box-shadow: none;
-}
+.palette { width: min(640px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 120px)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--border); color: var(--text); box-shadow: none; border-radius: 0; background: var(--card); }
 .palette::backdrop, .sheet::backdrop { background: rgb(0 0 0 / 50%); }
 .palette-body { display: flex; flex-direction: column; max-height: inherit; }
 .palette-input {
@@ -205,3 +197,9 @@ a.railitem:hover { color: var(--text); }
   .tab .nav-short { display: block; }
   .tab .pending { position: absolute; top: -4px; right: 8px; }
 }
+.modal { box-shadow: none; border-radius: 0; border-color: var(--border); background: var(--card); }
+.seg button.is-on { background: var(--seg-on); color: var(--seg-on-text); font-weight: 500; }
+.updated.is-loading { display: inline-grid; cursor: default; }
+.updated.is-loading > * { grid-area: 1 / 1; }
+.updated-ghost { display: inline-flex; gap: var(--space-1); visibility: hidden; }
+.updated-label { justify-self: end; }

@@ -1,12 +1,13 @@
 import { useMemo, type ReactNode } from 'react'
 import { Icon, type IconName } from './icons'
+import './marks.css'
 
 export { Icon }
 
 /* Direction H industrial marks. All are original, drawn as inline SVG or CSS; they carry no data and are decorative
    (aria-hidden) unless stated. Colours are tokens, so light and dark both work. */
 
-/** Section header bar: dark grey bar, icon, Chinese title, uppercase micro-label at the right, hatch strip (CSS). */
+/** Section header: the icon and title share a row; CSS controls the decorative label. */
 export function SectionBar({ icon, children, micro, as: Tag = 'div', className = '', id }: { icon?: IconName; children: ReactNode; micro?: ReactNode; as?: 'div' | 'h2' | 'h3'; className?: string; id?: string }) {
   return (
     <Tag className={`sec-bar ${className}`.trim()} id={id}>

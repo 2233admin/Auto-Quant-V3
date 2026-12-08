@@ -1,7 +1,6 @@
 /* "Manifest only" beside a Project's valid state, the Verify bytes button and its answer. */
 .data-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font: var(--type-small); }
 .data-check-tag { padding: 0 var(--space-1); border: 1px dashed var(--line-strong); color: var(--muted); font: var(--type-label); white-space: nowrap; }
-.data-check-run { min-height: 28px; }
 .data-check-result { flex-basis: 100%; margin: 0; color: var(--muted); }
 .data-check-result[data-valid='false'] .data-check-word, p.data-check-result[data-valid='false'] { color: var(--signal); }
 .data-check-word { font-weight: 600; }

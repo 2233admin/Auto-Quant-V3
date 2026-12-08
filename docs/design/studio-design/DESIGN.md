@@ -99,9 +99,9 @@ spacing:
 
 Status: DECIDED for type, spacing and lines. On 2026-11-04 the owner chose visual direction B ("dense terminal, clear layers", one of three rendered directions compared for issue #22) and asked for it one size step smaller; the type scale, spacing scale and line rules below replace the DRAFT values. Colour, sign option C and the Settings convention switch are unchanged. The values live in `design-system/tokens.json`; the usage rules live in `design-system/README.md`. This file holds product identity, hierarchy, templates and wording, and points at the package instead of repeating it.
 
-## Panda alignment layer (2026-12-01)
+## Component appearance
 
-The owner named PandaAI (QUBE) as the visual reference for components and Chinese typesetting, with the OpenAlice host UI as a second reference. `studio-app/src/design/panda-align.css` is loaded last; only the look follows Panda, never its features, page structure or flows (measured values: `docs/design/pandaai-frontend-study.md` section 2). Owner decisions 2026-12-01: corners stay square with the 8px chamfer (Panda's rounded containers and pill controls are not adopted; only sizes, borders, type and density follow Panda), and headings are upright Noto Sans SC 600 (see Fonts below). The layer also hides the uppercase micro-labels, barcode, hatch strip, row and nav indices, turns section bars into plain card titles with one hairline, gives segmented controls one bordered group with a light active item, gives tables a 12px header and row hairlines, and puts the library list, dialogs and popovers on a card surface with a 10 percent border.
+PandaAI (QUBE) is the visual reference for components and Chinese typesetting, not for features or page structure (see `docs/design/pandaai-frontend-study.md`, section 2). The final theme values live in `studio-app/src/design/tokens.css`; each component or page owns its final CSS, including the rounded surfaces adopted on 2026-12-07.
 
 ## Direction H (owner decision 2026-11-04)
 

@@ -4,8 +4,6 @@
  * the CSS is written for Studio's tokens and uses no colour, font or radius of its own. Everything here is switched off under
  * the Motion setting (off, or system with reduced motion).
  */
-:root { --mo-ease: cubic-bezier(.22, 1, .36, 1); --mo-dur: .26s; }
-
 /* ---- Sliding highlight: indicators are the container's ::before (active) and ::after (hover). See useSlidingHighlight. ---- */
 :where(.mo-hl) { position: relative; }  /* :where keeps a host's own position (the sticky rail) */
 .mo-hl { isolation: isolate; }
@@ -26,8 +24,8 @@
 .mo-hl[data-mo-h='enter']::after, .mo-hl[data-mo-h='on']::after { opacity: 1; }
 .mo-hl[data-mo-h='on']::after { transition: transform var(--mo-dur) var(--mo-ease), width var(--mo-dur) var(--mo-ease), height var(--mo-dur) var(--mo-ease), opacity .14s linear; }
 
-/* Tabs: the active indicator is the 3px underline. */
-.mo-hl--tabs::before { height: 3px; border-radius: 0; background: var(--text); transform: translate(var(--mo-a-x, 0px), calc(var(--mo-a-y, 0px) + var(--mo-a-h, 0px) - 3px)); }
+/* Tabs: the active indicator is the 2px underline. */
+.mo-hl--tabs::before { border-radius: 0; height: 2px; background: var(--text); transform: translate(var(--mo-a-x, 0px), calc(var(--mo-a-y, 0px) + var(--mo-a-h, 0px) - 2px)); }
 .mo-hl--tabs::after { border-radius: 0; }
 /* Segmented toggle: the active indicator is the selected fill. */
 .mo-hl--seg::before { background: var(--selected); border-radius: 0; }
@@ -55,10 +53,7 @@ html[data-fx='0'] .mo-collapse, html[data-fx='0'] .mo-collapse[data-open] { tran
 
 /* ---- Progress ---- */
 .wb-bar.mo-progress > span { width: 100%; transform-origin: left center; transition: transform .6s var(--mo-ease); }
-.wb-bar.mo-progress.is-indeterminate > span {
-  width: 100%; transform: none; transition: none; background: linear-gradient(90deg, transparent 0%, var(--muted) 50%, transparent 100%);
-  background-size: 40% 100%; background-repeat: no-repeat; background-position: -40% 0; opacity: .7; animation: mo-shimmer 1.8s ease-in-out infinite;
-}
+.wb-bar.mo-progress.is-indeterminate > span { width: 100%; transform: none; transition: none; opacity: .7; animation: mo-shimmer 1.8s ease-in-out infinite; background: var(--muted); }
 @keyframes mo-shimmer { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 /* Motion setting off (or system + reduced motion): final states at once. */
 html[data-fx='0'] .wb-bar.mo-progress > span { transition: none; }html[data-fx='0'] .wb-bar.mo-progress.is-indeterminate > span { animation: none; background: var(--muted); opacity: .4; }

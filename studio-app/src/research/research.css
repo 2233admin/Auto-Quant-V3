@@ -37,7 +37,7 @@
 .rs-scrub input { flex: 1; max-width: 32rem; accent-color: var(--text); }
 /* Narrow screens: the title bar grows and wraps instead of clipping the title and its description. */
 @media (max-width: 767px) {
-  .rs-library .library-title.sec-bar { height: auto; min-height: 56px; flex-wrap: wrap; padding: var(--space-3) var(--space-4); row-gap: var(--space-1); }
+  .rs-library .library-title.sec-bar { flex-wrap: wrap; row-gap: var(--space-1); }
   .rs-library .library-title p { flex-basis: 100%; white-space: normal; overflow: visible; }
   .rs-library .library-title .mkw { display: none; }
   .rs-page .pg-head h1 { overflow-wrap: anywhere; }

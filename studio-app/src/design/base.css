@@ -12,21 +12,22 @@ mark {
   font-size: 100%;
   vertical-align: baseline;
 }
-button, select, input, textarea { border-radius: 0; font-family: inherit; }
+select, input, textarea { font-family: inherit; border-radius: 0; }
+button { border-radius: 0; font-family: inherit; }
 article, aside, details, figcaption, figure, footer, header, menu, nav, section { display: block; }
-body { line-height: 1; font-weight: 400; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; margin: 0; background: var(--bg); color: var(--text); font: var(--type-body); }
 ol, ul { list-style: none; }
 blockquote, q { quotes: none; }
 table { border-collapse: collapse; border-spacing: 0; }
 html { box-sizing: border-box; font-size: 100%; }
 *, *::before, *::after { box-sizing: inherit; }
-code { font-family: var(--font-mono); }
+code { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--size-body); }
 strong { font-weight: 600; }
 em { font-style: italic; }
 a { color: var(--text); }
 h1 { font: var(--type-page-title); }
 h2, h3, h4, h5 { font: var(--type-section); }
-h6 { font: var(--type-body); font-weight: 600; }
+h6 { font: var(--type-section); }
 p { font: var(--type-body); }
 
 /* ---- Notice (design-system Notice): the low-contrast Carbon notice's metrics, coloured from the tokens ---- */
@@ -57,22 +58,18 @@ p { font: var(--type-body); }
 }
 .term:hover { border-bottom-color: var(--text); }
 .term[data-focus-visible] { outline: var(--focus-ring); outline-offset: 2px; }
-.term-pop {
-  max-width: 11rem; padding: var(--space-2) var(--space-4); border-radius: var(--radius-float); background: var(--text); color: var(--bg);
-  font: var(--type-small); word-break: break-word;
-}
+.term-pop { max-width: 11rem; padding: var(--space-2) var(--space-4); color: var(--bg); font: var(--type-small); word-break: break-word; box-shadow: none; border-radius: 0; border-color: var(--border); background: var(--card); }
 .term-pop::before { content: ''; position: absolute; left: 50%; margin-left: calc(-1 * var(--space-1)); border: 5px solid transparent; }
 .term-pop[data-placement='bottom']::before { top: -10px; border-bottom-color: var(--text); }
 .term-pop[data-placement='top']::before { bottom: -10px; border-top-color: var(--text); }
 
 /* ---- Page ground and shared small pieces (moved from the retired design-system/components/bundle.css, same order) ---- */
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
+html { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); }
 .muted { color: var(--muted); }
 .mono { font-family: var(--font-mono); }
-.num { font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
 /* Beats `.small`: a muted paragraph (empty, loading and error lines) reads at 13/1.7. */
 p.muted { font: var(--type-body); margin: 0; }
-code { font-family: var(--font-mono); font-size: var(--size-small); font-variant-numeric: tabular-nums; }
 
 /* ---- Markdown (library pages, hypothesis bodies, meta notes): only rules and type, no filled blocks ---- */
 .md { font: var(--type-body); overflow-wrap: anywhere; }
@@ -102,3 +99,16 @@ code { font-family: var(--font-mono); font-size: var(--size-small); font-variant
 *::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 0; }
 *::-webkit-scrollbar-thumb:hover { background: var(--text-muted, var(--line-strong)); }
 input[type="checkbox"], input[type="radio"] { margin: 0; }
+.type-page-title { font: var(--type-page-title); }
+.type-section { font: var(--type-section); }
+.type-body { font: var(--type-body); }
+.type-small { font: var(--type-small); }
+.type-label { font: var(--type-label); }
+.type-value { font: var(--type-value); }
+.type-value-focal { font: var(--type-value-focal); }
+[data-sign='positive'] { color: var(--sign-positive); }
+[data-sign='negative'] { color: var(--sign-negative); }
+[data-sign='neutral'] { color: var(--sign-neutral); }
+body * { font-variant-numeric: tabular-nums !important; }
+.type-value-lg { font: var(--type-value-lg); }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--text); }

@@ -39,3 +39,8 @@
 .pj-session:target { background: var(--selected); }
 .pj-hero .pj-fig { margin: 0; }
 @media (max-width: 1100px) { .pj-next { grid-template-columns: minmax(0, 1fr); } }
+/* Reserve the action column while the catalog is loading. */
+@media (min-width: 1101px) {
+  .pj-next { grid-template-columns: minmax(0, 1fr) 320px; }
+  .pj-next-act { max-width: none; }
+}
