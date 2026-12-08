@@ -1,3 +1,4 @@
+import { Chip } from '../components/ui'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import type { ReactNode } from 'react'
 import type {
@@ -103,7 +104,7 @@ function OutcomeCard({ title, outcome }: { title: string; outcome: EnvelopeOutco
     <article className="ocard" aria-label={title}>
       <header>
         <h3>{title}</h3>
-        <span className={outcome.guard === 'ok' ? 'badge' : 'badge is-warn'}>{GUARD_LABEL[outcome.guard]}</span>
+        <Chip size="xs" className={outcome.guard === 'ok' ? 'badge' : 'badge is-warn'}>{GUARD_LABEL[outcome.guard]}</Chip>
       </header>
       <p className="big mono">{outcome.estimate === null ? '—' : pct(outcome.estimate)}</p>
       <p>
@@ -118,12 +119,12 @@ function OutcomeCard({ title, outcome }: { title: string; outcome: EnvelopeOutco
       ) : (
         <ul className="chips">
           {outcome.perYear.map((year) => (
-            <li key={year.year} className="chip">
-              <span className="mono">{year.year}</span>
-              <span className="mono">
-                {year.successes}/{year.n}
-              </span>
-              <span className="faint mono small">{year.estimate === null ? 'n<10' : pct(year.estimate, 0)}</span>
+            <li key={year.year}>
+              <Chip size="xs">
+                <span className="mono">{year.year}</span>
+                <span className="mono">{year.successes}/{year.n}</span>
+                <span className="faint mono small">{year.estimate === null ? 'n<10' : pct(year.estimate, 0)}</span>
+              </Chip>
             </li>
           ))}
         </ul>

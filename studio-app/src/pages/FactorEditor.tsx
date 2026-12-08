@@ -1,3 +1,4 @@
+import { Button, Chip, Select } from '../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { type FactorDiagnostics, type ProjectSnapshot } from '../api'
@@ -133,7 +134,7 @@ export function VariantAction({ project, study }: { project: ProjectSnapshot; st
     : !study.predictionUniverse.predictionAssets?.length || !study.dataset.timeRange?.start || !study.dataset.timeRange?.end
       ? uiText('This Run did not publish its prediction assets or analysis window.') : null
   const title = uiText('New idea with these parameters')
-  return <><button type="button" className="abtn" disabled={!!reason} onClick={() => setOpen(true)}>{title}</button>
+  return <><Button type="button" disabled={!!reason} onClick={() => setOpen(true)}>{title}</Button>
     {reason && <small className="muted">{reason}</small>}
     {open && actions?.state.mode === 'on' && <Modal open label={title} className="adialog" onClose={() => setOpen(false)}>
       <VariantDialog key={study.run.id} project={project} study={study} b={actions.state.bootstrap} close={() => setOpen(false)} />
@@ -153,7 +154,7 @@ function VariantDialog({ project, study, b, close }: { project: ProjectSnapshot;
   return <div className="adialog-body">
     <header className="adialog-head"><h2>{uiText('New idea with these parameters')}</h2><p>{uiText('Creates a new Project and Study. The source stays unchanged.')}</p></header>
     {data ? <VariantForm project={project} study={study} b={b} {...data} close={close} /> : <>
-      <p role={error ? 'alert' : 'status'}>{error || uiText('Loading…')}</p><button className="abtn" onClick={close}>{uiText('Cancel')}</button>
+      <p role={error ? 'alert' : 'status'}>{error || uiText('Loading…')}</p><Button onClick={close}>{uiText('Cancel')}</Button>
     </>}
   </div>
 }
@@ -219,8 +220,8 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
     <label className="afield">{uiText('Project id')}<input autoFocus className="fe-input" value={id} maxLength={64} onChange={e => { setId(e.target.value); clearPreview() }} /></label>
     <label className="afield">{uiText('Original question')}<textarea className="fe-input" value={question} maxLength={500} onChange={e => { setQuestion(e.target.value); clearPreview() }} /></label>
     {!initial.bound && <p className="small muted">{uiText('This Run has no Studio question binding. The text is the current Project question, not a verified Run-time copy.')}</p>}
-    <label className="afield">{uiText('Staged dataset')}<select className="fe-input" value={source} onChange={e => { setSource(e.target.value); setRestored(false); setMissingTable(false); analysis.reset(); clearPreview() }}>
-      <option value="">{uiText('Select a complete package')}</option>{sources.map(path => <option key={path}>{path}</option>)}</select></label>
+    <label className="afield">{uiText('Staged dataset')}<Select value={source} onChange={next => { setSource(next); setRestored(false); setMissingTable(false); analysis.reset(); clearPreview() }}
+      options={[{ value: '', label: uiText('Select a complete package') }, ...sources.map(path => ({ value: path, label: path }))]} /></label>
     <p className="small muted">{uiTemplate('Choose dataset {0}, version {1}.', [study.dataset.id, study.dataset.version])} <Info label={uiText('About trial families')}>{uiText('Keeping the question, dataset asset list and prediction assets unchanged shares the trial-family budget. Editing the question or either asset list starts a new family.')} {uiText('Matching metadata does not prove identical source bytes.')}</Info></p>
     <fieldset className="idea-assets"><legend>{uiText('Prediction assets')}</legend>{study.dataset.universe.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); clearPreview() }} />)}</fieldset>
     {!restored && <><FactChips label={uiText('Parameters fixed by the Study')} compact={false} locked facts={[...lockedFacts(study),
@@ -242,9 +243,8 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
       <label className="asecond"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
     {error && <p role="alert" className="sig small">{error}</p>}
   </fieldset></div>
-  <footer className="adialog-foot"><button type="button" className="abtn" onClick={close} disabled={busy}>{uiText('Cancel')}</button>
-    <button type="button" className="abtn abtn--primary" disabled={!!reason || (!!preview && !acknowledged)} onClick={() => preview ? void confirm() : void review(!restored)}>
-      {preview ? uiText('Confirm and bind dataset') : restored ? uiText('Preview intake command') : uiText('Review staged package')}</button>
+  <footer className="adialog-foot"><Button type="button" onClick={close} disabled={busy}>{uiText('Cancel')}</Button>
+    <Button type="button" variant="primary" disabled={!!reason || (!!preview && !acknowledged)} onClick={() => preview ? void confirm() : void review(!restored)}>{preview ? uiText('Confirm and bind dataset') : restored ? uiText('Preview intake command') : uiText('Review staged package')}</Button>
     {reason && <small>{reason}</small>}</footer></>
 }
 
@@ -260,7 +260,7 @@ function OneLine({ kind, children, text, action }: { kind?: 'error' | 'ok' | 'in
       <p className="fe-line-t small" title={uiText(text)} role={kind === 'error' ? 'alert' : undefined}>{children ?? uiText(text)}</p>
       {action}
       {text.length > 52 && (
-        <button type="button" className="linklike fe-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? uiText("less") : uiText("more")}</button>
+        <Button type="button" variant="ghost" size="sm" className="fe-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? uiText("less") : uiText("more")}</Button>
       )}
     </div>
   )
@@ -692,7 +692,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
                   study={study}
                   aside={
                     loadSession ? (
-                      <span className="fe-trial-chip">{sessionTrialLabel(integrity)}</span>
+                      <Chip size="xs" className="fe-trial-chip">{sessionTrialLabel(integrity)}</Chip>
                     ) : undefined
                   }
                   footer={
@@ -707,7 +707,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
                 )}
                 {!expanded && !study && (sessionId ?? loadSession) && (
                   <p className="fe-sid small">
-                    <span className="fe-trial-chip">{sessionTrialLabel(integrity)}</span>{' '}
+                    <Chip size="xs" className="fe-trial-chip">{sessionTrialLabel(integrity)}</Chip>{' '}
                     <span className="muted">{uiText("Study")}</span> <span className="mono" translate="no">{studyId}</span>{' · '}
                     <span className="muted">{uiText("Session")}</span> <span className="mono" translate="no">{sessionId ?? loadSession}</span>{' '}
                     <CopyButton text={sessionId ?? loadSession ?? ''} label={uiText("Copy id")} />
@@ -717,15 +717,13 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
                 <section className="fe-cand" aria-labelledby="fe-cand">
                   <div className="fe-cand-head">
                     <h2 className="fe-h" id="fe-cand">{uiText("Candidate factor")}</h2>
-                    {doc && typing && <span className={`fe-chip${dirty ? ' is-dirty' : ''}`} role="status">{dirty ? uiText("Unsaved changes") : uiText("Saved")}</span>}
+                    {doc && typing && <Chip size="xs" className={`fe-chip${dirty ? ' is-dirty' : ''}`} role="status">{dirty ? uiText("Unsaved changes") : uiText("Saved")}</Chip>}
                     {doc && editable && <CheckBadge state={checked} />}
                     {doc && typing && dirty && (
-                      <button type="button" className="abtn abtn--quiet fe-reset" onClick={() => { setDraft(doc.source); setConflict(false) }}>{uiText("Reset to saved")}</button>
+                      <Button type="button" variant="quiet" className="fe-reset" onClick={() => { setDraft(doc.source); setConflict(false) }}>{uiText("Reset to saved")}</Button>
                     )}
                     {doc && (
-                      <button type="button" className="linklike fe-expand" aria-pressed={expanded} title={expanded ? uiText("Show the hypothesis and Study facts again (Esc)") : uiText("Give the editor the whole card")} onClick={() => setExpanded((v) => !v)}>
-                        {expanded ? uiText("Collapse") : uiText("Expand")}
-                      </button>
+                      <Button type="button" variant="ghost" size="sm" className="fe-expand" aria-pressed={expanded} title={expanded ? uiText("Show the hypothesis and Study facts again (Esc)") : uiText("Give the editor the whole card")} onClick={() => setExpanded((v) => !v)}>{expanded ? uiText("Collapse") : uiText("Expand")}</Button>
                     )}
                     {doc && (
                       <span className="fe-meta small faint" title={uiTemplate("{0} · {1} bytes · {2}", [doc.path, doc.bytes.toLocaleString('en-US'), doc.sha256.slice(0, 12)])}>
@@ -740,7 +738,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
                       <p className="small">
                         <strong>{uiText("The candidate file changed on disk")}</strong>{uiText(" after you opened it, so Studio did not overwrite it. Your edits are still in the field.")}</p>
                       <div className="fe-row">
-                        <button type="button" className="abtn" onClick={() => { discard.current = true; setReloadNonce((n) => n + 1) }} title={uiText("Reload discards your edits.")}>{uiText("Reload from disk")}</button>
+                        <Button type="button" onClick={() => { discard.current = true; setReloadNonce((n) => n + 1) }} title={uiText("Reload discards your edits.")}>{uiText("Reload from disk")}</Button>
                         <CopyButton text={draft} label={uiText("Copy my edits")} />
                       </div>
                     </div>

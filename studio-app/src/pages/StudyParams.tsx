@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { useId, useState, type ReactNode } from 'react'
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import type { BoundFactorIntake, FactorDiagnostics } from '../api'
@@ -218,9 +219,7 @@ export function StudyParams({ study, request = null, intake, aside, footer, comp
         </Info>}
         <span className="sp-tools">
           {aside}
-          <button type="button" className="wb-link" aria-expanded={open} aria-controls={body} onClick={() => setOpen((v) => !v)}>
-            {open ? tr('Hide', '收起') : tr('Show', '展开')}
-          </button>
+          <Button type="button" variant="ghost" size="sm" aria-expanded={open} aria-controls={body} onClick={() => setOpen((v) => !v)}>{open ? tr('Hide', '收起') : tr('Show', '展开')}</Button>
         </span>
       </div>
       <div id={body} hidden={!open}>

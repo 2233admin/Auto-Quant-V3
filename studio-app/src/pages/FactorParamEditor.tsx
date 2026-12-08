@@ -1,3 +1,4 @@
+import { DateRange, Select } from '../components/ui'
 import { useId } from 'react'
 import type { Capability, ParameterSupport } from '../actions/ideaApi'
 import { Info } from '../components/Info'
@@ -68,28 +69,30 @@ export function FactorParamEditor({ rows, frozen, value, onChange, horizons, qua
     <div className="pe-row pe-row--wide" data-param="window" data-changed={changed.window || undefined}>
       {label('window')}
       <span className="pe-window" role="group" aria-labelledby={`${id}-window`} aria-describedby={off.window ? `${id}-window-r` : undefined}>
-        <input type={utc ? 'datetime-local' : 'date'} aria-label={utc ? uiText('Analysis window start (UTC)') : uiText('Analysis window start')} value={shown(value.start)} max={shown(value.end) || undefined} disabled={!!off.window} onChange={e => set({ start: typed(e.target.value) })} />
-        <span aria-hidden="true">→</span>
-        <input type={utc ? 'datetime-local' : 'date'} aria-label={utc ? uiText('Analysis window end (UTC)') : uiText('Analysis window end')} value={shown(value.end)} min={shown(value.start) || undefined} disabled={!!off.window} onChange={e => set({ end: typed(e.target.value) })} />
-        {utc && <span className="small muted" translate="no">UTC</span>}
+        <DateRange precision={utc ? 'datetime-local' : 'date'} note={utc && <span className="small muted" translate="no">UTC</span>}
+          start={{ 'aria-label': utc ? uiText('Analysis window start (UTC)') : uiText('Analysis window start'), value: shown(value.start),
+            max: shown(value.end) || undefined, disabled: !!off.window, onChange: e => set({ start: typed(e.target.value) }) }}
+          end={{ 'aria-label': utc ? uiText('Analysis window end (UTC)') : uiText('Analysis window end'), value: shown(value.end),
+            min: shown(value.start) || undefined, disabled: !!off.window, onChange: e => set({ end: typed(e.target.value) }) }} />
       </span>
       {reason('window')}
     </div>
     <div className="pe-row" data-param="horizon" data-changed={changed.horizon || undefined}>
       {label('horizon', `${id}-h`)}
-      <select id={`${id}-h`} value={value.horizon ?? ''} disabled={!!off.horizon} aria-describedby={off.horizon ? `${id}-horizon-r` : undefined} onChange={e => set({ horizon: Number(e.target.value) })}>
-        {value.horizon == null && <option value="">—</option>}
-        {horizons.map(h => <option key={h} value={h}>{uiTemplate('{0}-bar', [h])}</option>)}
-      </select>
+      <Select id={`${id}-h`} value={String(value.horizon ?? '')} disabled={!!off.horizon} aria-describedby={off.horizon ? `${id}-horizon-r` : undefined} onChange={next => set({ horizon: Number(next) })}
+        options={[
+          ...(value.horizon == null ? [{ value: '', label: '—' }] : []),
+          ...horizons.map(h => ({ value: String(h), label: uiTemplate('{0}-bar', [h]) })),
+        ]} />
       {reason('horizon')}
     </div>
     <div className="pe-row" data-param="groups" data-changed={changed.groups || undefined}>
       {label('groups', `${id}-q`)}
-      <select id={`${id}-q`} value={value.quantiles ?? ''} disabled={!!off.groups || !!groupsReason} title={off.groups ? undefined : groupsReason ?? undefined}
-        aria-describedby={off.groups ? `${id}-groups-r` : groupsReason ? `${id}-qr` : undefined} onChange={e => set({ quantiles: Number(e.target.value) })}>
-        {value.quantiles == null && <option value="">—</option>}
-        {quantiles.map(q => <option key={q} value={q}>{uiTemplate('{0} groups', [q])}</option>)}
-      </select>
+      <Select id={`${id}-q`} value={String(value.quantiles ?? '')} disabled={!!off.groups || !!groupsReason} title={off.groups ? undefined : groupsReason ?? undefined} aria-describedby={off.groups ? `${id}-groups-r` : groupsReason ? `${id}-qr` : undefined} onChange={next => set({ quantiles: Number(next) })}
+        options={[
+          ...(value.quantiles == null ? [{ value: '', label: '—' }] : []),
+          ...quantiles.map(q => ({ value: String(q), label: uiTemplate('{0} groups', [q]) })),
+        ]} />
       {off.groups ? reason('groups') : groupsReason && <span id={`${id}-qr`} className="sr-only">{groupsReason}</span>}
     </div>
     {direction && <div className="pe-row" data-param="direction">

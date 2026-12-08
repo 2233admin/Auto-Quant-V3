@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -213,19 +214,15 @@ function RunSelector({ project, shown, loading, go }: { project: ProjectSnapshot
   return (
     <label className="runsel runsel--bar">
       <span className="sr-only">{uiText("Factor Run")}</span>
-      <select
-        value={runs.some((r) => r.id === shown) ? shown : ''}
-        onChange={(event) => go(routeHref({ view: 'factor', id: project.id, run: event.target.value }))}
-      >
-        {!runs.some((r) => r.id === shown) && <option value="">{uiText("Choose a Run…")}</option>}
-        {runs.map((r) => (
-          <option key={r.id} value={r.id} disabled={r.status !== 'succeeded'}>
-            {when(r.startedAt)}{uiText(" UTC · ")}{uiValue(r.status)}
-            {r.id === latest ? uiText(" · latest") : ''}
-            {r.id === shown && loading ? uiText(" · loading") : ''}
-          </option>
-        ))}
-      </select>
+      <Select aria-label={uiText("Factor Run")} value={runs.some((r) => r.id === shown) ? shown : ''} onChange={next => go(routeHref({ view: 'factor', id: project.id, run: next }))}
+        options={[
+          ...(!runs.some(r => r.id === shown) ? [{ value: '', label: uiText("Choose a Run…") }] : []),
+          ...runs.map(r => ({
+            value: r.id, disabled: r.status !== 'succeeded',
+            label: when(r.startedAt) + uiText(" UTC · ") + uiValue(r.status)
+              + (r.id === latest ? uiText(" · latest") : '') + (r.id === shown && loading ? uiText(" · loading") : ''),
+          })),
+        ]} />
     </label>
   )
 }

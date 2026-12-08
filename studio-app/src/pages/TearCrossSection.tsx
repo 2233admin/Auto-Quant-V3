@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import { when } from '../format'
@@ -70,9 +71,7 @@ export function TearCrossSectionView({ cross, showAll, onToggle }: { cross: Cros
     <p className="tear-cross-head">{tr('Bar (UTC)', 'K 线时间（UTC）')} <span className="mono">{when(cross.timestamp)}</span> · {where} · {listed} · {cross.quantiles} {tr('groups', '个分组')} <MetricInfo id="tearQuantiles" /></p>
     <p className="small muted">{tr('Factor values only, with no outcome or return. The list is diagnostic and is not a recommendation to trade.', '仅为因子值，不含任何结果或收益。此列表仅供诊断，不构成交易建议。')}</p>
     {cap && <p className="small" data-note="cross-section-cap">{cap}</p>}
-    {long && <p className="small"><button type="button" className="wb-link" aria-expanded={showAll} onClick={onToggle}>
-      {showAll ? tr('Show the first and last 10 listed only', '只显示所列的前 10 与后 10 个标的') : tr(`Show all ${cross.assets.length} listed assets`, `显示所列全部 ${cross.assets.length} 个标的`)}
-    </button></p>}
+    {long && <p className="small"><Button type="button" variant="ghost" size="sm" aria-expanded={showAll} onClick={onToggle}>{showAll ? tr('Show the first and last 10 listed only', '只显示所列的前 10 与后 10 个标的') : tr(`Show all ${cross.assets.length} listed assets`, `显示所列全部 ${cross.assets.length} 个标的`)}</Button></p>}
     <div className="tablewrap tablewrap--tall tear-stats">
       <table className="tbl">
         <caption className="small muted">{tr('Rank 1 is the highest factor; Q1 is the lowest-factor group. A dash: the bar could not be grouped.', '排名 1 为因子最高；Q1 为因子最低组。短横：该 K 线无法分组。')}</caption>

@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { useEffect, useState, type ReactNode } from 'react'
 import { CANDIDATE_PATH } from '../actions/candidateApi'
 import { ActionRow, FactChips, TabList, type Fact } from '../components/workbench'
@@ -106,7 +107,7 @@ export function RunParametersDialog({ open, onClose, title, note, facts, project
           ? <FactChips label={uiText('Read-only values')} locked facts={facts} compact={false} />
           : <RunSourcesView load={load} loadReason={loadReason} onLoad={onLoad && (text => { onLoad(text); onClose() })} replace={dirty ? { armed, arm: () => setArmed(true) } : null} />}
       </div>
-      <footer className="adialog-foot"><button type="button" className="abtn" onClick={onClose}>{uiText('Close')}</button></footer>
+      <footer className="adialog-foot"><Button type="button" onClick={onClose}>{uiText('Close')}</Button></footer>
     </div>
   </Modal>
 }

@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import type { FactorDiagnostics, FactorIcKind, FactorSplit } from '../api'
@@ -46,9 +47,8 @@ export function IcDistribution({ study }: { study: FactorDiagnostics }) {
   const first = lags[0], last = lags.at(-1)
   return <div className="ic-distribution">
     <div className="ic-distribution-controls">
-      <label>{tr('Evidence split', '证据划分')} <select aria-label={tr('IC distribution split', 'IC 分布的数据划分')} value={split} onChange={e => setChosen(e.target.value as FactorSplit)}>
-        {allowed.map(s => <option key={s} value={s}>{splitName(s)}</option>)}
-      </select></label>
+      <label>{tr('Evidence split', '证据划分')} <Select aria-label={tr('IC distribution split', 'IC 分布的数据划分')} value={split} onChange={next => setChosen(next as FactorSplit)}
+        options={allowed.map(s => ({ value: s, label: splitName(s) }))} /></label>
       <SegmentedToggle label={tr('IC kind for the histogram and autocorrelation', '直方图与自相关使用的 IC 类型')} value={kind} onChange={setKind}
         options={[{ id: 'rank', label: kinds[0].name }, { id: 'pearson', label: kinds[1].name }]} />
     </div>

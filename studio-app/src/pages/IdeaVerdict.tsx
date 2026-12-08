@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { measuredStageText, StagePipeline } from '../actions/StagePipeline'
@@ -105,10 +106,15 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     <div className="idea-answer">
       {/* Reference order: run selector, run actions, one-line stage status, then the evidence. */}
       <div className="idea-run-selector" data-measure="selector">
-        <select aria-label={uiText("Analysis Run")} value={run?.id ?? ''} onChange={e => onSelectRun?.(e.target.value)}>
-          {!runs.length && <option value="">{uiText(word)}</option>}
-          {runs.map((r, i) => <option key={r.id} value={r.id}>{r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id} · {r.id === run?.id && !loading ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested")}{uiText(" · Trial ")}{runs.length - i}</option>)}
-        </select>
+        <Select aria-label={uiText("Analysis Run")} value={run?.id ?? ''} onChange={next => onSelectRun?.(next)}
+          options={[
+            ...(!runs.length ? [{ value: '', label: uiText(word) }] : []),
+            ...runs.map((r, i) => ({
+              value: r.id, label: (r.startedAt?.replace('T', ' ').slice(0, 19) ?? r.id) + ' · '
+                + (r.id === run?.id && !loading ? uiText(word) : r.status === 'succeeded' ? uiText("Completed") : uiText("Could not be tested"))
+                + uiText(" · Trial ") + (runs.length - i),
+            })),
+          ]} />
         {!answered && runFacts}
       </div>
       <div className="idea-action-chips" data-measure="chips"><ActionRow align="start" secondary={[

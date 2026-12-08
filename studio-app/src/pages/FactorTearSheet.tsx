@@ -1,3 +1,4 @@
+import { Select } from '../components/ui'
 import { useState } from 'react'
 import { translate, useLanguage } from '../i18n'
 import { SectionBar } from '../design/marks'
@@ -71,9 +72,8 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort || !!delays?.some(p => p.shortSample)
   return <section className="tear-sheet" aria-label={title}>
     <SectionBar as="h2" icon="analysis" micro="TEAR SHEET">{title} <MetricInfo id="tearQuantiles" /></SectionBar>
-    <label>{tr('Evidence split', '证据划分')} <select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={e => setChosen(e.target.value as FactorSplit)}>
-      {allowed.map(s => <option key={s} value={s}>{splitName(s)}</option>)}
-    </select></label>
+    <label>{tr('Evidence split', '证据划分')} <Select aria-label={tr('Tear sheet split', '完整报告的数据划分')} value={split} onChange={next => setChosen(next as FactorSplit)}
+      options={allowed.map(s => ({ value: s, label: splitName(s) }))} /></label>
     {!studyTestVisible(study) && <p className="muted small">{TEST_HIDDEN_NOTE}</p>}
     {warning && <p role="status">{tr('Short sample: one or more statistics have fewer than', '短样本：至少一项统计的有效观测少于')} {sheet.minimumSampleBars} {tr('bars.', '根 K 线。')} <MetricInfo id="tearSample" /></p>}
     {!!data.refusedBars && <p>{tr('Bars refused for insufficient breadth or distinct scores:', '因标的或不同因子值不足而拒绝分组的 K 线数：')} {data.refusedBars}</p>}

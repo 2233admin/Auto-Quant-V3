@@ -1,3 +1,4 @@
+import { ButtonLink, Chip, IconButton } from '../components/ui'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { analysisError } from './AnalysisParameters'
 import { confirmDescribe, describeProblem, previewDescribe, type DescribeParams, type DescribePreview } from './factorVariant'
@@ -59,12 +60,12 @@ export function FactorTitle({ projectId, name, description, backHref, bootstrap,
     if (event.key === 'Escape') { event.preventDefault(); cancel() }
   }
   // A busy pencil stays focusable so its reason (the title) is reachable.
-  const pencil = (field: Field) => bootstrap && !editing && <button type="button" className="ft-pencil" aria-label={field === 'name' ? uiText('Rename') : uiText('Edit description')}
-    title={busy ? uiText('Wait for the current action to finish.') : field === 'name' ? uiText('Rename') : uiText('Edit description')} aria-disabled={busy || undefined} onClick={busy ? undefined : () => start(field)}>{PENCIL}</button>
+  const pencil = (field: Field) => bootstrap && !editing && <IconButton type="button" className="ft-pencil" aria-label={field === 'name' ? uiText('Rename') : uiText('Edit description')}
+    title={busy ? uiText('Wait for the current action to finish.') : field === 'name' ? uiText('Rename') : uiText('Edit description')} aria-disabled={busy || undefined} onClick={busy ? undefined : () => start(field)}>{PENCIL}</IconButton>
   const field = (kind: Field) => <input ref={input} className="ft-input" aria-label={kind === 'name' ? uiText('Project name') : uiText('Project description')} value={text} maxLength={kind === 'name' ? 120 : 500}
     aria-invalid={error ? true : undefined} title={error || undefined} disabled={working} onChange={e => { setText(e.target.value); setError('') }} onKeyDown={onKey} />
   return <header className="wb-title-card ft" data-measure="title">
-    <a className="wb-title-back" href={backHref} aria-label={uiText('Back to Factors')}><Icon name="back" /></a>
+    <ButtonLink size="sm" className="wb-title-back" href={backHref} aria-label={uiText('Back to Factors')}><Icon name="back" /></ButtonLink>
     <div className="wb-title-copy">
       <div className="ft-line">{editing === 'name' ? field('name') : <h1 translate="no">{name}</h1>}{pencil('name')}</div>
       <div className="ft-line">{editing === 'description' ? field('description') : <p title={description} translate="no" className={description ? undefined : 'ft-empty'}>{description || uiText('No description')}</p>}{pencil('description')}</div>
@@ -72,7 +73,7 @@ export function FactorTitle({ projectId, name, description, backHref, bootstrap,
       <ManifestCheck projectId={projectId} marketData={marketData} />
     </div>
     <PageMark kind="ruler" micro="FACTOR" />
-    <span className="wb-title-type">{uiValue('Factor')}</span>
+    <Chip size="xs" className="wb-title-type">{uiValue('Factor')}</Chip>
     <Modal open={!!preview} onClose={() => { setPreview(null); input.current?.focus() }} label={uiText('Save name and description')} className="adialog ft-dialog">
       {preview && <div className="adialog-body">
         <header className="adialog-head"><h2>{uiText('Save name and description')}</h2></header>

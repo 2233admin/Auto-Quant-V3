@@ -1,3 +1,4 @@
+import { Button } from '../components/ui'
 import { Fragment, useId, type ComponentProps } from 'react'
 import type { CrossSection, CrossSectionSplit, FactorDiagnostics, FactorSplit, PortfolioHandoff, RunRow, SplitOverlap } from '../api'
 import { BuildStrategyAction } from '../actions/BuildStrategyAction'
@@ -51,7 +52,7 @@ function handoffReason(reason: string) {
 export function RunBuildStrategy({ handoff, ...props }: ComponentProps<typeof BuildStrategyAction> & { handoff?: PortfolioHandoff }) {
   const id = useId()
   if (!handoff?.blocked) return <BuildStrategyAction {...props} />
-  return <div className="strategy-build"><button type="button" className="abtn" disabled aria-describedby={id}>{uiText('Build strategy')}</button>
+  return <div className="strategy-build"><Button type="button" disabled aria-describedby={id}>{uiText('Build strategy')}</Button>
     <p id={id} className="small muted strategy-reason">{handoffReason(handoff.reason)}</p></div>
 }
 

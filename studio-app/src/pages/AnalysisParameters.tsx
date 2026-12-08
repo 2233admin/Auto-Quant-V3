@@ -1,3 +1,4 @@
+import { Button, DateField, Select } from '../components/ui'
 import { useId, useState } from 'react'
 import { ActionHttpError } from '../actions/client'
 import { CopyButton } from '../actions/CopyButton'
@@ -130,19 +131,27 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
   const why = (s: string | null) => s && <small className="muted">{s}</small>
   return <section aria-label={uiText('Analysis parameters')}>
     <fieldset><legend>{uiText('Analysis window')}</legend>{(['start', 'end'] as const).map(k => <label key={k} className="afield">{k === 'start' ? uiText('Start date') : uiText('End date')}
-      <input className="fe-input" type="date" disabled={!daily} value={v[k]} onChange={e => set({ [k]: e.target.value })} />{why(unsupported)}</label>)}</fieldset>
+      <DateField disabled={!daily} value={v[k]} onChange={e => set({ [k]: e.target.value })} />{why(unsupported)}</label>)}</fieldset>
     <label className="afield">{uiText('Outcome length in bars (rebalance period in other tools)')}<input className="fe-input" type="number" min={1} max={60} value={v.horizon} onChange={e => set({ horizon: Number(e.target.value) })} /></label>
     <QuantileSelect value={v.quantiles} onChange={quantiles => set({ quantiles })} choices={groups?.choices} reason={groups?.reason} />
     <BarsPerYearField value={v.barsPerYear} onChange={barsPerYear => set({ barsPerYear })} />
-    <button className="abtn" type="button" disabled={!!(unsupported || inspectReason)} onClick={onInspect}>{uiText('Load table preview')}</button>{why(unsupported || inspectReason)}
-    <label className="afield">{uiText('Staged cross-section table')}<select className="fe-input" value={v.table} disabled={!!tableReason} onChange={e => onChange(withoutTable(v, e.target.value))}>
-      <option value="">{uiText('No table')}</option>{!inventory && v.table && <option value={v.table}>{v.table}</option>}{inventory?.tables.map(t => <option key={t.path} value={t.path}>{t.name} · {t.path}</option>)}</select>{why(tableReason)}</label>
-    {!inventory && v.table && <p>{uiText('The window changed. Your choices are retained; reload the preview to inspect them or clear the table selection.')} <button type="button" className="abtn" onClick={() => onChange(withoutTable(v))}>{uiText('Clear table selection')}</button></p>}
+    <Button type="button" disabled={!!(unsupported || inspectReason)} onClick={onInspect}>{uiText('Load table preview')}</Button>{why(unsupported || inspectReason)}
+    <label className="afield">{uiText('Staged cross-section table')}<Select aria-label={uiText('Staged cross-section table')} value={v.table} disabled={!!tableReason} onChange={next => onChange(withoutTable(v, next))}
+      options={[
+        { value: '', label: uiText('No table') },
+        ...(!inventory && v.table ? [{ value: v.table, label: v.table }] : []),
+        ...(inventory?.tables ?? []).map(t => ({ value: t.path, label: `${t.name} · ${t.path}` })),
+      ]} />{why(tableReason)}</label>
+    {!inventory && v.table && <p>{uiText('The window changed. Your choices are retained; reload the preview to inspect them or clear the table selection.')} <Button type="button" onClick={() => onChange(withoutTable(v))}>{uiText('Clear table selection')}</Button></p>}
     {daily && !inventory?.tables.length && <StageInstructions />}
     {inventory?.unavailable?.map(t => <p key={t.path}>{t.path}: {t.issues.map(i => `${i.code}: ${i.message}`).join('; ')}</p>)}
     {table && <TableFacts table={table} />}
-    <label className="afield">{uiText('Universe')}<select className="fe-input" disabled={!!universeReason} value={v.universe} onChange={e => set({ universe: e.target.value, coverage: 'complete', allowStatic: false })}>
-      <option value="">{uiText('All dataset assets')}</option>{!inventory && v.universe && <option>{v.universe}</option>}{Object.keys(table?.universes ?? {}).map(n => <option key={n}>{n}</option>)}</select>{why(universeReason)}</label>
+    <label className="afield">{uiText('Universe')}<Select aria-label={uiText('Universe')} disabled={!!universeReason} value={v.universe} onChange={next => set({ universe: next, coverage: 'complete', allowStatic: false })}
+      options={[
+        { value: '', label: uiText('All dataset assets') },
+        ...(!inventory && v.universe ? [{ value: v.universe, label: v.universe }] : []),
+        ...Object.keys(table?.universes ?? {}).map(value => ({ value, label: value })),
+      ]} />{why(universeReason)}</label>
     {selectedUniverse && <p className="small">{uiTemplate('Matched assets: {0}. Interval changes: {1}. Observed cells removed: {2}.',
       [selectedUniverse.matchedAssetCount ?? '—', selectedUniverse.changesInWindow, selectedUniverse.observedCellsRemoved])}</p>}
     {v.universe && <fieldset><legend>{uiText('Membership coverage')}</legend>{(['complete', 'partial'] as const).map(c => <label key={c}><input type="radio" name={coverageName} checked={v.coverage === c} onChange={() => set({ coverage: c })} />{c === 'complete' ? uiText('Dataset holds all members') : uiText('Dataset holds a subset')}</label>)}
@@ -153,9 +162,16 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
       return <label className="afield" key={r}><span><input type="checkbox" checked={v.exclude.includes(r)} disabled={!!reason} onChange={e => set({ exclude: e.target.checked ? [...v.exclude, r] : v.exclude.filter(x => x !== r) })} />{uiText(ruleLabels[r])}</span>
         {count !== undefined && <small>{uiTemplate('Observed cells removed: {0}', [count])}</small>}{why(reason)}</label>
     })}</fieldset>
-    <label className="afield">{uiText('Listing age (calendar days)')}<select className="fe-input" value={v.listedDays} disabled={!!listedReason} onChange={e => set({ listedDays: Number(e.target.value) })}>{[30, 60, 90, 180, 365].map(n => <option key={n}>{n}</option>)}</select>{why(listedReason)}</label>
-    <label className="afield">{uiText('Winsorize each bar (tail per side)')}<select className="fe-input" disabled={!daily} value={v.tail} onChange={e => set({ tail: Number(e.target.value) })}><option value={0}>{uiText('Off')}</option>{[[100, '1%'], [250, '2.5%'], [500, '5%']].map(([n, label]) => <option key={n} value={n}>{label}</option>)}</select>{why(unsupported)}</label>
-    <label className="afield">{uiText('Demean within table groups')}<select className="fe-input" disabled={!!groupReason} value={v.groups} onChange={e => set({ groups: e.target.value })}><option value="">{uiText('Off')}</option>{!inventory && v.groups && <option>{v.groups}</option>}{Object.keys(table?.groups ?? {}).map(n => <option key={n}>{n}</option>)}</select>{why(groupReason)}</label>
+    <label className="afield">{uiText('Listing age (calendar days)')}<Select aria-label={uiText('Listing age (calendar days)')} value={String(v.listedDays)} disabled={!!listedReason} onChange={next => set({ listedDays: Number(next) })}
+      options={[30, 60, 90, 180, 365].map(n => ({ value: String(n), label: String(n) }))} />{why(listedReason)}</label>
+    <label className="afield">{uiText('Winsorize each bar (tail per side)')}<Select aria-label={uiText('Winsorize each bar (tail per side)')} disabled={!daily} value={String(v.tail)} onChange={next => set({ tail: Number(next) })}
+      options={[{ value: '0', label: uiText('Off') }, { value: '100', label: '1%' }, { value: '250', label: '2.5%' }, { value: '500', label: '5%' }]} />{why(unsupported)}</label>
+    <label className="afield">{uiText('Demean within table groups')}<Select aria-label={uiText('Demean within table groups')} disabled={!!groupReason} value={v.groups} onChange={next => set({ groups: next })}
+      options={[
+        { value: '', label: uiText('Off') },
+        ...(!inventory && v.groups ? [{ value: v.groups, label: v.groups }] : []),
+        ...Object.keys(table?.groups ?? {}).map(value => ({ value, label: value })),
+      ]} />{why(groupReason)}</label>
     <NotOffered />
   </section>
 }

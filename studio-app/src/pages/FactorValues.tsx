@@ -1,3 +1,4 @@
+import { IconButton } from '../components/ui'
 import { useEffect, useId, useState } from 'react'
 import { getJson } from '../api'
 import { SectionBar } from '../design/marks'
@@ -50,9 +51,9 @@ export function FactorValuesView({ data, loading = false, error, onPage }: { dat
       {published && <span className="idea-values-pager">
         <span className="small muted mono">{uiTemplate('Total {0}', [data.total])}</span>
         {paged && <>
-          <button type="button" className="abtn abtn--quiet" aria-label={uiText('Previous page')} aria-describedby={range} disabled={loading || data.offset === 0} onClick={() => onPage?.(Math.max(0, data.offset - data.limit))}><Icon name="prev" /></button>
+          <IconButton type="button" aria-label={uiText('Previous page')} aria-describedby={range} disabled={loading || data.offset === 0} onClick={() => onPage?.(Math.max(0, data.offset - data.limit))}><Icon name="prev" /></IconButton>
           <span id={range} className="small mono" aria-live="polite">{uiTemplate('{0}–{1} of {2}', [from, to, data.total])}</span>
-          <button type="button" className="abtn abtn--quiet" aria-label={uiText('Next page')} aria-describedby={range} disabled={loading || to >= data.total} onClick={() => onPage?.(data.offset + data.limit)}><Icon name="next" /></button>
+          <IconButton type="button" aria-label={uiText('Next page')} aria-describedby={range} disabled={loading || to >= data.total} onClick={() => onPage?.(data.offset + data.limit)}><Icon name="next" /></IconButton>
         </>}
       </span>}
     </header>
