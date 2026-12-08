@@ -130,8 +130,12 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
   const listedReason = needTable || (!table?.hasListingDates ? uiText('This table contains no listing dates.') : '')
   const why = (s: string | null) => s && <small className="muted">{s}</small>
   return <section aria-label={uiText('Analysis parameters')}>
-    <fieldset><legend>{uiText('Analysis window')}</legend>{(['start', 'end'] as const).map(k => <label key={k} className="afield">{k === 'start' ? uiText('Start date') : uiText('End date')}
-      <DateField disabled={!daily} value={v[k]} onChange={e => set({ [k]: e.target.value })} />{why(unsupported)}</label>)}</fieldset>
+    <fieldset><legend>{uiText('Analysis window')}</legend>{(['start', 'end'] as const).map(k => {
+      const label = k === 'start' ? uiText('Start date') : uiText('End date')
+      const id = `${coverageName}-${k}`
+      return <div key={k} className="afield"><label htmlFor={id}>{label}</label>
+        <DateField id={id} aria-label={label} disabled={!daily} value={v[k]} onChange={e => set({ [k]: e.target.value })} />{why(unsupported)}</div>
+    })}</fieldset>
     <label className="afield">{uiText('Outcome length in bars (rebalance period in other tools)')}<input className="fe-input" type="number" min={1} max={60} value={v.horizon} onChange={e => set({ horizon: Number(e.target.value) })} /></label>
     <QuantileSelect value={v.quantiles} onChange={quantiles => set({ quantiles })} choices={groups?.choices} reason={groups?.reason} />
     <BarsPerYearField value={v.barsPerYear} onChange={barsPerYear => set({ barsPerYear })} />

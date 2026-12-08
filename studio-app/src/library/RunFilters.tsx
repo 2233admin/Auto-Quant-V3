@@ -71,7 +71,7 @@ export function RunFilters({ rows, value: f, onChange, laneTabs = false, objectL
       ]} />
     </Field>)}
     <DateRange start={{ 'aria-label': uiText('From (UTC)'), title: uiText('From (UTC)'), value: f.from, onChange: e => set('from', e.target.value) }}
-      end={{ 'aria-label': uiText('To (UTC)'), title: uiText('To (UTC)'), value: f.to, onChange: e => set('to', e.target.value) }} note="UTC" />
+      end={{ 'aria-label': uiText('To (UTC)'), title: uiText('To (UTC)'), value: f.to, onChange: e => set('to', e.target.value) }} note={<span translate="no">UTC</span>} />
     {(Object.keys(f) as (keyof Filters)[]).some(k => f[k] !== cleared[k]) && <Button onClick={() => onChange(cleared)}>{uiText('Clear filters')}</Button>}
   </div>
 }
