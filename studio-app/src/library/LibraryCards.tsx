@@ -3,7 +3,7 @@ import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useState, type ReactNode } from 'react'
 import type { FactorCurveKind, FactorPoint, FactorSummary, ProjectSummary, SpreadPartition, StrategySummary } from '../api'
 import { partitionLabel, splitLocalCurve } from '../components/spreadBasis'
-import { when } from '../format'
+import { utcDay } from '../format'
 import { testVisible } from '../pages/testGate'
 import { SignedValue } from '../components/workbench/SignedValue'
 import { MetricInfo, type MetricId } from '../components/MetricInfo'
@@ -158,7 +158,7 @@ export function CompactSpark({ kind, points, partition }: { kind: CompactCurveKi
 }
 
 /** `r` right-aligns a metric column, which then carries its catalogue definition; `end` right-aligns a non-metric column. */
-export type LibraryColumn = { label: string; className?: 'r' | 'end'; metric?: MetricId; sortKey?: string }
+export type LibraryColumn = { key: string; label: string; className?: 'r' | 'end'; metric?: MetricId; sortable?: boolean }
 
 export type LibrarySection = { id: string; heading?: { label: string; count: number; summary?: ReactNode }; rows: ReactNode }
 
@@ -185,11 +185,13 @@ export function GroupMean({ label, value, digits, unit = '' }: { label: string; 
 export function LibraryTable({ kind, columns, sections, footer, sort, onSort, density = 'comfortable', fadeKey = '' }: { kind: LibraryKind; columns: LibraryColumn[]; sections: LibrarySection[]; footer: ReactNode; sort?: Sort; onSort?: (key: string) => void; density?: Density; fadeKey?: string }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const flip = (id: string) => setCollapsed(prev => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next })
-  return <div className={`library-list library-list--${kind}`} data-density={density} data-measure="grid">
+  return <div className={`library-list library-list--${kind}`} data-density={density} data-measure="grid" role="region" aria-label={uiText(kind === 'strategy' ? 'Strategies' : 'Factors')} tabIndex={0}>
     <table className="library-table">
-      <thead><tr>{columns.map(c => <th key={c.label} scope="col" className={c.className} aria-sort={c.sortKey && sort ? (sort.key === c.sortKey ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none') : undefined}>
-        {c.sortKey && onSort ? <button type="button" className="library-sort" onClick={() => onSort(c.sortKey!)}>{uiText(c.label)}<span aria-hidden="true" className="library-sort-mark">{sort?.key === c.sortKey ? (sort.dir === 1 ? '▲' : '▼') : ''}</span></button> : uiText(c.label)}
-        {c.metric && <MetricInfo id={c.metric} label={uiText(c.label)} align="end" />}</th>)}</tr></thead>
+      <thead><tr>{columns.map(c => <th key={c.key} scope="col" data-column={c.key} className={c.className} aria-sort={c.sortable && sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+        <span className="library-heading">
+          {c.sortable && onSort ? <button type="button" className="library-sort" onClick={() => onSort(c.key)}>{uiText(c.label)}{sort?.key === c.key && <span aria-hidden="true" className="library-sort-mark">{sort.dir === 1 ? '▲' : '▼'}</span>}</button> : uiText(c.label)}
+          {c.metric && <MetricInfo id={c.metric} label={uiText(c.label)} align="end" />}
+        </span></th>)}</tr></thead>
       {sections.map(sec => { const open = !collapsed.has(sec.id); return <tbody key={`${fadeKey}|${sec.id}`} className="library-body" data-group={sec.id}>
         {sec.heading && <tr className="library-group"><th scope="colgroup" colSpan={columns.length}><button type="button" aria-expanded={open} onClick={() => flip(sec.id)}><span className="library-group-caret" aria-hidden="true">{open ? '−' : '+'}</span><span className="library-group-name">{sec.heading.label}</span><span className="library-group-count">{sec.heading.count}</span>{sec.heading.summary}</button></th></tr>}
         {open && sec.rows}
@@ -208,17 +210,21 @@ export function LibraryRow({ name, badge, metric, headline, secondary, numbers, 
   const language = useLanguage()
   return <tr className="library-row" data-measure="card" aria-label={name} onClick={e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !(e.target as Element).closest('a,button,.info')) go(href) }}>
     <th scope="row" className="library-name">
-      <a href={href} title={name} translate="no">{name}</a>
-      <span className="library-sub">{headline ? <><Chip size="xs" className="development-tag">{uiText("development")}</Chip> · {uiText("validation")}</> : secondary ?? uiText("No validation data")}{tags}</span>
-      {check}
-      {strategy && description && <span className="library-description" title={description}>{description}</span>}
+      {strategy ? <div className="strategy-identity">
+        <a href={href} title={description ? `${name} · ${description}` : name} translate="no">{name}</a>
+        <span className="library-sub">{headline ? <><Chip size="xs" className="development-tag">{uiText('development')}</Chip> · {uiText('validation')}</> : secondary ?? uiText('No validation data')}</span>
+      </div> : <>
+        <a href={href} title={name} translate="no">{name}</a>
+        <span className="library-sub">{headline ? <><Chip size="xs" className="development-tag">{uiText('development')}</Chip> · {uiText('validation')}</> : secondary ?? uiText('No validation data')}{tags}</span>
+        {check}
+      </>}
     </th>
     <td className="library-verdict" data-state={badge}>{language === 'zh' ? labels[badge] ?? badge : badge}</td>
     <td className="library-focal" data-sign-area="library-headline" title={metric}>{headline ? <SignedValue {...headline} focal /> : <span className="library-none">—</span>}</td>
     {numbers.map((n, i) => <td key={i} className="library-num">{n}</td>)}
     {!strategy && <td className="library-overlap">{overlap}</td>}
     <td className="library-curve">{curve !== undefined ? curve ?? <span className="library-none">—</span> : <MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : factorCurveLabel()} />}</td>
-    <td className="library-updated" title={updated ?? uiText("No Run yet")}>{updated ? <span className="mono">{when(updated)}</span> : translate(language, 'Not run', '未运行')}</td>
-    {actionLabel && <td className="library-row-action"><ButtonLink variant="quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</ButtonLink>{actions}</td>}
+    <td className="library-updated" title={updated ?? uiText("No Run yet")}>{updated ? <time className="mono" dateTime={updated}>{utcDay(updated)}</time> : translate(language, 'Not run', '未运行')}</td>
+    {actionLabel && <td className="library-row-action"><ButtonLink size="sm" variant="quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</ButtonLink>{actions}</td>}
   </tr>
 }

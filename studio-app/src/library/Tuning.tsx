@@ -319,7 +319,7 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
   if (rows.some((r) => isFactorTrial(r, family))) {
     cols.push({
       id: 'apply', label: uiText('Action'), render: (r) => isFactorTrial(r, family)
-        ? <Button type="button" className="tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</Button>
+        ? <Button type="button" size="sm" className="tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</Button>
         : null,
     })
   }

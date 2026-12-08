@@ -70,13 +70,19 @@ export function IcDistribution({ study }: { study: FactorDiagnostics }) {
     <FigureCard title={tr('IC histogram', 'IC 分布直方图')} subtitle={scope} label={published} development minHeight={185}
       caption={`${tr('Bars above', '高于')} +${threshold} / ${tr('below', '低于')} −${threshold}: ${pct(shown.data.shareAbove, 1)} / ${pct(shown.data.shareBelow, 1)}; ${int(shown.data.observations)} ${tr('bars.', '根 K 线。')}`}
       info={<><MetricExplanation id="icHistogram" /><p className="faint">{dist.basis}</p></>}
-      table={<table className="data-table"><thead><tr><th>{tr('IC range', 'IC 区间')}</th><th>{tr('Bars', 'K 线数')}</th></tr></thead><tbody>{ranges.map((range, i) => <tr key={i}><th>{range}</th><td>{int(counts[i])}</td></tr>)}</tbody></table>}>
+      table={<table className="tbl">
+        <thead><tr><th>{tr('IC range', 'IC 区间')}</th><th className="r">{tr('Bars', 'K 线数')}</th></tr></thead>
+        <tbody>{ranges.map((range, i) => <tr key={i}><th scope="row">{range}</th><td className="r">{int(counts[i])}</td></tr>)}</tbody>
+      </table>}>
       {size => <TearSheetPlot {...size} labels={ranges} edges={binEdges.map(edge)} series={[{ name: tr('Bars', 'K 线数'), values: counts }]} bars format={count} />}
     </FigureCard>
     <FigureCard title={tr('IC autocorrelation', 'IC 自相关')} subtitle={scope} label={published} development minHeight={185}
       caption={`${tr('Lag 1 / lag', '滞后 1 / 滞后')} ${last?.lag ?? dist.maximumLag}: ${num(first?.value, 3)} / ${num(last?.value, 3)}; ${tr('pairs', '配对数')} ${first ? int(first.observations) : '—'} / ${last ? int(last.observations) : '—'}.`}
       info={<MetricExplanation id="icAutocorrelation" />}
-      table={<table className="data-table"><thead><tr><th>{tr('Lag (rows)', '滞后（行）')}</th><th>{tr('Autocorrelation', '自相关')}</th><th>{tr('Pairs', '配对数')}</th></tr></thead><tbody>{lags.map(p => <tr key={p.lag}><th>{p.lag}</th><td>{num(p.value, 4)}</td><td>{int(p.observations)}{p.shortSample ? ` · ${tr('short sample', '短样本')}` : ''}</td></tr>)}</tbody></table>}>
+      table={<table className="tbl">
+        <thead><tr><th className="r">{tr('Lag (rows)', '滞后（行）')}</th><th className="r">{tr('Autocorrelation', '自相关')}</th><th className="r">{tr('Pairs', '配对数')}</th></tr></thead>
+        <tbody>{lags.map(p => <tr key={p.lag}><th scope="row" className="r">{p.lag}</th><td className="r">{num(p.value, 4)}</td><td className="r">{int(p.observations)}{p.shortSample ? ` · ${tr('short sample', '短样本')}` : ''}</td></tr>)}</tbody>
+      </table>}>
       {size => <TearSheetPlot {...size} labels={lags.map(p => String(p.lag))} series={[{ name: tr('IC autocorrelation', 'IC 自相关'), values: lags.map(p => p.value) }]} bars />}
     </FigureCard>
   </div>

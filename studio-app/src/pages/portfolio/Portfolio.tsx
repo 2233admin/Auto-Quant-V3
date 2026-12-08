@@ -457,7 +457,9 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
           ),
           path: (
             <Section title={uiText("Sampled daily path")} id="pf-path" caption={uiText("The points the growth chart draws.")}>
-              {points.length >= 2 ? <PathTable points={points} /> : <NA why="too few path points" />}
+              {points.length >= 2 ? (
+                <div className="tablewrap tablewrap--tall"><PathTable points={points} /></div>
+              ) : <NA why="too few path points" />}
             </Section>
           ),
         }}

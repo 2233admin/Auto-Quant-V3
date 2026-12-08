@@ -121,3 +121,11 @@ test('only PageHeader may use legacy header classes', () => {
     assert.doesNotMatch(result.output, /PageHeader\.tsx:/)
   }
 })
+
+test('native checkboxes belong to the UI library', () => {
+  const code = `<input type={'checkbox'} />`
+  const result = check({ 'pages/Other.tsx': code, 'components/ui/Checkbox.tsx': code })
+  assert.equal(result.status, 1)
+  assert.match(result.output, /Other\.tsx:1: Use <Checkbox>/)
+  assert.doesNotMatch(result.output, /Checkbox\.tsx:/)
+})

@@ -1,4 +1,4 @@
-import { Button, Chip, Select } from '../components/ui'
+import { Checkbox, Button, Chip, Select } from '../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { type FactorDiagnostics, type ProjectSnapshot } from '../api'
@@ -240,7 +240,7 @@ export function VariantForm({ project, study, b, question: initial, sources, clo
       {study.protocol.periodsPerYear === undefined && <p>{uiText('This Run did not publish bars per year. The new form leaves it undeclared.')}</p>}</>}
     {preview && <section className="apreview"><h3>{uiText('Confirm dataset')}</h3><PreviewWindow result={preview} /><pre className="cmd mono" translate="no">{preview.display}</pre>
       <p>{uiText(preview.writes)}</p><details><summary>{uiText('Request and dataset package')}</summary><pre className="cmd small">{JSON.stringify({ request: preview.request, package: preview.package }, null, 2)}</pre></details>
-      <label className="asecond"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
+      <label className="asecond"><Checkbox checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
     {error && <p role="alert" className="sig small">{error}</p>}
   </fieldset></div>
   <footer className="adialog-foot"><Button type="button" onClick={close} disabled={busy}>{uiText('Cancel')}</Button>
@@ -274,8 +274,8 @@ function History({ project, sessionId, valueLabel }: { project: ProjectSnapshot;
   if (!row) return <p className="small muted fe-pad">{uiText("No Session on this Study yet.")}</p>
   if (experiments.length === 0 && trials.length === 0) return <p className="small muted fe-pad">{uiText("This Session has no completed trials yet.")}</p>
   return (
-    <div className="fe-hist" role="region" aria-label={uiText("Session trial history")} tabIndex={0}>
-      <table className="tbl fe-hist-t">
+    <div className="tablewrap" role="region" aria-label={uiText("Session trial history")} tabIndex={0}>
+      <table className="tbl">
         <thead>
           <tr>
             <th scope="col">#</th>

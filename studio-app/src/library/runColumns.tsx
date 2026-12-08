@@ -1,4 +1,4 @@
-import { Chip } from '../components/ui'
+import { Checkbox, Chip } from '../components/ui'
 import { translate, uiText, uiTemplate, useLanguage } from '../i18n'
 import { utcDay, when } from '../format'
 import { routeHref } from '../route'
@@ -72,6 +72,9 @@ export function validationWindow(r: HistoryRun): { start: string | null; end: st
 }
 const windowText = (w: { start: string | null; end: string | null }) => `${w.start ? utcDay(w.start) : '—'} – ${w.end ? utcDay(w.end) : '—'}`
 
+/** The day dividers supply the year; keep month, day and time legible even after sorting by a figure. */
+const startedText = (iso: string) => when(iso).replace(/^\d{4}-(?=\d{2}-\d{2} \d{2}:\d{2}$)/, '')
+
 /** Compact chart points a row may show: test points only with a visible audit. */
 const runPoints = (r: HistoryRun) => (r.points ?? []).filter(p => p.split !== 'test' || r.testAuditVisible)
 
@@ -91,7 +94,7 @@ function PickCell({ r, picked, toggle, full, basisNote }: { r: HistoryRun; picke
   const blocked = at < 0 && !!full
   const note = at < 0 ? basisNote?.(r) : undefined
   return <>
-    <input type="checkbox" aria-label={uiTemplate('Select {0} for comparison', [r.id])} checked={at >= 0} disabled={blocked}
+    <Checkbox aria-label={uiTemplate('Select {0} for comparison', [r.id])} checked={at >= 0} disabled={blocked}
       aria-describedby={blocked ? PICK_LIMIT_ID : undefined} title={blocked ? pickLimitText(language) : undefined} onChange={() => toggle(runKey(r))} />
     {at >= 0 && <span className="run-pick-letter">{RUN_LETTERS[at]}</span>}
     {note && <span className="run-basis"><Info label={note} glyph="≠"><p>{note}</p></Info></span>}
@@ -117,28 +120,28 @@ export const turnoverOf = (r: HistoryRun) => (typeof r.annualizedOneWayTurnover 
 export const publishesTurnover = (rows: readonly HistoryRun[]) => rows.some(r => turnoverOf(r) !== null)
 
 /** Columns the chooser adds; hidden by default, each still reachable from it. */
-export const OPTIONAL_RUN_COLUMNS = ['object', 'dataset', 'duration', 'run'] as const
+export const OPTIONAL_RUN_COLUMNS: readonly string[] = ['turnover', 'curve', 'ended', 'object', 'dataset', 'duration', 'run']
 
 /**
- * The reference order: the validation window (the row's link), total return, Sharpe, max drawdown, the status pill, the
- * validation metric that decides the verdict (a single-asset Factor publishes no return), the curve and the start time.
- * The Project names the row while every object is listed. Object kind, dataset, duration and Run id are optional columns.
+ * The default puts the validation window, return, Sharpe, drawdown, status, verdict metric and start time side by side.
+ * Across objects the Project names the row. Optional columns retain this same ordering when enabled.
  */
 export function runColumns(picked: string[], toggle: (key: string) => void, pick: PickState = {}): Col<HistoryRun>[] {
   const figure = (r: HistoryRun) => runFigures(r)
   return [
     { id: 'pick', label: uiText('Select'), className: 'run-pick-cell', render: r => <span className="run-pick" onClick={keepRowClosed}><PickCell r={r} picked={picked} toggle={toggle} {...pick} /></span> },
     { id: 'project', label: uiText('Project'), rowHeader: true, sort: r => r.project.name, render: r => <span className="run-project" translate="no" title={r.project.name}>{r.project.name}</span> },
-    { id: 'window', label: uiText('Window'), title: uiText('Validation window'), sort: r => validationWindow(r)?.start ?? null, render: r => {
+    { id: 'window', label: uiText('Window'), title: uiText('Validation window'), className: 'run-window-cell', sort: r => validationWindow(r)?.start ?? null, render: r => {
       const w = validationWindow(r)
-      return <a className="run-window" href={routeHref({ view: 'run', id: r.project.id, run: r.id })} title={`${uiText('Validation window')} · ${r.id}`}>{w ? <span className="mono">{windowText(w)}</span> : <span className="mono" translate="no">{r.id}</span>}</a>
+      const title = w ? `${uiText('Validation window')}: ${w.start ?? '—'} – ${w.end ?? '—'} · ${r.id}` : r.id
+      return <a className="run-window" href={routeHref({ view: 'run', id: r.project.id, run: r.id })} title={title}>{w ? <span className="mono">{windowText(w)}</span> : <span className="mono" translate="no">{r.id}</span>}</a>
     } },
-    { id: 'return', label: uiText('Total return'), align: 'r', sort: r => figure(r).totalReturn, render: r => percentCell(figure(r).totalReturn, !runFailed(r), spreadNote(r)) },
-    { id: 'sharpe', label: uiText('Sharpe'), align: 'r', sort: r => figure(r).sharpe, render: r => { const v = figure(r).sharpe; const note = sharpeNote(r); return v === null ? <span className="run-none" title={note}>—</span> : <span className="run-figure" data-sign={runFailed(r) ? undefined : signRole(v)} title={note}>{signedNumber(v, 2)}</span> } },
-    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: r => figure(r).maxDrawdown, render: r => percentCell(figure(r).maxDrawdown, false, spreadNote(r)) },
+    { id: 'return', label: uiText('Total return'), align: 'r', className: 'run-return-cell', sort: r => figure(r).totalReturn, render: r => percentCell(figure(r).totalReturn, !runFailed(r), spreadNote(r)) },
+    { id: 'sharpe', label: uiText('Sharpe'), align: 'r', className: 'run-sharpe-cell', sort: r => figure(r).sharpe, render: r => { const v = figure(r).sharpe; const note = sharpeNote(r); return v === null ? <span className="run-none" title={note}>—</span> : <span className="run-figure" data-sign={runFailed(r) ? undefined : signRole(v)} title={note}>{signedNumber(v, 2)}</span> } },
+    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', className: 'run-drawdown-cell', sort: r => figure(r).maxDrawdown, render: r => percentCell(figure(r).maxDrawdown, false, spreadNote(r)) },
     // Listed only while some row publishes a turnover (see `RunHistoryView`); a row without one shows a dash, a published zero stays zero.
     { id: 'turnover', label: uiText('Turnover / yr'), align: 'r', sort: r => turnoverOf(r), render: r => { const v = turnoverOf(r); return v === null ? <span className="run-none">—</span> : <span className="run-figure mono">{`${v.toFixed(1)}x`}</span> } },
-    { id: 'status', label: uiText('Status'), sort: r => runStateWord(r), render: r => { const invalid = evidenceInvalid(r); const role = currentRole(r); return <>
+    { id: 'status', label: uiText('Status'), className: 'run-status-cell', sort: r => runStateWord(r), render: r => { const invalid = evidenceInvalid(r); const role = currentRole(r); return <>
       <Chip size="xs" className="run-status" data-state={runFailed(r) ? 'failed' : 'ok'} title={r.status}>{uiText(runStateWord(r))}</Chip>
       {role && <> <Chip size="xs" className="run-role" data-role={role}>{roleWord(role)}</Chip></>}
       {invalid && <> <EvidenceInvalidBadge diagnostic={invalid} /></>}
@@ -147,9 +150,9 @@ export function runColumns(picked: string[], toggle: (key: string) => void, pick
       <span className="run-value" data-sign={runFailed(r) ? undefined : isSignedMetric(r.primaryMetric) ? runSign(r) : undefined}>{r.primaryValue == null ? '—' : isSignedMetric(r.primaryMetric) ? signedNumber(r.primaryValue, 4) : r.primaryValue.toFixed(4)}</span> <MetricInfo id={primaryMetricId(r.primaryMetric)} align="end" />
     </span> },
     { id: 'curve', label: uiText('Curve'), className: 'run-curve', render: r => compactCurveDrawable(r.curveKind, runPoints(r)) ? <CompactSpark kind={r.curveKind} points={runPoints(r)} partition={r} /> : <span className="run-none">—</span> },
-    { id: 'started', label: uiText('Started (UTC)'), sort: r => r.startedAt, render: r => <span className="mono small">{when(r.startedAt)}</span> },
+    { id: 'started', label: uiText('Started (UTC)'), className: 'run-started-cell', sort: r => r.startedAt, render: r => <span className="mono small" title={r.startedAt}>{startedText(r.startedAt)}</span> },
     // Listed only while some row publishes `endedAt` (see `RunHistoryView`).
-    { id: 'ended', label: uiText('Ended (UTC)'), sort: r => r.endedAt ?? null, render: r => <span className="mono small">{when(r.endedAt)}</span> },
+    { id: 'ended', label: uiText('Ended (UTC)'), sort: r => r.endedAt ?? null, render: r => <span className="mono small" title={r.endedAt ?? undefined}>{when(r.endedAt)}</span> },
     { id: 'object', label: uiText('Object kind'), sort: r => r.objectKind, render: r => <span title={uiText(r.lane)}>{uiText(r.objectKind)}</span> },
     { id: 'dataset', label: uiText('Dataset'), sort: r => r.datasetId, render: r => <span className="run-dataset small" title={r.datasetId}><span className="mono" translate="no">{r.datasetId}</span>{r.baseInterval && <span className="run-interval"> · {uiTemplate('Base interval {0}', [r.baseInterval])}</span>}</span> },
     { id: 'duration', label: uiText('Duration'), align: 'r', sort: r => r.durationMs, render: r => <span className="mono small">{durationText(r.durationMs)}</span> },

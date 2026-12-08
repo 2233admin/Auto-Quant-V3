@@ -1,4 +1,4 @@
-import { Chip, Select } from '../../components/ui'
+import { Checkbox, Chip, Select } from '../../components/ui'
 import { useEffect, useState } from 'react'
 import { uiTemplate, uiText, useLanguage } from '../../i18n'
 import type { WorkspaceSummary } from '../../api'
@@ -107,8 +107,18 @@ export function DataIntake({ workspace }: { workspace: WorkspaceSummary | null }
       </div>}
       {bootstrap && step === 1 && inspection && <div>
         <h2>{uiText('Column mapping and market clock')}<Info label={uiText('About the market clock')}>{uiText('Use an exchange calendar such as XNYS, explicitly declared weekdays, or 24/7. Raw CSV packaging supports daily session date labels; other frequencies can be checked and require an existing package for intake.')}</Info></h2><p className="mono" translate="no">{source}</p>
-        {packaged ? <p>{uiText('Existing package columns and market authority are retained.')}</p> : <table className="intake-table"><thead><tr><th>{uiText('Canonical column')}</th><th>{uiText('Detected source column')}</th></tr></thead><tbody>{COLUMNS.map(column => <tr key={column}><td>{uiText(COLUMN_COPY[column])}</td><td><Select aria-label={uiTemplate('Map {0}', [uiText(COLUMN_COPY[column])])} value={mapping[column] ?? ''} onChange={next => setMapping({ ...mapping, [column]: next })}
-          options={[{ value: '', label: uiText(column === 'asset' ? 'Filename / optional' : 'Choose column') }, ...inspection.columns.map(value => ({ value, label: value }))]} /></td></tr>)}</tbody></table>}
+        {packaged ? <p>{uiText('Existing package columns and market authority are retained.')}</p> : (
+          <div className="tablewrap intake-tablewrap">
+            <table className="tbl intake-mapping">
+              <thead><tr><th scope="col">{uiText('Canonical column')}</th><th scope="col">{uiText('Detected source column')}</th></tr></thead>
+              <tbody>{COLUMNS.map(column => <tr key={column}>
+                <th scope="row">{uiText(COLUMN_COPY[column])}</th>
+                <td><Select aria-label={uiTemplate('Map {0}', [uiText(COLUMN_COPY[column])])} value={mapping[column] ?? ''} onChange={next => setMapping({ ...mapping, [column]: next })}
+                  options={[{ value: '', label: uiText(column === 'asset' ? 'Filename / optional' : 'Choose column') }, ...inspection.columns.map(value => ({ value, label: value }))]} /></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        )}
         <details><summary>{uiText('Original CSV preview')}</summary><pre className="cmd small">{JSON.stringify(inspection.sample, null, 2)}</pre></details>
         {packaged ? <p className="mono" translate="no">{frequency} · {calendar} · {zone}</p> : <div className="intake-fields">{field('Frequency', frequency, setFrequency)}{field('Calendar', calendar, setCalendar)}{field('IANA timezone', zone, setZone)}</div>}
         <div className="intake-fields"><label className="intake-field">{uiText('Jump threshold (%)')}<input className="fe-input" type="number" min="0.01" value={threshold} onChange={e => setThreshold(Number(e.target.value))} /></label><label className="intake-field">{uiText('Long gap (missing bars)')}<input className="fe-input" type="number" min="1" step="1" value={gap} onChange={e => setGap(Number(e.target.value))} /></label><label className="intake-field">{uiText('Universe coverage')}<Select value={coverage} onChange={setCoverage}
@@ -125,7 +135,7 @@ export function DataIntake({ workspace }: { workspace: WorkspaceSummary | null }
         <AnalysisParameters {...analysis} daily={!inspection?.package || [1, 4].includes(inspection.package.schemaVersion)} inspectReason={inspectReason} onInspect={() => void perform(true)} onChange={v => { analysis.change(v); changed() }} />
         {!packaged && <div className="intake-fields"><label className="intake-field">{uiText('Price adjustment')}<Select value={adjustment} onChange={next => { setAdjustment(next); changed() }}
           options={[{ value: '', label: uiText('Choose adjustment claim') }, ...['raw', 'split-adjusted', 'split-and-dividend-adjusted', 'provider-adjusted'].map(value => ({ value, label: uiText(value) }))]} /></label>{field('Venue', venue, setVenue)}{field('Currency', currency, setCurrency)}{field('Asset class', assetClass, setAssetClass)}{field('Provider name', provider, setProvider)}{field('Source terms', terms, setTerms, 500)}</div>}
-        {preview && <section className="intake-preview"><h2>{uiText('Confirm dataset')}</h2><PreviewWindow result={preview} /><pre className="cmd mono">{preview.display}</pre><p>{uiText('Creates a staging package and a normalized Project snapshot through Core intake. No trial or Run.')}</p><details><summary>{uiText('Request and dataset package')}</summary><pre className="cmd small">{JSON.stringify({ request: preview.request, package: preview.package }, null, 2)}</pre></details><p className="mono small">{preview.commandHash}</p><label className="asecond"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
+        {preview && <section className="intake-preview"><h2>{uiText('Confirm dataset')}</h2><PreviewWindow result={preview} /><pre className="cmd mono">{preview.display}</pre><p>{uiText('Creates a staging package and a normalized Project snapshot through Core intake. No trial or Run.')}</p><details><summary>{uiText('Request and dataset package')}</summary><pre className="cmd small">{JSON.stringify({ request: preview.request, package: preview.package }, null, 2)}</pre></details><p className="mono small">{preview.commandHash}</p><label className="asecond"><Checkbox checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
       </fieldset>}
       {success && <div role="status"><h2>{uiText('Dataset bound successfully.')}</h2></div>}
       <footer className="intake-footer"><ActionRow primary={success ? { label: uiText('Open Factor Project'), onClick: () => go(routeHref({ view: 'factor', id: success }) + '&idea=1') } : reason ? { label, disabled: true, disabledReason: reason } : { label, onClick: () => void perform() }} secondary={[...(step > 0 && !busy && !success ? [{ label: uiText('Back'), onClick: () => { setStep(step - 1); changed() } }] : []), ...(step === 0 && bootstrap && !busy ? [{ label: uiText('Refresh'), onClick: () => { setCandidates(null); setError(''); listSources(bootstrap).then(v => setCandidates(v.sources)).catch(e => setError(String(e))) } }] : []), { label: uiText('Back to Factors'), onClick: () => go(routeHref({ view: 'factors' })) }]} /></footer>

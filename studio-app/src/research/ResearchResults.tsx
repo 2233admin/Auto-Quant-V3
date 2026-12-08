@@ -1,4 +1,4 @@
-import { Button, Select } from '../components/ui'
+import { Checkbox, Button, Select } from '../components/ui'
 import { useState } from 'react'
 import { downloadJson } from '../download'
 import { translate, useLanguage } from '../i18n'
@@ -101,7 +101,7 @@ export function ResearchResults({ id, direction, synthetic = false }: { id: stri
   return <div className="vstack">
     {rows.length ? <>
       <div className="rs-result-controls">
-        <label><input type="checkbox" checked={only} onChange={event => setOnly(event.target.checked)} /> {t('Supported or confirmed only', '仅显示获支持或确认')}</label>
+        <label><Checkbox checked={only} onChange={event => setOnly(event.target.checked)} /> {t('Supported or confirmed only', '仅显示获支持或确认')}</label>
         <Button type="button" disabled={!visible.length} onClick={() => downloadJson(`${synthetic ? 'demo-' : ''}${id}-research-results.json`, {
           project: id,
           synthetic,

@@ -135,12 +135,12 @@ const cols = runColumns([], noop)
 const cell = (id: string, r: HistoryRun) => html(<>{cols.find(c => c.id === id)!.render(r)}</>)
 const growth = [{ timestamp: '2025-01-02', split: 'train', value: 1 }, { timestamp: '2025-03-02', split: 'validation', value: 1.013 }, { timestamp: '2025-05-02', split: 'validation', value: 1.04 }]
 
-test('2: endedAt shows in its own column only once some Run publishes it', () => {
+test('2: Ended can be selected only once some Run publishes it', () => {
   const header = (rows: HistoryRun[]) => /<thead>([\s\S]*?)<\/thead>/.exec(html(<RunHistoryView history={{ rows, loading: false }} go={noop} />))?.[1] ?? ''
   assert.doesNotMatch(header([run('a'), run('b', { endedAt: null })]), /Ended/)
-  const page = html(<RunHistoryView history={{ rows: [run('a', { endedAt: '2026-11-01T12:05:30Z' }), run('b')], loading: false }} go={noop} />)
+  const page = html(<RunHistoryView history={{ rows: [run('a', { endedAt: '2026-11-01T12:05:30Z' }), run('b')], loading: false }} go={noop} initial={{ columns: ['ended'] }} />)
   assert.match(/<thead>([\s\S]*?)<\/thead>/.exec(page)?.[1] ?? '', /Started \(UTC\)[\s\S]*Ended \(UTC\)/)
-  assert.match(page, /<span class="mono small">2026-11-01 12:05<\/span>/)
+  assert.match(page, /title="2026-11-01T12:05:30Z">2026-11-01 12:05<\/span>/)
   assert.equal(cell('ended', run('b')), '<span class="mono small">—</span>')
   assert.match(inChinese(() => html(<RunHistoryView history={{ rows: [run('a', { endedAt: '2026-11-01T12:05:30Z' })], loading: false }} go={noop} />)), /结束时间 \(UTC\)/)
 })

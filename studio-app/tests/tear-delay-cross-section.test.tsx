@@ -25,8 +25,8 @@ test('signal-delay figure draws the published delays and quotes delay 0 and the 
   // Validation marker 0.0123: delay 0 is 0.9x, delay 1 is 0.4x of it.
   assert.ok(html.includes('Rank IC with the signal 0 / 1 bars late: 0.0111 (42 bars) / 0.0049 (41 bars).'), 'takeaway line')
   // The data table lists every delay with its value and observation count; the counts are not drawn.
-  assert.match(html, /<th>Bars observed<\/th>/)
-  assert.match(html, /<tr><th>0<\/th><td>0\.0111<\/td><td>42<\/td><\/tr><tr><th>1<\/th><td>0\.0049<\/td><td>41<\/td><\/tr>/)
+  assert.match(html, /<th\b[^>]*>Bars observed<\/th>/)
+  assert.match(html, /<tr><th\b[^>]*>0<\/th><td\b[^>]*>0\.0111<\/td><td\b[^>]*>42<\/td><\/tr><tr><th\b[^>]*>1<\/th><td\b[^>]*>0\.0049<\/td><td\b[^>]*>41<\/td><\/tr>/)
   assert.ok(html.includes('data-metric="tearSignalDelay"'))
   assert.ok(html.includes('signal delay holds the horizon fixed and uses an older signal'), 'help explains the difference from horizon decay')
   // It sits right after the horizon IC decay figure.

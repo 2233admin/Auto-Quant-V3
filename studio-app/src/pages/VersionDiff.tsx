@@ -63,8 +63,8 @@ export function FileDiff({ file }: { file: ExperimentSourceFile }) {
           {rows.length === 0 ? (
             <p className="small muted vd-note">{tr('Both sides are empty.', '两侧均为空。')}</p>
           ) : (
-            <div className="vd-scroll">
-              <table className="vd-t" translate="no">
+            <div className="tablewrap vd-scroll">
+              <table className="tbl vd-t" translate="no">
                 <caption className="sr-only">{tr(`Line diff of ${file.path}: old line, new line, change, text`, `${file.path} 的逐行差异：旧行号、新行号、改动、内容`)}</caption>
                 <tbody>
                   {capped.map(({ row, index }) => {

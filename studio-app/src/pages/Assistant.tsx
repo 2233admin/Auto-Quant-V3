@@ -1,4 +1,4 @@
-import { Button, Select } from '../components/ui'
+import { Checkbox, Button, Select } from '../components/ui'
 import { PageHeader } from '../components/ui/PageHeader'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -198,7 +198,7 @@ export function Confirmation({ session, busy, snapshot, onConfirm }: {
       {preview.commandHash && <details><summary>{t('Command identity', '命令标识')}</summary><code>{preview.commandHash}</code></details>}
       {preview.requiresSecondConfirm && (
         <label className="assistant-check" htmlFor={checkbox}>
-          <input id={checkbox} type="checkbox" checked={second} onChange={(event) => setSecond(event.target.checked)} disabled={busy} />
+          <Checkbox id={checkbox} checked={second} onChange={(event) => setSecond(event.target.checked)} disabled={busy} />
           {t('I understand that this action spends a counted trial and may expose audit evidence.', '我了解此操作会计入一次试验，并可能展示审计证据。')}
         </label>
       )}

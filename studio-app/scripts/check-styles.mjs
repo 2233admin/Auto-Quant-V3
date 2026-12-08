@@ -143,6 +143,7 @@ function checkScript(file, source, report) {
         for (const text of literals(value)) {
           if (name === 'className' && file !== `${ui}PageHeader.tsx` && /(?:^|\s)(?:pg-head|library-title|wb-title-card|rp-lhead)(?:\s|$)/.test(text.text)) at(text, 'Use <PageHeader> from components/ui instead of a legacy page header.')
           if (file.startsWith(ui)) continue
+          if (name === 'type' && /^checkbox$/i.test(text.text)) at(text, 'Use <Checkbox> from components/ui instead of a native checkbox.')
           if (name === 'className' && /(?:^|\s)(?:abtn[\w-]*|btn(?:--[\w-]+)?)(?:\s|$)/.test(text.text)) at(text, 'Replace the legacy button class with <Button> or <IconButton> from components/ui.')
           if (name === 'type' && /^(?:date|datetime-local)$/i.test(text.text)) at(text, 'Use <DateField> or <DateTimeField> from components/ui instead of a native date input.')
         }

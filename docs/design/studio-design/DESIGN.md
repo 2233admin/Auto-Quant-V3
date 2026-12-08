@@ -113,6 +113,7 @@ The following scale supersedes the historical shape rules below. `src/components
 | `--radius-tile` | 12px | Metric tiles, code blocks and inner surfaces |
 | `--radius-option` | 8px | Menu items and listbox options |
 | `--radius-icon` | 6px | Small square icon actions |
+| `--radius-checkbox` | 4px | 16px selection and confirmation checkboxes |
 | `--radius-pill` | 999px | Text actions, inputs, comboboxes, segmented groups/items and chips |
 | `--control-xs` | 20px | Read-only kind chips within cards, never a click target |
 | `--control-sm` | 24px | Compact actions, icon buttons, segments and chips |

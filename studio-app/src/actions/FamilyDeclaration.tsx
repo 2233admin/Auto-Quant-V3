@@ -1,4 +1,4 @@
-import { Button } from '../components/ui'
+import { Checkbox, Button } from '../components/ui'
 import { useEffect, useId, useState } from 'react'
 import { uiTemplate, uiText } from '../i18n'
 import { Notice } from '../Notice'
@@ -100,7 +100,7 @@ export function FamilyDeclaration({ bootstrap, projectId, studyId, families, onD
           <pre className="cmd mono" translate="no">{preview.display}</pre>
           <p className="small muted">{uiText(preview.writes)}</p>
           <div className="asecond">
-            <input id={ackId} type="checkbox" checked={ack} onChange={(event) => setAck(event.target.checked)} />
+            <Checkbox id={ackId} checked={ack} onChange={(event) => setAck(event.target.checked)} />
             <label htmlFor={ackId}>{uiText('I understand the declaration is append-only.')}</label>
           </div>
           <p>

@@ -315,7 +315,7 @@ test('the confirm step renders the sent mandate, its JSON and the SHA-256 Core r
     assert.ok(html.includes(`<pre class="cmd mono" translate="no">${escapeHtml(preview.display)}</pre>`), 'the exact command')
     assert.ok(html.includes('c'.repeat(64)), 'the command hash')
     assert.match(html, language === 'en' ? /continues 3 counted source trials; its first Portfolio evaluation will be trial 4\./ : /延续 3 次已计数的源码试验；其首次组合评估将是第 4 次试验/)
-    assert.match(html, /<input type="checkbox"\/>/)
+    assert.match(html, /<input\b[^>]*type="checkbox"[^>]*aria-checked="false"/)
   }
   setLanguage('en')
 })

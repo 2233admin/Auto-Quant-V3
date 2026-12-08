@@ -178,7 +178,7 @@ test('the declaration steps show the intake command and its consequence; the foo
   assert.match(steps, /tf-aaaaaaaaaaaaaaaa/)
   assert.match(steps, /<pre class="cmd mono" translate="no">project\.intake momentum-h5<\/pre>/)
   assert.match(steps, /Creates the strict Factor Project with the selected factor files\. No Session or trial\./)
-  assert.match(steps, /<input type="checkbox"\/>I understand this creates the Project with its factor files, without a Session or a trial\./)
+  assert.match(steps, /<input\b[^>]*aria-checked="false"[^>]*\/>I understand this creates the Project with its factor files, without a Session or a trial\./)
   const declare = renderToStaticMarkup(<DeclarationSteps declaring={{ families, intake: null }} second={false} onSecond={() => {}} />)
   assert.match(declare, /<li>Create the Project<\/li><li aria-current="step">Declare the trial family<\/li>/)
   assert.doesNotMatch(declare, /<pre|checkbox/)
@@ -590,19 +590,19 @@ test('the Run table lists turnover per year only once a row publishes it; a row 
   const published = [historyRun('f-1', { annualizedOneWayTurnover: null }), strategyRun('p-1', { annualizedOneWayTurnover: 12.34 })]
   assert.equal(publishesTurnover(published), true)
   assert.deepEqual(published.map(turnoverOf), [null, 12.34])
-  const after = renderToStaticMarkup(<RunHistoryView history={{ rows: published, loading: false }} go={() => {}} initial={{ object: '' }} />)
+  const after = renderToStaticMarkup(<RunHistoryView history={{ rows: published, loading: false }} go={() => {}} initial={{ object: '', columns: ['turnover'] }} />)
   assert.match(after, /class="lib-sort">Turnover \/ yr/)
   assert.match(after, /<span class="run-figure mono">12\.3x<\/span>/)
   assert.match(after, /<span class="run-none">—<\/span>/)
   setLanguage('zh')
-  try { assert.match(renderToStaticMarkup(<RunHistoryView history={{ rows: published, loading: false }} go={() => {}} initial={{ object: '' }} />), /class="lib-sort">年换手率/) } finally { setLanguage('en') }
+  try { assert.match(renderToStaticMarkup(<RunHistoryView history={{ rows: published, loading: false }} go={() => {}} initial={{ object: '', columns: ['turnover'] }} />), /class="lib-sort">年换手率/) } finally { setLanguage('en') }
 })
 
 test('a Factor Run with a frozen bars per year shows its turnover; a published zero stays zero, an absent one is a dash', () => {
   setLanguage('en')
   const rows = [historyRun('f-1', { annualizedOneWayTurnover: 8.44, startedAt: '2026-11-03T00:00:00Z' }), historyRun('f-2', { annualizedOneWayTurnover: 0, startedAt: '2026-11-02T00:00:00Z' }), historyRun('f-3')]
   assert.deepEqual(rows.map(turnoverOf), [8.44, 0, null])
-  const html = renderToStaticMarkup(<RunHistoryView history={{ rows, loading: false }} go={() => {}} initial={{ object: '' }} />)
+  const html = renderToStaticMarkup(<RunHistoryView history={{ rows, loading: false }} go={() => {}} initial={{ object: '', columns: ['turnover'] }} />)
   assert.match(html, /class="lib-sort">Turnover \/ yr/)
   assert.deepEqual([...html.matchAll(/<span class="run-figure mono">([^<]*x)<\/span>/g)].map(m => m[1]), ['8.4x', '0.0x'], 'the Run without a turnover shows none')
 })

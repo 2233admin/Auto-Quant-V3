@@ -83,7 +83,10 @@
 .tn-table thead th:first-child, .tn-table tbody th[scope='row'] { background: var(--card); }
 .tn-table th[scope='row'] > .tn-seq { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text); text-decoration: none; }
 .tn-table .tn-seq:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.tn-table .tn-params { display: block; max-width: min(40ch, 40vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-small-mono); }
+.tn-table .tn-params { display: block; max-width: 17ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-small-mono); }
+.tn-table td .lib-hyp { min-width: 0; max-width: 20ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-table :is(th, td) { padding-inline: var(--space-1); }
+.tn-table td .tn-apply { padding-inline: var(--space-2); }
 .tn-table .tn-params.is-same { color: var(--muted); }
 .tn-table .run-figure { font: var(--type-small-mono); }
 .tn-table .run-none { color: var(--faint); }

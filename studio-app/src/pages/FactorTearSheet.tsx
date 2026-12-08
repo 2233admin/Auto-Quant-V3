@@ -45,7 +45,10 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
   const splitName = (s: FactorSplit) => s === 'validation' ? tr('Validation', '验证集') : s === 'train' ? tr('Train', '训练集') : tr('Test audit', '测试审计')
   const scope = `${splitName(split)} · ${tr('primary horizon', '主预测周期')} ${sheet.primaryHorizon} ${tr('bars', '根 K 线')}`
   type Column = { name: string; values: (number | null)[]; format?: (v: number | null | undefined) => string }
-  const table = (labels: string[], series: Column[]) => <table className="data-table"><thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name}>{s.name}</th>)}</tr></thead><tbody>{labels.map((label, i) => <tr key={i}><th>{label}</th>{series.map(s => <td key={s.name}>{(s.format ?? value)(s.values[i])}</td>)}</tr>)}</tbody></table>
+  const table = (labels: string[], series: Column[]) => <table className="tbl">
+    <thead><tr><th>{tr('Axis', '坐标')}</th>{series.map(s => <th key={s.name} className="r">{s.name}</th>)}</tr></thead>
+    <tbody>{labels.map((label, i) => <tr key={i}><th scope="row">{label}</th>{series.map(s => <td key={s.name} className="r">{(s.format ?? value)(s.values[i])}</td>)}</tr>)}</tbody>
+  </table>
   // `tableOnly` columns go to the data table but are not drawn (observation counts beside the plotted values).
   const figure = (id: MetricId, heading: string, caption: string, labels: string[], series: { name: string; values: (number | null)[] }[], bars = false, percent = false, baseline = 0, tableOnly: Column[] = []) => <FigureCard key={id} title={heading} subtitle={scope} label={tr('Published diagnostics', '已发布的诊断')} caption={caption} development
     info={<MetricExplanation id={id} />} table={table(labels, [...series, ...tableOnly])} minHeight={185}

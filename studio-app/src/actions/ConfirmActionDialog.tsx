@@ -1,4 +1,4 @@
-import { Button, Select } from '../components/ui'
+import { Checkbox, Button, Select } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
@@ -260,7 +260,7 @@ export function ConfirmActionDialog({
           {launch.state === 'error' && <Notice kind="error" label={uiText("Error")} title={launch.copy.title} subtitle={launch.copy.detail} />}
       {ready && action.requiresSecondConfirm && (
         <div className="asecond">
-          <input id={ids.second} type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} />
+          <Checkbox id={ids.second} checked={second} onChange={(e) => setSecond(e.target.checked)} />
           <label htmlFor={ids.second}>{uiText('I understand this permanently records a candidate attempt and shows test audit values.')}</label>
         </div>
       )}

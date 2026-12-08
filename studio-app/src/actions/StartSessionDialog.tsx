@@ -1,4 +1,4 @@
-import { Button } from '../components/ui'
+import { Checkbox, Button } from '../components/ui'
 import { uiTemplate, uiText } from '../i18n'
 import { useEffect, useId, useMemo, useState } from 'react'
 import type { ProjectSnapshot } from '../api'
@@ -119,7 +119,7 @@ export function StartSessionDialog({
         {failure && <Notice kind="error" label={uiText("Error")} title={failure.title} subtitle={failure.detail} />}
         {ready && (
           <div className="asecond">
-            <input id={ids.second} type="checkbox" checked={second} onChange={(event) => setSecond(event.target.checked)} />
+            <Checkbox id={ids.second} checked={second} onChange={(event) => setSecond(event.target.checked)} />
             <label htmlFor={ids.second}>{uiText("I understand this opens a Session and its trial family on Study ")}{studyId}.</label>
           </div>
         )}

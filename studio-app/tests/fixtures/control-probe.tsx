@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { Button, DateField, DateRange, DateTimeField, Select } from '../../src/components/ui'
+import { Button, Checkbox, DateField, DateRange, DateTimeField, Select } from '../../src/components/ui'
 import { setLanguage } from '../../src/i18n'
 import '../../src/design/tokens.css'
 import '../../src/components/ui/ui.css'
@@ -17,6 +17,7 @@ function ProbeForm({ modal = false }: { modal?: boolean }) {
   const id = modal ? 'modal' : 'desk'
   const [changes, setChanges] = useState<string[]>([])
   const [submits, setSubmits] = useState(0)
+  const [checked, setChecked] = useState(false)
   const change = (value: string) => setChanges(previous => [...previous, value])
   return <form id={id} onSubmit={event => { event.preventDefault(); setSubmits(n => n + 1) }}>
     <Button>Leave list</Button>
@@ -26,6 +27,8 @@ function ProbeForm({ modal = false }: { modal?: boolean }) {
       <Select id={`${id}-choice`} name="choice" value={changes.at(-1) ?? 'a'} onChange={change} options={options} />
     </div>
     {!modal && <>
+      <label htmlFor="include">Include evidence</label>
+      <Checkbox id="include" name="include" checked={checked} onChange={e => setChecked(e.target.checked)} />
       <Select aria-label="Locked choice" name="locked" value="z" onChange={change} options={options} disabled />
       <DateField aria-label="Trading day" name="day" required min="2026-03-01" max="2026-03-31" defaultValue="2026-03-15" />
       <DateTimeField aria-label="Cutoff" name="cutoff" min="2026-03-15T09:00" max="2026-03-15T16:00" step={900} defaultValue="2026-03-15T12:30" />

@@ -9,14 +9,15 @@ import { GroupMean, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitl
 import { assetClassLabel, assetClassOfRequest, assetClassOptions } from './factorFacets'
 import { facetRows } from './libraryView'
 const FILTERS = ['All', 'Tuned', 'Backtested', 'Defined']
-const TRADES: LibraryColumn = { label: 'Validation trades', className: 'r', sortKey: 'trades' }
+const TRADES: LibraryColumn = { key: 'trades', label: 'Validation trades', className: 'r', sortable: true }
 /** The list columns; the trades column only when some strategy publishes `trades`. */
 export const strategyColumns = (trades: boolean): LibraryColumn[] => [
-  { label: 'Name', sortKey: 'name' }, { label: 'Status' },
-  { label: 'Net return', className: 'r', metric: 'netTotalReturn', sortKey: 'return' },
-  { label: 'Net Sharpe', className: 'r', metric: 'netSharpe', sortKey: 'sharpe' }, { label: 'Max drawdown', className: 'r', metric: 'maxDrawdown', sortKey: 'drawdown' },
+  { key: 'name', label: 'Name', sortable: true }, { key: 'status', label: 'Status' },
+  { key: 'return', label: 'Net return', className: 'r', metric: 'netTotalReturn', sortable: true },
+  { key: 'sharpe', label: 'Net Sharpe', className: 'r', metric: 'netSharpe', sortable: true },
+  { key: 'drawdown', label: 'Max drawdown', className: 'r', metric: 'maxDrawdown', sortable: true },
   ...(trades ? [TRADES] : []),
-  { label: 'Growth curve', className: 'end' }, { label: 'Last updated', className: 'end', sortKey: 'updated' },
+  { key: 'curve', label: 'Growth curve', className: 'end' }, { key: 'updated', label: 'Last updated', className: 'end', sortable: true },
 ]
 const DEFAULT_SORT: Sort = { key: 'updated', dir: -1 }
 const strategyOf = (p: ProjectSummary) => p.library!.strategy!

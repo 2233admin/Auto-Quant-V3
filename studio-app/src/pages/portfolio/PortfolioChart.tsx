@@ -50,37 +50,35 @@ export function PortfolioChartInfo({ transitions, note }: { transitions: string[
 /** The sampled daily path as a table (kept from the old chart's "Data table" disclosure). */
 export function PathTable({ points }: { points: PathPoint[] }) {
   return (
-    <div className="tablewrap tablewrap--tall">
-      <table className="tbl">
-        <caption className="small muted">{uiText("Sampled daily path")}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{uiText("Date")}</th>
-            <th scope="col">{uiText("Split")}</th>
-            <th scope="col" className="r">{uiText("Net")}</th>
-            <th scope="col" className="r">{uiText("Gross")}</th>
-            <th scope="col" className="r">{uiText("Benchmark")}</th>
-            <th scope="col" className="r">{uiText("Drawdown")}</th>
-            <th scope="col" className="r">{uiText("Gross exp.")}</th>
-            <th scope="col" className="r">{uiText("Net exp.")}</th>
+    <table className="tbl">
+      <caption className="small muted">{uiText("Sampled daily path")}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{uiText("Date")}</th>
+          <th scope="col">{uiText("Split")}</th>
+          <th scope="col" className="r">{uiText("Net")}</th>
+          <th scope="col" className="r">{uiText("Gross")}</th>
+          <th scope="col" className="r">{uiText("Benchmark")}</th>
+          <th scope="col" className="r">{uiText("Drawdown")}</th>
+          <th scope="col" className="r">{uiText("Gross exp.")}</th>
+          <th scope="col" className="r">{uiText("Net exp.")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {points.map((p) => (
+          <tr key={p.timestamp}>
+            <td className="mono">{p.timestamp.slice(0, 10)}</td>
+            <td>{p.split ?? '—'}</td>
+            <td className="r">{g3(p.netGrowth)}</td>
+            <td className="r">{g3(p.grossGrowth)}</td>
+            <td className="r">{g3(p.benchmarkGrowth)}</td>
+            <td className="r">{p1(p.drawdown)}</td>
+            <td className="r">{g3(p.grossExposure)}</td>
+            <td className="r">{g3(p.netExposure)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.timestamp}>
-              <td className="mono">{p.timestamp.slice(0, 10)}</td>
-              <td>{p.split ?? '—'}</td>
-              <td className="r">{g3(p.netGrowth)}</td>
-              <td className="r">{g3(p.grossGrowth)}</td>
-              <td className="r">{g3(p.benchmarkGrowth)}</td>
-              <td className="r">{p1(p.drawdown)}</td>
-              <td className="r">{g3(p.grossExposure)}</td>
-              <td className="r">{g3(p.netExposure)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   )
 }
 

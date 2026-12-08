@@ -40,11 +40,6 @@ textarea.fe-input { padding-block: var(--space-2); border-radius: var(--radius-t
 :where(input, textarea).fe-input[aria-invalid='true'] { border-color: var(--signal); }
 .fe-count { flex: none; white-space: nowrap; font-family: var(--font-mono); }
 
-.fe-hist { overflow: auto; border-radius: var(--radius-card); }
-.fe-hist-t { font: var(--type-small); }
-.fe-hist-t th, .fe-hist-t td { padding: var(--space-1) var(--space-2) var(--space-1) 0; }
-.fe-hist-t tbody tr { cursor: default; }
-
 .fe-sid { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
 
 /* Hypothesis first: a labelled two-line field with the same border weight as the code field. */

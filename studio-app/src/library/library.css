@@ -29,7 +29,6 @@
 .lib-sort:hover { color: var(--text); }
 .lib-sort:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .lib-tbl td .lib-hyp, .lib-hyp { white-space: normal; display: block; min-width: 14rem; max-width: 36rem; overflow-wrap: anywhere; }
-.lib-tbl input[type='checkbox'] { width: 16px; height: 16px; }
 
 .lib-counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); max-width: 40rem; }
 .lib-na { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font: var(--type-body); }
@@ -38,7 +37,6 @@
 .pg p.lib-after { margin-top: var(--space-3); }
 
 /* Wide tables: sticky first column, edge shadows that show there is more to scroll, a visible hint. */
-.lib-scroll { background: none; }
 .lib-scroll:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .lib-tbl thead th:first-child, .lib-tbl tbody th[scope='row'] { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: none; }
 .lib-tbl thead th:first-child { z-index: 2; }

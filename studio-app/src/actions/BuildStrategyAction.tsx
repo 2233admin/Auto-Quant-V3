@@ -1,4 +1,4 @@
-import { Button, ButtonLink } from '../components/ui'
+import { Checkbox, Button, ButtonLink } from '../components/ui'
 import { useState } from 'react'
 import type { StrategyRoute } from '../api'
 import { uiText, uiValue } from '../i18n'
@@ -81,7 +81,7 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
           <p className="small mono" translate="no">{route?.factorRunId ?? '—'}</p>
           <p>{uiValue(preview.trial?.notice ?? '')}</p>
           <p className="small mono" translate="no">{preview.commandHash}</p>
-          <label><input type="checkbox" checked={second} onChange={e => setSecond(e.target.checked)} /> {uiText('I confirm the Session/worktree creation and understand that any new baseline is a counted source trial. Only the Core Judge decides the result.')}</label>
+          <label><Checkbox checked={second} onChange={e => setSecond(e.target.checked)} /> {uiText('I confirm the Session/worktree creation and understand that any new baseline is a counted source trial. Only the Core Judge decides the result.')}</label>
         </div>
         <footer className="adialog-foot"><Button type="button" disabled={busy} onClick={() => setPreview(null)}>{uiText('Cancel')}</Button><Button type="button" variant="primary" disabled={!second || busy} onClick={() => void launch()}>{uiText('Confirm build strategy')}</Button></footer>
       </div>}

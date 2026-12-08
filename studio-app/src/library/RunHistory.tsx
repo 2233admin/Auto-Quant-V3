@@ -1,4 +1,4 @@
-import { Button, Chip, IconButton } from '../components/ui'
+import { Checkbox, Button, Chip, IconButton } from '../components/ui'
 import { useRef, useState } from 'react'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { WorkspaceSummary } from '../api'
@@ -59,7 +59,7 @@ export function SelectedRuns({ runs, onRemove, onEmptied, sameBasis, onSameBasis
       </li>)}
     </ol>
     {runs.length >= MAX_COMPARE && <p id={PICK_LIMIT_ID} className="small muted run-pick-limit">{pickLimitText(language)}</p>}
-    <label className="run-same-basis small"><input type="checkbox" checked={sameBasis} onChange={e => onSameBasis(e.target.checked)} /> {tr('Only Runs that share A’s published evaluation baseline', '只显示与 A 共享已发布评估基线的运行')}</label>
+    <label className="run-same-basis small"><Checkbox checked={sameBasis} onChange={e => onSameBasis(e.target.checked)} /> {tr('Only Runs that share A’s published evaluation baseline', '只显示与 A 共享已发布评估基线的运行')}</label>
   </div>
 }
 
@@ -131,11 +131,11 @@ export function RunObjectList({ objects, total, selected, onSelect, kind, onKind
 }
 
 /** Optional table columns, by id, each a checkbox; the closed chooser takes no row space. */
-function ColumnChooser({ cols, shown, onChange }: { cols: Col<HistoryRun>[]; shown: readonly string[]; onChange: (shown: string[]) => void }) {
+function ColumnChooser({ cols, shown, count, onChange }: { cols: Col<HistoryRun>[]; shown: readonly string[]; count: number; onChange: (shown: string[]) => void }) {
   return <details className="lib-more run-columns">
-    <summary>{uiText('Columns')}{shown.length > 0 && <span className="mono"> {shown.length}</span>}</summary>
+    <summary>{uiText('Columns')}{count > 0 && <span className="mono"> {count}</span>}</summary>
     <div className="lib-more-panel" role="group" aria-label={uiText('Columns')}>
-      {OPTIONAL_RUN_COLUMNS.map(id => <label key={id} className="small"><input type="checkbox" checked={shown.includes(id)} onChange={e => onChange(e.target.checked ? [...shown, id] : shown.filter(x => x !== id))} /> {cols.find(c => c.id === id)?.label}</label>)}
+      {cols.map(({ id, label }) => <label key={id} className="small"><Checkbox checked={shown.includes(id)} onChange={e => onChange(e.target.checked ? [...shown, id] : shown.filter(x => x !== id))} /> {label}</label>)}
     </div>
   </details>
 }
@@ -193,12 +193,14 @@ export function RunHistoryView({ history, go, projectId, lane, initial, embedded
     if (!next.length) setSameBasis(false)
   }
   const allCols = runColumns(keys, toggle, { full: keys.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) })
-  const optional: readonly string[] = OPTIONAL_RUN_COLUMNS
-  // The end time is listed only once some Run publishes one; older Cores publish none.
+  // Keep one publication gate for both the chooser and table, independent of the search filters.
   const ended = rows.some(r => r.endedAt)
   const turnover = publishesTurnover(rows)
+  const available = allCols.filter(c => (c.id !== 'ended' || ended) && (c.id !== 'turnover' || turnover))
+  const optional = available.filter(c => OPTIONAL_RUN_COLUMNS.includes(c.id))
+  const extraCount = optional.reduce((n, c) => n + Number(extra.includes(c.id)), 0)
   // One object's Runs need no Project column: the window then names the row.
-  const cols = allCols.filter(c => (!optional.includes(c.id) || extra.includes(c.id)) && (c.id !== 'ended' || ended) && (c.id !== 'turnover' || turnover))
+  const cols = available.filter(c => !OPTIONAL_RUN_COLUMNS.includes(c.id) || extra.includes(c.id))
     .flatMap(c => (selected && c.id === 'project' ? [] : selected && c.id === 'window' ? [{ ...c, rowHeader: true }] : [c]))
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()
@@ -218,12 +220,12 @@ export function RunHistoryView({ history, go, projectId, lane, initial, embedded
         <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
         {keys.length > 0 && <Button onClick={clear}>{uiText('Clear selection')}</Button>}
-        <ColumnChooser cols={allCols} shown={extra} onChange={setExtra} />
+        <ColumnChooser cols={optional} shown={extra} count={extraCount} onChange={setExtra} />
       </div>
       <div id="run-filters" className="run-filters" hidden={!filtersOpen}><RunFilters rows={rows} value={filters} onChange={setFilters} objectList={objectList} /></div>
       <SelectedRuns runs={chosenRows} onRemove={toggle} onEmptied={focusCount} sameBasis={sameBasis} onSameBasis={setSameBasis} />
       {!history.loading && !history.error && !shown.length && <Empty kind="message">{empty}</Empty>}
-      {shown.length > 0 && <DataTable rows={shown} cols={cols} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : selected ? 'Runs of the selected object' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
+      {shown.length > 0 && <DataTable rows={shown} cols={cols} rowKey={runKey} href={href} go={go} className={extraCount ? 'lib-tbl--runs' : 'lib-tbl--runs run-default-columns'} edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : selected ? 'Runs of the selected object' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
     </div>
     </div>
     {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics')}</summary><p>{uiValue(history.warnings)}</p></details>}

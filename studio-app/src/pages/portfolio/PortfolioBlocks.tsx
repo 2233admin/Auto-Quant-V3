@@ -255,40 +255,42 @@ export function NeighborhoodBlock({ pf, split }: { pf: PortfolioDiagnostics; spl
       <div className="vstack">
         <figure className="pf-matrix-fig">
           <figcaption className="small muted">{uiText("Net Sharpe by signal profile and no-trade band, ")}{uiText(split)}{uiText(" split. Shade scales with size; sign is always written.")}</figcaption>
-          <table className="pf-matrix">
-            <thead>
-              <tr>
-                <td />
-                {bands.map((b) => (
-                  <th key={b} scope="col">{uiText("no-trade ")}{b.toFixed(2)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {profiles.map((p) => (
-                <tr key={p.id}>
-                  <th scope="row">{uiValue(p.label)}</th>
-                  {bands.map((b) => {
-                    const c = at(p.id, b)
-                    if (!c) return <td key={b}><NA why="cell missing" /></td>
-                    const v = c.netSharpe
-                    const a = finite(v) ? Math.round((Math.abs(v) / maxAbs) * 55) : 0
-                    const bg = finite(v) ? `color-mix(in srgb, ${v >= 0 ? 'var(--ok)' : 'var(--signal-graphic)'} ${a}%, transparent)` : undefined
-                    const isBase = c.id === baseId || c.isBase
-                    return (
-                      <td key={b} className={isBase ? 'is-base' : undefined} style={{ background: bg }} title={uiTemplate("{0}: net Sharpe {1}, total return {2}, turnover {3}x", [c.id, fn(v), sp(c.totalReturn), fn(c.annualizedOneWayTurnover, 1)])}>
-                        <span className="pf-cell-v">
-                          <Glyph kind={!finite(v) || Number(v.toFixed(2)) === 0 ? 'empty' : v > 0 ? 'supported' : 'error'} />
-                          {sn(v)}
-                        </span>
-                        {isBase && <Chip size="xs" className="pf-cell-tag">{uiText("selected (base)")}</Chip>}
-                      </td>
-                    )
-                  })}
+          <div className="tablewrap" role="region" aria-label={uiText("Net Sharpe")} tabIndex={0}>
+            <table className="tbl pf-matrix">
+              <thead>
+                <tr>
+                  <td />
+                  {bands.map((b) => (
+                    <th key={b} scope="col">{uiText("no-trade ")}{b.toFixed(2)}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {profiles.map((p) => (
+                  <tr key={p.id}>
+                    <th scope="row">{uiValue(p.label)}</th>
+                    {bands.map((b) => {
+                      const c = at(p.id, b)
+                      if (!c) return <td key={b}><NA why="cell missing" /></td>
+                      const v = c.netSharpe
+                      const a = finite(v) ? Math.round((Math.abs(v) / maxAbs) * 55) : 0
+                      const bg = finite(v) ? `color-mix(in srgb, ${v >= 0 ? 'var(--ok)' : 'var(--signal-graphic)'} ${a}%, transparent)` : undefined
+                      const isBase = c.id === baseId || c.isBase
+                      return (
+                        <td key={b} className={isBase ? 'is-base' : undefined} style={{ background: bg }} title={uiTemplate("{0}: net Sharpe {1}, total return {2}, turnover {3}x", [c.id, fn(v), sp(c.totalReturn), fn(c.annualizedOneWayTurnover, 1)])}>
+                          <span className="pf-cell-v">
+                            <Glyph kind={!finite(v) || Number(v.toFixed(2)) === 0 ? 'empty' : v > 0 ? 'supported' : 'error'} />
+                            {sn(v)}
+                          </span>
+                          {isBase && <Chip size="xs" className="pf-cell-tag">{uiText("selected (base)")}</Chip>}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </figure>
 
         <div className="tablewrap tablewrap--tall">

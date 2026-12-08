@@ -21,18 +21,19 @@ import { ARCHIVE_ID, ArchiveButton, archiveBlocked, ProjectActionModal, RESTORE_
 
 const SPLITS = ['All', 'Development', 'No validation data']
 const COLUMNS: LibraryColumn[] = [
-  { label: 'Name', sortKey: 'name' }, { label: 'Verdict' },
-  { label: 'Validation rank IC', className: 'r', metric: 'meanRankIc', sortKey: 'ic' },
-  { label: 'HAC t', className: 'r', metric: 'hacT', sortKey: 'hac' }, { label: 'Trials', className: 'r', metric: 'trialsCounted', sortKey: 'trials' }, { label: 'Overlap' },
-  { label: 'Validation curve', className: 'end' }, { label: 'Last updated', className: 'end', sortKey: 'updated' },
-  { label: 'Actions', className: 'end' },
+  { key: 'name', label: 'Name', sortable: true }, { key: 'verdict', label: 'Verdict' },
+  { key: 'ic', label: 'Validation rank IC', className: 'r', metric: 'meanRankIc', sortable: true },
+  { key: 'hac', label: 'HAC t', className: 'r', metric: 'hacT', sortable: true },
+  { key: 'trials', label: 'Trials', className: 'r', metric: 'trialsCounted', sortable: true }, { key: 'overlap', label: 'Overlap' },
+  { key: 'curve', label: 'Validation curve', className: 'end' }, { key: 'updated', label: 'Last updated', className: 'end', sortable: true },
+  { key: 'actions', label: 'Actions', className: 'end' },
 ]
 const DEFAULT_SORT: Sort = { key: 'updated', dir: -1 }
 const factorOf = (p: ProjectSummary) => p.library!.factor!
 const SORTERS: Record<string, (p: ProjectSummary) => string | number | null | undefined> = {
   name: p => p.name, ic: p => validationOf(p)?.meanRankIc, hac: p => validationOf(p)?.hacTStatistic, trials: p => factorOf(p).trials, updated: p => factorOf(p).updatedAt,
 }
-const SORT_COLUMNS = COLUMNS.flatMap(c => c.sortKey ? [{ label: c.label, key: c.sortKey }] : [])
+const SORT_COLUMNS = COLUMNS.filter(c => c.sortable)
 const GROUPS = FACTOR_FILTERS.filter(f => f !== 'All')
 const factorHref = (p: ProjectSummary) => routeHref({ view: 'factor', id: p.id, study: factorOf(p).studyId }) + '&idea=1'
 const hacText = (p: ProjectSummary) => num(validationOf(p)?.hacTStatistic, 1)

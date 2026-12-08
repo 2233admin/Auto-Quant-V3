@@ -23,7 +23,7 @@ async function click(page, role, name) {
 
 async function press(page, key) {
   const codes = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowUp: 38, ArrowDown: 40 }
-  const params = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
+  const params = { key, code: key === ' ' ? 'Space' : key.length === 1 ? `Key${key.toUpperCase()}` : key,
     windowsVirtualKeyCode: codes[key] ?? key.toUpperCase().charCodeAt(0) }
   for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, ...params })
 }
@@ -152,6 +152,10 @@ export async function runControlProbe(page) {
     await page.evaluate(`document.head.appendChild(document.createElement('style')).textContent = ${JSON.stringify(css)}; void 0`)
     await page.evaluate(outputFiles.find(file => file.path.endsWith('.js')).text)
     await checkChoices(page)
+    await click(page, 'checkbox', 'Include evidence')
+    assert.equal(await page.evaluate(`new FormData(document.forms.desk).get('include')`), 'on')
+    await press(page, ' ')
+    assert.deepEqual(await page.evaluate(`[document.activeElement.getAttribute('aria-checked'), new FormData(document.forms.desk).has('include')]`), ['false', false])
     await checkDatesAndForm(page)
     await checkModal(page)
     assert.deepEqual(errors, [], 'Uncaught exceptions in control interactions')

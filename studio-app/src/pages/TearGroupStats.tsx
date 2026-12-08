@@ -54,7 +54,7 @@ export function TearGroupStats({ derived, scope }: { derived: TearDerived; scope
   return <div className="tear-derived">
     <h3 className="h-small">{tr('Per-group statistics', '分组统计')} · {scope}</h3>
     <p className="tear-monotonicity">{tr('Monotonicity across all', '全部')} {derived.groups.length} {tr('groups:', '个分组的单调性：')} <span className="mono">{num(derived.monotonicity, 2)}</span> <MetricInfo id="tearMonotonicity" /></p>
-    <div className="tablewrap tear-stats">
+    <div className="tablewrap tear-stats" data-matrix="group-statistics" role="region" tabIndex={0} aria-label={`${tr('Per-group statistics', '分组统计')} · ${scope}`}>
       <table className="tbl">
         <caption className="small muted">{periodsPerYear === null
           ? tr('Per bar, not annualized. Diagnostic only; these numbers do not change the verdict.', '按 K 线计，不年化。仅供诊断，这些数字不改变判定。')

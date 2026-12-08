@@ -200,5 +200,5 @@
 .set-sec .sec-bar { font: var(--type-section); }
 .idea-workbench .idea-source > .sec-bar { font: var(--type-section); font-weight: 400; }
 .idea-workbench .idea-source > .sec-bar::after { width: 56px; }
-.idea-table .lib-tbl tbody td, .idea-table .lib-tbl tbody th[scope='row'] { vertical-align: top; padding-block: var(--space-3); }
+.idea-table .lib-tbl tbody td, .idea-table .lib-tbl tbody th[scope='row'] { vertical-align: top; }
 .idea-workbench .cf-area { border-radius: var(--radius-tile); }

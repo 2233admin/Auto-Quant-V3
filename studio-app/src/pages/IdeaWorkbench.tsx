@@ -1,4 +1,4 @@
-import { Button, Chip, Select } from '../components/ui'
+import { Checkbox, Button, Chip, Select } from '../components/ui'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getJson, type FactorDiagnostics, type ProjectSnapshot, type RunRow, type SessionSnapshot } from '../api'
@@ -406,7 +406,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
           {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />)}</fieldset></>}
           <AnalysisParameters {...analysis} inspectReason={inspectReason && uiText(inspectReason)} onInspect={() => void prepare(true)} onChange={v => { analysis.change(v); setAccepted(false); setError('') }}
             groups={{ choices: selectedPackage?.parameterSupport?.groupsSupported?.choices, reason: capabilityReason(selectedPackage?.parameterSupport?.groupsSupported)?.text }} />
-          <label className="asecond"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
+          <label className="asecond"><Checkbox checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
           {packages?.datasets.length === 0 && <div className="apreview"><h3>{uiText("No supported staged data")}</h3><p className="small">{packages.stagingNote}</p><pre className="cmd mono">{packages.stagingCommand}</pre><Button onClick={() => void reload()}>{uiText("Refresh staged data")}</Button></div>}
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}
         </fieldset> : <>
@@ -447,7 +447,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
           {!preview.requiresSecondConfirm && <p className="small">{uiText("Prediction population: ")}{assets.join(', ')} · {horizon}{uiText(" daily bars · decision-signal / forward-return.")}</p>}
           <details><summary>{uiText("Command hash")}</summary><p className="mono small">{preview.commandHash}</p></details>
         </div>
-        {preview.requiresSecondConfirm && <div className="adialog-pinned"><label className="asecond"><input type="checkbox" checked={second} onChange={e => setSecond(e.target.checked)} />{uiText(preview.actionId === 'project.intake' ? "I confirm the displayed command, source declarations, prediction population and Project snapshot write." : "I understand this creates immutable evidence and counts the trial.")}</label></div>}
+        {preview.requiresSecondConfirm && <div className="adialog-pinned"><label className="asecond"><Checkbox checked={second} onChange={e => setSecond(e.target.checked)} />{uiText(preview.actionId === 'project.intake' ? "I confirm the displayed command, source declarations, prediction population and Project snapshot write." : "I understand this creates immutable evidence and counts the trial.")}</label></div>}
         <footer className="adialog-foot"><ActionRow primary={preview.requiresSecondConfirm && !second ? { label: uiText("Confirm and run"), disabled: true, disabledReason: uiText(preview.actionId === 'project.intake' ? "Acknowledge the exact command and snapshot write before confirming." : "Acknowledge the trial before running.") } : { label: preview.actionId === 'project.intake' ? 'Confirm and bind data' : preview.requiresSecondConfirm ? 'Confirm and run' : 'Confirm and bind data', onClick: () => void launch() }} secondary={[{ label: uiText("Cancel"), onClick: closePreview }]} /></footer>
       </div>}
     </Modal>

@@ -191,34 +191,36 @@ function Correlations({ x }: { x: BookRiskDiagnostics }) {
   const byStrength = pairs.slice().sort((l, r) => Math.abs(r.correlation ?? 0) - Math.abs(l.correlation ?? 0))
   return (
     <div className="vstack">
-      <table className="lane-corr">
-        <caption className="sr-only">{uiText("Correlation")}</caption>
-        <thead>
-          <tr>
-            <th scope="col"><span className="sr-only">{uiText("Asset")}</span></th>
-            {assets.map((a) => (
-              <th key={a} scope="col">{a}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {assets.map((row) => (
-            <tr key={row}>
-              <th scope="row">{row}</th>
-              {assets.map((col) => {
-                if (row === col) return <td key={col} className="self">—</td>
-                const c = get(row, col)
-                const shade = finite(c) ? Math.min(100, Math.abs(c) * 80) : 0
-                return (
-                  <td key={col} style={{ background: `color-mix(in srgb, var(--stroke) ${shade}%, transparent)` }}>
-                    {sn(c, 2)}
-                  </td>
-                )
-              })}
+      <div className="tablewrap" role="region" aria-label={uiText("Correlation")} tabIndex={0}>
+        <table className="tbl lane-corr">
+          <caption className="sr-only">{uiText("Correlation")}</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span className="sr-only">{uiText("Asset")}</span></th>
+              {assets.map((a) => (
+                <th key={a} scope="col">{a}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {assets.map((row) => (
+              <tr key={row}>
+                <th scope="row">{row}</th>
+                {assets.map((col) => {
+                  if (row === col) return <td key={col} className="self">—</td>
+                  const c = get(row, col)
+                  const shade = finite(c) ? Math.min(100, Math.abs(c) * 80) : 0
+                  return (
+                    <td key={col} style={{ background: `color-mix(in srgb, var(--stroke) ${shade}%, transparent)` }}>
+                      {sn(c, 2)}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <details className="datatable">
         <summary>{uiText("Pairs by absolute correlation")}</summary>
         <div className="tablewrap lane-narrow">

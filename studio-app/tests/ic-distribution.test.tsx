@@ -29,7 +29,9 @@ test('histogram and autocorrelation list every published bin and lag, with a das
   const html = renderToStaticMarkup(<IcDistribution study={icStudy()} />)
   assert.equal((html.match(/class="wb-chart"/g) ?? []).length, 2)
   for (const title of ['IC histogram', 'IC autocorrelation']) assert.ok(html.includes(`<strong>${title}</strong>`), title)
-  const [histogram, lags] = [...html.matchAll(/<table class="data-table">([\s\S]*?)<\/table>/g)].map(m => [...m[1].matchAll(/<tr><th>([^<]*)<\/th>((?:<td>[^<]*<\/td>)+)<\/tr>/g)].map(r => [r[1], ...[...r[2].matchAll(/<td>([^<]*)<\/td>/g)].map(c => c[1])]))
+  const [histogram, lags] = [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].map(([, body]) =>
+    [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) =>
+      [...row.matchAll(/<t[hd]\b[^>]*>([^<]*)<\/t[hd]>/g)].map(([, text]) => text)))
   assert.equal(histogram.length, 20)
   assert.deepEqual(histogram[0], ['[-0.100, -0.090)', '1'])
   assert.deepEqual(histogram[10], ['[0, 0.010)', '1'])

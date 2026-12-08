@@ -15,7 +15,7 @@ Presentation only. The top bar, research data, Core verdict authority, route ide
 ## Work and acceptance
 
 - [x] Replace page heads, preserving actions, editing and navigation.
-- [ ] Fit tables and label native-backed checkboxes.
+- [x] Fit tables and label native-backed checkboxes.
 - [ ] Use one quiet, keyboard-accessible metric help control.
 - [ ] Remove Direction H decoration without deleting evidence.
 - [ ] Center the collapsed rail on a 40px pitch.

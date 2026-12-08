@@ -269,7 +269,7 @@ test('the gate notice shows Core’s message as written with its own acknowledge
   const notice = renderToStaticMarkup(<TrialGateNotice gate={{ message: GATE, acknowledged: false }} onAcknowledge={() => {}} />)
   assert.match(notice, /^<div class="trial atrial idea-trial" role="alert" data-gate="confirmation-required"><p class="trial-head">/)
   assert.ok(notice.includes(`<p class="trial-head">${GATE}</p>`), notice)
-  assert.match(notice, /<label class="asecond"><input type="checkbox"\/>I have read this and still want to spend the trial\.<\/label>/)
+  assert.match(notice, /<label[^>]*><input\b[^>]*aria-checked="false"[^>]*\/>I have read this and still want to spend the trial\.<\/label>/)
   // Until acknowledged, nothing can be previewed or confirmed.
   const base = { busy: false, idReason: null, preview: null, id: 'momentum-h5', second: false, onReview: () => {}, onConfirm: () => {} }
   const blocked = variantPrimary({ ...base, gate: { message: GATE, acknowledged: false } })

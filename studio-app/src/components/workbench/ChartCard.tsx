@@ -33,7 +33,7 @@ export function ChartCard({
   info?: ReactNode
   toggle?: ReactNode
   legend?: ReactNode
-  /** The plotted numbers as a table, behind a "Data table" disclosure under the plot (the text alternative of the drawing). */
+  /** The plotted numbers as a table, without a wrapper. The disclosure owns scrolling. */
   table?: ReactNode
   /** Smallest plot height; the body scrolls rather than squashing below it. */
   minHeight?: number

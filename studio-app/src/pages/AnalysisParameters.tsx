@@ -1,4 +1,4 @@
-import { Button, DateField, Select } from '../components/ui'
+import { Checkbox, Button, DateField, Select } from '../components/ui'
 import { useId, useState } from 'react'
 import { ActionHttpError } from '../actions/client'
 import { CopyButton } from '../actions/CopyButton'
@@ -159,11 +159,11 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
     {selectedUniverse && <p className="small">{uiTemplate('Matched assets: {0}. Interval changes: {1}. Observed cells removed: {2}.',
       [selectedUniverse.matchedAssetCount ?? '—', selectedUniverse.changesInWindow, selectedUniverse.observedCellsRemoved])}</p>}
     {v.universe && <fieldset><legend>{uiText('Membership coverage')}</legend>{(['complete', 'partial'] as const).map(c => <label key={c}><input type="radio" name={coverageName} checked={v.coverage === c} onChange={() => set({ coverage: c })} />{c === 'complete' ? uiText('Dataset holds all members') : uiText('Dataset holds a subset')}</label>)}
-      <label><input type="checkbox" checked={v.allowStatic} onChange={e => set({ allowStatic: e.target.checked })} />{uiText('Allow constant membership only if you accept the survivorship risk.')}</label></fieldset>}
+      <label><Checkbox checked={v.allowStatic} onChange={e => set({ allowStatic: e.target.checked })} />{uiText('Allow constant membership only if you accept the survivorship risk.')}</label></fieldset>}
     <fieldset><legend>{uiText('Exclusions')}</legend>{(Object.keys(ruleLabels) as Exclusion[]).map(r => {
       const count = r === 'newly-listed' && countThreshold !== v.listedDays ? undefined : (table?.exclusions ?? inventory?.exclusions)?.[r]
       const reason = unsupported || (r === 'one-price-bar' ? '' : r === 'newly-listed' ? listedReason : needTable || (!table?.status[r] ? uiText('This table does not report this status.') : '')) || (count === 0 ? uiText('Core found zero removable observed cells in this window.') : '')
-      return <label className="afield" key={r}><span><input type="checkbox" checked={v.exclude.includes(r)} disabled={!!reason} onChange={e => set({ exclude: e.target.checked ? [...v.exclude, r] : v.exclude.filter(x => x !== r) })} />{uiText(ruleLabels[r])}</span>
+      return <label className="afield" key={r}><span><Checkbox checked={v.exclude.includes(r)} disabled={!!reason} onChange={e => set({ exclude: e.target.checked ? [...v.exclude, r] : v.exclude.filter(x => x !== r) })} />{uiText(ruleLabels[r])}</span>
         {count !== undefined && <small>{uiTemplate('Observed cells removed: {0}', [count])}</small>}{why(reason)}</label>
     })}</fieldset>
     <label className="afield">{uiText('Listing age (calendar days)')}<Select aria-label={uiText('Listing age (calendar days)')} value={String(v.listedDays)} disabled={!!listedReason} onChange={next => set({ listedDays: Number(next) })}

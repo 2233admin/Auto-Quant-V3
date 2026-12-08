@@ -6,12 +6,11 @@
 .intake-fields { display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
 .intake-field { display: grid; gap: var(--space-1); margin: var(--space-2) 0; max-width: 720px; font: var(--type-small); color: var(--muted); }
 .intake-field > :is(input, .ui-select) { width: 100%; min-width: 0; }
-.intake-table { width: 100%; border-collapse: collapse; font: var(--type-small); margin: var(--space-3) 0; }
-.intake-table th { text-align: left; color: var(--muted); font-weight: 400; }
-.intake-table th, .intake-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); vertical-align: top; }
-.intake-table .ui-select { min-width: 180px; }
-.intake-table details { max-width: 680px; }
-.intake-table pre, .intake-preview pre { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.intake-tablewrap { margin-block: var(--space-3); }
+.intake-mapping tbody td { padding-block: 0; }
+.intake-mapping .ui-select { min-width: 180px; }
+.intake-quality details { max-width: 680px; }
+.intake-quality pre, .intake-preview pre { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .intake-badge[data-verdict="warn"] { color: var(--warn); }
 .intake-badge[data-verdict="fail"] { color: var(--err); }
 .intake-summary { display: flex; align-items: center; gap: var(--space-3); }
