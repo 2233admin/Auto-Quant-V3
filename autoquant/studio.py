@@ -2756,10 +2756,14 @@ def _handler(
 
                 if serve_versions(self, path, directory, project_id, head_only):
                     return
-                from .studio_openalice import OPENALICE_HANDOFF_PATH, openalice_handoff
+                from .studio_openalice import OPENALICE_HANDOFF_PATH, workspace_handoff
 
                 if path == OPENALICE_HANDOFF_PATH:
-                    self._json(HTTPStatus.OK, openalice_handoff(), head_only=head_only)
+                    self._json(
+                        HTTPStatus.OK,
+                        workspace_handoff(directory, project_id, urlsplit(self.path).query),
+                        head_only=head_only,
+                    )
                     return
                 if path == "/api/v1/health":
                     body = json.dumps(
