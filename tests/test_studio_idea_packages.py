@@ -16,6 +16,7 @@ from tests.intake_helpers import (
     write_multi_interval_inputs,
     write_observed_intraday_inputs,
 )
+from tests.test_intake_window import dates
 from tests.test_workspace_skills import (
     SKILLS,
     load_script,
@@ -25,7 +26,6 @@ from tests.test_workspace_skills import (
 
 QUESTION = "Does recent volume predict subsequent completed-bar returns?"
 SUPPORTED = {"supported": True, "reason": None}
-NO_WINDOW = {"supported": False, "reason": "intake.window-unsupported"}
 NO_CROSS_SECTION = {"supported": False, "reason": "study.cross-section-daily"}
 
 
@@ -81,7 +81,7 @@ class StudioIdeaPackageTests(unittest.TestCase):
         self.assertEqual(row["provider"], "deterministic-hourly-test-provider")
         self.assertEqual(row["adjustment"], "raw")
         support = {
-            "windowSupported": NO_WINDOW,
+            "windowSupported": SUPPORTED,
             "crossSectionSupported": NO_CROSS_SECTION,
             "horizonSupported": SUPPORTED,
             "groupsSupported": SUPPORTED,
@@ -206,9 +206,7 @@ class StudioIdeaPackageTests(unittest.TestCase):
                 labels = {a["symbol"]: (a["assetClass"], a["venue"]) for a in assets}
                 self.assertCountEqual(row["assets"], labels)
                 support = row["parameterSupport"]
-                self.assertEqual(
-                    support["windowSupported"], SUPPORTED if version == 4 else NO_WINDOW
-                )
+                self.assertEqual(support["windowSupported"], SUPPORTED)
                 self.assertEqual(
                     support["crossSectionSupported"],
                     SUPPORTED if version == 4 else NO_CROSS_SECTION,
@@ -223,6 +221,28 @@ class StudioIdeaPackageTests(unittest.TestCase):
                         "predictionAssets": predictions,
                     },
                 }
+                if version == 6:
+                    # Both requested limits are Tokyo closes. Only SPY may
+                    # select the Study endpoints; Tokyo must be cut again to
+                    # the resulting span, not merely to the requested bounds.
+                    paths = {a["symbol"]: path.parent / a["path"] for a in assets}
+                    tokyo = dates(paths["7203.T"], "timestamp")
+                    spy = dates(paths["SPY"], "timestamp")
+                    window = {"start": tokyo[10], "end": tokyo[190]}
+                    effective = {"start": spy[10], "end": spy[189]}
+                    bind["params"]["window"] = window
+                    # With the upper bound one Tokyo close earlier, there
+                    # are still 180 Tokyo rows, but only 179 target rows.
+                    short = {**bind["params"], "window": {**window, "end": tokyo[189]}}
+                    status, refused = self._request(
+                        self.server, "POST", "/api/v1/actions/preview", {**bind, "params": short}
+                    )
+                    self.assertEqual(status, 422, refused)
+                    self.assertIn(
+                        "dataset.observations", [i["code"] for i in refused["error"]["issues"]]
+                    )
+                    self.assertFalse(self.api("GET", f"idea?project={pid}")["bound"])
+                    self.assertEqual(self.api("GET", "jobs")["jobs"], [])
                 preview = self.api("POST", "actions/preview", bind)
                 request = preview["request"]
                 self.assertEqual(
@@ -236,19 +256,21 @@ class StudioIdeaPackageTests(unittest.TestCase):
                     labels,
                 )
                 if version == 6:
+                    self.assertEqual(preview["requestedWindow"], window)
+                    self.assertEqual(preview["effectiveWindow"], effective)
                     self.confirm(bind, preview, secondConfirm=True)
                     project = load_project(self.workspace.projects_dir / pid)
                     snapshot = load_project_intake(project)["dataset"]
                     self.assertEqual(snapshot["schemaVersion"], 6)
+                    self.assertEqual(snapshot["timeRange"], effective)
+                    root = project.root_dir / "data/ohlcv/1d"
+                    self.assertEqual(dates(root / "SPY.csv", "timestamp"), spy[10:190])
                     self.assertEqual(
-                        snapshot["timeRange"]["start"], "2024-01-02T21:00:00Z"
+                        dates(root / "7203.T.csv", "timestamp"), tokyo[11:190]
                     )
-                    # 240 SPY closes; only 239 Tokyo closes lie in that range.
                     availability = snapshot["availability"]
-                    self.assertEqual(availability["eligibleFactorObservations"], 240)
-                    self.assertEqual(availability["unionObservations"], 479)
-                    # Per-target bars support a horizon edit, not a date trim,
-                    # extra prediction asset, or cross-sectional groups.
+                    self.assertEqual(availability["eligibleFactorObservations"], 180)
+                    self.assertEqual(availability["unionObservations"], 359)
                     variant = {
                         "actionId": "factor.variant",
                         "project": pid,
