@@ -43,6 +43,11 @@ and Experiment integrity, Session authority, and Campaign hashes. The snapshot
 normalizes those verified objects for observation. The HTTP server and browser
 must not reimplement validators or inspect arbitrary Project files.
 
+The historical Run source route reads only the recorded editable closure of
+the verified Run. The current candidate, Judge, dependency and dataset files
+are not substitutes. Compact Strategy trade counts describe completed validation
+episodes on the represented Run; a missing count is not zero.
+
 The browser may sort, filter, select, render, and copy an exact Core-generated
 CLI command. It cannot create metrics or change verdicts. By default it also
 cannot execute commands, publish Reports, or write Project state; only with

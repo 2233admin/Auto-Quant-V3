@@ -405,10 +405,13 @@ surface is `observed / provider-observed / UTC`, with
 `absent-no-fill` and `per-target-observed-bars` authority. Each asset records
 its own class and volume semantics; `assetClass=mixed` summarizes a
 mixed-class research panel. V5 is Factor-only and requires exactly one
-explicit non-context temporal target. Context-only timestamps never advance
-that target's horizon or purge clock. A context row is visible at a target
+explicit temporal prediction asset, not a Portfolio position role. Its observed
+timestamps advance its horizon and purge clock. A context row is visible at a target
 only when its exact close timestamp is no later than the target close;
 candidate code must express any backward as-of alignment explicitly.
+If the target differs from the first non-context request asset, new snapshots
+name it in `availability.predictionAsset`. Unmarked availability records retain
+their original first-non-context clock for strict verification.
 V6 uses the same directory and Factor semantics. Its snapshot replaces the
 single provider with the complete ordered source-package vector and records
 `sourceId` on every asset. The source vector and per-asset bindings enter the

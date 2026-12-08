@@ -1775,7 +1775,7 @@ class ActionService:
         if self.scope == "workspace":
             from .studio_variant import catalog_entry
 
-            actions.append(catalog_entry())
+            actions.append(catalog_entry(projects.get(project_id)))
         return {"actions": actions}
 
     # -- preview / create ----------------------------------------------------

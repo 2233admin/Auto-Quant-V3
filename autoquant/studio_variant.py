@@ -16,8 +16,20 @@ from .factor_tearsheet import published_cost_model
 from .horizons import build_research_horizon, normalize_horizon_policy
 from .sessions import list_sessions, load_session, _run_source_hashes
 from .studies import hash_bytes, hash_file, hash_json, load_study, snapshot_patterns
-from .studio_actions import ActionError, START_NOTICE, START_WRITES, _params_object
+from .studio_actions import (
+    ActionError,
+    START_NOTICE,
+    START_WRITES,
+    _params_object,
+    _validation,
+)
 from .studio_data import checked_inputs, validated
+from .studio_factor_parameters import (
+    base_interval,
+    horizon_bars,
+    bound_parameter_support,
+    validate_horizon,
+)
 from .studio_ideas import (
     ANALYSIS_PARAMS,
     TABLE_DIRECTORY,
@@ -36,7 +48,7 @@ ACTION = "factor.variant"
 RECEIPT = ".studio-variant-origin"
 
 
-def catalog_entry():
+def catalog_entry(project=None):
     return {
         "id": ACTION,
         "label": "New idea with these parameters",
@@ -57,6 +69,9 @@ def catalog_entry():
                 ("intakeOnly", "boolean"),
             )
         },
+        "parameterSupport": bound_parameter_support(project)
+        if project is not None
+        else None,
         "targets": [],
     }
 
@@ -332,16 +347,20 @@ def prepare(service, body, *, held=False):
     if not source:
         raise blocked("Select a dataset manifest under Workspace staging")
     manifest, _, package, _, _ = checked_inputs(service, {"source": str(source)})
-    if not package or package["schemaVersion"] not in (1, 4):
-        raise blocked("A daily V1/V4 Factor package is required")
+    if not package:
+        raise blocked("A staged Factor package manifest is required")
     r = deepcopy(bound["request"])
     if "title" in params:
         r["title"] = text_param(params["title"], "title", maximum=120)
     if "assets" in changes:
         r["assets"] = changes["assets"]
     if "predictionAssets" in changes:
-        if not isinstance(r.get("factorPolicy"), dict):
-            raise blocked("An explicit decision-signal population is required")
+        if (r.get("factorPolicy") or {}).get("claim") != "decision-signal":
+            raise _validation(
+                "request/factorPolicy/predictionAssets",
+                "request.factor-prediction-assets-claim",
+                "Only a decision-signal claim may choose prediction assets",
+            )
         r["factorPolicy"]["predictionAssets"] = changes["predictionAssets"]
     if "referenceHorizons" in changes or "horizon" in changes:
         old = normalize_horizon_policy(r.get("horizonPolicy"))
@@ -350,8 +369,8 @@ def prepare(service, body, *, held=False):
             "referenceHorizons",
             [v for v in old["diagnosticForwardBars"] if v != old["primaryForwardBars"]],
         )
-        if type(h) is not int or not 1 <= h <= 60:
-            raise ValueError("Choose a forward horizon from 1 to 60 bars")
+        if "horizon" in changes:
+            validate_horizon(h)
         r["horizonPolicy"] = normalize_horizon_policy(
             {
                 "primaryForwardBars": h,
@@ -359,7 +378,7 @@ def prepare(service, body, *, held=False):
             }
         )
         if "horizon" in changes:
-            r["horizon"] = f"{h} completed daily bars"
+            r["horizon"] = f"{h} completed {horizon_bars(package)} bars"
     cost = published_cost_model(study.definition.to_dict(), p.root_dir)
     bind_cost = cost is not None
     if "costModel" in changes:
@@ -394,7 +413,13 @@ def prepare(service, body, *, held=False):
         }
     options = {k: v for k, v in options.items() if v is not None}
     _, protocol, table_hash = analysis_preview(
-        service, options, r, package, manifest, p.root_dir
+        service,
+        options,
+        r,
+        package,
+        manifest,
+        p.root_dir,
+        inherited_groups=options.get("quantiles") == judge.quantiles,
     )
     window, section, _ = _analysis_options(service, options)
     files, source_hash = source_files(service, p, study, params)
@@ -434,7 +459,7 @@ def prepare(service, body, *, held=False):
         factor_lab_family_fields(),
         r,
         build_research_horizon(r),
-        package["frequency"],
+        base_interval(package),
         r["question"],
     )
     trial = variant_trial(service.root, new, fingerprint, params, existing_target)

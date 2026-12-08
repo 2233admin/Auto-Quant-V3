@@ -153,6 +153,6 @@ Measured progress is operational telemetry, not evidence. Studio evaluation jobs
 
 ## Boundaries
 
-The protocol does not infer calendars, membership, suspension, special treatment, listing dates or limit prices from symbols, gaps, volume or prices. It does not fetch constituents or support futures chains, contract rolls, intraday Studies or temporal/two-asset modes. A partial table can describe an index larger than the dataset cap; it cannot make a complete 300-name Study fit. Ragged V4 creation belongs to the CLI rather than the Studio idea form.
+The protocol does not infer calendars, membership, suspension, special treatment, listing dates or limit prices from symbols, gaps, volume or prices. It does not fetch constituents or support futures chains, contract rolls, intraday declarations or temporal/two-asset modes. A partial table can describe an index larger than the dataset cap; it cannot make a complete 300-name Study fit. CLI and Studio can bind ragged V4 packages with the same declaration checks.
 
 There is no style, size or numeric-exposure regression, z-score key, free or asymmetric tail, MAD/sigma clip, loss budget, tie-aware grouping, delayed-path tie count, next-open entry, rebalance stride, direction switch or “apply best”. The existing style diagnostic remains separate from group demeaning. No default, on-disk historical Run, pinned Judge, sample Project or tear-sheet schema is rewritten. The declaration grants no Portfolio, RL, preflight or trading authority.

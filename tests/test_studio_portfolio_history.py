@@ -8,19 +8,20 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from autoquant.intake import prepare_project_intake
 from autoquant.portfolio_explorer import _parse_daily
 from autoquant.portfolio_performance import _path_projection
 from autoquant.portfolio_explorer import load_portfolio_diagnostics
 from autoquant.run_history import history_row
-from autoquant.runs import load_run, run_read_memo
+from autoquant.runs import execute_study, load_run, run_read_memo
 from autoquant.sessions import start_session
 from autoquant.studio import build_studio_snapshot
 from autoquant.studio_compare import serve_history
 from autoquant.studio_library import library_projection
 from autoquant.studio_trials import session_trials
 from autoquant.templates import PORTFOLIO_STUDY_ID
-from autoquant.workspace import load_project
-from tests.test_portfolio_explorer import make_lab
+from autoquant.workspace import create_project, initialize_workspace, load_project
+from tests.intake_helpers import write_intake_inputs
 from tests.test_studio_history_curves import retain_run_artifacts
 
 SAMPLE = Path(__file__).resolve().parents[1] / "projects/sample-research-desk"
@@ -29,11 +30,33 @@ RUN_ID = "run-20260802T024637192531Z-c704a397cdb5"
 
 class StudioPortfolioHistoryTests(unittest.TestCase):
     def test_partial_and_unpublished_portfolio_evidence_in_history_and_trials(self):
-        directory = self.enterContext(TemporaryDirectory())
-        workspace, project, _ = make_lab(Path(directory))
+        root = Path(self.enterContext(TemporaryDirectory()))
+        workspace = initialize_workspace(root / "workspace")
+        prepared = prepare_project_intake(
+            *write_intake_inputs(root), "ohlcv-portfolio-lab"
+        )
+        project = create_project(
+            workspace.root_dir,
+            "decision-lab",
+            template=prepared.template,
+            template_intake=prepared,
+        )
+        execute_study(project, PORTFOLIO_STUDY_ID)
         session = start_session(project, PORTFOLIO_STUDY_ID)
         sid, run = session.manifest["id"], session.baseline_run
         rid = run.result["id"]
+        intact = build_studio_snapshot(workspace.root_dir)["projects"][0]
+        (observed_run,) = intact["runs"]
+        published = run.result["metrics"]["position_lifecycle"]["validation"]
+        for row in (intact["library"]["strategy"], observed_run["history"]):
+            self.assertEqual(row["request"], prepared.request)
+            self.assertEqual(row["trades"], published["complete_episodes"])
+        # Never label a historical Run with another intake's market declarations.
+        different_intake = {
+            "manifest": {"requestHash": "0" * 64},
+            "request": {"assets": [{"symbol": "BTC", "assetClass": "crypto"}]},
+        }
+        self.assertIsNone(history_row(run, intake=different_intake)["request"])
         # A declared Portfolio report without its daily ledger is a broken
         # bundle, not a legacy Run that never declared any Portfolio evidence.
         for kinds in ({"portfolio-report"}, set()):
@@ -59,6 +82,8 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
                 status, page = handler._json.call_args.args
                 self.assertEqual(status, 200)
                 history = next(r for r in page["rows"] if r["id"] == rid)
+                self.assertNotIn("trades", history)
+                self.assertNotIn("trades", observed["library"]["strategy"])
                 (trial,) = session_trials(project, sid)["trials"]
                 self.assertEqual(trial["trial"], {"session": sid, "run": rid})
                 for row in (history, trial):
@@ -148,6 +173,8 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
         self.assertEqual(card["updatedAt"], r["completedAt"])
         sharpe = r["metrics"]["portfolio"]["validation"]["net"]["sharpe"]
         for item in (row, card):
+            self.assertIsNone(item["request"])
+            self.assertEqual(item["trades"], 61)  # The visible test split has 39.
             self.assertEqual(item["curveKind"], "portfolio-net-growth")
             self.assertEqual(item["points"], expected)
             self.assertAlmostEqual(
@@ -165,6 +192,39 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
             (card["points"], card["sharpe"], card["updatedAt"]), ([], None, None)
         )
         self.assertNotIn("curveKind", card)
+        self.assertIsNone(card["request"])
+        self.assertNotIn("trades", card)
+        request = {"assets": [{"symbol": "BTC", "assetClass": "crypto"}]}
+        snapshot["intake"] = {"request": request}
+        card = library_projection(project, snapshot, SAMPLE)["strategy"]
+        self.assertEqual(card["request"], request)
+        self.assertNotIn("trades", card)
+
+    def test_only_published_validation_episodes_count_including_zero(self):
+        project = load_project(SAMPLE)
+        snapshot = {
+            "studies": [{"id": "portfolio", "primaryMetric": "validation_net_sharpe"}],
+            "runs": [
+                {
+                    "id": RUN_ID,
+                    "studyId": "portfolio",
+                    "startedAt": "2026-08-02",
+                    "status": "succeeded",
+                }
+            ],
+            "portfolioExplorer": {"run": {"id": RUN_ID}},
+        }
+        lifecycle = {"available": True, "test": {"completeEpisodes": 99}}
+        snapshot["portfolioExplorer"]["positionLifecycle"] = lifecycle
+        with run_read_memo():
+            for validation in (None, {}, {"segments": 12}, {"completeEpisodes": 0}):
+                with self.subTest(validation=validation):
+                    lifecycle["validation"] = validation
+                    row = library_projection(project, snapshot, SAMPLE)["strategy"]
+                    if validation == {"completeEpisodes": 0}:
+                        self.assertEqual(row["trades"], 0)
+                    else:
+                        self.assertNotIn("trades", row)
 
     def test_hidden_drawdown_and_turnover_do_not_select_development_dates(self):
         artifacts = SAMPLE / "runs" / RUN_ID / "artifacts"
