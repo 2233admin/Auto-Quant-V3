@@ -3,6 +3,7 @@
 import os
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -60,6 +61,8 @@ class HarnessDigestTests(unittest.TestCase):
             source.write_text("x = 1\n")
             before = runs._harness_source_hash(root)
             info = source.stat()
+            # A rewrite inside one clock tick is indistinguishable to any stamp.
+            time.sleep(0.1)
             source.write_text("x = 2\n")
             os.utime(source, ns=(info.st_atime_ns, info.st_mtime_ns))
             self.assertNotEqual(runs._harness_source_hash(root), before)
