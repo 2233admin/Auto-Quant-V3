@@ -1243,8 +1243,14 @@ When the leader differs from the latest attempt, `latestRunId` and
 Core development rule with the adjustment for the respective Run.
 
 Factor `runs[].history` and `/api/v1/runs` rows each carry their own `runId`.
-Their `role` identifies the baseline or leader of the Study's last Session,
-or its latest Run; it is null for a historical Run with none of these roles.
+History uses `roleScope:"attempt"`: `role` is `baseline` for the Session
+baseline, `leader` for a candidate that became leader at its recorded `KEEP`,
+and `latest` for the measured attempt otherwise. If a later Session reuses
+the Run, its last Session reference supplies this context. `currentRole`
+separately identifies the Study's **current** baseline, leader or latest Run;
+it is null for an older non-anchor. For example an earlier REVERT is
+`{"role":"latest","roleScope":"attempt","currentRole":null}`. Do not use
+attempt roles to locate today's leader.
 The history endpoint keeps the recorded Experiment verdict (e.g. `KEEP`),
 not the library's development verdict (e.g. `Supported`).
 

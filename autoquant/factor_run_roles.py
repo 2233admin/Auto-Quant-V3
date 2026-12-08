@@ -18,6 +18,16 @@ def run_role(run_id, latest_id, session):
 
 def identify_factor_history(runs, sessions):
     by_study = study_sessions(sessions)
+    # A history row describes an attempt, not necessarily one of today's
+    # three anchors. Use the last Session referencing it if a Run was reused.
+    attempt_roles = {}
+    for entry in sessions:
+        manifest = entry["session"]
+        attempt_roles[manifest["baseline"]["runId"]] = "baseline"
+        for experiment in entry["experiments"]:
+            attempt_roles[experiment["runId"]] = (
+                "leader" if experiment["verdict"] == "KEEP" else "latest"
+            )
     latest = {}
     for r in sorted(runs, key=lambda r: (r["startedAt"], r["id"])):
         if r["primaryMetric"] == "validation_mean_ic":
@@ -25,4 +35,9 @@ def identify_factor_history(runs, sessions):
     for r in runs:
         study = r["studyId"]
         if study in latest:
-            r["history"]["role"] = run_role(r["id"], latest[study], by_study.get(study))
+            history = r["history"]
+            history["roleScope"] = "attempt"
+            history["role"] = attempt_roles.get(r["id"], "latest")
+            history["currentRole"] = run_role(
+                r["id"], latest[study], by_study.get(study)
+            )

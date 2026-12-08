@@ -57,13 +57,23 @@ class RunIdentityTests(unittest.TestCase):
                     "baseline": {"runId": "baseline"},
                     "leader": {"runId": "leader"},
                 },
+                "experiments": [
+                    {"runId": "old-revert", "verdict": "REVERT"},
+                    {"runId": "leader", "verdict": "KEEP"},
+                    {"runId": "latest", "verdict": "REVERT"},
+                ],
                 "selectionIntegrity": {
                     "researchFamily": {"totalExecutions": 4},
                     "selectionAdjustment": {"passes": True},
                 },
             }
             foreign = {
-                "session": {"studyId": "another-study", "leader": {"runId": "other"}}
+                "session": {
+                    "studyId": "another-study",
+                    "baseline": {"runId": "other"},
+                    "leader": {"runId": "other"},
+                },
+                "experiments": [],
             }
             snapshot = {
                 "runs": runs,
@@ -109,5 +119,9 @@ class RunIdentityTests(unittest.TestCase):
             identify_factor_history(runs, snapshot["sessions"])
             self.assertEqual(
                 [r["history"]["role"] for r in runs],
+                ["baseline", "latest", "leader", "latest"],
+            )
+            self.assertEqual(
+                [r["history"]["currentRole"] for r in runs],
                 ["baseline", None, "leader", "latest"],
             )
