@@ -541,6 +541,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
   const saveForCheck = async (): Promise<string | null> => (dirty ? save() : doc?.sha256 ?? null)
 
   const checkAfterSave = async () => {
+    if (conflict) return
     const expected = await saveForCheck()
     if (!expected) return
     await check(expected)
@@ -609,7 +610,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
         : busy
           ? 'Wait for the current step to finish.'
           : null
-  const checkReason = staleReason ? 'Restart the session to save or run.' : !editable ? 'Nothing to check: the candidate is read-only.' : busy ? 'Wait for the current step to finish.' : null
+  const checkReason = staleReason ? 'Restart the session to save or run.' : !editable ? 'Nothing to check: the candidate is read-only.' : conflict ? 'Resolve the save conflict first.' : busy ? 'Wait for the current step to finish.' : null
   const secondary: ActionButton[] = [
     button(<>{SAVE_ICON}{btnText('Save')}</>, () => void saveAndReload(), saveReason, 'Save the candidate', 'Save'),
     button(<>{CHECK_ICON}{btnText('Check')}</>, () => void checkAfterSave(), checkReason, dirty ? 'Check saves your edits first, then checks the saved file.' : 'Check the saved candidate', 'Check'),
