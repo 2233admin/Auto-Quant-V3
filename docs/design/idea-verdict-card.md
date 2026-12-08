@@ -19,8 +19,7 @@ The first candidate is authored explicitly, never silently taken from the
 template demonstrator. A small expression entry produces the ordinary pandas
 candidate API, with the existing CodeField available for Python. Saving uses
 the local action layer's compare-and-swap guard. The initial canonical file
-can be saved only after intake and before any Run or Session exists. Later
-edits use the existing Session candidate save, check and evaluate operations.
+can be saved after intake and before any Run or Session exists. If only failed Runs of that initial Factor Study exist and no Session was created, the same hash-checked save can repair the canonical candidate before the next confirmed start. Other edits use Session candidate save, check and evaluate.
 The first `session.start` runs Core's preflight before the baseline. A failed
 guard spends no trial and is not research evidence. A failed Run remains a
 counted immutable execution. Before a candidate evaluation, confirmation names

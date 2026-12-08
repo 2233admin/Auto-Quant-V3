@@ -412,16 +412,7 @@ def prepare(service, body, *, held=False):
             **changes["window"],
         }
     options = {k: v for k, v in options.items() if v is not None}
-    _, protocol, table_hash = analysis_preview(
-        service,
-        options,
-        r,
-        package,
-        manifest,
-        p.root_dir,
-        inherited_groups=options.get("quantiles") == judge.quantiles,
-    )
-    window, section, _ = _analysis_options(service, options)
+    window, section, _ = _analysis_options(service, options, package["schemaVersion"])
     files, source_hash = source_files(service, p, study, params)
     plan = {
         "project": new,
@@ -442,6 +433,16 @@ def prepare(service, body, *, held=False):
         path = Path(tmp) / "request.json"
         path.write_text(json.dumps(r), encoding="utf-8")
         prepared = prepare_inputs(plan, path)
+    _, protocol, table_hash = analysis_preview(
+        service,
+        options,
+        r,
+        package,
+        manifest,
+        p.root_dir,
+        inherited_groups=options.get("quantiles") == judge.quantiles,
+        prepared=prepared,
+    )
     if (
         "source" not in changes
         or hash_file(manifest) == original["packageManifestHash"]

@@ -74,7 +74,7 @@ const frozen = (): ParamValues => frozenParams(study())
 
 test('frozen values come from the published Study; choices add Core reference horizons and keep the frozen group count', () => {
   assert.deepEqual(frozen(), { start: '2024-01-01', end: '2024-12-31', horizon: 1, quantiles: 5, assets: ['A', 'B', 'C', 'D'] })
-  assert.deepEqual(horizonChoices(study()), [1, 5, 10, 20])
+  assert.deepEqual(horizonChoices(study()), [1, 3, 5, 10, 20, 30])
   assert.ok(quantileChoices(7).includes(7))
 })
 
@@ -257,7 +257,8 @@ test('other trial-gate refusals keep their backend reason and never become an ac
     ? { code: 'trial-gate.budget-exhausted', message: 'Trial family tf-1 already spent 20 of 20 counted trials in the last 30 days (planned 1); the desk policy (default) refuses more' }
     : { code: 'trial-gate.family-declaration-required', message: 'Study s may repeat trial family tf-2. State the caller-owned answer first' } }))
   await assert.rejects(reviewVariant(b, 'budget', variantParams('s', 'n', undefined, null)), /already spent 20 of 20 counted trials/)
-  await assert.rejects(reviewVariant(b, 'declare', variantParams('s', 'n', undefined, null, null, true)), /State the caller-owned answer first/)
+  // A declaration refusal is the declaration flow, not an error and not an acknowledgement.
+  assert.deepEqual(await reviewVariant(b, 'declare', variantParams('s', 'n', undefined, null, null, true)), { kind: 'declare', families: [] })
 })
 
 test('the gate notice shows Core’s message as written with its own acknowledgement; trial facts come before the second confirmation', () => {

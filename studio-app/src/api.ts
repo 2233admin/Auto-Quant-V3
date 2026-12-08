@@ -120,6 +120,10 @@ export type StrategySummary = {
   studyId?: string | null; lineage?: StrategyLineage | null
   evidence?: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: StrategyAdjustment; noiseFrontier?: PortfolioNoiseFrontier } | null
   net: { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null } | null
+  /** The desk's bound Research Request (same shape as `library.factor.request`); null without verified intake, absent on older servers. */
+  request?: unknown
+  /** Completed validation position episodes of the card's Run; the key is omitted when unpublished. */
+  trades?: number | null
 }
 export type StrategyAdjustment = Omit<NonNullable<SelectionIntegrity['selectionAdjustment']>, 'statistics'> & {
   statistics: { deflatedSharpeProbability?: number | null; minimumTrackRecordObservations?: number | null } | null
@@ -760,7 +764,9 @@ export type CampaignProgressRow = {
 
 export type SessionSnapshot = {
   authority?: { valid: boolean; issues?: { code?: string; message: string }[] }
-  session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; leader?: { runId?: string } }
+  session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; leader?: { runId?: string; sourceHash?: string } }
+  /** The Session worktree's candidate as Core hashed it when the snapshot was built (`sessions.session_snapshot`); null when unreadable. */
+  candidate?: { sourceHash?: string; sourceHashes?: Record<string, string>; differsFromLeader?: boolean } | null
   /** Older snapshots: kept so a flat shape still renders. */
   id?: string
   status?: string

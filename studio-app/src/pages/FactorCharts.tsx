@@ -11,11 +11,12 @@ import {
   fitLabel,
   hacStandardError,
   niceTicks,
+  publishesPearsonPath,
   samplePoints,
   SPLITS,
   SPLIT_LABEL,
   SPLIT_ROLE,
-  trailingMean,
+  type IcMeasure,
 } from './factorMath'
 
 export const ic4 = (v: number | null | undefined) =>
@@ -361,22 +362,33 @@ export function IcByHorizon({ study, hero }: { study: FactorDiagnostics; hero?: 
 
 /* ---------------------------------------------------------------- 2. IC over time */
 
-const WINDOW = 12
 /** Baseline step between two stacked lines of a 12px chart label: the height of one line's text box. */
 const LABEL_LINE = 17
 
+/**
+ * The published per-timestamp IC samples of one horizon, rank or (when the path publishes `pearsonIcH{h}`) Pearson, with
+ * each split's published mean as a dashed line. Nothing is smoothed or averaged in the browser.
+ */
 export function IcOverTime({ study }: { study: FactorDiagnostics }) {
   const [plotRef, W] = useChartWidth()
   const primary = study.protocol.primaryHorizon
   const [horizon, setHorizon] = useState(primary)
+  const pearson = publishesPearsonPath(study, study.protocol.horizons)
+  const [chosen, setMeasure] = useState<IcMeasure>('rank')
+  const measure: IcMeasure = pearson ? chosen : 'rank'
   const testShown = studyTestVisible(study)
   const shownSplits = gatedSplits(study, SPLITS)
-  const points = samplePoints(study, horizon).filter((p) => testShown || p.split !== 'test')
+  const points = samplePoints(study, horizon, measure).filter((p) => testShown || p.split !== 'test')
   const { icPath } = study
-  if (points.length < WINDOW + 2) {
-    return <Empty title={uiText("Rank IC over time")} reason={uiTemplate("The Run publishes no per-timestamp IC path ({0} points), so the series cannot be drawn.", [points.length])} />
+  const name = measure === 'rank' ? uiText('Rank IC') : uiText('Pearson IC')
+  const measures = pearson
+    ? <div className="seg" role="group" aria-label={uiText('IC measure')}>
+        {(['rank', 'pearson'] as const).map((m) => <button key={m} type="button" aria-pressed={m === measure} onClick={() => setMeasure(m)}>{m === 'rank' ? uiText('Rank IC') : uiText('Pearson IC')}</button>)}
+      </div>
+    : null
+  if (points.length < 2) {
+    return <Empty title={uiTemplate("{0} over time", [name])} controls={measures} reason={uiTemplate("The Run publishes no per-timestamp IC path ({0} points), so the series cannot be drawn.", [points.length])} />
   }
-  const smooth = trailingMean(points, WINDOW)
   const H = 320
   const t0 = points[0].t
   const t1 = points[points.length - 1].t
@@ -399,17 +411,16 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
   const m = { ...side, t: 30 + LABEL_LINE * (Math.max(1, ...splitLabels.map((l) => l?.length ?? 0)) - 1), b: 46 }
   const y = (v: number) => m.t + ((yMax - v) / (yMax - yMin)) * (H - m.t - m.b)
   const row = study.horizonProfile.find((r) => r.horizon === horizon)
-  const line = smooth.flatMap((v, i) => (v === null ? [] : [`${x(points[i].t).toFixed(1)},${y(v).toFixed(1)}`])).join(' ')
   const years: number[] = []
   for (let yr = new Date(t0).getUTCFullYear() + 1; yr <= new Date(t1).getUTCFullYear(); yr++) years.push(Date.UTC(yr, 0, 1))
 
   return (
     <Chart
-      title={uiTemplate("Rank IC over time, {0}-bar horizon", [horizon])}
+      title={uiTemplate("{0} over time, {1}-bar horizon", [name, horizon])}
       plotRef={plotRef}
-      short={uiTemplate("Sampled rank IC, trailing mean of {0}; dashed lines are each split's mean.", [WINDOW])}
-      desc={uiTemplate("Sampled per-timestamp rank IC ({0} timestamps) with a trailing mean of {1} samples. Dashed lines are each split's published mean IC over all of its timestamps.", [testShown ? `${icPath.sampledRows} of ${int(icPath.totalRows)}` : points.length, WINDOW])}
-      controls={
+      short={uiTemplate("Sampled {0}; dashed lines are each split's published mean.", [name])}
+      desc={uiTemplate("Sampled per-timestamp {0} ({1} timestamps). Dashed lines are each split's published mean over all of its timestamps.", [name, testShown ? `${icPath.sampledRows} of ${int(icPath.totalRows)}` : points.length])}
+      controls={<>
         <div className="seg" role="group" aria-label={uiText("Forward horizon")}>
           {[...study.protocol.horizons]
             .sort((a, b) => a - b)
@@ -419,36 +430,32 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
               </button>
             ))}
         </div>
-      }
+        {measures}
+      </>}
       legend={
         <span className="legend">
           <Swatch kind="dot" label={uiText("Sampled timestamp")} />
-          <Swatch kind="line" label={uiTemplate("Trailing mean of {0} samples", [WINDOW])} />
           <Swatch kind="dash" label={uiText("Split mean, all timestamps")} />
           {!testShown && <span className="faint">{uiText(TEST_HIDDEN_NOTE)}</span>}
         </span>
       }
-      note={
-        <>{uiText("The path is a bounded sample (")}{icPath.sampling.replace(/-/g, ' ')}{uiText("), not the full series, so the trailing mean is a mean of samples and reads only as a drift check. Single timestamps are noisy by construction; the split means are the published full-split values.")}</>
-      }
+      note={uiTemplate("The path is a bounded sample ({0}), not the full series; the split means are the published full-split values.", [icPath.sampling.replace(/-/g, ' ')])}
       table={
         <table className="tbl">
-          <caption className="small muted">{uiText("Sampled rank IC, ")}{horizon}{uiText("-bar horizon")}</caption>
+          <caption className="small muted">{uiTemplate("Sampled {0}, {1}-bar horizon", [name, horizon])}</caption>
           <thead>
             <tr>
               <th scope="col">{uiText("Timestamp (UTC)")}</th>
               <th scope="col">{uiText("Split")}</th>
-              <th scope="col" className="r">{uiText("Rank IC")}</th>
-              <th scope="col" className="r">{uiText("Trailing mean")}</th>
+              <th scope="col" className="r">{name}</th>
             </tr>
           </thead>
           <tbody>
-            {points.map((p, i) => (
+            {points.map((p) => (
               <tr key={p.t}>
                 <td className="mono">{new Date(p.t).toISOString().slice(0, 16).replace('T', ' ')}</td>
                 <td>{SPLIT_LABEL[p.split]}</td>
                 <td className="r mono">{ic4(p.ic)}</td>
-                <td className="r mono">{ic4(smooth[i])}</td>
               </tr>
             ))}
           </tbody>
@@ -484,7 +491,7 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
               </text>
             </g>
           ))}
-          <text transform={`translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle" className="ax">{uiText("rank IC")}</text>
+          <text transform={`translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)`} textAnchor="middle" className="ax">{measure === 'rank' ? uiText("rank IC") : uiText('Pearson IC')}</text>
           {years
             .filter((yr) => yr > t0 + 90 * 864e5 && yr < t1 - 90 * 864e5)
             .map((yr) => (
@@ -503,13 +510,11 @@ export function IcOverTime({ study }: { study: FactorDiagnostics }) {
           ))}
           {row &&
             windows.map((w) => {
-              const mean = row[w.split].meanRankIc
-              return mean !== null && w.end > w.start ? (
+              const mean = measure === 'rank' ? row[w.split].meanRankIc : row[w.split].meanPearsonIc
+              return typeof mean === 'number' && Number.isFinite(mean) && w.end > w.start ? (
                 <line key={w.split} x1={x(w.start)} x2={x(w.end)} y1={y(mean)} y2={y(mean)} stroke="var(--text)" strokeWidth="1.4" strokeDasharray="5 4" />
               ) : null
             })}
-          <polyline points={line} fill="none" stroke="var(--bg)" strokeWidth="4" strokeLinejoin="round" />
-          <polyline points={line} fill="none" stroke="var(--text)" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
       )}
     </Chart>
@@ -657,12 +662,13 @@ export function Quantiles({ study }: { study: FactorDiagnostics }) {
 }
 
 /** A chart that cannot be drawn says why, instead of a blank frame or invented data. */
-export function Empty({ title, reason, code }: { title: string; reason: string; code?: string }) {
+export function Empty({ title, reason, code, controls }: { title: string; reason: string; code?: string; controls?: ReactNode }) {
   return (
     <figure className="chart">
       <figcaption>
         <h3>{title}</h3>
       </figcaption>
+      {controls && <div className="chart-bar">{controls}</div>}
       <div className="empty" role="status">
         <span className="badge">{uiText("Not available")}</span>
         <p>{uiValue(reason)}</p>

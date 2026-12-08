@@ -6,6 +6,7 @@ import math
 
 from .protocol_diff import declared_protocol
 from .run_compare import cost_model_id, protocol_of
+from .studies import valid_periods_per_year
 
 
 def audit_visible(protocol, summary):
@@ -72,6 +73,31 @@ def _portfolio_request(metrics, intake):
     return None
 
 
+def _validation_turnover(metric, metrics, net, declared):
+    """Copy the Judge's annualized figure; never scale a turnover proxy."""
+    if metric == "validation_net_sharpe":
+        # The Judge measured both implementation and net performance on this split.
+        periods = net.get("annualization_periods")
+        if type(periods) is not int or periods <= 0:
+            return {}
+        implementation = metrics.get("implementation")
+        if not isinstance(implementation, dict):
+            return {}
+        split = implementation.get("validation")
+    elif metric == "validation_mean_ic":
+        if not valid_periods_per_year((declared or {}).get("judge.periods_per_year")):
+            return {}
+        # Rank turnover and tear-sheet quantile membership churn are not trades.
+        split = metrics.get("validation")
+    else:
+        return {}
+    if isinstance(split, dict):
+        turnover = finite(split.get("annualized_one_way_turnover"))
+        if turnover is not None and turnover >= 0:
+            return {"annualizedOneWayTurnover": turnover}
+    return {}
+
+
 def history_row(run, *, intake=None):
     result = run.result
     metric = result["objective"]["metric"]
@@ -84,6 +110,7 @@ def history_row(run, *, intake=None):
     )
     metrics = result["metrics"]
     net = ((metrics.get("portfolio") or {}).get("validation") or {}).get("net") or {}
+    declared = declared_protocol(run)
     return {
         "id": result["id"],
         "runId": result["id"],
@@ -97,6 +124,7 @@ def history_row(run, *, intake=None):
         "primaryMetric": metric,
         "primaryValue": value,
         "validationHeadlines": validation_headlines(net),
+        **_validation_turnover(metric, metrics, net, declared),
         **(
             {
                 "sharpe": finite(net.get("sharpe", value)),
@@ -115,7 +143,7 @@ def history_row(run, *, intake=None):
         "costModelId": cost_model_id(protocol),
         "testAuditVisible": test_audit_visible(result["metrics"]),
         "protocol": protocol,
-        "declaredProtocol": declared_protocol(run),
+        "declaredProtocol": declared,
     }
 
 

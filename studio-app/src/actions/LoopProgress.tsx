@@ -6,7 +6,7 @@ import { StatusLine } from '../components/workbench'
 import { AnimatedDetails } from '../components/motion/AnimatedDetails'
 import { useActions } from './ActionsContext'
 import { actionCall, errorCopy } from './client'
-import { elapsed, useJob } from './JobPanel'
+import { elapsed, jobGone, useJob } from './JobPanel'
 import { measuredStageText, StagePipeline } from './StagePipeline'
 import { isTerminal, type Job, type JobStatus } from './types'
 import './loop.css'
@@ -106,6 +106,12 @@ function RunningInner({
     close()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job])
+
+  // No job dock is shown here: a job Studio no longer knows would hold the page on a bar that never ends.
+  useEffect(() => {
+    if (jobGone(error)) close()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error])
 
   const copy = error ? errorCopy(error, 'read the job') : null
   const cancel = () => {

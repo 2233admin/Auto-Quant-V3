@@ -158,12 +158,13 @@ export const taskLabel = (s: SessionSnapshot) => `${when(updatedOf(s) || null)} 
 /**
  * The selected Project: the task dropdown and Restart, then the chosen Session. Restart previews and confirms
  * `session.start` for the Session's Study; Apply previews and confirms `factor.variant` from one trial, then opens the new
- * Project. Both are disabled with the reason as their title when actions are off.
+ * Project. Both are disabled with the reason as their title when actions are off. `study` keeps one Study's Sessions
+ * (the Strategy page's Portfolio Study) and offers Start session when it has none; `neighborhood` omits the raw table.
  */
-export function ProjectTuning({ project, go, initial, held, onHeld, projectIds }: { project: ProjectSnapshot; go: (href: string) => void; initial?: TuningInitial; held?: Held; onHeld?: (update: (held: Held) => Held) => void; projectIds?: string[] }) {
+export function ProjectTuning({ project, go, initial, held, onHeld, projectIds, study: only, neighborhood = true }: { project: ProjectSnapshot; go: (href: string) => void; initial?: TuningInitial; held?: Held; onHeld?: (update: (held: Held) => Held) => void; projectIds?: string[]; study?: string; neighborhood?: boolean }) {
   const actions = useOptionalActions()
   const b = actions?.state.mode === 'on' ? actions.state.bootstrap : null
-  const sessions = useMemo(() => sessionChoices(project.sessions), [project.sessions])
+  const sessions = useMemo(() => sessionChoices(only ? project.sessions.filter((s) => sessionOf(s).studyId === only) : project.sessions), [project.sessions, only])
   // Without a page holding them (as in tests) the chosen Session and the picks are this pane's own.
   const [own, setOwn] = useState<Held>({ session: initial?.session ? { [project.id]: initial.session } : {}, picks: {} })
   const state = held && onHeld ? { held: { session: { ...own.session, ...held.session }, picks: held.picks }, update: onHeld } : { held: own, update: setOwn }
@@ -174,7 +175,7 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds }
   const [failure, setFailure] = useState('')
   const session = sessions.find((s) => sessionOf(s).id === chosen) ?? sessions[0]
   const sid = session ? sessionOf(session).id : ''
-  const studyId = session ? sessionOf(session).studyId : ''
+  const studyId = session ? sessionOf(session).studyId : only ?? ''
   const fetched = useRead<SessionTrials>(sid && !initial?.trials ? `/api/v1/session-trials?${new URLSearchParams({ project: project.id, session: sid })}` : undefined)
   const trials: TrialsState | undefined = initial?.trials ?? fetched
   const offReason = !actions || actions.state.mode === 'off' ? uiText('Read-only session: actions are off.') : actions.state.mode === 'loading' ? uiText('Loading…') : null
@@ -193,19 +194,21 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds }
     await openLaunchedVariant(b, launched, controller.signal, (href) => { actions?.jobFinished(); go(href) }, setFailure)
     if (!controller.signal.aborted) setBusy(false)
   }
-  if (!session) return <Empty>{uiText('This Project has no Session.')}</Empty>
+  if (!session && !only) return <Empty>{uiText('This Project has no Session.')}</Empty>
   return (
     <>
       <div className="tn-taskbar">
-        <select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid} onChange={(e) => { const next = e.target.value; state.update((h) => ({ ...h, session: { ...h.session, [project.id]: next } })) }}>
+        {session && <select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid} onChange={(e) => { const next = e.target.value; state.update((h) => ({ ...h, session: { ...h.session, [project.id]: next } })) }}>
           {sessions.map((s) => <option key={sessionOf(s).id} value={sessionOf(s).id}>{taskLabel(s)}</option>)}
-        </select>
-        <button type="button" className="abtn tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{uiText('Restart')}</button>
+        </select>}
+        <button type="button" className="abtn tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</button>
+        {!!restartReason && !session && <span className="small muted">{restartReason}</span>}
       </div>
       {failure && <pre className="cmd small" role="alert">{failure}</pre>}
-      <SessionView key={sid} project={project} session={session} go={go} trials={trials} picks={state.held.picks[`${project.id}/${sid}`]}
+      {session ? <SessionView key={sid} project={project} session={session} go={go} trials={trials} picks={state.held.picks[`${project.id}/${sid}`]}
         onPicks={(picks) => state.update((h) => ({ ...h, picks: { ...h.picks, [`${project.id}/${sid}`]: picks } }))} onApply={setApply} applyReason={actionReason} />
-      {project.portfolioExplorer && <section className="tn-card" aria-labelledby="tn-neighborhood">
+        : <Empty>{uiText('No Session on this Study yet.')}</Empty>}
+      {neighborhood && project.portfolioExplorer && <section className="tn-card" aria-labelledby="tn-neighborhood">
         <header className="tn-card-head"><h2 id="tn-neighborhood">{uiText('Parameter neighborhood')}</h2></header>
         <Neighborhood project={project} />
       </section>}

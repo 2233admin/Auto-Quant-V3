@@ -61,6 +61,8 @@
 .run-object-meta { color: var(--muted); }
 .run-object-kind { padding: 0 var(--space-1); border-radius: 999px; background: var(--raised); font: var(--type-label); }
 .run-object-time { font: var(--type-small-mono); color: var(--faint); }
+.run-object-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.run-object-tag { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: var(--type-label); }
 @media (max-width: 900px) {
   .run-split { grid-template-columns: minmax(0, 1fr); }
   .run-objects { position: static; max-height: 240px; }

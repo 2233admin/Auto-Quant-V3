@@ -2448,7 +2448,8 @@ class StudioActionsTests(unittest.TestCase):
                 if action["id"] == "project.intake"
             )
             self.assertEqual(
-                intake["params"]["quantiles"], {"type": "integer", "enum": [3, 5, 10]}
+                intake["params"]["quantiles"],
+                {"type": "integer", "enum": [3, 5, 10, 20]},
             )
 
             body = {
@@ -2583,6 +2584,7 @@ class StudioActionsTests(unittest.TestCase):
 
     def test_idea_first_candidate_compare_and_swap_then_run_freeze(self) -> None:
         from autoquant.intake import prepare_project_intake
+        from autoquant.templates import OHLCV_STUDY_ID
         from autoquant.workspace import initialize_workspace
         from tests.intake_helpers import write_intake_inputs
 
@@ -2619,13 +2621,48 @@ class StudioActionsTests(unittest.TestCase):
             self.assertEqual(path.read_text(), source)
             status, _ = self._request(server, "POST", "/api/v1/actions", body)
             self.assertEqual(status, 409)
-            with mock.patch(
-                "autoquant.studio_ideas.list_runs", return_value=[object()]
+            failed = SimpleNamespace(
+                status="failed",
+                failure_disposition="repair-required",
+                study_id=OHLCV_STUDY_ID,
+                subject_kind="factor",
+            )
+            success = SimpleNamespace(
+                status="succeeded", study_id=OHLCV_STUDY_ID, subject_kind="factor"
+            )
+            other = SimpleNamespace(
+                status="failed",
+                failure_disposition="repair-required",
+                study_id="other-study",
+                subject_kind="factor",
+            )
+            blocked_save = {
+                **body,
+                "params": {
+                    "session": "initial",
+                    "source": "# must not overwrite\n",
+                    "baseSha256": saved["data"]["sha256"],
+                },
+            }
+            for case, runs, sessions in (
+                ("earlier success", [success, failed], []),
+                ("another Study", [other, failed], []),
+                ("existing Session", [failed], [SimpleNamespace(status="closed")]),
             ):
-                status, _ = self._request(
-                    server, "GET", "/api/v1/candidate?project=new-idea&session=initial"
-                )
-                self.assertEqual(status, 409)
+                with (
+                    self.subTest(case=case),
+                    mock.patch("autoquant.studio_ideas.list_runs", return_value=runs),
+                    mock.patch(
+                        "autoquant.studio_ideas.list_sessions", return_value=sessions
+                    ),
+                ):
+                    status, refused = self._request(
+                        server, "POST", "/api/v1/actions", blocked_save
+                    )
+                    self.assertEqual(
+                        (status, refused["error"]["code"]), (409, "studio.blocked")
+                    )
+                    self.assertEqual(path.read_text(), source)
             records = [
                 json.loads(line)
                 for line in (workspace.root_dir / ".autoquant/studio-actions.jsonl")
@@ -2636,6 +2673,101 @@ class StudioActionsTests(unittest.TestCase):
             self.assertEqual(
                 records[-1]["sourceSha256"], hashlib.sha256(source.encode()).hexdigest()
             )
+
+    def test_failed_first_factor_can_save_then_start_without_rewriting_failed_run(self):
+        from autoquant.intake import prepare_project_intake
+        from autoquant.runs import execute_study, list_runs, load_run
+        from autoquant.sessions import list_sessions
+        from autoquant.templates import OHLCV_STUDY_ID
+        from autoquant.workspace import initialize_workspace
+        from tests.intake_helpers import write_intake_inputs
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        request, package = write_intake_inputs(root)
+        workspace = initialize_workspace(root / "desk")
+        project = create_project(
+            workspace.root_dir,
+            "factor-project",
+            template="ohlcv-factor-lab",
+            template_intake=prepare_project_intake(
+                request, package, "ohlcv-factor-lab"
+            ),
+        )
+        path = project.root_dir / "factors/candidate.py"
+        fixed = path.read_bytes()
+        broken = b"def compute_factor(panel):\n    raise ValueError('broken')\n"
+        path.write_bytes(broken)
+        failed = execute_study(project, OHLCV_STUDY_ID)
+        self.assertEqual(failed.result["status"], "failed")
+        failed_id = failed.result["id"]
+        server = self._serve(workspace)
+        url = "/api/v1/candidate?project=factor-project&session=initial"
+        status, read = self._request(server, "GET", url)
+        self.assertEqual(status, 200, read)
+        self.assertTrue(read["data"]["editable"])
+        self.assertEqual(read["data"]["source"], broken.decode())
+        params = {
+            "session": "initial",
+            "source": fixed.decode(),
+            "baseSha256": read["data"]["sha256"],
+        }
+
+        # Another editor changes the canonical file after GET. The Run snapshot
+        # still has the old bytes; a CAS against that snapshot would clobber this edit.
+        changed = broken + b"# external repair in progress\n"
+        path.write_bytes(changed)
+        status, refused = self._post(
+            server, "candidate.save", params, path="/api/v1/actions", confirm=True
+        )
+        self.assertEqual((status, refused["error"]["code"]), (409, "studio.conflict"))
+        self.assertEqual(path.read_bytes(), changed)
+        _, current = self._request(server, "GET", url)
+        params["baseSha256"] = current["data"]["sha256"]
+        status, saved = self._post(
+            server, "candidate.save", params, path="/api/v1/actions", confirm=True
+        )
+        self.assertEqual(status, 200, saved)
+        self.assertEqual(
+            saved["data"],
+            {"sha256": hashlib.sha256(fixed).hexdigest(), "bytes": len(fixed)},
+        )
+        self.assertEqual(path.read_bytes(), fixed)
+        self.assertEqual(list_sessions(project), [])
+        self.assertEqual([r.id for r in list_runs(project)], [failed_id])
+
+        start = {"study": OHLCV_STUDY_ID}
+        status, preview = self._post(server, "session.start", start)
+        self.assertEqual(status, 200, preview)
+        self.assertEqual(preview["data"]["trial"]["currentFamilyTrials"], 1)
+        launch = {"confirm": True, "commandHash": preview["data"]["commandHash"]}
+        status, refused = self._post(
+            server, "session.start", start, path="/api/v1/actions", **launch
+        )
+        self.assertEqual(
+            (status, refused["error"]["code"]), (400, "studio.second-confirm-required")
+        )
+        status, accepted = self._post(
+            server,
+            "session.start",
+            start,
+            path="/api/v1/actions",
+            secondConfirm=True,
+            **launch,
+        )
+        self.assertEqual(status, 202, accepted)
+        job = server.actions.runner.get(accepted["data"]["jobId"])
+        self.assertTrue(job.done.wait(120))
+        self.assertEqual(job.status, "succeeded", job.to_dict())
+        new = load_run(project, job.created_refs["runId"])
+        self.assertNotEqual(new.result["id"], failed_id)
+        self.assertEqual(
+            (new.root_dir / "sources/factors/candidate.py").read_bytes(), fixed
+        )
+        retained = load_run(project, failed_id)
+        self.assertEqual(retained.manifest, failed.manifest)
+        self.assertEqual(
+            (retained.root_dir / "sources/factors/candidate.py").read_bytes(), broken
+        )
 
     def test_idea_started_audit_binds_original_and_trial_hypotheses(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

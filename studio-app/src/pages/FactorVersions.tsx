@@ -35,7 +35,7 @@ export function HeadlineValue({ metric, value, named = false }: { metric: string
 
 const shortSession = (id: string) => id.slice(-12)
 
-function Detail({ project, set, version, shownRunId }: { project: ProjectSnapshot; set: FactorVersionSet; version: FactorVersion; shownRunId: string }) {
+function Detail({ project, set, version, shownRunId, runHref }: { project: ProjectSnapshot; set: FactorVersionSet; version: FactorVersion; shownRunId: string; runHref?: (runId: string) => string }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const read = useRead<ExperimentSources>(experimentSourcesUrl(project.id, version))
@@ -53,7 +53,9 @@ function Detail({ project, set, version, shownRunId }: { project: ProjectSnapsho
       <p className="fv-hyp-full">{e.hypothesis}</p>
       <p className="small muted">
         {baseName ? tr(`Code compared with ${baseName}: the leader this version was judged against.`, `代码对比对象：${baseName}，即评估此版本时的领先版本。`) : tr('Code compared with the leader this version was judged against.', '代码对比对象：评估此版本时的领先版本。')}{' '}
-        {run?.status !== 'succeeded' ? (
+        {runHref ? (
+          <a href={runHref(e.runId)}>{tr('Show its evidence', '查看其证据')}</a>
+        ) : run?.status !== 'succeeded' ? (
           <span className="muted">{uiText('Factor diagnostics require a successful Run.')}</span>
         ) : e.runId === shownRunId ? (
           <span className="fv-shown">{tr('Its evidence is shown above.', '其证据显示在上方。')}</span>
@@ -101,8 +103,11 @@ function OtherStudies({ project, studyId }: { project: ProjectSnapshot; studyId:
   )
 }
 
-/** One factor Study's evaluated candidates as numbered versions, newest first, with the code diff of the chosen one. Read-only. */
-export function FactorVersions({ project, studyId, shownRunId }: { project: ProjectSnapshot; studyId: string; shownRunId: string }) {
+/**
+ * One factor Study's evaluated candidates as numbered versions, newest first, with the code diff of the chosen one. Read-only.
+ * `runHref` links each version to its Run instead of the Factor page; `others: false` omits the other factor Studies line.
+ */
+export function FactorVersions({ project, studyId, shownRunId, runHref, others = true }: { project: ProjectSnapshot; studyId: string; shownRunId: string; runHref?: (runId: string) => string; others?: boolean }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const set = factorVersions(project, studyId)
@@ -119,7 +124,7 @@ export function FactorVersions({ project, studyId, shownRunId }: { project: Proj
       icon={<Icon name="versions" />}
       micro="VERSIONS"
     >
-      <OtherStudies project={project} studyId={studyId} />
+      {others && <OtherStudies project={project} studyId={studyId} />}
       {set.sessions === 0 ? (
         <p className="small muted">{tr(`No Session of Study ${studyId} has evaluated a candidate yet.`, `研究 ${studyId} 尚无会话评估过候选。`)}</p>
       ) : (
@@ -172,7 +177,7 @@ export function FactorVersions({ project, studyId, shownRunId }: { project: Proj
             </table>
           </div>
           {selected ? (
-            <Detail project={project} set={set} version={selected} shownRunId={shownRunId} />
+            <Detail project={project} set={set} version={selected} shownRunId={shownRunId} runHref={runHref} />
           ) : (
             <p className="small muted">{tr('No version to compare yet.', '暂无可对比的版本。')}</p>
           )}

@@ -32,7 +32,8 @@ SUBJECT_KINDS = {"strategy", "factor", "model", "research"}
 DIRECTIONS = {"maximize", "minimize"}
 IGNORED_SOURCE_NAMES = {".DS_Store", "__pycache__"}
 # Frozen Factor tear-sheet group counts a Study may declare; absent means 3.
-QUANTILE_CHOICES = (3, 5, 10)
+QUANTILE_CHOICES = (3, 5, 10, 20)
+QUANTILE_CHOICE_MESSAGE = "Quantiles must be 3, 5, 10 or 20"
 # Bars per year a Study may declare for diagnostic annualized Factor statistics.
 # Fixed Factor intake can populate it; readers never infer it for old Studies.
 # The ceiling is one bar per minute of a 365-day year.
@@ -51,8 +52,8 @@ def valid_periods_per_year(value: Any) -> bool:
 
     return (
         type(value) in (int, float)
-        and math.isfinite(value)
         and PERIODS_PER_YEAR_MINIMUM <= value <= PERIODS_PER_YEAR_MAXIMUM
+        and math.isfinite(value)
     )
 
 
@@ -640,7 +641,7 @@ def parse_study_definition(raw: dict[str, Any], path: Path) -> StudyDefinition:
             _issue(
                 f"{path}/judge/quantiles",
                 "schema.choice",
-                "Quantiles must be 3, 5 or 10",
+                QUANTILE_CHOICE_MESSAGE,
             )
         )
     periods_per_year = judge_raw.get("periods_per_year")

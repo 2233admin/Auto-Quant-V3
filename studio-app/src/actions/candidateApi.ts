@@ -8,6 +8,9 @@ import type { ActionsBootstrap, Preview } from './types'
  *   POST /api/v1/actions  session.check | session.start   preview, then a confirmed job
  */
 
+/** autoquant/studio_actions.py CANDIDATE_RELATIVE: the one file the editor reads and saves. */
+export const CANDIDATE_PATH = 'factors/candidate.py'
+
 export const SAVE_ID = 'candidate.save'
 export const CHECK_ID = 'session.check'
 export const START_ID = 'session.start'

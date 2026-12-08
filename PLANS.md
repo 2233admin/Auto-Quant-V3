@@ -75,6 +75,7 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/studio-function-gaps]] | Bind new Factor windows on timestamped bars, repair failed first candidates, and hand verified evidence identifiers to the host. | 2026-12-08 |
 | [[plans/studio-factor-package-parity]] | Bind strict Factor packages in Studio, advertise editable parameters, and expose compact Strategy and frozen candidate evidence. | 2026-12-08 |
 <<<<<<< HEAD
 | [[plans/run-bound-compact-factor]] | Match compact Factor spreads to the Run's declared partition and identify the Session leader on the library card. | 2026-12-08 |

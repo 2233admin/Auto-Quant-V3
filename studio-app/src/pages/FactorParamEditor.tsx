@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import type { Capability, ParameterSupport } from '../actions/ideaApi'
 import { Info } from '../components/Info'
 import { uiTemplate, uiText } from '../i18n'
 import type { ParamValues } from './factorVariant'
@@ -6,16 +7,40 @@ import { PredictionAssetCheckbox } from './PredictionAssetCheckbox'
 import type { ParamRow } from './StudyParams'
 import './paramEditor.css'
 
+/** Core's capability reason codes (docs/STUDIO.md, Parameter availability), in the catalogue's words. */
+const CAPABILITY_REASONS: Record<string, string> = {
+  'intake.window-unsupported': 'A date window applies only to daily date-only packages.',
+  'study.cross-section-daily': 'A cross-section needs a daily date-only package.',
+  'study.cross-section-universe': 'A cross-section allows at most 256 dataset assets.',
+  'intake.cross-section-mode': 'A cross-section needs at least four prediction assets.',
+  'study.quantile-population': 'Groups need a cross-sectional prediction population.',
+  'horizon.insufficient-history': 'Not enough history for this horizon after the purged splits.',
+}
+
+/** The reason an unsupported capability gives, or null when it is supported or not published. An unknown code is shown as is. */
+export function capabilityReason(capability: Capability | null | undefined): { code: string; text: string } | null {
+  if (!capability || capability.supported !== false) return null
+  const code = capability.reason ?? 'unsupported'
+  return { code, text: CAPABILITY_REASONS[code] ? uiText(CAPABILITY_REASONS[code]) : code }
+}
+
 /**
  * The five primary parameters as controls, laid out like the reference: window across, then horizon and groups, then
  * direction and universe. The values are a draft for a new Study; the frozen Study is never edited. Direction has no
- * variant field, so it stays a read-only value with its reason in the title.
+ * variant field, so it stays a read-only value with its reason in the title. `support` is the server's per-capability
+ * availability: an unsupported row is disabled with Core's reason; absent, every row is editable.
  */
-export function FactorParamEditor({ rows, frozen, value, onChange, horizons, quantiles, universe, groupsReason, disabled = false }: {
+export function FactorParamEditor({ rows, frozen, value, onChange, horizons, quantiles, universe, groupsReason, disabled = false, support }: {
   rows: ParamRow[]; frozen: ParamValues; value: ParamValues; onChange: (next: ParamValues) => void
-  horizons: number[]; quantiles: number[]; universe: string[]; groupsReason: string | null; disabled?: boolean
+  horizons: number[]; quantiles: number[]; universe: string[]; groupsReason: string | null; disabled?: boolean; support?: ParameterSupport | null
 }) {
   const id = useId()
+  const off = {
+    window: capabilityReason(support?.windowSupported),
+    horizon: capabilityReason(support?.horizonSupported),
+    groups: capabilityReason(support?.groupsSupported),
+  }
+  const reason = (key: keyof typeof off) => off[key] && <span id={`${id}-${key}-r`} className="small muted" data-reason={off[key].code}>{off[key].text}</span>
   const row = (key: string) => rows.find(r => r.id === key)
   const set = (patch: Partial<ParamValues>) => onChange({ ...value, ...patch })
   const assetsChanged = value.assets.length !== frozen.assets.length || value.assets.some(a => !frozen.assets.includes(a))
@@ -38,27 +63,29 @@ export function FactorParamEditor({ rows, frozen, value, onChange, horizons, qua
     <legend className="sr-only">{uiText('Analysis parameters')}</legend>
     <div className="pe-row pe-row--wide" data-param="window" data-changed={changed.window || undefined}>
       {label('window')}
-      <span className="pe-window" role="group" aria-labelledby={`${id}-window`}>
-        <input type="date" aria-label={uiText('Analysis window start')} value={value.start} max={value.end || undefined} onChange={e => set({ start: e.target.value })} />
+      <span className="pe-window" role="group" aria-labelledby={`${id}-window`} aria-describedby={off.window ? `${id}-window-r` : undefined}>
+        <input type="date" aria-label={uiText('Analysis window start')} value={value.start} max={value.end || undefined} disabled={!!off.window} onChange={e => set({ start: e.target.value })} />
         <span aria-hidden="true">→</span>
-        <input type="date" aria-label={uiText('Analysis window end')} value={value.end} min={value.start || undefined} onChange={e => set({ end: e.target.value })} />
+        <input type="date" aria-label={uiText('Analysis window end')} value={value.end} min={value.start || undefined} disabled={!!off.window} onChange={e => set({ end: e.target.value })} />
       </span>
+      {reason('window')}
     </div>
     <div className="pe-row" data-param="horizon" data-changed={changed.horizon || undefined}>
       {label('horizon', `${id}-h`)}
-      <select id={`${id}-h`} value={value.horizon ?? ''} onChange={e => set({ horizon: Number(e.target.value) })}>
+      <select id={`${id}-h`} value={value.horizon ?? ''} disabled={!!off.horizon} aria-describedby={off.horizon ? `${id}-horizon-r` : undefined} onChange={e => set({ horizon: Number(e.target.value) })}>
         {value.horizon == null && <option value="">—</option>}
         {horizons.map(h => <option key={h} value={h}>{uiTemplate('{0}-bar', [h])}</option>)}
       </select>
+      {reason('horizon')}
     </div>
     <div className="pe-row" data-param="groups" data-changed={changed.groups || undefined}>
       {label('groups', `${id}-q`)}
-      <select id={`${id}-q`} value={value.quantiles ?? ''} disabled={!!groupsReason} title={groupsReason ?? undefined}
-        aria-describedby={groupsReason ? `${id}-qr` : undefined} onChange={e => set({ quantiles: Number(e.target.value) })}>
+      <select id={`${id}-q`} value={value.quantiles ?? ''} disabled={!!off.groups || !!groupsReason} title={off.groups ? undefined : groupsReason ?? undefined}
+        aria-describedby={off.groups ? `${id}-groups-r` : groupsReason ? `${id}-qr` : undefined} onChange={e => set({ quantiles: Number(e.target.value) })}>
         {value.quantiles == null && <option value="">—</option>}
         {quantiles.map(q => <option key={q} value={q}>{uiTemplate('{0} groups', [q])}</option>)}
       </select>
-      {groupsReason && <span id={`${id}-qr`} className="sr-only">{groupsReason}</span>}
+      {off.groups ? reason('groups') : groupsReason && <span id={`${id}-qr`} className="sr-only">{groupsReason}</span>}
     </div>
     {direction && <div className="pe-row" data-param="direction">
       {label('direction')}

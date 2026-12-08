@@ -262,6 +262,25 @@ class FactorConversionTests(unittest.TestCase):
             (project.root_dir / "request.json").read_text(encoding="utf-8")
         )
         expected = mandate()
+        server = self._serve(initialize_workspace_ctx(workspace))
+        status, page = self._request(
+            server, "GET", "/api/v1/project?id=momentum-strategy"
+        )
+        self.assertEqual(status, 200, page)
+        published = page["projects"][0]["library"]["strategy"]["lineage"]["mandate"]
+        self.assertEqual(published["question"], expected["question"])
+        # A desk is not a tested standalone Factor anchor for another conversion.
+        with self.assertRaises(AutoQuantValidationError) as refused:
+            convert_factor_project(
+                workspace,
+                "momentum-strategy",
+                "fork",
+                self.write_mandate(workspace, expected),
+            )
+        self.assertIn(
+            "conversion.not-factor-lab", [i.code for i in refused.exception.issues]
+        )
+        self.assertFalse((workspace / "projects/fork").exists())
         self.assertEqual(
             {a["symbol"]: a["positionRole"] for a in request["assets"]},
             expected["positionRoles"],

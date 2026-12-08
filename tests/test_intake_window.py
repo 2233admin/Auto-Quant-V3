@@ -12,7 +12,12 @@ from autoquant.intake import load_project_intake, load_study_dataset_snapshot
 from autoquant.studies import load_study
 from autoquant.templates import OHLCV_STUDY_ID
 from autoquant.workspace import create_project, initialize_workspace, load_project
-from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
+from tests.intake_helpers import (
+    INTAKE_ASSETS,
+    write_configurable_continuous_inputs,
+    write_intake_inputs,
+    write_observed_intraday_inputs,
+)
 from tests.test_cli import json_output, run_cli
 
 
@@ -148,6 +153,77 @@ class IntakeWindowTests(unittest.TestCase):
             issues,
         )
         self.assertFalse((self.workspace / "projects/too-short").exists())
+
+    def assert_intake_refused(self, name, window, code):
+        result = self.project_intake(
+            name, "--start", window["start"], "--end", window["end"]
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        issues = json_output(result)["error"]["issues"]
+        self.assertIn(code, [issue["code"] for issue in issues], issues)
+        self.assertFalse((self.workspace / "projects" / name).exists())
+
+    def test_v3_refuses_a_window_with_enough_base_bars_but_no_complete_day(self):
+        self.request, self.package = write_configurable_continuous_inputs(self.root)
+        package = json.loads(self.package.read_bytes())
+        package["featureIntervals"].append("1d")
+        self.package.write_text(json.dumps(package), encoding="utf-8")
+        # 180 quarter-hour closes, but neither UTC day is complete. A daily
+        # feature must not silently disappear or borrow pre-window bars.
+        window = {"start": "2026-01-01T01:30:00Z", "end": "2026-01-02T22:15:00Z"}
+        self.assert_intake_refused(
+            "no-daily-feature", window, "intake.window-feature-empty"
+        )
+
+    def test_v5_counts_target_and_context_only_inside_the_retained_target_span(self):
+        self.request, self.package = write_observed_intraday_inputs(self.root)
+        request = json.loads(self.request.read_bytes())
+        request["horizonPolicy"] = {
+            "primaryForwardBars": 1,
+            "diagnosticForwardBars": [5],
+        }
+        self.request.write_text(json.dumps(request), encoding="utf-8")
+        gold = dates(self.package.parent / "GC%3DF.csv", "timestamp")
+        index = self.package.parent / "DX-Y.NYB.csv"
+        hours = dates(index, "timestamp")
+        # The 18th hour exists only on the context clock. Gold omitted it.
+        requested = {"start": hours[17], "end": gold[195]}
+        effective = {"start": gold[16], "end": gold[195]}
+        self.assertLess(requested["start"], effective["start"])
+        self.assert_intake_refused(
+            "179-target-closes", {**requested, "end": gold[194]}, "dataset.observations"
+        )
+
+        header, *rows = index.read_bytes().splitlines(keepends=True)
+        retained = [t for t in hours if effective["start"] <= t <= effective["end"]]
+        by_time = dict(zip(hours, rows, strict=True))
+        outside = [t for t in hours if t < effective["start"] or t > effective["end"]]
+
+        def keep_context(count):
+            keep = sorted(outside + retained[:count])
+            index.write_bytes(header + b"".join(by_time[t] for t in keep))
+
+        # 120 context bars satisfy the *requested* range, but only 119 fall
+        # inside the target's effective span. Neither filling nor using the
+        # untrimmed context history is permissible.
+        keep_context(119)
+        self.assert_intake_refused(
+            "119-context-closes", requested, "dataset.asset-observations"
+        )
+        keep_context(120)
+        result = self.project_intake(
+            "at-minimum", "--start", requested["start"], "--end", requested["end"]
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        project = load_project(self.workspace / "projects/at-minimum")
+        intake = load_project_intake(project)
+        self.assertEqual(intake["manifest"]["requestedWindow"], requested)
+        self.assertEqual(intake["dataset"]["timeRange"], effective)
+        study = load_study(project, OHLCV_STUDY_ID)
+        self.assertEqual(study.definition.to_dict()["dataset"]["time_range"], effective)
+        root = project.root_dir / "data/ohlcv/1h"
+        self.assertEqual(dates(root / "GC=F.csv", "timestamp"), gold[16:196])
+        self.assertEqual(dates(root / "DX-Y.NYB.csv", "timestamp"), retained[:120])
 
     def test_study_create_external_request_owns_the_cut_snapshot(self):
         project = create_project(

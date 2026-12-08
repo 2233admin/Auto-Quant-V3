@@ -19,11 +19,9 @@ imports the computation from the installed package, so a new Run of any
 Project publishes version 2 without a template change. Runs already on disk
 keep their version 1 artifact and are never rewritten.
 
-Optional Study `judge.quantiles` accepts exactly integer 3, 5 or 10. CLI:
+Optional Study `judge.quantiles` accepts exactly integer 3, 5, 10 or 20. CLI:
 `aq study create ... --quantiles 5`, or `aq project intake ... --template
-ohlcv-factor-lab --quantiles 5`, which writes the same judge field. The Studio
-idea workbench offers the same three values on its data-binding step and starts
-that command. It participates in Study identity and
+ohlcv-factor-lab --quantiles 5`, which writes the same judge field. Studio's action catalog lists all four; `groupsSupported.choices` lists the subset the prediction population can fill. The count participates in Study identity and
 cannot be tuned inside a Session. Absence serializes exactly as before and
 means 3; no old manifest or Run is rewritten. Study loading refuses an
 explicit count larger than the dataset universe; the Judge also checks the
