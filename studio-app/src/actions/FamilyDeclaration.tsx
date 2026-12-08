@@ -12,10 +12,15 @@ export const DECLARE_ID = 'family.declare'
 
 export type RelatedFamily = { familyId: string; question?: string | null }
 
-/** The families a refused session.start may repeat, from the server's structured refusal. null when it is another refusal. */
+/**
+ * The families a refused session.start or factor.variant may repeat, from the server's structured refusal: session.start
+ * names them at the top of `context`, factor.variant under `context.trialGate` (autoquant/trial_gate.py). null when it is
+ * another refusal.
+ */
 export function relatedFamilies(error: unknown): RelatedFamily[] | null {
   if (!(error instanceof ActionHttpError) || error.code !== DECLARATION_REQUIRED) return null
-  const list = error.context?.possibleRelatedFamilies
+  const gate = error.context?.trialGate as { possibleRelatedFamilies?: unknown } | undefined
+  const list = error.context?.possibleRelatedFamilies ?? gate?.possibleRelatedFamilies
   return Array.isArray(list) ? list.filter((item): item is RelatedFamily => typeof item?.familyId === 'string') : []
 }
 

@@ -1,15 +1,16 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getJson, type FactorDiagnostics, type ProjectSnapshot } from '../api'
+import { getJson, type FactorDiagnostics, type ProjectSnapshot, type SessionSnapshot } from '../api'
 import { withheldFor } from './AuditWithheld'
 import { useActions } from '../actions/ActionsContext'
-import { getCandidate, launchPreviewed, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
+import { CANDIDATE_PATH, getCandidate, launchPreviewed, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
 import { runCandidateCheck } from './candidateCheck'
 import { CheckIssue, checkCopy, verdictLine, type CheckMark } from './CheckBadge'
 import { ExpressionHelp } from './ExpressionHelp'
 import { StudyParams, studyParamRows, type ParamRow } from './StudyParams'
 import { getDatasets, getIdea, jobError, waitJob, type DatasetChoices, type Idea } from '../actions/ideaApi'
 import { isTerminal, type Job, type Preview } from '../actions/types'
+import { useCatalog, type CatalogLoad } from '../actions/useCatalog'
 import { CodeField } from '../components/CodeField'
 import { ActionRow, PaneCard, SectionBar, WorkbenchShell, TabList, type ActionButton } from '../components/workbench'
 import { Modal } from '../shell/Modal'
@@ -29,6 +30,7 @@ import { FamilyDeclaration, relatedFamilies, type RelatedFamily } from '../actio
 import { FactorTitle } from './FactorTitle'
 import { FactorParamEditor } from './FactorParamEditor'
 import { FactorVariantDialog, type ChangeLine } from './FactorVariantDialog'
+import { DatasetOptions, presetDataset } from './datasetGroups'
 import {
   frozenParams, groupsUnused, horizonChoices, isDraftRestart, isModified, launchRestart, openLaunchedVariant, paramProblem, previewRestart,
   quantileChoices, restartParams, variantChanges, type DescribeParams, type DraftRestart, type ParamValues, type VariantChanges, type VariantLaunch,
@@ -69,6 +71,46 @@ export function paneButtons({ modified, runLabel, reason, variantReason, saveRea
   return { primary, secondary: [save] }
 }
 
+/**
+ * Whether the Session's saved candidate differs from its leader: Core's candidate source hash against the leader's
+ * `sourceHash`, both from the Project snapshot. null when the snapshot does not describe the file the editor loaded (its
+ * `factors/candidate.py` hash is not `fileSha256`, e.g. after a save on this page) or omits either hash.
+ */
+export function candidateDiffersFromLeader(session: SessionSnapshot | undefined, fileSha256: string | null | undefined): boolean | null {
+  const candidate = session?.candidate
+  const leader = session?.session?.leader?.sourceHash
+  if (!fileSha256 || !candidate?.sourceHash || !leader || candidate.sourceHashes?.[CANDIDATE_PATH] !== fileSha256) return null
+  return candidate.sourceHash !== leader
+}
+
+/**
+ * Why Run analysis is unavailable for a bound idea, or null. `differs` is `candidateDiffersFromLeader` for the loaded file;
+ * only when the snapshot cannot say does the page's own save flag decide whether an unedited candidate is a new trial.
+ */
+export function boundRunReason({ doc, source, hasRun, sessionId, note, savedForTrial, differs }: {
+  doc: Pick<CandidateDoc, 'source' | 'editable' | 'blockedReason'> | null; source: string; hasRun: boolean; sessionId: string | null
+  note: string; savedForTrial: boolean; differs: boolean | null
+}): string | null {
+  if (!doc) return hasRun && !sessionId ? 'There is no active Session for this retained Run.' : 'Loading…'
+  if (!doc.editable) return shortBlocked(doc.blockedReason) ?? 'This candidate is read-only.'
+  if (!source.trim()) return 'Enter a factor expression or author Python before running.'
+  if (hasRun && (note.trim().length < 8 || note.trim().length > 500)) return 'Describe this next trial in at least 8 characters.'
+  if (sessionId && source === doc.source && (differs === false || (differs === null && !savedForTrial))) return 'Edit the candidate before spending another trial.'
+  return null
+}
+
+/**
+ * Why the action catalogue does not offer `session.start` for `study` now, or null. A catalogue that could not load leaves
+ * the decision to the preview, which returns Core's own refusal.
+ */
+export function startBlocked(catalog: CatalogLoad, study: string): string | null {
+  if (catalog.state === 'loading') return 'Checking what can run…'
+  if (catalog.state !== 'ready') return null
+  const entry = catalog.start?.studies?.find(s => s.study === study)
+  if (!entry) return 'Blocked: the server does not offer Start session for this Study.'
+  return entry.available ? null : entry.blockedBy ?? 'Blocked: this Study cannot start a Session.'
+}
+
 /** One "label: frozen → new" line per changed field, for the confirm dialog. */
 export function changeLines(rows: ParamRow[], frozen: ParamValues, changes: VariantChanges): ChangeLine[] {
   const label = (id: string) => rows.find(r => r.id === id)?.label ?? id
@@ -86,6 +128,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   const STUDY = project.library?.factor?.studyId ?? 'ohlcv-factor-quality'
   const { state, version, jobFinished, hideDock, go } = useActions()
   const b = state.mode === 'on' ? state.bootstrap : null
+  const catalog = useCatalog(project.id)
   const [idea, setIdea] = useState<Idea | null>(null)
   const [packages, setPackages] = useState<DatasetChoices | null>(null)
   const [dataset, setDataset] = useState('')
@@ -150,6 +193,14 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     if (!data.bound) setPackages(await getDatasets(b))
   }, [b, project.id, project.library])
   useEffect(() => { reload().catch(e => setError(errorText(e))) }, [reload, version, project.runs.length])
+  // A package chosen in the New factor dialog is preselected once, when the server lists it.
+  const preset = useRef(false)
+  useEffect(() => {
+    if (!packages || preset.current) return
+    preset.current = true
+    const chosen = presetDataset(window.location.search, packages.datasets)
+    if (chosen) setDataset(current => current || chosen)
+  }, [packages])
   useEffect(() => { hideDock(true); return () => hideDock(false) }, [hideDock])
   useEffect(() => {
     if (!idea?.bound) return
@@ -190,7 +241,8 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   const busyReason = busy || (job && !isTerminal(job.status) ? 'An analysis is running. Wait for it to finish.' : '')
   const { bars } = analysis
   const inspectReason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!dataset ? 'Select a staged dataset package.' : !assets.length ? 'Select the assets this factor will predict.' : !Number.isInteger(horizon) || horizon < 1 || horizon > 60 ? 'Choose a forward horizon from 1 to 60 bars.' : !bars.ok ? bars.reason : null)
-  const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? inspectReason || (!accepted ? 'Confirm the prediction claim and evidence limits below.' : null) : !doc ? (latest && !sessionId ? 'The first Run failed without a Session. Inspect its failure before repairing the canonical candidate through the CLI.' : 'Loading…') : !doc.editable ? shortBlocked(doc.blockedReason) ?? 'This candidate is read-only.' : !source.trim() ? 'Enter a factor expression or author Python before running.' : latest && (note.trim().length < 8 || note.trim().length > 500) ? 'Describe this next trial in at least 8 characters.' : sessionId && source === doc.source && !savedForTrial ? 'Edit the candidate before spending another trial.' : null)
+  const reason = !b ? 'Read-only session: actions are off.' : !idea ? 'Loading…' : busyReason || (!idea.bound ? inspectReason || (!accepted ? 'Confirm the prediction claim and evidence limits below.' : null)
+    : boundRunReason({ doc, source, hasRun: !!latest, sessionId, note, savedForTrial, differs: candidateDiffersFromLeader(session, doc?.sha256) }))
 
   // The primary parameters become a draft for a new Study when Core can create one from this Project.
   const paramStudy = evidenceRun === shownRun?.id ? evidence : null
@@ -303,9 +355,15 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   const enableCommand = `aq studio serve '${(project.rootDir ?? '.').replaceAll("'", "''")}' --allow-actions --port ${window.location.port || '8881'}`
   // A stale Session does not lock the field: typing is allowed, Save and Run wait for the restart.
   const editorReadOnly = !b || (!doc?.editable && !stale) || !!busyReason
+  // A Run's frozen candidate goes into the field as an unsaved draft, exactly like typing it; nothing is saved or run.
+  const loadSourceReason = !b ? 'Read-only session: actions are off.' : busyReason || (!doc ? 'Loading…' : editorReadOnly ? shortBlocked(doc.blockedReason) ?? 'The candidate is not editable.' : null)
+  const loadSource = (text: string) => {
+    if (loadSourceReason) return
+    setDraft(text); setExpression(candidateExpression(text)); setAdvanced(!candidateExpression(text)); setMark(null); setEditorTab('hypothesis')
+  }
   const paramEditor = canEditParams && paramStudy && frozenValues && values
     ? <FactorParamEditor rows={rows} frozen={frozenValues} value={values} onChange={setEdited} horizons={horizonChoices(paramStudy)} quantiles={quantileChoices(frozenValues.quantiles)}
-        universe={paramStudy.dataset.universe} groupsReason={groupsUnused(paramStudy) ? uiText('Groups are unused for single-asset temporal Studies.') : null} disabled={!!busyReason} />
+        universe={paramStudy.dataset.universe} groupsReason={groupsUnused(paramStudy) ? uiText('Groups are unused for single-asset temporal Studies.') : null} disabled={!!busyReason} support={idea?.parameterSupport} />
     : undefined
   const draftLine = preview?.actionId === 'session.start' && restartInputs
     ? uiTemplate('Draft carried to the new Session: {0} bytes', [(preview.params as unknown as { sourceBytes?: number }).sourceBytes ?? new Blob([restartInputs.source]).size]) : null
@@ -318,7 +376,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
         <div className="idea-question-line"><Icon name="lock" /><p className={expandedQuestion ? 'idea-question is-expanded' : 'idea-question'}>{question}</p><Info label={uiText("About the frozen question")}>{uiText("The original question is frozen at the first attempt. A new question needs a new Project; every trial stays in this history.")}<p>{uiText("Supported requires Core's decision-signal-positive diagnosis and a passed trial-family adjustment. Otherwise valid evidence is Inconclusive. Core has no arbitrary-question refutation protocol; this flow never invents a falsification. Execution or protocol failure means Could not be tested.")}</p><button className="linklike" onClick={() => setNewIdea(true)}>{uiText("Start a new question")}</button></Info><button className="linklike idea-question-expand" onClick={() => setExpandedQuestion(v => !v)} aria-expanded={expandedQuestion}>{expandedQuestion ? uiText("Less") : uiText("Expand question")}</button></div>
         </>}
         {!idea?.bound ? <fieldset disabled={!!busyReason}>
-          <label className="afield">{uiText("Staged dataset")}<select aria-label={uiText("Staged dataset")} className="fe-input" value={dataset} onChange={e => { setDataset(e.target.value); setAssets([]); setAccepted(false); analysis.reset(); setError('') }}><option value="">{uiText("Select a complete package")}</option>{packages?.datasets.map(d => <option key={d.path} value={d.path}>{d.id} · {d.provider}</option>)}</select></label>
+          <label className="afield">{uiText("Staged dataset")}<select aria-label={uiText("Staged dataset")} className="fe-input" value={dataset} onChange={e => { setDataset(e.target.value); setAssets([]); setAccepted(false); analysis.reset(); setError('') }}><option value="">{uiText("Select a complete package")}</option><DatasetOptions datasets={packages?.datasets ?? []} /></select></label>
           {selectedPackage && <><p className="small muted">{selectedPackage.path} · {selectedPackage.adjustment} · {selectedPackage.frequency}</p><fieldset className="idea-assets"><legend>{uiText("Prediction assets")}</legend>{selectedPackage.assets.map(a => <PredictionAssetCheckbox key={a} asset={a} checked={assets.includes(a)} onChange={selected => { setAssets(selected ? [...assets, a] : assets.filter(x => x !== a)); setAccepted(false) }} />)}</fieldset></>}
           <AnalysisParameters {...analysis} inspectReason={inspectReason && uiText(inspectReason)} onInspect={() => void prepare(true)} onChange={v => { analysis.change(v); setAccepted(false); setError('') }} />
           <label className="asecond"><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /><span>{uiText("I am testing whether higher factor values rank higher forward returns for these assets. This is development evidence, not a sealed-holdout confirmation.")}</span></label>
@@ -328,7 +386,8 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
           <StudyParams compact study={paramStudy} intake={!latest && project.intake?.study.id === STUDY ? project.intake : undefined}
             request={{ horizon: idea?.request?.horizonPolicy?.primaryForwardBars, assets: idea?.request?.factorPolicy?.predictionAssets }} editor={paramEditor}
             aside={modified ? <><span className="sp-modified" role="status">{uiText('Modified')}</span><button type="button" className="wb-link" onClick={() => setEdited(null)}>{uiText('Reset')}</button></> : undefined} />
-          {recoveryReason && <SessionRecovery reason={recoveryReason} actions={!!b} command={enableCommand} onRestart={() => void restart()} busy={!!busyReason} carriesDraft={stale && dirty} />}
+          {recoveryReason && <SessionRecovery reason={recoveryReason} actions={!!b} command={enableCommand} onRestart={() => void restart()} busy={!!busyReason} carriesDraft={stale && dirty}
+            fresh={!sessionId} blocked={b ? startBlocked(catalog, STUDY) : null} />}
           <section className="idea-source" aria-label={uiText("Candidate editor")}><SectionBar as="h3" icon="doc" micro="CANDIDATE">{uiText("Candidate")}</SectionBar><div className="idea-source-toolbar"><TabList label={uiText("Candidate language")} tabs={[{ id: 'expression', label: uiText("Expression") }, { id: 'python', label: uiText("Python") }]} active={advanced ? 'python' : 'expression'} onSelect={tab => { if (tab === 'python') { setDraft(source); setAdvanced(true) } else { setExpression(candidateExpression(draft)); setAdvanced(false) } }} />{!advanced && <ExpressionHelp />}<span className={`idea-check-chip${checked && checked.kind !== 'passed' ? ` is-${checked.kind}` : ''}`} role="status">{checked ? checkCopy(checked.kind, tr)[0] : source !== doc?.source ? uiText("Unsaved changes") : savedForTrial ? uiText("Needs check") : uiText("Saved")}</span>{(!b || (!doc?.editable && !stale)) && <span className="idea-readonly-label">{STATE_COPY.readOnly}</span>}</div>
             {checked && <CheckIssue verdict={checked} />}
             {advanced ? <CodeField label={uiText("Candidate source")} rows={12} value={draft} onChange={setDraft} readOnly={editorReadOnly} /> : <CodeField label={uiText("Factor expression")} rows={12} value={expression} onChange={setExpression} readOnly={editorReadOnly} />}
@@ -345,7 +404,8 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
         {error && <details open><summary className="sig">{uiText("Action needs attention")}</summary><pre className="cmd small" role="alert">{error}</pre></details>}
       </div>
       {editorTab === 'history' && <div className="idea-history" role="tabpanel" aria-label={uiText("History")}><h2 className="set-title">{runs.length}{uiText(" immutable Runs")}</h2>{runs.length ? <ol>{runs.map((r, i) => <li key={r.id}><button className="linklike" onClick={() => setSelectedRun(r.id)}>{uiText("Trial ")}{runs.length - i} · {uiValue(r.status)}</button><p className="small muted">{r.startedAt}</p><a className="small" href={routeHref({ view: 'run', id: project.id, run: r.id })}>{r.id}</a></li>)}</ol> : <p className="small muted">{uiText("No trials yet.")}</p>}</div>}
-    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={paramStudy} withheld={withheld} sections={evidence && evidenceRun === shownRun?.id ? <FactorEvidenceSections study={evidence} project={project} /> : undefined} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy} loading={shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
+    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={paramStudy} withheld={withheld} sections={evidence && evidenceRun === shownRun?.id ? <FactorEvidenceSections study={evidence} project={project} /> : undefined} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy} loading={shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id}
+      onLoadSource={idea.bound ? loadSource : undefined} loadSourceReason={loadSourceReason && uiText(loadSourceReason)} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
     <Modal open={!!preview} onClose={closePreview} label={uiText("Confirm analysis")} className="adialog">
       {preview && <div className="adialog-body"><header className="adialog-head"><h2>{preview.actionId === 'project.intake' ? uiText("Confirm dataset") : preview.requiresSecondConfirm ? uiText("Confirm trial") : uiText("Confirm dataset")}</h2><p className="small">{idea?.hypothesis}</p></header>
         <div className="adialog-scroll">

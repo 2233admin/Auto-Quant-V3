@@ -162,7 +162,8 @@ test('a stale Portfolio Session is recovered, not a dead end: the reason, Restar
   // The editor wires recovery only where the page asks for it, blocks Save, Check and Run with one reason, and carries a dirty draft.
   const editor = readFileSync(resolve(SRC, 'pages/FactorEditor.tsx'), 'utf8')
   assert.match(editor, /const staleReason = recover && state\.mode === 'on' \? staleReasonOf\(picked, doc\) : null/)
-  assert.match(editor, /else if \(staleReason\) reason = 'Restart the session to save or run\.'/)
+  assert.match(editor, /: staleReason \? 'Restart the session to save or run\.'/)
+  assert.match(editor, /= editorRunReason\(\{ mode: state\.mode, catalog, activeJob, staleReason, picked, dirty, load, conflict, hypProblem, phase \}\)/)
   assert.match(editor, /const saveReason = staleReason\s*\? 'Restart the session to save or run\.'/)
   assert.match(editor, /const checkReason = staleReason \? 'Restart the session to save or run\.'/)
   assert.match(editor, /draft=\{staleReason && dirty && doc && sessionId \? \{ restartFrom: sessionId, baseSha256: doc\.sha256, source: draft \} : undefined\}/)

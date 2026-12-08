@@ -111,6 +111,12 @@ export function LatestAttempt({ project, as = 'p' }: { project: ProjectSummary; 
   return <Tag className="factor-card-latest" data-verdict={latestVerdict ?? undefined}><a href={runHref(project, latestRunId)} title={latestRunId}>{uiTemplate('Latest attempt: {0}', [verdict])}</a></Tag>
 }
 
+/** Archive in a list row's actions cell: the card's button, its reason named for assistive technology when blocked. */
+export function RowArchive({ name, blocked, onArchive }: { name: string; blocked: string | null; onArchive: () => void }) {
+  const reasonId = useId()
+  return <><ArchiveButton name={name} blocked={blocked} reasonId={reasonId} onArchive={onArchive} />{blocked && <span id={reasonId} className="sr-only">{blocked}</span>}</>
+}
+
 function FactorCard({ project, assetClass, blocked, onArchive }: { project: ProjectSummary; assetClass: string; blocked: string | null; onArchive: () => void }) {
   const language = useLanguage()
   const reasonId = useId()
@@ -241,6 +247,7 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
       headline={v ? { value: v.meanRankIc, digits: 3, label: 'Rank IC' } : undefined} numbers={[hacText(p), s.trials]}
       overlap={<OverlapLine projectId={p.id} redundancy={s.redundancy} validationIc={v?.meanRankIc} />} curve={factorCurveDrawable(s.curveKind, points) ? <FactorSpark kind={s.curveKind} points={points} partition={s} /> : null}
       updated={s.updatedAt} href={factorHref(p)} go={go} actionLabel={t('Factor analysis', '因子分析')}
+      actions={<RowArchive name={p.name} blocked={archiveBlocked(catalog, p.id)} onArchive={() => setPending({ actionId: ARCHIVE_ID, project: p.id, name: p.name })} />}
       tags={<><FactorTags assetClass={classOf(p)} dataset={s.dataset} /><RunRoleTag project={p} /><LatestAttempt project={p} as="span" /></>}
       check={<ManifestCheck projectId={p.id} marketData={p.marketData} />} />
   }

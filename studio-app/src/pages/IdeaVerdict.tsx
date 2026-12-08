@@ -7,7 +7,8 @@ import { printAction } from '../components/PrintAction'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
 import { jobError, type Idea, type IdeaBinding } from '../actions/ideaApi'
 import { isTerminal, type Job } from '../actions/types'
-import { ActionRow, MetricGrid, PaneCard, RunTools, VerdictBar, StatusLine, StatChips, FactsDialog, type LockedParam } from '../components/workbench'
+import { ActionRow, MetricGrid, PaneCard, RunTools, VerdictBar, StatusLine, StatChips, type LockedParam } from '../components/workbench'
+import { RunParametersDialog } from './RunParametersDialog'
 import { routeHref } from '../route'
 import { testVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { coreGroups } from './FactorWorkbench'
@@ -39,7 +40,8 @@ export function ideaMetricGroups(study: FactorDiagnostics, project: ProjectSnaps
   ]
 }
 
-export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false, sections, withheld = null }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean; /** The shown Run's full report, rendered under the headline figures. */ sections?: ReactNode; /** Core withholds the shown Run's explorer with its audit: the withheld line replaces the answer. */ withheld?: WithheldAudit | null }) {
+export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTrial, runs = run ? [run] : [], onSelectRun, params = [], loading: evidenceLoading = false, sections, withheld = null, onLoadSource, loadSourceReason = null }: { project: ProjectSnapshot; idea: Idea; study: FactorDiagnostics | null; run: RunRow | null; job: Job | null; busy: string; onDeclareTrial?: () => void; runs?: RunRow[]; onSelectRun?: (id: string) => void; params?: LockedParam[]; loading?: boolean; /** The shown Run's full report, rendered under the headline figures. */ sections?: ReactNode; /** Core withholds the shown Run's explorer with its audit: the withheld line replaces the answer. */ withheld?: WithheldAudit | null
+  /** Puts the shown Run's frozen candidate into the editor as an unsaved draft; `loadSourceReason` is why it cannot now. */ onLoadSource?: (source: string) => void; loadSourceReason?: string | null }) {
   const [parameters, setParameters] = useState(false)
   const sessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === run?.studyId)
   const integrity = sessions[0]?.selectionIntegrity
@@ -151,7 +153,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
         </details>
       </>}
     </div>
-    <FactsDialog open={parameters} onClose={() => setParameters(false)} title={uiText("Study parameters")} facts={parameters && study ? lockedFacts(study) : params} note={uiText("Locked by the Study.")} />
+    <RunParametersDialog open={parameters} onClose={() => setParameters(false)} title={uiText("Study parameters")} facts={parameters && study ? lockedFacts(study) : params} note={uiText("Locked by the Study.")}
+      projectId={project.id} runId={run?.id ?? null} onLoad={onLoadSource} loadReason={loadSourceReason} />
   </PaneCard>
 }
 import { OverlapLine } from './FactorRedundancy'

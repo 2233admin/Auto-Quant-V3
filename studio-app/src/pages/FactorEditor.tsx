@@ -308,7 +308,7 @@ function History({ project, sessionId, valueLabel }: { project: ProjectSnapshot;
   )
 }
 
-type Load =
+export type Load =
   | { state: 'idle' }
   | { state: 'loading' }
   | { state: 'ready'; doc: CandidateDoc }
@@ -354,6 +354,33 @@ export function SessionCandidateEditor({ project, studyId, study, recover = fals
   const readOnlySession = state.mode === 'off' ? project.sessions.find((s) => (s.session?.studyId ?? s.studyId) === studyId) : undefined
   const loadSession = sessionId ?? (readOnlySession ? readOnlySession.session?.id ?? readOnlySession.id ?? null : null)
   return <CandidateEditor key={JSON.stringify([project.id, studyId, loadSession])} project={project} studyId={studyId} study={study} catalog={catalog} picked={picked} loadSession={loadSession} recover={recover} copy={copy} />
+}
+
+/**
+ * Why the editor's Run is unavailable, or null; `retry` offers a catalogue reload. Whether the saved candidate is a new
+ * trial is the catalogue's evaluate entry for the picked Session: Core marks it unavailable while the candidate's source
+ * hash equals the leader's ("does not differ from the leader"), which an unsaved edit lifts because Run saves first.
+ */
+export function editorRunReason({ mode, catalog, activeJob, staleReason, picked, dirty, load, conflict, hypProblem, phase }: {
+  mode: 'off' | 'loading' | 'on'; catalog: Pick<CatalogLoad, 'state'> & { title?: string; detail?: string }; activeJob: string | null
+  staleReason: string | null; picked: CatalogSession | null; dirty: boolean; load: Load; conflict: boolean; hypProblem: string | null
+  phase: 'idle' | 'saving' | 'checking'
+}): { reason: string | null; retry: boolean } {
+  if (mode === 'off') return { reason: null, retry: false }
+  if (mode === 'loading' || catalog.state === 'loading') return { reason: 'Checking what can run…', retry: false }
+  if (catalog.state === 'error') return { reason: `${catalog.title} ${catalog.detail}`, retry: true }
+  const reason = activeJob ? `Blocked: job ${activeJob} is already running in this Project.`
+    : staleReason ? 'Restart the session to save or run.'
+    : picked && !picked.available && !(dirty && STALE_DISK_BLOCK.test(picked.blockedBy ?? '')) ? picked.blockedBy ?? 'Blocked: this Session cannot take a candidate right now.'
+    : load.state === 'loading' ? 'Loading…'
+    : load.state === 'error' ? `Could not read the candidate: ${load.message}`
+    : load.state === 'ready' && !load.doc.editable ? load.doc.blockedReason ?? 'Blocked: the candidate is not editable.'
+    : conflict ? 'Resolve the save conflict above first.'
+    : hypProblem ? hypProblem
+    : phase === 'saving' ? 'Saving the candidate…'
+    : phase === 'checking' ? 'Checking the candidate…'
+    : null
+  return { reason, retry: false }
 }
 
 function CandidateEditor({ project, studyId, study, catalog, picked, loadSession, recover, copy }: {
@@ -501,23 +528,7 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
   }
 
   // ---- why the primary action is unavailable, written beside it ----
-  let reason: string | null = null
-  let retry = false
-  if (state.mode === 'off') reason = null
-  else if (state.mode === 'loading' || catalog.state === 'loading') reason = 'Checking what can run…'
-  else if (catalog.state === 'error') {
-    reason = `${catalog.title} ${catalog.detail}`
-    retry = true
-  } else if (activeJob) reason = `Blocked: job ${activeJob} is already running in this Project.`
-  else if (staleReason) reason = 'Restart the session to save or run.'
-  else if (picked && !picked.available && !(dirty && STALE_DISK_BLOCK.test(picked.blockedBy ?? ''))) reason = picked.blockedBy ?? 'Blocked: this Session cannot take a candidate right now.'
-  else if (load.state === 'loading') reason = 'Loading…'
-  else if (load.state === 'error') reason = `Could not read the candidate: ${load.message}`
-  else if (doc && !doc.editable) reason = doc.blockedReason ?? 'Blocked: the candidate is not editable.'
-  else if (conflict) reason = 'Resolve the save conflict above first.'
-  else if (hypProblem) reason = hypProblem
-  else if (phase === 'saving') reason = 'Saving the candidate…'
-  else if (phase === 'checking') reason = 'Checking the candidate…'
+  const { reason, retry } = editorRunReason({ mode: state.mode, catalog, activeJob, staleReason, picked, dirty, load, conflict, hypProblem, phase })
 
   const noSession = state.mode === 'on' && catalog.state === 'ready' && !picked
   const startEntry = catalog.state === 'ready' ? catalog.start?.studies?.find((x) => x.study === studyId) : undefined

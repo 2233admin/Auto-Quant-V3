@@ -198,7 +198,7 @@ export function LibraryTable({ kind, columns, sections, footer, sort, onSort, de
  * (the only number that may carry sign colour), the neutral numbers, an optional overlap line, the curve and the update
  * time.
  */
-export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points = [], curve, updated, href, strategy, description, overlap, go, actionLabel, tags, check }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points?: readonly FactorPoint[]; curve?: ReactNode; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; tags?: ReactNode; /** Under the name, for example the "Manifest only" data check. */ check?: ReactNode }) {
+export function LibraryRow({ name, badge, metric, headline, secondary, numbers, points = [], curve, updated, href, strategy, description, overlap, go, actionLabel, actions, tags, check }: { name: string; badge: string; metric: string; secondary?: string; headline?: { value: number | null | undefined; label: string; digits: number; unit?: string }; numbers: ReactNode[]; points?: readonly FactorPoint[]; curve?: ReactNode; updated: string | null; href: string; strategy?: boolean; description?: string | null; overlap?: ReactNode; go: (href: string) => void; actionLabel?: string; /** More controls in the actions cell after the link, for example Archive. */ actions?: ReactNode; tags?: ReactNode; /** Under the name, for example the "Manifest only" data check. */ check?: ReactNode }) {
   const language = useLanguage()
   return <tr className="library-row" data-measure="card" aria-label={name} onClick={e => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !(e.target as Element).closest('a,button,.info')) go(href) }}>
     <th scope="row" className="library-name">
@@ -213,6 +213,6 @@ export function LibraryRow({ name, badge, metric, headline, secondary, numbers, 
     {!strategy && <td className="library-overlap">{overlap}</td>}
     <td className="library-curve">{curve !== undefined ? curve ?? <span className="library-none">—</span> : <MiniCurve points={points} label={strategy ? uiText("Net growth, train and validation only") : factorCurveLabel()} />}</td>
     <td className="library-updated" title={updated ?? uiText("No Run yet")}>{updated ? <span className="mono">{when(updated)}</span> : translate(language, 'Not run', '未运行')}</td>
-    {actionLabel && <td className="library-row-action"><a className="abtn abtn--quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</a></td>}
+    {actionLabel && <td className="library-row-action"><a className="abtn abtn--quiet" href={href} aria-label={`${actionLabel} · ${name}`}>{actionLabel}</a>{actions}</td>}
   </tr>
 }
