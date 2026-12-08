@@ -530,7 +530,19 @@ test('overlaid curves draw the full published curve of each pick, test only past
   // The level is named for what it is: a growth multiple compounded from the first published bar, train included.
   assert.match(html, /Level at the last drawn point \(growth multiple compounded from the first published bar\)/)
   assert.match(html, /<caption class="small muted">Drawn curves: each level is a growth multiple compounded from the first published bar<\/caption>/)
-  assert.match(html, /Cumulative high-minus-low growth multiple, compounded from the first published bar across the train and validation splits/)
+  // The subtitle is a label: the spread, then the splits drawn; no sentence.
+  assert.match(html, /<p>Long-short · train · validation<\/p>/)
+  assert.doesNotMatch(html, /Cumulative [^<]*growth multiple, compounded/)
+  // Core names the compared spread's groups: the subtitle says which spread instead of the generic long-short.
+  const named: Comparison = { ...comparison, factors: comparison.factors!.map((f) => ({ ...f, groups: 3, long: 'Q3', short: 'Q1' })) }
+  assert.match(renderToStaticMarkup(<CurveFigure comparison={named} drawn={drawn} projectId="proj" tr={en} />), /<p>Q3−Q1 · train · validation<\/p>/)
+  // Runs that publish different groups, or only some of them, never take the first Run's groups: the generic label.
+  const partitioned = (...names: ([string, string] | null)[]): Comparison => ({ ...comparison, factors: comparison.factors!.map((f, i) => (names[i] ? { ...f, groups: 5, long: names[i]![0], short: names[i]![1] } : f)) })
+  for (const mixed of [partitioned(['Q3', 'Q1'], ['Q5', 'Q1'], ['Q5', 'Q1']), partitioned(['Q3', 'Q1'], ['Q3', 'Q1'], null)]) {
+    const page = renderToStaticMarkup(<CurveFigure comparison={mixed} drawn={drawn} projectId="proj" tr={en} />)
+    assert.match(page, /<p>Long-short · train · validation<\/p>/)
+    assert.doesNotMatch(page, /Q3−Q1|Q5−Q1/)
+  }
   assert.doesNotMatch(html, /split only|Last published level/)
   // Overlap is stated as conditional on the horizon, not as a fact of every Run.
   assert.match(html, /with a horizon above 1 bar the forward returns overlap, which can overstate compounded growth/)
@@ -541,9 +553,11 @@ test('overlaid curves draw the full published curve of each pick, test only past
   const audited = renderToStaticMarkup(<CurveFigure comparison={{ ...comparison, factors: [visible, sealed(0.01), sealed(0.02)] }} drawn={drawn} projectId="proj" tr={en} />)
   assert.match(audited, /<td>train, validation, test<\/td><td class="mono">4<\/td><td class="mono">1\.5000<\/td>/)
   assert.equal(count(audited, /<td>train, validation<\/td><td class="mono">3<\/td>/g), 2)
+  assert.match(audited, /<p>Long-short · train · validation · test<\/p>/)
   // Split names are Chinese words inside Chinese text.
   const chinese = inChinese(() => renderToStaticMarkup(<CurveFigure comparison={comparison} drawn={drawn} projectId="proj" tr={zh} />))
   assert.equal(count(chinese, /<td>训练集、验证集<\/td>/g), 3)
+  assert.match(chinese, /<p>多空 · 训练集 · 验证集<\/p>/)
   assert.doesNotMatch(chinese, /validation|train/)
   const refused = renderToStaticMarkup(<CurveFigure comparison={{ ...comparison, status: 'not-comparable', differences: [{ field: 'datasetId', reason: 'differs', values: [], runs: [1] }] }} drawn={drawn} projectId="proj" tr={en} />)
   assert.match(refused, /Core marks these Runs not comparable \(datasetId\)\./)

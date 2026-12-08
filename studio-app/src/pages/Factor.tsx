@@ -34,6 +34,7 @@ import { OverlapLine, RedundancyTable } from './FactorRedundancy'
 import { PrintHeader, printAction } from '../components/PrintAction'
 import { FactorVersions } from './FactorVersions'
 import { FactorAnalysisHistory } from './FactorAnalysisHistory'
+import { AuditWithheld } from './AuditWithheld'
 
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
@@ -524,6 +525,8 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
   const mismatch = explorer && study && explorer.run.studyId !== study
   const pending = !!fetchId && !fetched
   const protocolError = !wanted && project.diagnostics?.find(issue => issue.code === 'factor.cross-section' && issue.category?.startsWith('factor-explorer:'))
+  // The latest Factor Run exists, but Core withholds its explorer because the hidden audit is withheld.
+  const withheld = !wanted && !inline ? project.factorExplorerWithheld ?? null : null
   if (explorer && !mismatch) return <Content study={explorer} project={project} loadingRun={pending} go={navigate} loop={loop} />
   return (
     <div className="pg">
@@ -541,6 +544,8 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
         <Notice kind="error" label={uiText("Error")} title={uiTemplate("Could not load Run {0}.", [wanted])}><p>{fetched.error}</p></Notice>
       ) : protocolError ? (
         <Notice kind="error" label={uiText('Error')} title={uiText('Cross-section evidence is unavailable.')}><p>{protocolError.message}</p></Notice>
+      ) : withheld ? (
+        <AuditWithheld withheld={withheld} />
       ) : (
         <Notice
           kind="info"

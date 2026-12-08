@@ -78,7 +78,8 @@ export function sideTestVisible(c: Comparison, side: number): boolean {
 export function protocolFactRows(c: Comparison): FactRow[] {
   const missing = new Set(c.differences.filter(d => d.reason === 'missing').map(d => d.field))
   const show = c.runs.map((_, i) => sideTestVisible(c, i))
-  const p = (run: HistoryRun) => run.protocol
+  // A row whose Run evidence could not be read has no protocol: its facts read as missing, not as a crash.
+  const p = (run: HistoryRun): Obj => run.protocol ?? {}
   const study = (run: HistoryRun) => obj(p(run).study) ?? {}
   const rows: FactRow[] = []
   const add = (key: string, label: string, field: string, pick: (run: HistoryRun, side: number) => { raw: unknown; value: FactValue }) => {

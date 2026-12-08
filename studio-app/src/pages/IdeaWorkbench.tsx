@@ -1,6 +1,7 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getJson, type FactorDiagnostics, type ProjectSnapshot } from '../api'
+import { withheldFor } from './AuditWithheld'
 import { useActions } from '../actions/ActionsContext'
 import { getCandidate, launchPreviewed, previewAction, saveCandidate, type CandidateDoc } from '../actions/candidateApi'
 import { runCandidateCheck } from './candidateCheck'
@@ -36,6 +37,15 @@ import './factorEdit.css'
 import './ideas.css'
 
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e)
+
+/**
+ * The shown Run's Factor explorer from GET /api/v1/run. A Run whose audit the Project snapshot names as withheld has
+ * none and is not requested: Core would refuse it, and the page shows the withheld line instead of that error.
+ */
+export async function runEvidence(project: Pick<ProjectSnapshot, 'id' | 'factorExplorerWithheld'>, runId: string, signal?: AbortSignal): Promise<FactorDiagnostics | null> {
+  if (withheldFor(project, runId)) return null
+  return (await getJson<{ factorExplorer: FactorDiagnostics | null }>(`/api/v1/run?${new URLSearchParams({ project: project.id, id: runId })}`, signal)).factorExplorer
+}
 
 /** Jobs this page follows: the research actions, and a variant whose target is this Project. */
 const RESEARCH_JOBS = ['session.start', 'session.check', 'experiment.evaluate', 'factor.variant']
@@ -157,14 +167,15 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
       setSavedForTrial(false)
     }).catch(e => setError(errorText(e)))
   }, [project.id, sessionId, idea?.bound, latest?.id])
+  const withheld = withheldFor(project, shownRun?.id)
   useEffect(() => {
     setEvidence(null); setEvidenceRun(null)
     if (!shownRun || shownRun.status !== 'succeeded') return
     const c = new AbortController()
-    getJson<{ factorExplorer: FactorDiagnostics | null }>(`/api/v1/run?${new URLSearchParams({ project: project.id, id: shownRun.id })}`, c.signal)
-      .then(d => { setEvidence(d.factorExplorer); setEvidenceRun(shownRun.id) }).catch(e => { if (!c.signal.aborted) { setError(errorText(e)); setEvidenceRun(shownRun.id) } })
+    runEvidence(project, shownRun.id, c.signal)
+      .then(d => { setEvidence(d); setEvidenceRun(shownRun.id) }).catch(e => { if (!c.signal.aborted) { setError(errorText(e)); setEvidenceRun(shownRun.id) } })
     return () => c.abort()
-  }, [project.id, shownRun?.id, shownRun?.status])
+  }, [project.id, shownRun?.id, shownRun?.status, withheld?.runId])
   useEffect(() => {
     if (!b || !job || isTerminal(job.status)) return
     let live = true
@@ -300,7 +311,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     ? uiTemplate('Draft carried to the new Session: {0} bytes', [(preview.params as unknown as { sourceBytes?: number }).sourceBytes ?? new Blob([restartInputs.source]).size]) : null
   return <div className="pg idea-workbench">
     <FactorTitle projectId={project.id} name={titleOverride?.name ?? project.name} description={titleOverride?.description ?? project.description ?? ''} backHref={routeHref({ view: 'factors' })}
-      bootstrap={b} busy={!!busyReason} onSaved={saved => { setTitleOverride(saved); jobFinished() }} />
+      bootstrap={b} busy={!!busyReason} onSaved={saved => { setTitleOverride(saved); jobFinished() }} marketData={project.marketData} />
     <WorkbenchShell id="idea" ratio={40} left={<PaneCard label={uiText("Factor idea editor")} tabs={<TabList label={uiText("Idea editor")} tabs={[{ id: 'hypothesis', label: uiText("Factor") }, { id: 'history', label: uiText("History") }]} active={editorTab} onSelect={setEditorTab} />} actions={<ActionRow primary={primary} secondary={secondary} chip={idea?.bound ? undefined : trialChip} quietReason={recoveryShown && !modified} />}>
       <div className="idea-form" data-modified={modified || undefined} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (modified) openVariant(); else if (!reason) void prepare() } }} hidden={editorTab !== 'hypothesis'} role="tabpanel" aria-label={uiText("Factor")}>
         {!idea?.bound && <>
@@ -334,7 +345,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
         {error && <details open><summary className="sig">{uiText("Action needs attention")}</summary><pre className="cmd small" role="alert">{error}</pre></details>}
       </div>
       {editorTab === 'history' && <div className="idea-history" role="tabpanel" aria-label={uiText("History")}><h2 className="set-title">{runs.length}{uiText(" immutable Runs")}</h2>{runs.length ? <ol>{runs.map((r, i) => <li key={r.id}><button className="linklike" onClick={() => setSelectedRun(r.id)}>{uiText("Trial ")}{runs.length - i} · {uiValue(r.status)}</button><p className="small muted">{r.startedAt}</p><a className="small" href={routeHref({ view: 'run', id: project.id, run: r.id })}>{r.id}</a></li>)}</ol> : <p className="small muted">{uiText("No trials yet.")}</p>}</div>}
-    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={paramStudy} sections={evidence && evidenceRun === shownRun?.id ? <FactorEvidenceSections study={evidence} project={project} /> : undefined} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy} loading={shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
+    </PaneCard>} right={idea ? <IdeaVerdict onDeclareTrial={latest && sessionId && doc?.editable && !busyReason ? () => { setEditorTab('hypothesis'); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.idea-trial-note input')?.focus()) } : undefined} project={project} idea={idea} study={paramStudy} withheld={withheld} sections={evidence && evidenceRun === shownRun?.id ? <FactorEvidenceSections study={evidence} project={project} /> : undefined} run={shownRun} runs={runs} onSelectRun={setSelectedRun} params={params} job={shownJob} busy={busy} loading={shownRun?.status === 'succeeded' && evidenceRun !== shownRun.id} /> : <PaneCard label={uiText("Idea verdict")}><p>{uiText("Loading…")}</p></PaneCard>} />
     <Modal open={!!preview} onClose={closePreview} label={uiText("Confirm analysis")} className="adialog">
       {preview && <div className="adialog-body"><header className="adialog-head"><h2>{preview.actionId === 'project.intake' ? uiText("Confirm dataset") : preview.requiresSecondConfirm ? uiText("Confirm trial") : uiText("Confirm dataset")}</h2><p className="small">{idea?.hypothesis}</p></header>
         <div className="adialog-scroll">

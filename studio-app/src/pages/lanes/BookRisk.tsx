@@ -191,7 +191,7 @@ function Correlations({ x }: { x: BookRiskDiagnostics }) {
   return (
     <div className="vstack">
       <table className="lane-corr">
-        <caption className="small muted" style={{ textAlign: 'left' }}>{uiText("Pairwise return correlation over the primary window. Cell shade is the absolute value; the signed number is always printed.")}</caption>
+        <caption className="sr-only">{uiText("Correlation")}</caption>
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">{uiText("Asset")}</span></th>
@@ -537,7 +537,7 @@ export function BookRiskPage({ project }: { project: ProjectSnapshot }) {
       </div>
 
       <div className="band">
-        <Section title={uiText("Status and metrics")} id="br-summary" caption={uiTemplate("{0} holdings, {1} cash, {2}.", [holdings, up(x.positionSnapshot.cashWeight, 1), x.positionSnapshot.baseCurrency ?? '—'])}>
+        <Section title={uiText("Status and metrics")} id="br-summary">
           <div className="vstack">
             <StatusBand
               id="br-status-word"
@@ -556,31 +556,31 @@ export function BookRiskPage({ project }: { project: ProjectSnapshot }) {
         </Section>
       </div>
 
-      <Section title={uiText("Contribution table")} id="br-table" fold caption={uiText("Weight, absolute and signed risk share, component variance.")}>
+      <Section title={uiText("Contribution table")} id="br-table" fold>
         <Contributions x={x} part="table" />
       </Section>
 
-      <Section title={uiText("Reduction priority")} id="br-reduce" caption={uiText("Standardized 1% cash-funded reductions, ranked.")}>
+      <Section title={uiText("Reduction priority")} id="br-reduce">
         <Reductions x={x} />
       </Section>
 
-      <Section title={uiText("Lookback windows")} id="br-windows" caption={uiText("The same audit under each published window; the primary window is marked.")}>
+      <Section title={uiText("Lookback windows")} id="br-windows">
         <Windows x={x} />
       </Section>
 
-      <Section title={uiText("Correlation")} id="br-corr" caption={uiText("Return correlation between holdings over the primary window.")}>
+      <Section title={uiText("Correlation")} id="br-corr">
         <Correlations x={x} />
       </Section>
 
-      <Section title={uiText("Caller-supplied scenarios")} id="br-scen" caption={uiText("Caller-named hypothetical books; nothing is optimized.")}>
+      <Section title={uiText("Caller-supplied scenarios")} id="br-scen">
         <Scenarios x={x} />
       </Section>
 
-      <Section title={uiText("Caller-bounded sizing")} id="br-sizing" caption={uiText("One asset against cash under a fixed volatility ceiling.")}>
+      <Section title={uiText("Caller-bounded sizing")} id="br-sizing">
         <SizingBlock sizing={sizing} />
       </Section>
 
-      <Section title={uiText("Path of the constant-weight book")} id="br-path" caption={uiText("Constant-weight research path, then rolling risk.")}>
+      <Section title={uiText("Path of the constant-weight book")} id="br-path">
         <div className="vstack">
           {eq?.available === false || eqPts.length < 2 ? (
             <NaBox why={eq?.available === false ? 'the Run publishes no equity path' : `the Run publishes ${eqPts.length} equity points, too few to draw a path`} />
@@ -625,7 +625,7 @@ export function BookRiskPage({ project }: { project: ProjectSnapshot }) {
         </div>
       </Section>
 
-      <Section title={uiText("Authority and reported book")} id="br-audit" fold caption={uiText("Snapshot, what each number means, and the Run artifacts.")}>
+      <Section title={uiText("Authority and reported book")} id="br-audit" fold>
         <div className="vstack">
           <Block title={uiText("Reported book")}>
             <WeightsTable weights={x.positionSnapshot.weights} cash={x.positionSnapshot.cashWeight} currency={x.positionSnapshot.baseCurrency} />

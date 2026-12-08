@@ -10,25 +10,55 @@ export type LibraryPoint = { split: string; value: number }
 export type FactorCurveKind = 'long-short-growth' | 'rank-ic-by-horizon'
 /** `long-short-growth` points carry `value` (and `timestamp`); `rank-ic-by-horizon` points carry `horizon` and `meanRankIc`. */
 export type FactorPoint = { split: string; value?: number; timestamp?: string; horizon?: number; meanRankIc?: number | null }
+/**
+ * The groups a published long-short spread or curve is formed from, e.g. `{groups:5,long:'Q5',short:'Q1'}`; a Run without a
+ * tear sheet publishes the three-group `Q3`/`Q1`. Absent from older Cores. A compact long-short curve says how its levels
+ * compound: `split-local` restarts at 1 in each split, `continuous` compounds from the first published bar; absent from
+ * older Cores, whose curves restart in each split exactly when they name their groups.
+ */
+export type SpreadPartition = { groups?: number | null; long?: string | null; short?: string | null; compounding?: 'split-local' | 'continuous' | null }
+/** How Core annualized a spread: `declared` with the Study's frozen bars per year, else the reason the annualized fields are null. */
+export type SpreadAnnualization = { status: string; periodsPerYear?: number | null }
 /** The validation row of a Run's long-short spread summary, fields only where published; returns and drawdown are fractions. */
-export type ValidationSpread = {
+export type ValidationSpread = SpreadPartition & {
   meanPerBar?: number | null; sharpePerBar?: number | null; observations?: number | null
   totalReturn?: number | null; maximumDrawdown?: number | null; annualizedReturn?: number | null; annualizedSharpe?: number | null
+  annualization?: SpreadAnnualization | null
 }
 /** A Session trial as `factor.variant` accepts it: that Session's baseline or Experiment Run. */
 export type TrialRef = { session: string; run: string }
 /** A Portfolio trial's validation net figures (`docs/STUDIO.md`, "Session trial evidence"); returns and drawdown are fractions. */
 export type ValidationNet = { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null; sortino?: number | null }
+/** Why a history, compare or trial row carries no figures; `cause` is the failed check's own code. */
+export type RowDiagnostic = { code: string; path?: string; cause?: string | null }
+export const RUN_EVIDENCE_INVALID = 'studio.run-evidence-invalid'
 /** One row of `GET /api/v1/session-trials`: the baseline (`sequence` 0) or one Experiment. Every field past `trial` may be absent on older Cores. */
-export type SessionTrialRow = {
+export type SessionTrialRow = SpreadPartition & {
   trial: TrialRef; sequence: number; experimentId?: string | null; role?: string; verdict?: string | null; status?: string
   sourceHash?: string; objective?: { metric?: string; direction?: string; minimumImprovement?: number | null } | null
   objectiveValue?: number | null; parameters?: Record<string, unknown> | null
   /** Factor rows carry a Factor curve kind; Portfolio rows `portfolio-net-growth`, whose points are `{timestamp,split,value}`. */
   curveKind?: FactorCurveKind | 'portfolio-net-growth' | null; points?: FactorPoint[]
+  /** Whether the Run's test audit is visible, as on history rows; not published yet, and test points draw only when true. */
+  testAuditVisible?: boolean | null
   validationSpread?: ValidationSpread | null; validationNet?: ValidationNet | null
+  /** The decision-matrix label: `Fixed Session baseline` or the Experiment's recorded hypothesis. */
+  hypothesis?: string | null
+  diagnostic?: RowDiagnostic | null
 }
-export type SessionTrials = { kind?: string; projectId: string; studyId: string; sessionId: string; trials: SessionTrialRow[] }
+/** A queued or running evaluation of this Session that has no Run yet. */
+export type LiveTrial = { jobId: string; status: string; hypothesis?: string | null }
+export type SessionTrials = { kind?: string; projectId: string; studyId: string; sessionId: string; trials: SessionTrialRow[]; liveTrial?: LiveTrial | null }
+/** How a Project's market data was verified: `recorded-manifest` means only the recorded manifest, not the bytes. */
+export type MarketDataVerification = { verification: string }
+export const RECORDED_MANIFEST = 'recorded-manifest'
+/** `GET /api/v1/project-data-check?project=P`: the on-demand byte check of a Project's materialized data. */
+export type ProjectDataCheck = {
+  projectId: string; verification: string; valid: boolean; checkedAt: string | null
+  diagnostics: { code: string; message: string; path?: string }[]
+}
+/** An archived Project as `/api/v1/workspace` lists it; `archivedAt` is null for a legacy archive. */
+export type ArchivedProject = { id: string; name: string; kind?: string | null; archivedAt?: string | null }
 export type FactorRedundancy = {
   schemaVersion: number; status: 'available' | 'no-comparable-peers' | 'unavailable'
   reason: string | null; split: 'validation'; authority: 'diagnostic-only'; evaluationMode?: string
@@ -37,7 +67,15 @@ export type FactorRedundancy = {
     pairedAssetObservations: number; residualObservations: number; residualReason: string | null }[]
   excluded: { projectId: string; reason: string }[]
 }
-export type FactorSummary = {
+/** A Run's role for its Factor Study: the Session baseline or leader, or the latest Run when there is no Session. */
+export type FactorRunRole = 'baseline' | 'leader' | 'latest'
+export type FactorSummary = SpreadPartition & {
+  /** The Run this card describes, and its role; both null when untested, absent from older Cores (then the latest Run). */
+  runId?: string | null
+  role?: FactorRunRole | string | null
+  /** The latest attempt when it is not the described Run, with its own development verdict; absent otherwise. */
+  latestRunId?: string | null
+  latestVerdict?: string | null
   redundancy?: FactorRedundancy | null
   buildStrategy?: StrategyRoute
   studyId: string; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
@@ -130,6 +168,7 @@ export type ProjectSummary = {
   name: string
   description: string | null
   valid: boolean
+  marketData?: MarketDataVerification | null
   diagnostics: number
   counts: Record<string, number | Record<string, number>>
   studies: { id: string; name: string; subjectKind: string }[]
@@ -149,6 +188,8 @@ export type WorkspaceSummary = {
   valid: boolean
   diagnostics: { path?: string; code?: string; message?: string }[]
   projects: ProjectSummary[]
+  /** Archived Projects, excluded from `projects`; older Cores omit it and publish them only as restore targets. */
+  archivedProjects?: ArchivedProject[]
   /** Present only when Studio was started with --allow-actions; absent means read-only. */
   actions?: ActionsBootstrap
   /** Present only under a managed (Harness) launch: a host owns the research conversation. */
@@ -242,6 +283,7 @@ export type ProjectSnapshot = {
   name: string
   description: string
   valid: boolean
+  marketData?: MarketDataVerification | null
   diagnostics: { category?: string; code?: string; message?: string }[]
   counts: Record<string, number | Record<string, number>>
   studies: StudyRow[]
@@ -263,6 +305,8 @@ export type ProjectSnapshot = {
     authority?: { selectionSplit?: string; testRole?: string; testEntersSelection?: boolean; tradingAuthority?: string }
   } | null
   factorExplorer: FactorDiagnostics | null
+  /** Present when `factorExplorer` is null because that Run's hidden audit is withheld. */
+  factorExplorerWithheld?: { code: string; runId: string } | null
   /** Server-computed noise frontier of the Factor selection ledger; absent from servers that predate it. */
   noiseFrontier?: FactorNoiseFrontier
   /** Lane explorers other than Factor: present means the lane has evidence; each has a native page here (Portfolio, RL, Book Risk, event study, path stress, Allocation). */
@@ -613,9 +657,10 @@ export type FactorDiagnostics = {
     cumulative?: { horizon: number; basis?: string; totalRows: number; sampledRows: number; points: FactorCumulativePoint[] }
   }
   /** Long-short (high minus low) statistics per split; `splits` is empty when the evaluation mode has no groups. */
-  spreadSummary?: { status: string; evaluationMode?: string; horizon: number; basis: string; reasonCode: string | null; authority?: string; splits: FactorSpreadSplit[]
+  spreadSummary?: SpreadPartition & { status: string; evaluationMode?: string; horizon: number; basis: string; reasonCode: string | null; authority?: string; splits: FactorSpreadSplit[]
     /** Bars per year the frozen Study declares; null when it declares none, absent from an older Core. */
-    periodsPerYear?: number | null }
+    periodsPerYear?: number | null
+    annualization?: SpreadAnnualization | null }
   warning: string
 }
 

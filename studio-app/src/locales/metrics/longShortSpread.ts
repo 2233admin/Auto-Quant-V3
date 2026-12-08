@@ -1,12 +1,12 @@
 import { ALPHALENS, JQFACTOR } from './references'
 
 const SPREAD_CORE = {
-  en: 'Each bar, assets are sorted by factor and split into three equal-weight groups (low, middle, high); the spread is high minus low at the primary horizon, gross of costs. These headline figures always read this fixed three-group evidence.',
-  zh: '每根K线按因子值排序，把资产分成低、中、高三个等权组；价差为主预测周期上高组减低组，未扣成本。这些核心数字始终读取这份固定三分组证据。',
+  en: 'Each bar, assets are sorted by factor into the equal-weight groups the Study declares (3, 5 or 10); the spread is the top group minus the bottom group at the primary horizon, gross of costs, as the full tear sheet publishes it. A Run without a tear sheet uses three fixed groups (low, middle, high). Core names the groups, for example Q5−Q1.',
+  zh: '每根K线按因子值排序，把资产分成 Study 声明的等权分组（3、5 或 10 组）；价差为主预测周期上最高组减最低组，未扣成本，取自完整因子报告。没有完整因子报告的运行使用固定的低、中、高三组。Core 会标出分组，例如 Q5−Q1。',
 }
 const SPREAD_CAVEAT = {
-  en: 'Alphalens and jqfactor_analyzer default to five quantile groups. An AutoQuant Study can declare 3, 5 or 10 groups (default 3) for the full tear sheet, whose long-short rows use the top and bottom of those groups; the figures here stay on the fixed low, middle and high groups, so the two can differ when the Study declares 5 or 10. With a horizon above 1 bar, overlapping multi-bar returns are compounded bar by bar, which overstates totals and drawdowns. Not available in single-asset temporal mode.',
-  zh: 'Alphalens 与 jqfactor_analyzer 默认五分组。AutoQuant 的 Study 可以为完整因子报告声明 3、5 或 10 个分组（默认 3），报告中的多空行使用这些分组的最高组与最低组；此处的数字仍使用固定的低、中、高三组，因此 Study 声明 5 或 10 组时两者可能不同。预测周期大于 1 根K线时，重叠的多周期收益被逐K线复利，会夸大总收益和回撤。单资产时间序列模式下不提供。',
+  en: 'Alphalens and jqfactor_analyzer default to five quantile groups; an AutoQuant Study declares its own count (default 3), so compare spreads with the same groups. With a horizon above 1 bar, overlapping multi-bar returns are compounded bar by bar, which overstates totals and drawdowns. Not available in single-asset temporal mode.',
+  zh: 'Alphalens 与 jqfactor_analyzer 默认五分组；AutoQuant 的 Study 自行声明分组数（默认 3），请只比较分组相同的价差。预测周期大于 1 根K线时，重叠的多周期收益被逐K线复利，会夸大总收益和回撤。单资产时间序列模式下不提供。',
 }
 
 const SPREAD_ANNUALIZED_CORE = {
@@ -14,8 +14,8 @@ const SPREAD_ANNUALIZED_CORE = {
   zh: '设 P 为冻结在 Study 中的每年K线数，h 为以K线计的主预测周期：收益 = 每K线均值 × P / h，波动率 = 每K线样本波动率 × sqrt(P / h)，夏普 = 收益 / 波动率。仅当 Study 声明 P 且结果为前瞻收益时发布。',
 }
 const SPREAD_ANNUALIZED_CAVEAT = {
-  en: 'The figure is only as right as the declared bars per year, which the caller owns and Core never infers. For h > 1 the per-bar spreads overlap, so the scaling is an approximation that assumes independent bars. It reads the same fixed three-group spread as the other headline figures.',
-  zh: '该数字是否正确取决于声明的每年K线数，这个数由调用方负责，Core 从不推断。h 大于 1 时逐K线价差相互重叠，这种换算是假设各K线相互独立的近似。它与其他核心数字一样读取固定三分组价差。',
+  en: 'The figure is only as right as the bars per year frozen in the Study; Core never infers it when reading a Run. For h > 1 the per-bar spreads overlap, so the scaling is an approximation that assumes independent bars. It reads the same spread as the other headline figures.',
+  zh: '该数字是否正确取决于冻结在 Study 中的每年K线数；Core 读取运行时从不推断它。h 大于 1 时逐K线价差相互重叠，这种换算是假设各K线相互独立的近似。它与其他核心数字读取同一价差。',
 }
 
 export const SPREAD_METRICS = {
@@ -69,8 +69,8 @@ export const SPREAD_METRICS = {
       zh: '用 Study 声明的每年K线数，把逐K线多空价差的平均值换算到一年。',
     },
     read: {
-      en: 'A simple yearly rate of the gross spread, not compounded and not a tradable portfolio result. Shown only when the Study declares bars per year. Diagnostic only; it does not change the verdict.',
-      zh: '毛价差的简单年化比率，不复利，也不是可交易组合的结果。仅在 Study 声明每年K线数时显示。仅供诊断，不改变判决。',
+      en: 'A simple yearly rate of the gross spread, not compounded and not a tradable portfolio result. Null when the Study froze no bars per year; the dash then carries Core’s reason. Diagnostic only; it does not change the verdict.',
+      zh: '毛价差的简单年化比率，不复利，也不是可交易组合的结果。Study 未冻结每年K线数时为空，短横线附带 Core 给出的原因。仅供诊断，不改变判决。',
     },
     core: SPREAD_ANNUALIZED_CORE,
     caveat: SPREAD_ANNUALIZED_CAVEAT,

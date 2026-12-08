@@ -174,8 +174,10 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   }
   const allCols = runColumns(keys, toggle, { full: keys.length >= MAX_COMPARE, basisNote: r => rowBasisNote(gapsOf(r)) })
   const optional: readonly string[] = OPTIONAL_RUN_COLUMNS
+  // The end time is listed only once some Run publishes one; older Cores publish none.
+  const ended = rows.some(r => r.endedAt)
   // One object's Runs need no Project column: the window then names the row.
-  const cols = allCols.filter(c => !optional.includes(c.id) || extra.includes(c.id))
+  const cols = allCols.filter(c => (!optional.includes(c.id) || extra.includes(c.id)) && (c.id !== 'ended' || ended))
     .flatMap(c => (selected && c.id === 'project' ? [] : selected && c.id === 'window' ? [{ ...c, rowHeader: true }] : [c]))
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()

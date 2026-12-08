@@ -4,6 +4,7 @@ import type { FactorCumulativePoint, FactorDiagnostics, FactorSpreadSplit } from
 import { FigureCard, SegmentedToggle, StatChips, type MetricGroup } from '../components/workbench'
 import { signedNumber, signRole } from '../design/signConvention'
 import { SignedCurve, type CurvePoint } from '../components/SignedCurve'
+import { annualizationNote, partitionLabel } from '../components/spreadBasis'
 import { groupReturnCaption } from './figureEvidence'
 import { num, pct, utcDay, utcMs } from '../format'
 import { IcByHorizonCard } from './FactorCharts'
@@ -188,13 +189,25 @@ const SPREAD_INFO = (basis: string | undefined, periodsPerYear: number | null | 
 /** Core's annualized long-short figures, only when it published them (the Study declared bars per year); Studio scales nothing. */
 export const spreadAnnualized = (s: FactorSpreadSplit) => typeof s.annualizedReturn === 'number' || typeof s.annualizedSharpe === 'number'
 
-const spreadTiles = (s: FactorSpreadSplit): MetricGroup['tiles'] => [
+type SpreadSummary = NonNullable<FactorDiagnostics['spreadSummary']>
+/**
+ * Whether the annualized figures are listed: when published, or when Core publishes its annualization basis, in which
+ * case a null figure is a dash titled with Core's reason. Older Cores without a basis list them only when published.
+ */
+const annualizedListed = (s: FactorSpreadSplit, sum: SpreadSummary) => spreadAnnualized(s) || !!sum.annualization?.status
+/** "Long-short Q5−Q1 · validation" from Core's group names; `fallback` (today's wording) when Core names none. */
+const spreadScope = (sum: SpreadSummary | undefined, template: string, fallback: string) => {
+  const groups = partitionLabel(sum)
+  return groups ? uiTemplate(template, [groups]) : fallback
+}
+
+const spreadTiles = (s: FactorSpreadSplit, sum: SpreadSummary): MetricGroup['tiles'] => [
   { label: uiText("Total return"), value: spct(s.totalReturn, 1), metric: 'spreadTotalReturn' },
   { label: uiText("Max drawdown"), value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, '%'), metric: 'spreadMaxDrawdown' },
   { label: uiText("Sharpe per bar"), value: num(s.sharpePerBar, 3), metric: 'spreadSharpePerBar' },
-  ...(spreadAnnualized(s) ? [
-    { label: uiText("Annualized return"), value: spct(s.annualizedReturn, 1), metric: 'spreadAnnualizedReturn' as const },
-    { label: uiText("Annualized Sharpe"), value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const },
+  ...(annualizedListed(s, sum) ? [
+    { label: uiText("Annualized return"), value: spct(s.annualizedReturn, 1), metric: 'spreadAnnualizedReturn' as const, title: annualizationNote(sum.annualization) },
+    { label: uiText("Annualized Sharpe"), value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const, title: annualizationNote(sum.annualization) },
   ] : []),
   { label: uiText("Hit rate"), value: pct(s.hitRate, 1), metric: 'spreadHitRate' },
   { label: uiText("Mean per bar"), value: spct(s.meanPerBar, 3), metric: 'spreadMeanPerBar' },
@@ -211,8 +224,8 @@ export function spreadGroups(study: FactorDiagnostics, testShown: boolean): Metr
   if (!validation) return []
   const info = SPREAD_INFO(sum.basis, sum.periodsPerYear)
   return [
-    { heading: uiText("Long-short · validation"), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(validation) },
-    ...(test ? [{ heading: uiText("Long-short · test audit"), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(test) }] : []),
+    { heading: spreadScope(sum, 'Long-short {0} · validation', uiText("Long-short · validation")), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(validation, sum) },
+    ...(test ? [{ heading: spreadScope(sum, 'Long-short {0} · test audit', uiText("Long-short · test audit")), info, infoLabel: uiText('Long-short definition'), tiles: spreadTiles(test, sum) }] : []),
   ]
 }
 
@@ -257,16 +270,20 @@ export function FactorHero({ study, minHeight = 260 }: { study: FactorDiagnostic
       ]}
     />
   ) : undefined
-  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(study.spreadSummary?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }, ...(spreadAnnualized(s) ? [{ label: "Annualized return", value: signedNumber(s.annualizedReturn == null ? null : s.annualizedReturn * 100, 1, "%"), signed: true, metric: 'spreadAnnualizedReturn' as const }, { label: "Annualized Sharpe", value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const }] : [])])} />
+  const sum = study.spreadSummary
+  const basis = annualizationNote(sum?.annualization)
+  const headline = (scope: string) => <StatChips label={uiText("Long-short headline")} scope={scope} stats={(sum?.splits ?? []).filter(s => s.split === "validation").flatMap(s => [{ label: "Total return", value: signedNumber(s.totalReturn == null ? null : s.totalReturn * 100, 1, "%"), signed: true, metric: 'spreadTotalReturn' as const }, { label: "Max drawdown", value: signedNumber(s.maximumDrawdown == null ? null : s.maximumDrawdown * 100, 1, "%"), signed: true, metric: 'spreadMaxDrawdown' as const }, ...(sum && annualizedListed(s, sum) ? [{ label: "Annualized return", value: signedNumber(s.annualizedReturn == null ? null : s.annualizedReturn * 100, 1, "%"), signed: true, metric: 'spreadAnnualizedReturn' as const, hint: basis }, { label: "Annualized Sharpe", value: num(s.annualizedSharpe, 2), metric: 'spreadAnnualizedSharpe' as const, hint: basis }] : [])])} />
+  // The chips are Core's long-short headline, named by the groups Core publishes for it ("Q5−Q1"). An older Core names
+  // none: its headline is the high-minus-low tertile spread, which the scope says beside an N-group chart.
+  const scope = (fallback: string) => spreadScope(sum, 'Long-short {0} · validation · development', fallback)
   if (view === 'group' && tearSplits.length > 0) {
-    // The chips stay the Core long-short headline, which is the high-minus-low tertile spread; the scope says so beside an N-group chart.
-    return <>{headline(translate(language, 'Three-group long-short · validation · development', '三分组多空 · 验证集 · 开发'))}<TearGroupHero study={study} splits={tearSplits} toggle={toggle} minHeight={minHeight} /></>
+    return <>{headline(scope(translate(language, 'Three-group long-short · validation · development', '三分组多空 · 验证集 · 开发')))}<TearGroupHero study={study} splits={tearSplits} toggle={toggle} minHeight={minHeight} /></>
   }
   if (view === 'group' && groups) {
     const cum = study.quantilePath?.cumulative
     const desc = `Compounded growth multiple of the low, middle and high factor groups and of the long-short spread (high minus low), starting near 1.0. ${cum?.basis ?? ''} ${testShown ? `${points.length} of ${int(cum?.totalRows ?? points.length)}` : points.length} bars are drawn. ${testShown ? '' : TEST_HIDDEN_NOTE + '.'}`.trim()
     return (
-      <>{headline("Long-short · validation · development")}<FigureCard label={uiText("FIG A")} subtitle={uiText("Published group growth, before costs.")} caption={groupReturnCaption(study)} development
+      <>{headline(scope("Long-short · validation · development"))}<FigureCard label={uiText("FIG A")} subtitle={uiText("Published group growth, before costs.")} caption={groupReturnCaption(study)} development
         title={uiText("Group cumulative return")}
         info={
           <>

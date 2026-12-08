@@ -292,7 +292,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   const cards = library(workspace, 'cards')
   const first = card(cards, rows[0].name)
   // The interval joins the card's one kind tag; its source dataset is in the title.
-  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the latest Run dataset · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
+  assert.match(first, /<span class="factor-card-kind" data-tag="kind" title="Bar frequency of the dataset of this Run · us-equity-daily@v3" translate="no">Equity · 1d · (Expression|Python)<\/span>/)
   assert.match(first, /Long-short mean per bar <span class="mono">\+0\.041%<\/span>/)
   assert.match(first, /data-metric="spreadMeanPerBar"/)
   // Per bar only: the Sharpe and observation count are not shown and nothing is annualised.
@@ -315,7 +315,7 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   setLanguage('zh')
   try {
     const zh = card(library(workspace, 'cards'), rows[0].name)
-    assert.match(zh, /title="最新运行数据集的K线周期 · us-equity-daily@v3"/)
+    assert.match(zh, /title="该运行数据集的K线周期 · us-equity-daily@v3"/)
     assert.match(zh, /多空每K线均值 <span class="mono">\+0\.041%<\/span>/)
   } finally { setLanguage('en') }
 })
@@ -400,7 +400,7 @@ test('the toolbar is one row: create and Import data, asset-class segments with 
 /** The library with the action catalog already read; Import data and Archived do not depend on the factor grid. */
 const withCatalog = (workspace: WorkspaceSummary, archived: string[], showArchived = false) => withLayout('cards', () => withWindow(() => renderToStaticMarkup(
   <ActionsProvider workspace={workspace} routeKey="factors" go={() => {}} refresh={() => {}}>
-    <FactorLibrary workspace={workspace} go={() => undefined} initial={{ catalog: { state: 'ready', archivable: new Map(), archived }, showArchived }} />
+    <FactorLibrary workspace={workspace} go={() => undefined} initial={{ catalog: { state: 'ready', archivable: new Map(), restorable: new Map(archived.map(id => [id, true])) }, showArchived }} />
   </ActionsProvider>,
 )))
 
@@ -414,7 +414,8 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   const closed = withCatalog(empty, ['momentum', 'reversal'])
   assert.match(controls(closed), />Import data<\/button>/)
   assert.deepEqual(toggle.exec(controls(closed))?.slice(1), ['false', '2'])
-  assert.doesNotMatch(closed, /<section class="factor-archived"/, 'the list opens on demand')
+  // Collapsed, the list stays in the page but hidden, so the toggle's aria-controls always names an element.
+  assert.match(closed, /<section class="factor-archived" id="factor-archived" aria-label="Archived" hidden="">/, 'the list opens on demand')
   const open = withCatalog(empty, ['momentum', 'reversal'], true)
   assert.deepEqual(toggle.exec(open)?.slice(1), ['true', '2'])
   assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
@@ -445,9 +446,9 @@ test('the card archive icon is a named button that previews project.archive and 
   const press = (blocked: string | null) => (ArchiveButton({ name: 'F', blocked, reasonId: 'r', onArchive: () => { asked += 1 } }) as ReactElement<{ onClick: () => void }>).props.onClick()
   press('busy'); assert.equal(asked, 0)
   press(null); assert.equal(asked, 1)
-  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true], ['b', false]]), archived: [] }, 'b'), 'This Project has a running job.')
-  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true]]), archived: [] }, 'a'), null)
-  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map(), archived: [] }, 'z'), 'Studio does not offer archive for this Project.')
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true], ['b', false]]), restorable: new Map() }, 'b'), 'This Project has a running job.')
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true]]), restorable: new Map() }, 'a'), null)
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map(), restorable: new Map() }, 'z'), 'Studio does not offer archive for this Project.')
   // The request goes through the action client: preview first, then the confirmed body with the exact typed id.
   const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = []
   const previousFetch = globalThis.fetch

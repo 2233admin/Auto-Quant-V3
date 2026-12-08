@@ -126,7 +126,7 @@ test('history columns follow the reference order with published figures, a dash 
   net.validationHeadlines = { netTotalReturn: -0.12, maxDrawdown: -0.2 }
   net.primaryValue = 0.8
   const cols = runColumns([], noop)
-  assert.deepEqual(cols.map(c => c.id), ['pick', 'project', 'window', 'return', 'sharpe', 'drawdown', 'status', 'metric', 'curve', 'started', 'object', 'dataset', 'duration', 'run'])
+  assert.deepEqual(cols.map(c => c.id), ['pick', 'project', 'window', 'return', 'sharpe', 'drawdown', 'status', 'metric', 'curve', 'started', 'ended', 'object', 'dataset', 'duration', 'run'])
   assert.deepEqual(cols.filter(c => c.sort && ['return', 'sharpe', 'drawdown', 'metric'].includes(c.id)).map(c => c.align), ['r', 'r', 'r', 'r'])
   const cell = (id: string, r: HistoryRun) => html(<>{cols.find(c => c.id === id)!.render(r)}</>)
   assert.equal(cell('return', spread), '<span class="run-figure" data-sign="positive">+5.23%</span>')

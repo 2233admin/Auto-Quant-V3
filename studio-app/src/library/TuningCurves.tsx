@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { SessionTrialRow } from '../api'
 import { Info } from '../components/Info'
+import { partitionLabel, splitLocalCurve } from '../components/spreadBasis'
 import { FigureCard } from '../components/workbench/FigureCard'
 import { useFitWidth } from '../design/useFitWidth'
 import { num, utcDay, utcMs } from '../format'
@@ -60,7 +61,12 @@ export function CurveFigure({ comparison: c, drawn, projectId, tr }: { compariso
   // Each level compounds from the Run's first published bar, so a validation-only slice would still carry the train
   // split. The whole published curve is drawn instead, as on the Run comparison page; test passes the shared gate.
   const series = c.factors.map((f) => f.points.filter((p) => p.split !== 'test' || testVisible(f.protocol, f.summary)))
+  // The comparison names each Run's groups ("Q3−Q1"); older Cores name none. Only groups every Run shares name the figure.
+  const named = c.factors.map(partitionLabel)
+  const groups = named.every((g) => g !== null && g === named[0]) ? named[0] : null
   const splits = (i: number) => [...new Set(series[i].map((p) => p.split))].map(coreWord).join(tr(', ', '、'))
+  // "Q5−Q1 · train · validation": the shared groups, else the generic long-short, then every split drawn.
+  const subtitle = [groups ?? uiText('Long-short'), ...[...new Set(series.flat().map((p) => p.split))].map(coreWord)].join(' · ')
   const dash = (i: number) => (i === 0 ? tr('grey', '灰色') : CURVE_DASH[i] ? tr(i === 2 ? 'dashed' : 'dotted', i === 2 ? '虚线' : '点线') : tr('solid', '实线'))
   const legend = (
     <span className="tn-curve-legend">
@@ -78,7 +84,7 @@ export function CurveFigure({ comparison: c, drawn, projectId, tr }: { compariso
     <>
       <FigureCard
         title={tr('Overlaid curves of the picked attempts', '所选尝试的叠加曲线')}
-        subtitle={tr('Cumulative high-minus-low growth multiple, compounded from the first published bar across the train and validation splits (test only where Core publishes a visible test audit); as published, not rebased.', '高减低累计增长倍数，自首个发布的 K 线起跨训练集和验证集复利（测试集仅在 Core 发布可见的测试审计时绘制）；按发布值绘制，未重新定基。')}
+        subtitle={subtitle}
         label={tr('FIG T1', '图 T1')}
         caption={tr('Line A is grey; the others share one accent and differ by dash. Every level carries all compounding before it, train split included, so a gap between lines in the validation split can come from the train split. Gross of costs; with a horizon above 1 bar the forward returns overlap, which can overstate compounded growth. This is no executed portfolio and picks no winner.', '线 A 为灰色，其余共用一种强调色并以线型区分。每个水平都包含此前的全部复利（含训练集），因此验证集中线与线的差距可能来自训练集。未扣成本；周期大于 1 根 K 线时前向收益有重叠，可能夸大复利增长。这不是实际执行的组合，也不挑选胜者。')}
         development
@@ -179,9 +185,24 @@ export function AttemptRunChart({ attempts, metric, split }: { attempts: Attempt
 
 /** `growth`: `{timestamp,split,value}` levels over time (Factor long-short or Portfolio net growth); `rank-ic`: validation rank IC by horizon. */
 export type CurveMode = 'growth' | 'rank-ic' | 'portfolio'
-export type TrialLine = { run: string; label: string; baseline: boolean; points: { x: number; y: number }[] }
+/**
+ * `hypothesis` is the trial's recorded hypothesis, null when Core publishes none. `splitLocal` growth levels restart at 1
+ * in each split (Core names the spread's groups), so the line breaks between splits instead of joining them.
+ */
+export type TrialLine = { run: string; label: string; baseline: boolean; hypothesis: string | null; splitLocal?: boolean; points: { x: number; y: number; split?: string }[] }
+
+/** A trial's recorded hypothesis as published; Core's fixed baseline label is the one translated word. */
+export const hypothesisText = (h: string) => (h === 'Fixed Session baseline' ? uiText('Fixed Session baseline') : h)
+/** A line's hover name: its label, then its hypothesis when published. */
+const lineName = (l: TrialLine) => (l.hypothesis ? `${l.label} · ${hypothesisText(l.hypothesis)}` : l.label)
 
 const finiteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/**
+ * A trial's points the chart may draw. Core withholds test points for a hidden audit before the row is sent; a row that
+ * says its audit is not visible drops any that remain.
+ */
+const permittedPoints = (r: SessionTrialRow) => (r.points ?? []).filter((p) => p.split !== 'test' || r.testAuditVisible !== false)
 
 /**
  * One line per Session trial from the points `/api/v1/session-trials` publishes, all of the first published curve kind.
@@ -191,16 +212,21 @@ export function trialLines(rows: SessionTrialRow[], labelOf: (row: SessionTrialR
   const kind = rows.find((r) => r.curveKind && (r.points?.length ?? 0) > 0)?.curveKind ?? null
   const mode: CurveMode | null = kind === 'rank-ic-by-horizon' ? 'rank-ic' : kind === 'long-short-growth' ? 'growth' : kind === 'portfolio-net-growth' ? 'portfolio' : null
   if (!mode) return { mode: null, lines: [] }
-  const lines = rows.filter((r) => r.curveKind === kind).map((r) => ({
-    run: r.trial.run,
-    label: labelOf(r),
-    baseline: r.sequence === 0 || r.role === 'baseline',
-    points: (r.points ?? []).flatMap((p) => {
-      if (mode === 'rank-ic') return p.split === 'validation' && finiteNumber(p.horizon) && finiteNumber(p.meanRankIc) ? [{ x: p.horizon, y: p.meanRankIc }] : []
-      const x = typeof p.timestamp === 'string' ? utcMs(p.timestamp) : Number.NaN
-      return finiteNumber(p.value) && Number.isFinite(x) ? [{ x, y: p.value }] : []
-    }),
-  }))
+  const lines = rows.filter((r) => r.curveKind === kind).map((r): TrialLine => {
+    const splitLocal = mode === 'growth' && splitLocalCurve(r)
+    return {
+      run: r.trial.run,
+      label: labelOf(r),
+      baseline: r.sequence === 0 || r.role === 'baseline',
+      hypothesis: r.hypothesis || null,
+      ...(splitLocal ? { splitLocal } : {}),
+      points: permittedPoints(r).flatMap((p) => {
+        if (mode === 'rank-ic') return p.split === 'validation' && finiteNumber(p.horizon) && finiteNumber(p.meanRankIc) ? [{ x: p.horizon, y: p.meanRankIc }] : []
+        const x = typeof p.timestamp === 'string' ? utcMs(p.timestamp) : Number.NaN
+        return finiteNumber(p.value) && Number.isFinite(x) ? [splitLocal ? { x, y: p.value, split: p.split } : { x, y: p.value }] : []
+      }),
+    }
+  })
   return { mode, lines: lines.filter((l) => l.points.length >= (mode === 'rank-ic' ? 1 : 2)) }
 }
 
@@ -230,7 +256,8 @@ export function TrialCurveChart({ mode, lines, width, height, focus, onFocus, ma
     : (v: number) => CL + ((v - start) / (end - start)) * plotW
   const y = (v: number) => CT + ((hi - v) / (hi - lo)) * (height - CT - CB)
   const digits = mode === 'rank-ic' ? 3 : 2
-  const path = (l: TrialLine) => l.points.map((p, i) => `${i ? 'L' : 'M'}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ')
+  // A split-local line starts a new subpath at each split: levels restart at 1, so no segment joins two splits.
+  const path = (l: TrialLine) => l.points.map((p, i) => `${i && !(l.splitLocal && p.split !== l.points[i - 1].split) ? 'L' : 'M'}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ')
   const rank = (l: TrialLine) => (l.run === focus ? 2 : marked.includes(l.run) ? 1 : 0)
   const ordered = [...lines].sort((a, b) => rank(a) - rank(b))
   const focused = lines.find((l) => l.run === focus)
@@ -243,21 +270,15 @@ export function TrialCurveChart({ mode, lines, width, height, focus, onFocus, ma
         <g key={l.run} data-run={l.run} onMouseEnter={() => onFocus(l.run)}>
           <path className={`tn-line${l.baseline ? ' is-baseline' : ''}${marked.includes(l.run) ? ' is-marked' : ''}${l.run === focus ? ' is-focus' : ''}`} d={path(l)} />
           {mode === 'rank-ic' && l.points.map((p) => <circle key={p.x} className="tn-dot" cx={x(p.x)} cy={y(p.y)} r={l.run === focus ? 3 : 2} />)}
-          <path className="tn-hit" d={path(l)}><title>{`${l.label} · ${num(l.points.at(-1)?.y, 4)}`}</title></path>
+          <path className="tn-hit" d={path(l)}><title>{`${lineName(l)} · ${num(l.points.at(-1)?.y, 4)}`}</title></path>
         </g>
       ))}
-      {focused && last && <text className="tn-readout" x={CL} y={12}>{`${focused.label} · ${num(last.y, 4)}`}</text>}
+      {focused && last && <text className="tn-readout" x={CL} y={12}>{`${lineName(focused)} · ${num(last.y, 4)}`}</text>}
       {mode === 'rank-ic'
         ? horizons.map((h) => <text key={h} x={x(h)} y={height - 8} textAnchor="middle">{h}</text>)
         : <><text x={CL} y={height - 8}>{utcDay(new Date(start).toISOString())}</text><text x={width - CR} y={height - 8} textAnchor="end">{utcDay(new Date(end).toISOString())}</text></>}
     </svg>
   )
-}
-
-const CURVE_HELP: Record<CurveMode, string> = {
-  growth: 'Each line is one trial’s published cumulative long-short growth multiple, compounded from the first published bar, gross of costs. Test points appear only where Core publishes a visible audit.',
-  portfolio: 'Each line is one trial’s published net growth path. Test points appear only where Core publishes a visible audit.',
-  'rank-ic': 'Each line is one trial’s validation mean rank IC by forward horizon; compare it against zero.',
 }
 
 /**
@@ -270,6 +291,7 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
   const published = rows ? trialLines(rows, labelOf) : { mode: null, lines: [] }
   // A curve kind whose every line lacks enough drawable points draws nothing, the same as no curve.
   const { mode, lines } = published.lines.length ? published : { mode: null, lines: [] }
+  const hypotheses = lines.some((l) => l.hypothesis)
   const body = error
     ? <p className="small muted" role="alert">{uiText('Core could not list the trials of this Session:')} <span className="mono">{error}</span></p>
     : !rows ? <p className="small muted" role="status">{uiText('Loading…')}</p>
@@ -280,15 +302,15 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
       <header className="tn-card-head">
         <h2 id="tn-curves">{uiText('Curves compared')}</h2>
         {rows && mode && <span className="small muted">{uiTemplate('{0} of {1} trials drawn', [lines.length, rows.length])}</span>}
-        {mode && <Info label={uiTemplate('{0}: how to read it', [uiText('Curves compared')])}><p>{uiText(CURVE_HELP[mode])}</p><p>{uiText('Hover a line to highlight it; trials picked in the attempt matrix use the accent colour.')}</p></Info>}
+        {mode && <Info label={uiTemplate('{0}: how to read it', [uiText('Curves compared')])}><p>{uiText('Hover a line to highlight it; trials picked in the attempt matrix use the accent colour.')}</p></Info>}
       </header>
       <div className="tn-curves-body" ref={fit}>{body}</div>
       {mode && lines.length > 0 && (
         <details className="tn-curve-table">
           <summary>{uiText('Data table')}</summary>
           <table className="tbl">
-            <thead><tr><th scope="col">{uiText('Trial')}</th><th scope="col">{uiText('Points drawn')}</th><th scope="col">{uiText('Last drawn value')}</th></tr></thead>
-            <tbody>{lines.map((l) => <tr key={l.run} data-run={l.run}><th scope="row">{l.label}</th><td className="mono">{l.points.length}</td><td className="mono">{num(l.points.at(-1)?.y, 4)}</td></tr>)}</tbody>
+            <thead><tr><th scope="col">{uiText('Trial')}</th>{hypotheses && <th scope="col">{uiText('Hypothesis')}</th>}<th scope="col">{uiText('Points drawn')}</th><th scope="col">{uiText('Last drawn value')}</th></tr></thead>
+            <tbody>{lines.map((l) => <tr key={l.run} data-run={l.run}><th scope="row">{l.label}</th>{hypotheses && <td>{l.hypothesis ? hypothesisText(l.hypothesis) : '—'}</td>}<td className="mono">{l.points.length}</td><td className="mono">{num(l.points.at(-1)?.y, 4)}</td></tr>)}</tbody>
           </table>
         </details>
       )}

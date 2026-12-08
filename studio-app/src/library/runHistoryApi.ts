@@ -1,28 +1,40 @@
 import { useEffect, useState } from 'react'
 import { getJson } from '../api'
-import type { RankSummary, FactorCumulativePoint, FactorCurveKind, FactorPoint, ValidationSpread } from '../api'
+import type { RankSummary, FactorCumulativePoint, FactorCurveKind, FactorPoint, RowDiagnostic, SpreadPartition, ValidationSpread } from '../api'
 
 export type Protocol = Record<string, unknown>
-export type HistoryRun = {
+export type HistoryRun = SpreadPartition & {
   id: string; project: { id: string; name: string }; studyId: string; subject: string
   objectKind: string; lane: string; verdict: string; status: string
   primaryMetric: string; primaryValue: number | null; startedAt: string; durationMs: number
+  /** The immutable Run's `completedAt`; null when unrecorded, absent from older Cores. */
+  endedAt?: string | null
   validationHeadlines?: Partial<Record<'netTotalReturn' | 'netAnnualReturn' | 'maxDrawdown' | 'annualVolatility', number | null>>
+  /** A Portfolio Run's validation net Sharpe, published separately from the objective; absent from older Cores. */
+  sharpe?: number | null
   sourceHash: string; datasetId: string; costModelId: string | null
   /** From the Run's own result dataset block (`asset_class`, `intervalSurface.baseInterval`); null when it records none. */
   assetClass: string | null; baseInterval: string | null
-  testAuditVisible: boolean; protocol: Protocol
+  /** Absent on a row whose Run evidence could not be read. */
+  testAuditVisible: boolean; protocol?: Protocol
   /** The Run's split windows as its protocol records them; older Cores omit the top-level copy. */
   splitWindows?: Partial<Record<'train' | 'validation' | 'test', { start?: string | null; end?: string | null } | null>> | null
-  /** A Factor Run's compact chart and validation long-short figures, when published (`docs/STUDIO.md`). */
-  curveKind?: FactorCurveKind | null; points?: FactorPoint[]; validationSpread?: ValidationSpread | null
+  /** The compact chart (Factor kinds, or Portfolio `portfolio-net-growth`) and Factor validation long-short figures, when published. */
+  curveKind?: FactorCurveKind | 'portfolio-net-growth' | null; points?: FactorPoint[]; validationSpread?: ValidationSpread | null
+  /** Why the row has no figures, for example `studio.run-evidence-invalid`. */
+  diagnostic?: RowDiagnostic | null
+  /**
+   * Factor rows: `role` is the attempt's role at its Session decision (`roleScope` "attempt"); `currentRole` is the Study's
+   * current baseline, leader or latest Run, null for an older attempt. Absent from older Cores.
+   */
+  role?: string | null; roleScope?: string | null; currentRole?: string | null
 }
 export type HistoryPage = { rows: HistoryRun[]; total: number; diagnostics: { message: string }[] }
 /** One Run's reason against the reference Run A, exactly as the two-Run check words it. */
 export type Difference = { field: string; reason: string; a: unknown; b: unknown }
 /** One differing field across the set: every Run's value and the Runs that lack or differ from the reference. */
 export type FieldDifference = { field: string; reason: string; values: unknown[]; runs: number[] }
-export type FactorComparison = {
+export type FactorComparison = SpreadPartition & {
   protocol: { testRole?: string }; summary: { validation: RankSummary; testAudit?: RankSummary | null }
   points: FactorCumulativePoint[]
 }

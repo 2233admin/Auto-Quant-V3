@@ -89,3 +89,7 @@
 .tn-table .run-figure { font: var(--type-small-mono); }
 .tn-table .run-none { color: var(--faint); }
 .tn-table .tn-apply { height: 28px; min-height: 28px; white-space: nowrap; border-radius: 999px; }
+/* An evaluation queued or running for this Session: no Run, number or figures yet. */
+.tn-table .tn-live th, .tn-table .tn-live td { color: var(--muted); font-style: italic; }
+.tn-table .tn-live .lib-hyp { display: inline; }
+.tn-live-status { display: inline-block; padding: 0 var(--space-2); border: 1px dashed var(--line-strong); border-radius: 999px; font: var(--type-label); font-style: normal; white-space: nowrap; }

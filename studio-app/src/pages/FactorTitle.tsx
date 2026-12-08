@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { analysisError } from './AnalysisParameters'
 import { confirmDescribe, describeProblem, previewDescribe, type DescribeParams, type DescribePreview } from './factorVariant'
+import type { MarketDataVerification } from '../api'
 import type { ActionsBootstrap } from '../actions/types'
+import { ManifestCheck } from '../components/DataCheck'
 import { ActionRow } from '../components/workbench'
 import { Icon } from '../design/icons'
 import { PageMark } from '../design/marks'
@@ -18,9 +20,11 @@ type Field = 'name' | 'description'
  * The factor page title: name and one-line description, each with a pencil when actions are on. Enter previews
  * `project.describe` and opens one compact confirm; Escape cancels. Without actions the title is plain text.
  */
-export function FactorTitle({ projectId, name, description, backHref, bootstrap, busy = false, onSaved }: {
+export function FactorTitle({ projectId, name, description, backHref, bootstrap, busy = false, onSaved, marketData }: {
   projectId: string; name: string; description: string; backHref: string
   bootstrap: ActionsBootstrap | null; busy?: boolean; onSaved: (saved: DescribeParams) => void
+  /** The Project's market-data verification; `recorded-manifest` adds the manifest-only tag and Verify bytes. */
+  marketData?: MarketDataVerification | null
 }) {
   const [editing, setEditing] = useState<Field | null>(null)
   const [text, setText] = useState('')
@@ -65,6 +69,7 @@ export function FactorTitle({ projectId, name, description, backHref, bootstrap,
       <div className="ft-line">{editing === 'name' ? field('name') : <h1 translate="no">{name}</h1>}{pencil('name')}</div>
       <div className="ft-line">{editing === 'description' ? field('description') : <p title={description} translate="no" className={description ? undefined : 'ft-empty'}>{description || uiText('No description')}</p>}{pencil('description')}</div>
       {error && !preview && <p className="ft-error small" role="alert">{error}</p>}
+      <ManifestCheck projectId={projectId} marketData={marketData} />
     </div>
     <PageMark kind="ruler" micro="FACTOR" />
     <span className="wb-title-type">{uiValue('Factor')}</span>

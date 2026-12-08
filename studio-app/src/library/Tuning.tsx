@@ -1,9 +1,10 @@
 import { coreWord, getLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
+import type { LiveTrial, ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
 import { Progress } from '../components/motion/Progress'
+import { annualizationNote, partitionLabel, spreadTitle } from '../components/spreadBasis'
 import { useReservedRows } from '../components/reserve'
 import { Loading } from '../components/States'
 import { Glyph } from '../design/icons'
@@ -21,8 +22,9 @@ import { Empty, LoadNote, PageHead } from './parts'
 import { RunKindSegment, type RunKind } from './RunFilters'
 import { searchObjects, type RunObject } from './RunHistory'
 import { useRead } from './runHistoryApi'
+import { EvidenceInvalidBadge, evidenceInvalid } from './runColumns'
 import { AttemptMatrix, decisionWord, MARK, MatrixLegend, TrialSpend } from './TuningMatrix'
-import { AttemptRunChart, TrialCurvesCard } from './TuningCurves'
+import { AttemptRunChart, hypothesisText, TrialCurvesCard } from './TuningCurves'
 import {
   attemptsOf, currentPicks, declaredSelectionSplit, isFactorTrial, isPortfolioTrial, parameterPairs, parameterName, parameterText, sessionProgress,
   togglePick, trialDecision, trialFigures, type SessionProgress, type TuningState,
@@ -244,8 +246,29 @@ export function StatusCard({ progress, children }: { progress: SessionProgress; 
 
 const rowLabel = (r: SessionTrialRow) => (r.sequence === 0 || r.role === 'baseline' ? uiText('Baseline') : `#${r.sequence}`)
 const none = <span className="run-none">—</span>
-const percentCell = (v: number | null, signed: boolean) => v === null ? none : <span className="run-figure" data-sign={signed ? signRole(v) : undefined}>{signedNumber(v * 100, 2, '%')}</span>
-const numberCell = (v: number | null, digits: number) => v === null ? none : <span className="run-figure">{v.toFixed(digits)}</span>
+
+/** A queued or running evaluation of this Session: its status, recorded hypothesis and job; it has no Run or number yet. */
+export function LiveTrialRow({ live, span }: { live: LiveTrial; span: number }) {
+  return (
+    <tr className="tn-live" data-state={live.status}>
+      <th scope="row"><span className="tn-live-status">{uiText(live.status)}</span></th>
+      <td colSpan={Math.max(1, span - 1)}>
+        {live.hypothesis && <><span className="lib-hyp" title={live.hypothesis}>{hypothesisText(live.hypothesis)}</span> · </>}
+        <span className="mono small" translate="no" title={uiText('Job')}>{live.jobId}</span>
+      </td>
+    </tr>
+  )
+}
+const percentCell = (v: number | null, signed: boolean, title?: string) => v === null ? (title ? <span className="run-none" title={title}>—</span> : none) : <span className="run-figure" data-sign={signed ? signRole(v) : undefined} title={title}>{signedNumber(v * 100, 2, '%')}</span>
+const numberCell = (v: number | null, digits: number, title?: string) => v === null ? (title ? <span className="run-none" title={title}>—</span> : none) : <span className="run-figure" title={title}>{v.toFixed(digits)}</span>
+/** A Factor trial's spread name ("Validation Q5−Q1 spread") when Core names its groups; nothing for Portfolio or older rows. */
+const spreadNote = (r: SessionTrialRow) => (!isPortfolioTrial(r) && partitionLabel(r.validationSpread) ? spreadTitle(r.validationSpread) : undefined)
+/** A Factor trial's annualized Sharpe: its bars-per-year basis or Core's reason it is null, beside the spread name. */
+const sharpeNote = (r: SessionTrialRow) => {
+  if (isPortfolioTrial(r)) return undefined
+  const parts = [spreadNote(r), annualizationNote(r.validationSpread?.annualization)].filter(Boolean)
+  return parts.length ? parts.join(' · ') : undefined
+}
 
 /**
  * The parameter table's columns: # with the decision glyph (the Run link), the parameters, the objective value, then the
@@ -269,15 +292,23 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
       id: 'params', label: uiText('Parameters'), render: (r) => {
         const { pairs, same } = parameterPairs(r, baseline)
         const all = Object.entries(r.parameters ?? {}).map(([k, v]) => `${parameterName(k)}=${parameterText(v)}`).join('\n')
-        return pairs.length
-          ? <span className={`tn-params mono${same ? ' is-same' : ''}`} translate="no" title={same ? `${uiText('Same parameters as the baseline')}\n${all}` : all}>{pairs.map(([k, v]) => `${k}=${v}`).join(' · ')}</span>
-          : none
+        const invalid = evidenceInvalid(r)
+        return <>
+          {pairs.length
+            ? <span className={`tn-params mono${same ? ' is-same' : ''}`} translate="no" title={same ? `${uiText('Same parameters as the baseline')}\n${all}` : all}>{pairs.map(([k, v]) => `${k}=${v}`).join(' · ')}</span>
+            : none}
+          {invalid && <> <EvidenceInvalidBadge diagnostic={invalid} /></>}
+        </>
       },
     },
+    // Listed only when Core publishes hypotheses; older Cores leave the table as it was.
+    ...(rows.some((r) => r.hypothesis) ? [{
+      id: 'hypothesis', label: uiText('Hypothesis'), render: (r: SessionTrialRow) => r.hypothesis ? <span className="lib-hyp" title={r.hypothesis}>{hypothesisText(r.hypothesis)}</span> : none,
+    }] : []),
     { id: 'objective', label: uiText('Objective value'), title: metric ?? undefined, align: 'r', sort: (r) => r.objectiveValue ?? null, render: (r) => numberCell(r.objectiveValue ?? null, 4) },
-    { id: 'return', label: uiText('Total return'), align: 'r', sort: (r) => figure(r).totalReturn, render: (r) => percentCell(figure(r).totalReturn, true) },
-    { id: 'sharpe', label: uiText(portfolio ? 'Sharpe' : 'Annualized Sharpe'), align: 'r', sort: (r) => figure(r).sharpe, render: (r) => numberCell(figure(r).sharpe, 3) },
-    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: (r) => figure(r).maxDrawdown, render: (r) => percentCell(figure(r).maxDrawdown, false) },
+    { id: 'return', label: uiText('Total return'), align: 'r', sort: (r) => figure(r).totalReturn, render: (r) => percentCell(figure(r).totalReturn, true, spreadNote(r)) },
+    { id: 'sharpe', label: uiText(portfolio ? 'Sharpe' : 'Annualized Sharpe'), align: 'r', sort: (r) => figure(r).sharpe, render: (r) => numberCell(figure(r).sharpe, 3, sharpeNote(r)) },
+    { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: (r) => figure(r).maxDrawdown, render: (r) => percentCell(figure(r).maxDrawdown, false, spreadNote(r)) },
   ]
   if (portfolio) cols.push({ id: 'sortino', label: uiText('Sortino'), align: 'r', sort: (r) => figure(r).sortino, render: (r) => numberCell(figure(r).sortino, 3) })
   if (rows.some((r) => isFactorTrial(r, family))) {
@@ -316,6 +347,7 @@ export function SessionView({ project, session, go, trials, picks: held, onPicks
     setReleased(next.released)
   }
   const rows = trials?.data?.trials
+  const live = trials?.data?.liveTrial ?? null
   // With the trial list loaded every attempt it names is a table row, so no cell says it is missing from the table.
   const listed = rows ? new Set(rows.map((r) => r.trial.run)) : null
   const cells = listed ? attempts.map((a) => ({ ...a, inMatrix: listed.has(a.runId) })) : attempts
@@ -324,6 +356,7 @@ export function SessionView({ project, session, go, trials, picks: held, onPicks
   const direction = rows?.find((r) => r.objective?.direction)?.objective?.direction ?? m?.objective?.direction
   const family = m?.metricFamily ?? null
   const split = declaredSelectionSplit(session)
+  const cols = rows ? trialColumns({ rows, projectId: project.id, family, metric, onApply, applyReason }) : []
   return (
     <>
       <StatusCard progress={sessionProgress(session, attempts)}>
@@ -350,10 +383,11 @@ export function SessionView({ project, session, go, trials, picks: held, onPicks
             ? <Ranking trials={matrixTrials} direction={m?.objective?.direction} projectId={project.id} go={go} picks={picks} />
             : <p className="muted small">{tr('No decision matrix rows for this Session.', '此会话没有决策矩阵行。')}</p>}
         </> : !rows ? <Loading minHeight={84 + 49 * Math.min(Math.max(1, attempts.length), 10)} />
-          : rows.length === 0 ? <Empty>{uiText('This Session has no recorded trials yet.')}</Empty>
-          : <DataTable rows={rows} cols={trialColumns({ rows, projectId: project.id, family, metric, onApply, applyReason })} rowKey={(r) => r.trial.run}
+          : rows.length === 0 && !live ? <Empty>{uiText('This Session has no recorded trials yet.')}</Empty>
+          : <DataTable rows={rows} cols={cols} rowKey={(r) => r.trial.run}
               href={(r) => routeHref({ view: 'run', id: project.id, run: r.trial.run })} go={go} initial={objectiveSort(direction)}
-              caption={uiText('Parameter combinations')} selected={(r) => picks.includes(r.trial.run)} className="tn-table" />}
+              caption={uiText('Parameter combinations')} selected={(r) => picks.includes(r.trial.run)} className="tn-table"
+              after={live ? <LiveTrialRow live={live} span={cols.length} /> : undefined} />}
       </section>
     </>
   )

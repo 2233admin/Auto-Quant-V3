@@ -102,7 +102,6 @@ function PerformanceTable({ s }: { s: SplitReport }) {
           </tbody>
         </table>
       </div>
-      <p className="small muted">{uiText('Gross and net are the Judge&apos;s published values; the benchmark layer is derived from the Mandate benchmark with the same Core metrics.')}</p>
       {isUnavailable(bench) && <Unavailable what={uiText('The benchmark layer')} reason={bench.reason} />}
     </>
   )

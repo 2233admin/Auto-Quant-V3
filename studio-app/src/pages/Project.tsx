@@ -10,6 +10,7 @@ import { verification } from '../shell/Rail'
 import { RunAnalysisButton } from '../actions/RunAnalysisButton'
 import { RunList } from './run/RunList'
 import { Info } from '../components/Info'
+import { ManifestCheck } from '../components/DataCheck'
 import { HeroLine, HeroTiles, type HeroTile } from './hero'
 import { ResearchSection } from '../research/ResearchSection'
 import {
@@ -179,6 +180,7 @@ export function ProjectPage({ project }: { project: ProjectSnapshot }) {
           {plural(project.studies.length, 'Study', 'Studies')} · {plural(project.runs.length, 'Run')} · {plural(n('sessions'), 'Session')} ·{' '}
           {plural(n('reports'), 'Report')}
         </p>
+        <ManifestCheck projectId={project.id} marketData={project.marketData} />
       </header>
 
       <SectionNav

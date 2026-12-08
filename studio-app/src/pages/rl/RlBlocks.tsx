@@ -13,6 +13,12 @@ function Legacy({ children }: { children: string }) {
   return <p className="pf-na">{uiText("not available: ")}{children}</p>
 }
 
+/** Core's reconciliation check of a block, when it publishes one: the value only. */
+export function Reconciliation({ passed }: { passed: boolean | undefined }) {
+  if (passed === undefined) return null
+  return <p className="small muted">{uiTemplate("Server reconciliation {0}.", [passed ? uiText('passed') : uiText('FAILED')])}</p>
+}
+
 /* ---------------------------------------------------------------- fusion diagnosis */
 
 function Chain({ n, title, value, sub, good }: { n: string; title: string; value: string; sub: ReactNode; good: boolean | null }) {
@@ -75,7 +81,6 @@ export function RlFusion({ r, testVisible }: { r: RlDiagnostics; testVisible: bo
       ) : (
         <p className="small muted"><NA why="no test audit is published for this Run, so no test figure is drawn here" /></p>
       )}
-      <p className="small muted">{uiText("Candidate fixed-sleeve evidence and same-pretrade one-step opportunity are distinct. Adaptive gross, cost and net use independent complete policy paths. Local best is ex-post, Q margins are uncalibrated, and validation alone sets the research focus. Research prioritization only; no training, promotion or trading authority.")}</p>
     </div>
   )
 }
@@ -159,8 +164,7 @@ export function RlIncremental({ r, split }: { r: RlDiagnostics; split: Split }) 
           </div>
         </div>
       </div>
-      <p className="small muted">{uiText("Each policy carries its own holdings, drift, no-trade decisions, risk repair, turnover and costs. Gross edge minus incremental cost equals net active return; asset contributions reconcile gross edge. Regime tables describe where active return fell and are not selection rules.")}{s.reconciliation ? uiTemplate("Server reconciliation {0}.", [s.reconciliation.passed ? 'passed' : 'FAILED']) : ''}
-      </p>
+      <Reconciliation passed={s.reconciliation?.passed} />
     </div>
   )
 }
@@ -245,8 +249,7 @@ export function RlBehavior({ r, split }: { r: RlDiagnostics; split: Split }) {
           <NA why={`no representative ${split} decision is published`} />
         )}
       </div>
-      <p className="small muted">{uiText("Q margins are uncalibrated linear-model scores, not probabilities or confidence. Feature contributions exactly decompose the chosen-minus-runner-up margin but are not causal importance. Realized rewards are descriptive and conditioned on the policy&apos;s own actions.")}{s.reconciliation ? uiTemplate("Server reconciliation {0}.", [s.reconciliation.passed ? 'passed' : 'FAILED']) : ''}
-      </p>
+      <Reconciliation passed={s.reconciliation?.passed} />
     </div>
   )
 }
@@ -316,8 +319,7 @@ export function RlOpportunity({ r, split }: { r: RlDiagnostics; split: Split }) 
           <NA why={`no representative ${split} decision is published`} />
         )}
       </div>
-      <p className="small muted">{uiText("Each alternative starts from the selected policy path&apos;s exact actual pretrade book, uses the same target, no-trade, volatility-risk, cost and next-bar reward primitives, then stops. &ldquo;Local best&rdquo; is an ex-post audit upper bound, not an achievable policy.")}{s.reconciliation ? uiTemplate("Server reconciliation {0}.", [s.reconciliation.passed ? 'passed' : 'FAILED']) : ''}
-      </p>
+      <Reconciliation passed={s.reconciliation?.passed} />
     </div>
   )
 }

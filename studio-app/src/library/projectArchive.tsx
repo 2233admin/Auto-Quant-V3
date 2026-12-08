@@ -11,8 +11,8 @@ import '../actions/actions.css'
 /**
  * Archive and restore of a Factor Project (`docs/STUDIO.md`, "Archive or restore a Factor Project"): preview, then confirm
  * with the unchanged hash, both confirmations and the Project id typed by the owner. Core only changes Studio's display
- * record; evidence and trial counts stay. The archived Projects come from the action catalog, which lists them as
- * `project.restore` targets by id: the Workspace summary omits them.
+ * record; evidence and trial counts stay. The Workspace lists archived Projects in `archivedProjects`; older Cores
+ * publish them only in the action catalog, as `project.restore` targets by id.
  */
 export const ARCHIVE_ID = 'project.archive'
 export const RESTORE_ID = 'project.restore'
@@ -21,6 +21,15 @@ export type ProjectActionId = typeof ARCHIVE_ID | typeof RESTORE_ID
 export type ProjectActionPreview = {
   actionId: ProjectActionId; project: string; params: Record<string, unknown>; commandHash: string
   display: string; writes: string; requiresSecondConfirm: boolean; confirmationText?: string
+  /** What the owner must type, as Core previews it; older Cores only echo `confirmationText`. */
+  confirmation?: { kind: string; expected?: string } | null
+}
+
+/** The text Confirm waits for: Core's typed confirmation from the preview; older Cores' `confirmationText`, else the Project id. */
+export function typedConfirmation(preview: ProjectActionPreview, project: string): string {
+  const c = preview.confirmation
+  if (c?.kind === 'typed' && typeof c.expected === 'string') return c.expected
+  return preview.confirmationText ?? project
 }
 export type ProjectActionResult = { actionId: ProjectActionId; project: string; archived?: boolean }
 export type ProjectActionRequest = { actionId: ProjectActionId; project: string; name: string | null }
@@ -36,11 +45,14 @@ export const confirmProjectAction = (bootstrap: ActionsBootstrap, preview: Proje
   })
 
 type CatalogEntry = { id: string; targets?: { project: string; available?: boolean }[] }
-/** `archivable` maps each Project Core offers to archive to whether it is free (no running job). */
+/**
+ * `archivable` and `restorable` map each Project Core offers to archive or restore to whether it is free (no running
+ * job); the keys of `restorable` are the archived Projects older Cores list nowhere else.
+ */
 export type ArchiveCatalog =
   | { state: 'off' | 'loading' }
   | { state: 'error'; copy: ErrorCopy }
-  | { state: 'ready'; archivable: Map<string, boolean>; archived: string[] }
+  | { state: 'ready'; archivable: Map<string, boolean>; restorable: Map<string, boolean> }
 
 /** The archive and restore targets of the action catalog, reloaded whenever an action finishes. */
 export function useArchiveCatalog(): ArchiveCatalog {
@@ -53,8 +65,8 @@ export function useArchiveCatalog(): ArchiveCatalog {
     const controller = new AbortController()
     actionCall<{ actions: CatalogEntry[] }>(bootstrap, 'GET', bootstrap.catalog, undefined, controller.signal)
       .then(catalog => {
-        const targets = (id: string) => catalog.actions.find(a => a.id === id)?.targets ?? []
-        setLoad({ state: 'ready', archivable: new Map(targets(ARCHIVE_ID).map(t => [t.project, t.available !== false])), archived: targets(RESTORE_ID).map(t => t.project) })
+        const targets = (id: string) => new Map((catalog.actions.find(a => a.id === id)?.targets ?? []).map(t => [t.project, t.available !== false]))
+        setLoad({ state: 'ready', archivable: targets(ARCHIVE_ID), restorable: targets(RESTORE_ID) })
       })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setLoad({ state: 'error', copy: errorCopy(reason, 'load the available actions') }) })
     return () => controller.abort()
@@ -74,6 +86,14 @@ export function archiveBlocked(catalog: ArchiveCatalog, project: string): string
   return free ? null : uiText('This Project has a running job.')
 }
 
+/** Why Restore of `project` is unavailable, or null: the archive rules over the catalog's restore targets. */
+export function restoreBlocked(catalog: ArchiveCatalog, project: string): string | null {
+  if (catalog.state !== 'ready') return archiveBlocked(catalog, project)
+  const free = catalog.restorable.get(project)
+  if (free === undefined) return uiText('Studio does not offer restore for this Project.')
+  return free ? null : uiText('This Project has a running job.')
+}
+
 /** Box-with-lid pictogram drawn on the 24-unit grid of the Studio icons. */
 const ArchiveGlyph = () => <svg className="icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d="M2 3h20v6H2z M4 10h16v11H4z M9 13h6v2H9z" /></svg>
 
@@ -81,6 +101,12 @@ const ArchiveGlyph = () => <svg className="icon" width="14" height="14" viewBox=
 export function ArchiveButton({ name, blocked, reasonId, onArchive }: { name: string; blocked: string | null; reasonId: string; onArchive: () => void }) {
   return <button type="button" className="factor-card-archive" aria-label={uiTemplate('Archive {0}', [name])} title={blocked ?? uiText('Archive')}
     aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onArchive() }}><ArchiveGlyph /></button>
+}
+
+/** Restore of one archived Project; blocked, it stays focusable, names its reason through `reasonId` and does nothing on click, like Archive. */
+export function RestoreButton({ name, blocked, reasonId, onRestore }: { name: string; blocked: string | null; reasonId: string; onRestore: () => void }) {
+  return <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [name])} title={blocked ?? undefined}
+    aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onRestore() }}>{uiText('Restore')}</button>
 }
 
 type PreviewState = { state: 'loading' } | { state: 'ready'; preview: ProjectActionPreview } | { state: 'error'; copy: ErrorCopy }
@@ -103,7 +129,7 @@ export function ProjectActionDialog({ bootstrap, request, onClose, onDone }: { b
     return () => controller.abort()
   }, [bootstrap, request.actionId, request.project, doing, nonce])
   const ready = preview.state === 'ready' ? preview.preview : null
-  const expected = ready?.confirmationText ?? request.project
+  const expected = ready ? typedConfirmation(ready, request.project) : request.project
   const matches = !!ready && typed === expected
   const reason = !ready ? uiText('Confirm unlocks after the command is shown.') : !matches ? uiText('Type the exact Project id to enable Confirm.') : ''
   const confirm = async () => {

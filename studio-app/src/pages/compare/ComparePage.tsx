@@ -2,13 +2,23 @@ import type { ProjectSnapshot } from '../../api'
 import { uiText } from '../../i18n'
 import { routeHref } from '../../route'
 import { RunSelect } from '../run/RunSelect'
-import { compareUrl, MAX_COMPARE, MIN_COMPARE, useRead } from '../../library/runHistoryApi'
+import { compareUrl, MAX_COMPARE, MIN_COMPARE, useRead, type HistoryRun } from '../../library/runHistoryApi'
+import { EvidenceInvalidBadge, evidenceInvalid } from '../../library/runColumns'
+import '../../library/runHistory.css'
 import type { ProtocolComparison } from './ProtocolDifferences'
 import { compareReason, runLabel } from './comparisonCopy'
 import { compareSlots, slotsRoute, type Picks, type Slot } from './compareRoute'
 import { ComparisonResults, ProtocolFacts } from './ComparisonResults'
 import '../run/run.css'
 import './compare.css'
+
+/** One block per compared Run: letter, Project and Study, id, and the evidence-invalid badge with its cause when Core marks it. */
+export function RunIdentities({ runs }: { runs: HistoryRun[] }) {
+  return <div className="cmp-identities">{runs.map((r, i) => {
+    const invalid = evidenceInvalid(r)
+    return <div key={i}><strong>{runLabel(i)}</strong><p translate="no">{r.project.name} · {r.studyId}</p><p className="mono small">{r.id}</p>{invalid && <p><EvidenceInvalidBadge diagnostic={invalid} /></p>}</div>
+  })}</div>
+}
 
 export function ComparePage({ project, go, ...picks }: Picks & { project: ProjectSnapshot; go: (href: string) => void }) {
   const slots = compareSlots(project.id, picks)
@@ -29,7 +39,7 @@ export function ComparePage({ project, go, ...picks }: Picks & { project: Projec
     </header>
     <p className="basis small" role={read?.error ? 'alert' : 'status'}>{compareReason(chosen.length, read?.data, read?.error)}</p>
     {read?.data && <>
-      <div className="cmp-identities">{read.data.runs.map((r, i) => <div key={i}><strong>{runLabel(i)}</strong><p translate="no">{r.project.name} · {r.studyId}</p><p className="mono small">{r.id}</p></div>)}</div>
+      <RunIdentities runs={read.data.runs} />
       {read.data.status === 'comparable' && chosen.length === 2 && chosen.every(s => s.project === project.id) && <p className="small"><a href={routeHref({ view: 'chart', id: project.id, run: chosen[0].run, b: chosen[1].run })}>{uiText('Price and signal side by side')}</a></p>}
       <ComparisonResults comparison={read.data} />
       <ProtocolFacts comparison={read.data} />
