@@ -651,10 +651,12 @@ def build_parser() -> RaisingArgumentParser:
         help=PERIODS_PER_YEAR_HELP + " (ohlcv-factor-lab only)",
     )
     project_intake.add_argument(
-        "--start", help="Inclusive daily Factor window start (YYYY-MM-DD)."
+        "--start",
+        help="Inclusive Factor window start: daily session date or UTC base-close timestamp (Z).",
     )
     project_intake.add_argument(
-        "--end", help="Inclusive daily Factor window end (YYYY-MM-DD)."
+        "--end",
+        help="Inclusive Factor window end: daily session date or UTC base-close timestamp (Z).",
     )
     _cross_section_arguments(project_intake)
     project_intake.set_defaults(command_id="project.intake")
@@ -800,7 +802,7 @@ def build_parser() -> RaisingArgumentParser:
     study_create.add_argument(
         "--quantiles",
         type=int,
-        choices=(3, 5, 10),
+        choices=QUANTILE_CHOICES,
         help="Freeze Factor tear-sheet group count (default 3).",
     )
     study_create.add_argument(
@@ -905,11 +907,11 @@ def build_parser() -> RaisingArgumentParser:
     )
     study_create.add_argument(
         "--start",
-        help="Required manual dataset start; optional inclusive start for external daily Factor intake.",
+        help="Required manual dataset start; optional inclusive bound for external Factor intake.",
     )
     study_create.add_argument(
         "--end",
-        help="Required manual dataset end; optional inclusive end for external daily Factor intake.",
+        help="Required manual dataset end; optional inclusive bound for external Factor intake.",
     )
     study_create.add_argument("--timeout", type=int, default=60)
     study_create.set_defaults(command_id="study.create")
@@ -2640,7 +2642,7 @@ def _study_create(args: argparse.Namespace) -> CommandResult:
                 ValidationIssue(
                     "subject/kind",
                     code,
-                    "These parameters require a daily Factor Study.",
+                    "These parameters require a Factor Study.",
                 )
             ]
         )

@@ -417,6 +417,8 @@ normalized hashes, observations, snapshot endpoints and Study describe only
 retained bars. Project `intake.json` records `requestedWindow` only when at
 least one bound was supplied. A cut removes pre-window warm-up history.
 
+V2/V3/V5/V6 Factor Projects accept inclusive UTC instants instead of session dates. Core selects `start <= base close <= end`; either endpoint may be omitted. It validates original aligned grids before trimming, then derives every higher interval from retained bars only. V3 XNYS must retain complete sessions (including short terminal bars). A window with no complete bar at a declared feature interval cannot produce a valid snapshot. V5/V6 retain actual observations only and use the prediction asset's first and last retained closes. Each context asset must still meet its 120-row floor **inside that effective span**. The 180-row Factor minimum and the largest diagnostic horizon's purged 60/20/20 split checks apply to the retained timeline, not the source package.
+
 A declared Factor cross-section binds its optional caller table at
 `strategies/factor-cross-section.json`. Creation validates coverage, derives
 membership from dated rows, checks predicted breadth, and refuses a Judge
@@ -486,7 +488,7 @@ selection. The generic `study-owned-ohlcv` admission profile verifies aligned
 V1-V3 package structure, request/package agreement, clock and interval
 contracts, provenance claims, horizon capacity, normalized bytes, and exact
 content identity. With a Factor subject and an explicit window or declaration,
-creation instead admits daily V1/V4 through the Factor Lab checks, retaining
+creation instead admits V1–V4 through the Factor Lab checks (declarations remain daily V1/V4 only), retaining
 the Study-owned namespace. The supplied Judge must read the Study's own
 data closure; the Project's root `data/ohlcv` is not a substitute. V5/V6
 remain exclusive to Factor Project intake.

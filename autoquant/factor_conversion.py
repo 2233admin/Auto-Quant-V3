@@ -593,6 +593,11 @@ def plan_conversion(
             minimum_observations_override=PORTFOLIO_LANE_FLOOR,
         )
     verify_same_market_data(prepared, snapshot)
+    if snapshot.get("timeRange") != {"start": prepared.start, "end": prepared.end}:
+        raise refusal(
+            "conversion.data-mismatch",
+            "Desk intake would change the tested Factor window.",
+        )
     study = evidence["study"]
     files = {
         relative: (source.root_dir / relative).read_bytes()

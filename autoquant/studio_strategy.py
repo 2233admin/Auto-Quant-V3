@@ -527,12 +527,7 @@ def lineage_summary(project, snapshot):
     if loaded is None:
         return None
     lineage, digest = loaded
-    try:
-        request = json.loads(
-            (project.root_dir / "request.json").read_text(encoding="utf-8")
-        )
-    except (OSError, ValueError):
-        request = {}
+    request = (snapshot.get("intake") or {}).get("request") or {}
     gates = (
         (snapshot.get("researchProgramStatus") or {}).get("progression") or {}
     ).get("gates") or []
@@ -560,6 +555,7 @@ def lineage_summary(project, snapshot):
         "rlRequiredObservations": market["rlLane"]["requiredObservations"],
         "callerProvidedFields": lineage["mandate"]["callerProvidedFields"],
         "mandate": {
+            "question": request.get("question"),
             "direction": request.get("direction"),
             "positionRoles": {
                 a.get("symbol"): a.get("positionRole")

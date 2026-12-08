@@ -452,7 +452,7 @@ write. Studio never imports a Core mutator; the child `aq` process writes
 exactly what it would write from a terminal. The only files Studio itself
 writes are its append-only audit log `.autoquant/studio-actions.jsonl` under
 the served directory and, through `candidate.save`, the single file
-`factors/candidate.py` inside an active Session worktree. `session.start` and
+`factors/candidate.py` in a Session worktree or the eligible `initial` candidate described below. `session.start` and
 `experiment.evaluate` need a second confirmation because they open or extend a
 trial family; `session.check` and `candidate.save` spend no trial.
 
@@ -464,6 +464,15 @@ source, its SHA-256, and whether it is editable; it also works without
 `--allow-actions`, where it is always read-only. The design, exact contract,
 threat model, and later slices are owned by
 [[docs/design/studio-local-actions]].
+
+**Repair after a failed first baseline.** When the bound Factor Study has only failed attempts Core classes as `repair-required` (a `scientific-limit` failure stays closed) and the Project has no Session, read `GET /api/v1/candidate?project=P&session=initial` with actions enabled. Save the corrected source (a non-trial write):
+
+```json
+{"actionId":"candidate.save","project":"timing","confirm":true,"params":{"session":"initial","source":"<corrected Python>","baseSha256":"<64 lowercase hex characters from the read>"}}
+```
+
+Success returns `data:{"sha256":"<digest of saved bytes>","bytes":123}` (example length). A changed base gives `409 studio.conflict`, an ineligible initial candidate gives `409 studio.blocked`, and missing confirmation gives `400 studio.confirm-required`. A successful Run or any Session closes this recovery path. Preview `{"actionId":"session.start","project":"timing","params":{"study":"ohlcv-factor-quality"}}` separately, then submit the same body with `confirm:true`, `secondConfirm:true` and the fresh `commandHash`. Neither reading nor saving spends a trial. The ordinary preflight, trial-family gate and failed Run history remain in force.
+The initial read returns `data:{path,source,sha256,bytes,editable:true,blockedReason:null}`. `baseSha256` is the digest of the current canonical file, not the earlier Run. `409 studio.busy` denotes an occupied Project slot; `422 validation.failed` covers invalid `params` (`schema.source`, `schema.source-size`, `schema.base-sha256`, or `schema.unknown-field`). Do not supply `study` on the save.
 
 Guards, all enforced server-side:
 
@@ -1164,6 +1173,22 @@ AutoQuant desk from OpenAlice's preferences (else its AutoQuant page). Start
 OpenAlice with `openalice up` first. A Studio hosted by OpenAlice shows no
 assistant. See [[docs/design/studio-assistant]].
 
+**Host deep-link parameters.** `GET /api/v1/openalice` is read-only. With no query it still opens the plain desk URL. A contextual example (identifiers abbreviated):
+
+```json
+{"schemaVersion":1,"kind":"autoquant-studio-openalice-handoff","workspaceId":"desk","originSource":"configured-port","url":"http://127.0.0.1:3005/auto-quant/workspaces/desk?project=timing&study=ohlcv-factor-quality&run=run-EXAMPLE&intent=optimise","context":{"project":"timing","study":"ohlcv-factor-quality","run":"run-EXAMPLE","intent":"optimise"}}
+```
+
+Read `project`, `study`, `run`, `session`, `intent` and `check` from the URL query. Only supplied, verified identifiers appear. `intent` is `optimise`, `fix` or `build`. `check` identifies a recorded failing code on the selected Run or, without a Run, the current candidate's failed Session preflight. Messages, figures, source and test-split data are not parameters. IDs must resolve together in the served scope; when both Session and Run are given the Run must belong to that Session. Unknown, mismatched, sealed, repeated, blank or otherwise invalid inputs return `422 validation.failed`, issue `openalice.invalid-context`, without reflecting the input. Opening the URL does not create a chat, change code or authorize a trial.
+
+Without a query the `context` key is absent. Intent alone is valid. Object IDs without a Project must resolve to one unambiguous Project. A safe failure code must both match the selected evidence and be one of these literals (braces list suffixes, not wildcards):
+
+| Source | `check` codes |
+| --- | --- |
+| Either | `factor.{api,execution,mutation,type,alignment,numeric,non-finite,empty,nondeterministic,lookahead,components-api,components-nondeterministic,components-lookahead}`, `policy.{api,encoder,features,mutation,alignment,non-finite,bounds,nondeterministic}` |
+| Failed Run only | `judge.{exit,timeout,spawn,output-missing,output-type}`, `factor.temporal-primary-{observations,candidate-variation,target-variation}` |
+| Current failed candidate preflight only | `preflight.{exit,timeout,spawn,error}`, `preflight-error`, `process`, `output-contract`, `data.{universe,reference-contract}` |
+
 Folded under it, a developer fallback uses local authenticated
 Claude Code/Codex adapters, persistent conversations and inspectable aq actions.
 They require local actions to be enabled. No provider API key is collected.
@@ -1468,10 +1493,10 @@ entry (`data.actions[].parameterSupport`). It is `null` without a bound Factor L
 or on the global catalog without a selected Project. These reads describe the
 recorded binding; the action still verifies the actual bytes. Both the intake
 and variant previews return `data.parameterSupport` for the proposed inputs.
-For a cross-sectional V2 or V3 idea:
+For a cross-sectional V2 or V3 idea with 20 prediction assets:
 
 ```json
-{"parameterSupport":{"windowSupported":{"supported":false,"reason":"intake.window-unsupported"},"crossSectionSupported":{"supported":false,"reason":"study.cross-section-daily"},"horizonSupported":{"supported":true,"reason":null},"groupsSupported":{"supported":true,"reason":null}}}
+{"parameterSupport":{"windowSupported":{"supported":true,"reason":null},"crossSectionSupported":{"supported":false,"reason":"study.cross-section-daily"},"horizonSupported":{"supported":true,"reason":null},"groupsSupported":{"supported":true,"reason":null,"choices":[3,5,10,20]}}}
 ```
 
 `GET /api/v1/idea-datasets` returns `data.datasets[]` with `schemaVersion`
@@ -1481,12 +1506,20 @@ V1/V4). The `provider` string on V6 lists its source provider names in manifest
 order, separated by `", "`. Each request asset uses its declared class and
 venue. A new horizon counts completed base bars, e.g. `"8 completed 1h bars"`.
 
+The picker also returns declared market descriptors. Example row fields:
+
+```json
+{"assetClass":"crypto","venue":"CRYPTO-COMPOSITE","market":{"clock":"continuous","calendar":"24/7","timezone":"UTC"}}
+```
+
+`assetClass` is the package's validated class summary (`"mixed"` for differing declared asset classes). `venue` is the common declared asset venue, or `null` when there is no single venue. `market` is the package's declared clock object, not an exchange guessed from a ticker. Missing descriptors are `null`; invalid packages remain in `unavailable` rather than receiving inferred metadata.
+
 | Capability | When disabled (`reason`) |
 | --- | --- |
-| `windowSupported` | `intake.window-unsupported` on V2/V3/V5/V6. An inclusive date trim is defined only for V1/V4. A timestamped `1d` package is not date-only. |
+| `windowSupported` | All six Factor Project package versions support bounds. V1/V4 use inclusive dates; V2/V3/V5/V6 use inclusive UTC base-close instants, including when the interval is `1d`. |
 | `crossSectionSupported` | `study.cross-section-daily` on V2/V3/V5/V6. On V1/V4: `study.cross-section-universe` above 256 dataset assets, or `intake.cross-section-mode` without four prediction assets. |
 | `horizonSupported` | No package-level refusal. Studio accepts a new primary horizon of 1–60 bars (`horizon.policy`); Core checks the largest evaluated horizon against the purged splits (`horizon.insufficient-history`). |
-| `groupsSupported` | `study.quantile-population` for a temporal population on V2/V3/V5/V6, including all V5/V6 packages. A temporal V1/V4 population keeps accepting a group count, which Core ignores. For cross-sectional studies a specific count must be 3, 5 or 10 (`schema.choice`) and fit the prediction population (`study.quantile-population`). |
+| `groupsSupported` | `study.quantile-population` and `choices:[]` for a temporal population on V2/V3/V5/V6, including all V5/V6 packages. A temporal V1/V4 population keeps accepting 3, 5 or 10 up to its dataset asset count (Core ignores the count); with fewer than three dataset assets it is unsupported too. Otherwise `choices` is `[3,5,10,20]` filtered by prediction breadth. Other counts give `schema.choice`; insufficient names give `study.quantile-population`. An omitted declaration still means three groups. |
 
 A supported row has `reason:null`; support does not guarantee a particular
 value, table or selection passes strict intake. Parameter refusals use HTTP 422,
@@ -1497,6 +1530,28 @@ Only a `decision-signal` claim may choose prediction assets (`request.factor-pre
 When that asset differs from the legacy availability clock, the new intake
 snapshot records, for example, `"availability":{"predictionAsset":"SPY","eligibleFactorObservations":240}`
 (excerpt). An unmarked historical snapshot retains its original verification rule.
+
+**Timestamp window example.** Preview this body at `POST /api/v1/actions/preview`:
+
+```json
+{"actionId":"factor.variant","project":"hourly","params":{"study":"ohlcv-factor-quality","newProject":"hourly-january","changes":{"window":{"start":"2026-01-02T01:00:00Z","end":"2026-01-12T00:00:00Z"}},"confirmTrial":true}}
+```
+
+`start <= close <= end`. Either bound may be omitted. Core accepts UTC timestamps ending in `Z` with seconds and optional fractional seconds (up to nine digits). Studio also accepts the date picker's `YYYY-MM-DD` shorthand for a whole UTC day: midnight for `start`, `23:59:59.999999999Z` for `end`. The preview reports the normalized `requestedWindow` and the first and last actual retained closes in `effectiveWindow`, e.g. `{"start":"2026-01-02T01:00:00Z","end":"2026-01-12T00:00:00Z"}`. The new Study freezes the effective span in `dataset.time_range`; `intake.json` preserves the requested bounds. The source Project is unchanged. A window alone does not open a fresh trial budget.
+
+V2/V3 rebuild feature bars from the retained, aligned base closes; incomplete UTC buckets are not carried in from outside the window. XNYS retains only complete regular sessions, including early closes. V5/V6 keep the prediction asset's observed clock: context rows stay ragged and are limited to its retained span. No clock changes, missing bars, warm-up rows, or split metrics are supplied by the preview.
+
+| Window issue (`422 validation.failed`) | Condition |
+| --- | --- |
+| `intake.window-date`, `intake.window-timestamp` | Invalid daily date or invalid UTC close bound, respectively. |
+| `intake.window-order` | Start follows end. |
+| `interval.session-panel` | Cut would leave an incomplete XNYS session. |
+| `dataset.panel-misaligned` | Source aligned panels differ. |
+| `intake.window-feature-empty` | No complete bar remains at a declared feature interval. |
+| `dataset.observations`, `dataset.asset-observations` | Fewer than 180 retained Factor observations, or fewer than 120 rows for a V4/V5/V6 asset, respectively. |
+| `horizon.insufficient-history` | The retained timeline cannot supply the minimum purged observations in every chronological split for the declared horizons. |
+
+These refusals create no Project, Run, Session or trial. Confirm an accepted preview with the two acknowledgements and unchanged `commandHash` as below. For 20 groups submit `"changes":{"quantiles":20}` (or `"quantiles":20` in `project.intake.params`); validation spread is Q20 minus Q1. The legacy low/middle/high statistic is still a tertile diagnostic.
 
 `changes.direction` is not supported. The Factor Lab fixes its objective to
 maximize `validation_mean_ic` and binds score orientation to the outcome
@@ -1553,6 +1608,16 @@ and `shortSample`. `icDistribution.splits[].rank.autocorrelation[]` and
 itself at `lag` 1–5 within one split. For temporal evaluation the underlying
 series consists of correlation contributions. The tear sheet's own
 `splits[split].autocorrelation[]` measures persistence of **asset ranks**, not IC.
+
+### Validation turnover in Run history
+
+`GET /api/v1/runs` may return `{"annualizedOneWayTurnover":61.16201553054912}` directly on a `data.rows[]` entry. A Portfolio row copies `metrics.implementation.validation.annualized_one_way_turnover` only with that Run's positive integer `metrics.portfolio.validation.net.annualization_periods`. A Factor row requires its own `metrics.validation.annualized_one_way_turnover` and frozen `judge.periods_per_year`. Group membership changes and rank turnover are not trading turnover. A published zero stays zero; a missing or invalid figure or basis omits the key, without an error. Neither path uses the test split or another Run.
+
+### Strategy mandate and desk-leader fork boundary
+
+`library.strategy.lineage.mandate` adds `question` from the desk's bound request. Example excerpt: `{"question":"Does the costed long-only book retain the factor's validation signal?","direction":"long"}`; `positionRoles`, `benchmarkPolicy` and `portfolioPolicy` are unchanged. `lineage` remains `null` on a desk with no Factor conversion lineage.
+
+There is **no desk-leader fork endpoint**. On a coordinated desk `{"actionId":"strategy.build","project":"parent","params":{}}` starts the existing admitted Portfolio Study; `newProject` and `mandate` are not accepted on that route (`422 validation.failed`, `schema.unknown-field`). Core `project from-factor` gives `conversion.not-factor-lab` on a desk. It requires the canonical candidate of a standalone Factor Lab to match the latest successful Factor Run. An edited Portfolio leader is neither that canonical source nor necessarily today's worktree. Rebuilding from the original Factor would drop the edit. A safe new planner must verify the frozen parent leader, record both ancestry references, bind exact market data and the mandate to both confirmations, and reconcile both lineages' trial ledgers without double counting. See [[docs/design/factor-to-portfolio-conversion]] for the proposed Core change; it is not an implemented API.
 
 ### Single-asset Factor returns
 

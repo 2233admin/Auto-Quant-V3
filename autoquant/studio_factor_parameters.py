@@ -3,6 +3,7 @@
 from .intake import OBSERVED_SCHEMA_VERSIONS, load_project_intake
 from .prediction_modes import MIN_CROSS_SECTIONAL_ASSETS
 from .recorded_datasets import recorded_dataset_reads
+from .studies import QUANTILE_CHOICES
 from .studio_actions import _validation
 from .workspace import AutoQuantValidationError
 
@@ -42,17 +43,33 @@ def parameter_support(package, request=None):
     elif temporal:
         section = "intake.cross-section-mode"
     reasons = {
-        "windowSupported": None if daily else "intake.window-unsupported",
+        "windowSupported": None,
         "crossSectionSupported": section,
         "horizonSupported": None,
         "groupsSupported": "study.quantile-population"
         if temporal and not daily
         else None,
     }
-    return {
+    support = {
         key: {"supported": reason is None, "reason": reason}
         for key, reason in reasons.items()
     }
+    if not temporal:
+        choices = [groups for groups in QUANTILE_CHOICES if groups <= count]
+    elif daily:
+        # Strict intake still wants one dataset asset per group, and never 20 here.
+        choices = [
+            groups
+            for groups in QUANTILE_CHOICES
+            if groups != 20 and groups <= len(package["assets"])
+        ]
+    else:
+        choices = []
+    groups_support = support["groupsSupported"]
+    groups_support["choices"] = choices
+    if not choices and groups_support["supported"]:
+        groups_support.update(supported=False, reason="study.quantile-population")
+    return support
 
 
 @recorded_dataset_reads()

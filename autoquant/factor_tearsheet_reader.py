@@ -19,6 +19,7 @@ from .factor_tearsheet import (
     MAX_CROSS_SECTION,
     SPLITS,
     published_cost_model,
+    quantile_count,
     summary_of,
     summarize_path,
 )
@@ -234,7 +235,7 @@ def _validate_cross_section(cross, count, metrics, primary):
 
 
 def _validate(evidence, metrics, study):
-    count = study["judge"].get("quantiles", 3)
+    count = quantile_count(study)
     mandate = metrics["research_horizon"]
     maximum, primary = (
         max(mandate["diagnosticForwardBars"]),
@@ -257,9 +258,7 @@ def _validate(evidence, metrics, study):
         "Version/keys mismatch",
     )
     _require(
-        count in (3, 5, 10)
-        and evidence["maximumLag"] == maximum
-        and evidence["primaryHorizon"] == primary,
+        evidence["maximumLag"] == maximum and evidence["primaryHorizon"] == primary,
         "Horizon mismatch",
     )
     _require(

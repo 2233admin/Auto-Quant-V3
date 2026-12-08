@@ -21,6 +21,7 @@ from .project_templates.ohlcv_factor_lab.factor_diagnostics import (
     factor_outcome_panels,
     purged_split_masks,
 )
+from .studies import QUANTILE_CHOICES, QUANTILE_CHOICE_MESSAGE
 
 ARTIFACT_KIND = "factor-tear-sheet"
 # Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`.
@@ -36,8 +37,8 @@ SPLITS = ("train", "validation", "test")
 def quantile_count(study):
     """Absent fields preserve the original Study bytes and mean three groups."""
     value = study["judge"].get("quantiles", 3)
-    if type(value) is not int or value not in (3, 5, 10):
-        raise ValueError("Factor quantiles must be 3, 5 or 10")
+    if type(value) is not int or value not in QUANTILE_CHOICES:
+        raise ValueError(QUANTILE_CHOICE_MESSAGE)
     return value
 
 

@@ -8,7 +8,7 @@ import math
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 import pandas as pd
 
+from .intake_windows import contains_range, timestamp_window, trim_closes
 from . import cross_section_contract as cs
 from .allocation_policies import (
     ALLOCATION_POLICY,
@@ -103,6 +104,7 @@ from .studies import (
     PERIODS_PER_YEAR_MESSAGE,
     snapshot_dataset,
     QUANTILE_CHOICES,
+    QUANTILE_CHOICE_MESSAGE,
     StudyContext,
     hash_file,
     hash_json,
@@ -1805,7 +1807,7 @@ def quantile_intake_issues(
     """
 
     if type(quantiles) is not int or quantiles not in QUANTILE_CHOICES:
-        return [_issue("quantiles", "schema.choice", "Quantiles must be 3, 5 or 10")]
+        return [_issue("quantiles", "schema.choice", QUANTILE_CHOICE_MESSAGE)]
     if template != "ohlcv-factor-lab":
         return [
             _issue(
@@ -1826,9 +1828,8 @@ def quantile_intake_issues(
         population = build_factor_population(request, universe)
     except PredictionModeError:
         return []
-    if (
-        population["evaluationMode"] == CROSS_SECTIONAL_MODE
-        and len(population["predictionAssets"]) < quantiles
+    if len(population["predictionAssets"]) < quantiles and (
+        population["evaluationMode"] == CROSS_SECTIONAL_MODE or quantiles == 20
     ):
         return [
             _issue(
@@ -1861,6 +1862,14 @@ def periods_per_year_intake_issues(
             )
         ]
     return []
+
+
+def package_window(version, start=None, end=None):
+    if version in (1, 4):
+        return _window(start, end)
+    return timestamp_window(
+        {k: v for k, v in (("start", start), ("end", end)) if v is not None}
+    )
 
 
 def _window(start: str | None = None, end: str | None = None) -> dict[str, str]:
@@ -2396,16 +2405,14 @@ def prepare_project_intake(
         _read_json(manifest_path, "dataset package"),
         manifest_path,
     )
-    bounds = _window(start, end)
-    if bounds and (
-        template != "ohlcv-factor-lab" or package["schemaVersion"] not in (1, 4)
-    ):
+    bounds = package_window(package["schemaVersion"], start, end)
+    if bounds and template != "ohlcv-factor-lab":
         raise AutoQuantValidationError(
             [
                 _issue(
                     "window",
                     "intake.window-unsupported",
-                    "Only daily V1/V4 Factor Lab intake supports a requested window.",
+                    "A requested window requires Factor Lab intake.",
                 )
             ]
         )
@@ -2433,6 +2440,7 @@ def prepare_project_intake(
     prepared: list[PreparedAsset] = []
     issues: list[ValidationIssue] = []
     expected_dates: list[Any] | None = None
+    aligned_source_range = None
     ragged_daily = package["schemaVersion"] == RAGGED_DAILY_SCHEMA_VERSION
     observed_intraday = package["schemaVersion"] in OBSERVED_SCHEMA_VERSIONS
     factor_policy = request.get("factorPolicy")
@@ -2554,6 +2562,36 @@ def prepare_project_intake(
                         label=asset["symbol"],
                     )
                 )
+                if bounds:
+                    # A trim may not hide misaligned original packages. Each
+                    # validated clock is complete between its first/last close.
+                    if frame.empty:
+                        raise IntervalContractError(
+                            "dataset.observations", "Package contains no base closes"
+                        )
+                    source_range = (
+                        frame["timestamp"].iat[0],
+                        frame["timestamp"].iat[-1],
+                    )
+                    if (
+                        aligned_source_range is not None
+                        and source_range != aligned_source_range
+                    ):
+                        raise IntervalContractError(
+                            "dataset.panel-misaligned",
+                            "Assets must share the exact base timestamp panel",
+                        )
+                    aligned_source_range = source_range
+                    frame = trim_closes(frame, bounds)
+                    if frame.empty:
+                        raise IntervalContractError(
+                            "dataset.observations",
+                            "No base closes in the requested window",
+                        )
+                    if package["market"]["clock"] == "session":
+                        validate_base_ohlcv(
+                            frame, package_surface, label=asset["symbol"]
+                        )
                 interval_frames = {
                     package["baseInterval"]: frame,
                     **{
@@ -2569,6 +2607,14 @@ def prepare_project_intake(
                         for interval in package["featureIntervals"]
                     },
                 }
+                if bounds and any(f.empty for f in interval_frames.values()):
+                    issues.append(
+                        _issue(
+                            source,
+                            "intake.window-feature-empty",
+                            "Window must retain a complete bar of every declared feature interval",
+                        )
+                    )
             except IntervalContractError as error:
                 issues.append(_issue(source, error.code, str(error)))
                 continue
@@ -2587,6 +2633,8 @@ def prepare_project_intake(
                         f"{asset['symbol']} declares unavailable-zero volume "
                         "but contains nonzero observations",
                     )
+                if bounds:
+                    frame = trim_closes(frame, bounds)
                 interval_frames = {
                     package["baseInterval"]: frame,
                 }
@@ -2642,6 +2690,17 @@ def prepare_project_intake(
         if observed_intraday and len(observed_target_symbols) == 1
         else None
     )
+    if bounds and observed_target is not None and not observed_target.frame.empty:
+        # Apply the context floor to the actual rows materialization keeps,
+        # not to observations beyond the target's first/last retained close.
+        target_closes = observed_target.frame["timestamp"]
+        target_span = {"start": target_closes.iat[0], "end": target_closes.iat[-1]}
+        for index, asset in enumerate(prepared):
+            if asset is not observed_target:
+                frame = trim_closes(asset.frame, target_span)
+                prepared[index] = replace(
+                    asset, frame=frame, interval_frames={package["baseInterval"]: frame}
+                )
     panel_dates = (
         _daily_panel_availability(prepared)[0]
         if ragged_daily
@@ -3161,9 +3220,20 @@ def prepare_study_dataset_intake(
     """
 
     if options := _study_factor_options.get():
-        return prepare_project_intake(
+        prepared = prepare_project_intake(
             request_path, package_path, "ohlcv-factor-lab", **options
         )
+        if prepared.observed_intraday:
+            raise AutoQuantValidationError(
+                [
+                    _issue(
+                        "window",
+                        "intake.window-unsupported",
+                        "Observed-only timestamp windows require a Factor Project's bound prediction clock",
+                    )
+                ]
+            )
+        return prepared
     return prepare_project_intake(
         request_path,
         package_path,
@@ -4523,21 +4593,17 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                 _issue(manifest_path, "intake.window-date", "Invalid requestedWindow")
             )
         else:
-            _window(**bounds)
+            version = snapshot.get("schemaVersion")
+            package_window(version, **bounds)
             span = snapshot.get("timeRange")
-            if (
-                manifest.get("template") != "ohlcv-factor-lab"
-                or snapshot.get("schemaVersion") not in (1, 4)
-                or not isinstance(span, dict)
-                or not all(isinstance(span.get(k), str) for k in ("start", "end"))
-                or bounds.get("start", "") > span["start"]
-                or bounds.get("end", "9999-12-31") < span["end"]
+            if manifest.get("template") != "ohlcv-factor-lab" or not contains_range(
+                bounds, span, version not in (1, 4)
             ):
                 issues.append(
                     _issue(
                         manifest_path,
                         "intake.window-range",
-                        "Snapshot must be inside the requested daily Factor window",
+                        "Snapshot must be inside the requested Factor window",
                     )
                 )
     surface = snapshot.get("intervalSurface")

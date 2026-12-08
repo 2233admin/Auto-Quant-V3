@@ -29,6 +29,7 @@ asset's own clock and records `availability.predictionAsset`; its dataset and
 Study identity differ from what earlier versions produced for the same inputs,
 and earlier versions cannot read it. Existing Projects verify under their
 original rule.
+Unreleased: Studio supports UTC base-close Factor windows, failed-baseline draft repair, 20-group tear sheets, declared dataset markets, Run-bound validation turnover, mandate questions and identifier-only OpenAlice links. Desk-leader forks still require a separate Core lineage contract. See [[docs/STUDIO]].
 
 Unreleased: Studio binds V1–V6 Factor packages and reports which parameters can change. Strategy rows expose declared markets and validation trade counts; the Run sources endpoint serves frozen candidate code. See [[docs/STUDIO]].
 

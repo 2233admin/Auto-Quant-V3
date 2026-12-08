@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 from shlex import join
 
 from .studio_actions import (
@@ -149,12 +150,16 @@ def datasets(service):
                         continue
                     relative = file.relative_to(service.root).as_posix()
                     data, digest = package_info(service, relative)
+                    venues = {a.get("venue") for a in data["assets"]}
                     items.append(
                         {
                             "path": relative,
                             "sha256": digest,
                             "id": data["id"],
                             "assets": [a["symbol"] for a in data["assets"]],
+                            "assetClass": data.get("assetClass"),
+                            "venue": next(iter(venues)) if len(venues) == 1 else None,
+                            "market": data.get("market"),
                             "provider": ", ".join(
                                 s["provider"]["name"] for s in data["sources"]
                             )
@@ -227,11 +232,26 @@ def request_for(project, package, horizon, assets):
     }
 
 
-def _analysis_options(service, params):
+def _analysis_options(service, params, version):
     window = _params_object(params.get("window", {}), {"start", "end"}, "params/window")
+    if version not in (1, 4):
+        # The date picker sends UTC calendar days; CLI and stored requests use instants.
+        day_edges = {"start": "T00:00:00Z", "end": "T23:59:59.999999999Z"}
+        window = {
+            key: value + day_edges[key]
+            if isinstance(value, str)
+            and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)
+            else value
+            for key, value in window.items()
+        }
     if any(value is None for value in window.values()):
-        raise _validation("params/window", "intake.window-date", "Expected YYYY-MM-DD")
-    bounds = intake._window(**window)
+        code = "intake.window-date" if version in (1, 4) else "intake.window-timestamp"
+        raise _validation(
+            "params/window",
+            code,
+            "Omit an open window endpoint instead of passing null",
+        )
+    bounds = intake.package_window(version, **window)
     section = _params_object(
         params.get("crossSection", {}), set(CROSS_SECTION_FIELDS), "params/crossSection"
     )
@@ -364,8 +384,9 @@ def analysis_preview(
     frames=None,
     *,
     inherited_groups=False,
+    prepared=None,
 ):
-    bounds, options, argv = _analysis_options(service, params)
+    bounds, options, argv = _analysis_options(service, params, package["schemaVersion"])
     universe = [a["symbol"] for a in package["assets"]]
     support = parameter_support(package, request)
     if (
@@ -405,24 +426,32 @@ def analysis_preview(
             ) from exc
     if problems:
         raise ActionError(422, "validation.failed", problems[0].message, problems)
-    if not support["windowSupported"]["supported"]:
-        if bounds:
-            raise _validation(
-                "window",
-                support["windowSupported"]["reason"],
-                "Only daily V1/V4 Factor Lab intake supports a requested window.",
-            )
+    if package["schemaVersion"] not in (1, 4):
         if options:
             raise _validation(
                 "judge/cross_section",
                 support["crossSectionSupported"]["reason"],
                 "A declaration needs daily V1/V4 data.",
             )
-        return (
-            argv,
-            {"parameterSupport": support, "crossSectionPreview": {"tables": []}},
-            "",
-        )
+        protocol = {"parameterSupport": support, "crossSectionPreview": {"tables": []}}
+        if bounds:
+            if prepared is None:
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "request.json"
+                    path.write_text(json.dumps(request), encoding="utf-8")
+                    prepared = intake.prepare_project_intake(
+                        path,
+                        manifest,
+                        TEMPLATES[1],
+                        **bounds,
+                        quantiles=params.get("quantiles"),
+                        periods_per_year=params.get("periodsPerYear"),
+                    )
+            protocol.update(
+                effectiveWindow={"start": prepared.start, "end": prepared.end},
+                requestedWindow=bounds,
+            )
+        return argv, protocol, ""
     if frames is None:
         frames = {
             a["symbol"]: intake._canonical_frame(
@@ -715,11 +744,11 @@ def binding(service, project, trial_hypothesis=None):
 
 
 def initial_path(service, project):
-    if list_runs(project) or list_sessions(project):
+    if list_sessions(project):
         raise ActionError(
             409,
             "studio.blocked",
-            "Initial candidate is frozen after the first Run; edit through its Session",
+            "A Session exists; edit its worktree instead of the initial candidate",
         )
     if not safe_path(service, str(project.root_dir / "request.json")).is_file():
         raise ActionError(
@@ -727,6 +756,25 @@ def initial_path(service, project):
             "studio.blocked",
             "Bind a staged dataset before authoring the first candidate",
         )
+    runs = list_runs(project)
+    if runs:
+        bound = intake.load_project_intake(project)
+        if (
+            not bound
+            or bound["manifest"]["template"] != "ohlcv-factor-lab"
+            or any(
+                run.status != "failed"
+                or run.failure_disposition == "scientific-limit"
+                or run.study_id != bound["study"]["id"]
+                or run.subject_kind != "factor"
+                for run in runs
+            )
+        ):
+            raise ActionError(
+                409,
+                "studio.blocked",
+                "Only repairable failed Runs of the bound initial Factor Study can be repaired here",
+            )
     candidate = safe_path(service, str(project.root_dir / CANDIDATE_RELATIVE))
     if not candidate.is_file():
         raise ActionError(

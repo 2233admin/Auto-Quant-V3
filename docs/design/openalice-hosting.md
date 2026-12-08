@@ -31,6 +31,7 @@ restate it:
 - `--allow-actions` is not part of the manifest command. A host that adds it
   gets V3's local action layer, whose Host/Origin checks expect the loopback
   origin, so actions are not expected to work behind an opaque proxy origin.
+- Standalone Studio's read-only OpenAlice handoff accepts Project, Study, Run, Session, intent and failure code identifiers. It resolves them within the served research scope before encoding the query. The link does not grant authority, transfer research figures or open a conversation. The wire names and refusals are in [[docs/STUDIO]].
 
 ## Research integrity when hosted
 

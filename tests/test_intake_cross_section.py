@@ -263,7 +263,7 @@ class DeclaredIntakeTests(unittest.TestCase):
         for code, flags in (
             ("intake.window-date", ("--start", "2024-13-01")),
             ("intake.window-order", ("--start", END, "--end", START)),
-            ("intake.window-unsupported", ("--dataset", hourly, "--start", START)),
+            ("intake.window-timestamp", ("--dataset", hourly, "--start", START)),
         ):
             with self.subTest(code=code):
                 status, result = cli(*self.base, *flags)

@@ -15,8 +15,7 @@ assets and horizon). Both preview exact argv and execute the existing CLI.
 Intake writes its displayed strict caller request under `.autoquant/idea-inputs`
 before invoking Core. GET `/api/v1/idea-datasets` and `/api/v1/idea` require the
 action token. The controlled candidate write also accepts `session=initial`
-only after strict intake and before any Run/Session; afterwards the existing
-Session gates apply. Started research jobs record the original question and
+after strict intake and before any Run/Session, or to repair failed attempts of that bound Factor Study when no Session exists and no Run succeeded. It confirms the current canonical source hash under the Project lease and spends no trial. The separately confirmed Session start evaluates the corrected bytes. Once a Session exists the existing Session gates apply. Started research jobs record the original question and
 its hash as operational metadata. None of these records changes Judge or Run
 authority. These narrow working-file writes supersede the older blanket
 “only the audit log” and “no browser-side code editing” non-goals below.
@@ -637,7 +636,7 @@ Works with or without `--allow-actions`. It needs no token (it is a read like
 other observation routes). The reserved `session=canonical` reference reads the
 Project candidate for retained Runs without a Session. It is always read-only,
 even with actions enabled, enforces the same byte limit and refuses linked or
-escaped paths. It never authorizes a canonical save after a Run exists.
+escaped paths. `canonical` never authorizes a save; only the narrower `initial` recovery described above can edit after failed attempts.
 
 Session references work with or without actions (the route is a read like
 `/api/v1/snapshot`); when actions are enabled the Host allowlist applies like
