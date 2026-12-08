@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from autoquant.runs import load_run
+from autoquant.runs import execute_study, load_run
 from autoquant.sessions import evaluate_experiment, start_session
 from autoquant.studio_compare import comparison_payload
 from autoquant.studio import (
@@ -15,7 +15,9 @@ from autoquant.studio import (
     build_run_diagnostics,
     create_studio_server,
 )
+from autoquant.studies import create_study
 from autoquant.templates import OHLCV_STUDY_ID
+from tests.study_helpers import make_project, study_definition
 from tests.test_factor_explorer import make_lab, rehash_run
 from tests.test_studio_trials import _hide_test_role
 
@@ -28,6 +30,17 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
         snapshot = build_project_snapshot(workspace.root_dir, project.manifest.id)
         self.assertTrue(snapshot["valid"], snapshot["projects"][0]["diagnostics"])
         return snapshot["projects"][0]
+
+    def _run_url(self, workspace, project, run_id):
+        server = self.enterContext(create_studio_server(workspace.root_dir, port=0))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        return (
+            f"http://127.0.0.1:{server.server_port}/api/v1/run"
+            f"?project={project.manifest.id}&id={run_id}"
+        )
 
     def test_project_hides_only_the_matching_factor_audit(self):
         workspace, project, _ = make_lab(self.root)
@@ -53,10 +66,15 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
         self.assertEqual(
             mixed["factorExplorer"]["summary"]["testAudit"]["meanRankIc"], test_ic
         )
+        self.assertIsNone(mixed.get("factorExplorerWithheld"))
 
         _hide_test_role(candidate)
         hidden = self._project(workspace, project)
         self.assertIsNone(hidden["factorExplorer"])
+        reason = hidden["factorExplorerWithheld"]
+        self.assertEqual(
+            reason, {"code": "studio.audit-withheld", "runId": candidate.result["id"]}
+        )
         rows = {row["id"]: row for row in hidden["runs"]}
         for run_id in (baseline["runId"], visible["runId"]):
             layers = rows[run_id]["metricLayers"]
@@ -80,21 +98,12 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
             workspace.root_dir, project.manifest.id, visible["runId"]
         )
         self.assertIsNone(detail_payload["factorExplorer"])
-        with create_studio_server(workspace.root_dir, port=0) as server:
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                url = f"http://127.0.0.1:{server.server_port}/api/v1/run?project={project.manifest.id}&id={visible['runId']}"
-                with self.assertRaises(HTTPError) as withheld:
-                    urlopen(url, timeout=30)
-                with withheld.exception as response:
-                    self.assertEqual(response.status, 409)
-                    self.assertEqual(
-                        json.load(response)["error"]["code"], "studio.audit-withheld"
-                    )
-            finally:
-                server.shutdown()
-                thread.join()
+        url = self._run_url(workspace, project, candidate.result["id"])
+        with self.assertRaises(HTTPError) as withheld:
+            urlopen(url, timeout=30)
+        with withheld.exception as response:
+            self.assertEqual(response.status, 409)
+            self.assertEqual(json.load(response)["error"]["code"], reason["code"])
         detail = detail_payload["developmentEvidence"]
         compared = comparison_payload(
             {"projects": [hidden]},
@@ -118,6 +127,64 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
         )
         for row in detail["horizonProfile"]:
             self.assertNotIn("test", row)
+
+    def test_verified_factor_run_without_research_integrity_keeps_its_page(self):
+        workspace, project, run = make_lab(self.root)
+        run_id = run.result["id"]
+        # Keep the report's verified split evidence; only the later Run metric
+        # is absent. All three records must describe the same legacy output.
+        for name in (
+            "result.json",
+            "artifacts/factor-report.json",
+            "judge-output.json",
+        ):
+            path = run.root_dir / name
+            record = json.loads(path.read_bytes())
+            del record["metrics"]["research_integrity"]
+            path.write_text(json.dumps(record), encoding="utf-8")
+        rehash_run(run.root_dir)
+        metrics = load_run(project, run_id).result["metrics"]
+        self.assertNotIn("research_integrity", metrics)
+
+        snapshot = self._project(workspace, project)
+        self.assertIsNone(snapshot.get("factorExplorerWithheld"))
+        url = self._run_url(workspace, project, run_id)
+        with urlopen(url, timeout=30) as response:
+            self.assertEqual(response.status, 200)
+            detail = json.load(response)
+        for surface, payload in (("project", snapshot), ("run", detail)):
+            with self.subTest(surface=surface):
+                explorer = payload["factorExplorer"]
+                self.assertIsNotNone(explorer)
+                self.assertEqual(explorer["run"]["id"], run_id)
+                self.assertEqual(
+                    explorer["summary"]["testAudit"]["meanRankIc"],
+                    metrics["test"]["mean_ic"],
+                )
+
+    def test_hidden_run_without_metric_layers_redacts_its_summary(self):
+        workspace, project = make_project(self.root)
+        study = study_definition()
+        create_study(project, study)
+        run = execute_study(project, study.id)
+        self.assertEqual(run.result["status"], "succeeded")
+        # A custom Judge can mention its test score in free text even though
+        # Studio does not know how to turn its metrics into layers.
+        audit_score = 91.75
+        for name in ("result.json", "judge-output.json"):
+            path = run.root_dir / name
+            record = json.loads(path.read_bytes())
+            record["metrics"]["test"] = {"custom_score": audit_score}
+            record["metrics"]["research_integrity"] = {"test_role": "hidden"}
+            record["summary"] = f"Held-out custom score: {audit_score}"
+            path.write_text(json.dumps(record), encoding="utf-8")
+        rehash_run(run.root_dir)
+
+        (row,) = self._project(workspace, project)["runs"]
+        self.assertEqual(row["id"], run.result["id"])
+        self.assertIs(row["history"]["testAuditVisible"], False)
+        self.assertNotIn("metricLayers", row)
+        self.assertNotIn(str(audit_score), row["summary"])
 
     def test_project_retains_portfolio_validation_diagnosis_without_raw_test_path(self):
         workspace, project, run = make_lab(self.root, template="ohlcv-portfolio-lab")
