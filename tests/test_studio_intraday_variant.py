@@ -18,13 +18,14 @@ from autoquant.sessions import (
 from autoquant.studies import load_study
 from autoquant.studio import create_studio_server
 from autoquant.studio_actions import ActionError
+from autoquant.studio_ideas import idea_view
 from autoquant.studio_trials import frozen_parameters
 from autoquant.templates import OHLCV_STUDY_ID as STUDY
 from autoquant.trial_families import family_state
 from autoquant.trial_family_ledger import declare_family
 from autoquant.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import write_multi_interval_inputs, write_session_interval_inputs
-from tests.test_studio_variant import CANDIDATE, TRIAL_SOURCE
+from tests.test_studio_variant import CANDIDATE, TRIAL_SOURCE, variant_case
 
 
 def bind(workspace, project_id, request, package):
@@ -75,6 +76,24 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertTrue(job.done.wait(150), job.to_dict())
         self.assertEqual(job.status, "succeeded", job.to_dict())
         return job.created_refs
+
+    def assert_parameter_support(self, actions, preview, *, daily=False):
+        supported = {"supported": True, "reason": None}
+        expected = {
+            "horizonSupported": supported,
+            "groupsSupported": supported,
+            "windowSupported": supported if daily else {
+                "supported": False, "reason": "intake.window-unsupported"
+            },
+            "crossSectionSupported": supported if daily else {
+                "supported": False, "reason": "study.cross-section-daily"
+            },
+        }
+        pid = preview["project"]
+        variant = next(a for a in actions.catalog(pid)["actions"] if a["id"] == "factor.variant")
+        self.assertEqual(variant["parameterSupport"], expected)
+        self.assertEqual(idea_view(actions, pid)["parameterSupport"], expected)
+        self.assertEqual(preview["parameterSupport"], expected)
 
     def assert_window_refused(self, start, end, *runs):
         params = self.body["params"]
@@ -144,6 +163,7 @@ class StudioIntradayVariantTests(unittest.TestCase):
         baseline = self.session.baseline_run
         self.assert_window_refused("2026-01-02", "2026-01-11", baseline)
         preview = self.actions.preview(self.body)
+        self.assert_parameter_support(self.actions, preview)
         self.assertIs(preview["resume"], False)
         self.assertEqual(preview["trial"]["nextTrial"], 1)
         with self.assertRaises(ActionError) as refusal:
@@ -193,6 +213,7 @@ class StudioIntradayVariantTests(unittest.TestCase):
         declare_family(target, STUDY, "new-hypothesis")
 
         resume = self.actions.preview(self.body)
+        self.assert_parameter_support(self.actions, resume)
         self.assertIs(resume["resume"], True)
         self.assertEqual(resume["display"], "session.start variant")
         self.assertEqual(resume["trial"]["nextTrial"], 1)
@@ -204,3 +225,30 @@ class StudioIntradayVariantTests(unittest.TestCase):
         (original,) = list_experiments(self.source, load_session(self.source, sid))
         self.assertEqual(original.run_id, selected.result["id"])
         self.assertEqual(original.verdict, experiment.result["verdict"])
+
+    def test_daily_variant_can_confirm_a_narrower_window(self):
+        with variant_case() as (ws, session, body, actions):
+            window = {"start": "2024-02-05", "end": "2024-11-15"}
+            body["params"]["changes"] = {"window": window}
+            body["params"]["confirmTrial"] = False
+            with self.assertRaises(ActionError) as refusal:
+                actions.preview(body)
+            self.assertEqual(refusal.exception.code, "trial-gate.confirmation-required")
+            body["params"]["confirmTrial"] = True
+            preview = actions.preview(body)
+            self.assert_parameter_support(actions, preview, daily=True)
+            self.assertEqual(preview["requestedWindow"], window)
+            self.assertEqual(preview["effectiveWindow"], window)
+            self.assertEqual(preview["trial"]["nextTrial"], 2)
+            refs = self.submit(actions, body, preview)
+            target = load_project(ws.projects_dir / "variant")
+            new = load_session(target, refs["sessionId"]).baseline_run
+            self.assertEqual(frozen_parameters(new)["window"], window)
+            self.assertEqual(load_project_intake(target)["manifest"]["requestedWindow"], window)
+            source = load_project(ws.projects_dir / "source")
+            original = load_run(source, session.baseline_run.result["id"])
+            self.assertLess(frozen_parameters(original)["window"]["start"], window["start"])
+            self.assertGreater(frozen_parameters(original)["window"]["end"], window["end"])
+            self.assertEqual(len(list_runs(source)), 1)
+            self.assertEqual(len(list_runs(target)), 1)
+            self.assertEqual(family_state(target, STUDY)["deskTrialCount"], 2)
