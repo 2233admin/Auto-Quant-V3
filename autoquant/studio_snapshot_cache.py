@@ -31,6 +31,10 @@ from .workspace import (
 )
 
 
+# Tool directories that are never research inputs.
+TREE_SKIP = {"__pycache__", ".git", "node_modules"}
+
+
 class RevisionCache:
     """Only active builds have flights. No lock is held across a builder call."""
 
@@ -55,10 +59,13 @@ class RevisionCache:
                     return value
             # Until the builder finishes we don't yet know which peers it reads.
             flight_key = key, revision, tuple(runs.items())
-            future = self.flights.get(flight_key)
+            # Without a revision nothing proves two requests see the same state.
+            future = None if revision is None else self.flights.get(flight_key)
             owner = future is None
             if owner:
-                self.flights[flight_key] = future = Future()
+                future = Future()
+                if revision is not None:
+                    self.flights[flight_key] = future
         if owner:
             try:
                 with collect_inputs() as inputs:
@@ -76,7 +83,8 @@ class RevisionCache:
                 raise
             finally:
                 with self.guard:
-                    del self.flights[flight_key]
+                    if self.flights.get(flight_key) is future:
+                        del self.flights[flight_key]
         inputs, value = future.result()
         include_inputs(inputs)
         return value
@@ -98,7 +106,11 @@ def _tree(root, *, hash_contents=lambda path: False):
         digest.update(os.fsencode(path))
         digest.update(repr(stamp).encode())
         if stamp.is_directory:
-            pending.extend(sorted(path.iterdir(), reverse=True))
+            pending.extend(
+                child
+                for child in sorted(path.iterdir(), reverse=True)
+                if child.name not in TREE_SKIP
+            )
         elif hash_contents(path):
             digest.update(hash_file(path).encode())
     return digest.hexdigest()

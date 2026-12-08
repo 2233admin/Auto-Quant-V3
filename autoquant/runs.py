@@ -23,6 +23,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import progress
+from .file_stamps import file_stamp
 from .observation_inputs import observe_runs
 from .cross_section_contract import echo_issue, protocol_freeze_issue
 from .intervals import (
@@ -136,9 +137,9 @@ _HARNESS_SOURCES = VerifiedReads(8)
 def _harness_source_hash(package_root: Path | None = None) -> str:
     """Reuse the content digest only while the installed source inventory matches."""
     root = package_root or Path(__file__).resolve().parent
-    files: dict[str, tuple[int, int]]
+    files: dict[str, Any]
 
-    def signature() -> dict[str, tuple[int, int]]:
+    def signature() -> dict[str, Any]:
         # Give VerifiedReads a fresh snapshot each time, including on its
         # post-hash check. Directory mtimes alone miss nested adds/removals.
         nonlocal files
@@ -165,8 +166,9 @@ def _harness_source_hash(package_root: Path | None = None) -> str:
                         and Path(name).suffix != ".pyc"
                         and child.is_file(follow_symlinks=False)
                     ):
-                        info = child.stat(follow_symlinks=False)
-                        files[relative] = (info.st_size, info.st_mtime_ns)
+                        # Size and mtime alone miss a same-size edit with a
+                        # restored mtime; the full stamp carries change time.
+                        files[relative] = file_stamp(child.path)
         return files
 
     def compute() -> str:
