@@ -18,6 +18,7 @@ from autoquant.templates import OHLCV_STUDY_ID
 from tests.study_helpers import make_project, study_definition
 from tests.test_factor_explorer import make_lab, rehash_run
 from tests.test_studio_actions import FakeHandle
+from tests.test_studio_history_curves import retain_run_artifacts
 
 
 def _hide_test_role(run):
@@ -71,7 +72,7 @@ class StudioTrialTests(unittest.TestCase):
                 self.assertEqual(
                     baseline["objectiveValue"], session.manifest["baseline"]["value"]
                 )
-                self.assertFalse(baseline.get("diagnostic"))
+                self.assertNotIn("diagnostic", baseline)
                 self.assertEqual(baseline["curveKind"], "long-short-growth")
                 self.assertGreater(baseline["validationSpread"]["observations"], 0)
                 self.assertEqual(
@@ -97,7 +98,12 @@ class StudioTrialTests(unittest.TestCase):
                 self.assertEqual(odd["trial"], visible["trial"])
                 self.assertNotIn("parameters", odd)
                 self.assertEqual(
-                    odd["diagnostic"]["code"], "studio.trial-evidence-unavailable"
+                    odd["diagnostic"],
+                    {
+                        "code": "studio.run-evidence-unavailable",
+                        "path": pointer["runId"],
+                        "cause": "RuntimeError",
+                    },
                 )
 
                 # The verified candidate has an old, unreadable coverage figure:
@@ -105,10 +111,21 @@ class StudioTrialTests(unittest.TestCase):
                 report_path = candidate_root / "artifacts/factor-report.json"
                 report = json.loads(report_path.read_bytes())
                 coverage = report["coverageByAsset"]
-                coverage[next(iter(coverage))] = 10**400
-                for label, content in (
-                    ("coverage-overflow", json.dumps(report).encode("utf-8")),
-                    ("malformed-json", b"{not json"),
+                asset = next(iter(coverage))
+                coverage[asset] = 10**400
+                for label, content, path, cause in (
+                    (
+                        "coverage-overflow",
+                        json.dumps(report).encode("utf-8"),
+                        f"factor-report/coverageByAsset/{asset}",
+                        "factor.number",
+                    ),
+                    (
+                        "malformed-json",
+                        b"{not json",
+                        str(report_path),
+                        "factor.report-json",
+                    ),
                 ):
                     with self.subTest(report=label):
                         report_path.write_bytes(content)
@@ -131,8 +148,12 @@ class StudioTrialTests(unittest.TestCase):
                             bad["hypothesis"], "Repeat the baseline signal."
                         )
                         self.assertEqual(
-                            bad["diagnostic"]["code"],
-                            "studio.trial-evidence-unavailable",
+                            bad["diagnostic"],
+                            {
+                                "code": "studio.run-evidence-invalid",
+                                "path": path,
+                                "cause": cause,
+                            },
                         )
                         for key in ("curveKind", "points", "validationSpread"):
                             self.assertNotIn(key, bad)
@@ -159,6 +180,15 @@ class StudioTrialTests(unittest.TestCase):
                             bad["parameters"]["universe"], frozen["dataset"]["universe"]
                         )
                         self.assertEqual(bad["parameters"], visible["parameters"])
+
+                retain_run_artifacts(candidate_root, set())
+                payload = self._get_trials(server, project.manifest.id, sid)
+                healthy, unpublished = payload["trials"]
+                self.assertEqual(healthy, baseline)
+                self.assertEqual(unpublished["trial"], visible["trial"])
+                self.assertEqual(unpublished["objectiveValue"], pointer["value"])
+                for key in ("diagnostic", "curveKind", "points", "validationSpread"):
+                    self.assertNotIn(key, unpublished)
             finally:
                 server.shutdown()
                 thread.join()

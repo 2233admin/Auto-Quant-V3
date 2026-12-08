@@ -19,7 +19,7 @@ from autoquant.trial_family_ledger import declare_family
 from autoquant.trial_gate import gate_state
 from autoquant.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import write_intake_inputs
-from tests.test_studio_actions import FakeHandle, FakeSpawn
+from tests.test_studio_actions import FakeHandle, FakeSpawn, alter_normalized_volume
 
 CANDIDATE = "factors/candidate.py"
 TRIAL_SOURCE = (
@@ -306,6 +306,24 @@ class StudioVariantTests(unittest.TestCase):
             )
             self.assertFalse((ws.projects_dir / "variant").exists())
 
+    def test_variant_refuses_changed_normalized_bytes_at_preview_and_confirm(self):
+        spawn = FakeSpawn()
+        with variant_case(spawn=spawn) as (ws, _, body, actions):
+            command = confirmed(actions, body)
+            asset = ws.projects_dir / "source/data/ohlcv/S0.csv"
+            alter_normalized_volume(asset)
+
+            for submit, payload in ((actions.preview, body), (actions.create, command)):
+                with self.subTest(stage=submit.__name__):
+                    with self.assertRaises(ActionError) as refusal:
+                        submit(payload)
+                    self.assertIn(
+                        ("intake.data-hash", asset),
+                        {(i.code, Path(i.path)) for i in refusal.exception.issues},
+                    )
+            self.assertEqual(spawn.calls, [])
+            self.assertFalse((ws.projects_dir / "variant").exists())
+
     def test_variant_confirm_refuses_changed_candidate_source(self):
         with variant_case() as (ws, session, body, actions):
             del body["params"]["trial"]
@@ -434,7 +452,7 @@ class StudioVariantTests(unittest.TestCase):
             # The runner calls spawn after confirmation. Change the target at that
             # boundary to prove the child rechecks it, not just the server preview.
             candidate = target / CANDIDATE
-            extra = target / "factors" / "unexpected.pyc"
+            extra = target / "factors" / "unexpected.txt"
             for mutate, restore, reason in (
                 (
                     lambda: candidate.write_bytes(TRIAL_SOURCE.replace(b"(5,", b"(4,")),

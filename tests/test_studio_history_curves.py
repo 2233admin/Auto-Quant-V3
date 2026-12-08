@@ -15,9 +15,23 @@ from autoquant.run_history import history_row
 from autoquant.runs import list_runs, load_run
 from autoquant.studio import build_studio_snapshot, create_studio_server
 from autoquant.studio_compare import serve_history
-from autoquant.workspace import AutoQuantValidationError, load_project
+from autoquant.workspace import load_project
 from tests.test_factor_conversion import SOURCE, build_source
 from tests.test_factor_explorer import rehash_run
+
+
+def retain_run_artifacts(run_root, kinds):
+    """Model an older judge that published only these kinds in a verified Run."""
+    for name in ("result.json", "judge-output.json"):
+        path = run_root / name
+        record = json.loads(path.read_bytes())
+        if name == "result.json":
+            for item in record["artifacts"]:
+                if item["kind"] not in kinds:
+                    (run_root / item["path"]).unlink()
+        record["artifacts"] = [a for a in record["artifacts"] if a["kind"] in kinds]
+        path.write_text(json.dumps(record), encoding="utf-8")
+    rehash_run(run_root)
 
 
 class StudioHistoryCurvesTests(unittest.TestCase):
@@ -117,28 +131,68 @@ class StudioHistoryCurvesTests(unittest.TestCase):
         self.assertEqual(spread["annualizedReturn"], annualized.get("return"))
         self.assertEqual(spread["annualizedSharpe"], annualized.get("sharpe"))
 
-    def test_rejected_older_evidence_leaves_no_curve_or_factor_card_diagnostic(self):
+    def test_rejected_older_factor_evidence_reports_core_issue_on_its_row(self):
         root, project, older, latest = self.desk
         run_root = load_run(project, older).root_dir
         daily = run_root / "artifacts" / "daily-factor-evidence.csv"
         lines = daily.read_bytes().splitlines(keepends=True)
         daily.write_bytes(b"".join(lines[:-1]))
         rehash_run(run_root)
-        verified = load_run(project, older)
-        with self.assertRaises(AutoQuantValidationError):
-            factor_explorer.factor_run_evidence(verified)
 
         (snapshot,) = build_studio_snapshot(root)["projects"]
         self.assertEqual(snapshot["factorExplorer"]["run"]["id"], latest)
         page = self.older_history_page(root)
         (row,) = page["rows"]
         self.assertEqual((row["id"], row["status"]), (older, "succeeded"))
-        self.assertFalse(row.get("points"))
-        self.assertIsNone(row.get("validationSpread"))
+        self.assertEqual(
+            row["diagnostic"],
+            {
+                "code": "studio.run-evidence-invalid",
+                "path": str(daily),
+                "cause": "factor.split-rows",
+            },
+        )
+        for key in ("curveKind", "points", "validationSpread"):
+            self.assertNotIn(key, row)
         for diagnostics in (snapshot["diagnostics"], page["diagnostics"]):
             self.assertNotIn(
                 f"factor-card:{older}", [d["category"] for d in diagnostics]
             )
+
+    def test_hash_failure_during_lazy_history_read_keeps_the_snapshot_row(self):
+        root, project, older, _ = self.desk
+        snapshot = build_studio_snapshot(root)
+        run = load_run(project, older)
+        # The snapshot already verified this older Run's identity. The later
+        # page read must not trust evidence changed since that observation.
+        report = run.root_dir / "artifacts/factor-report.json"
+        with report.open("ab") as f:
+            f.write(b"\n")
+
+        handler = Mock(path="/api/v1/runs?offset=1&limit=1")
+        serve_history(handler, "/api/v1/runs", root, None, lambda: snapshot, False)
+        status, page = handler._json.call_args.args
+        self.assertEqual(status, 200)
+        (row,) = page["rows"]
+        self.assertEqual((row["id"], row["status"]), (older, "succeeded"))
+        self.assertEqual(
+            row["diagnostic"],
+            {
+                "code": "studio.run-evidence-invalid",
+                "path": str(run.root_dir),
+                "cause": "run.tampered",
+            },
+        )
+        for key in ("curveKind", "points", "validationSpread"):
+            self.assertNotIn(key, row)
+
+    def test_older_factor_run_without_published_artifacts_has_no_diagnostic(self):
+        root, project, older, _ = self.desk
+        retain_run_artifacts(load_run(project, older).root_dir, set())
+        (row,) = self.older_history_page(root)["rows"]
+        self.assertEqual((row["id"], row["status"]), (older, "succeeded"))
+        for key in ("diagnostic", "curveKind", "points", "validationSpread"):
+            self.assertNotIn(key, row)
 
     def test_cold_history_retains_latest_run_when_its_coverage_overflows(self):
         root, project, older_id, latest_id = self.desk
@@ -147,17 +201,35 @@ class StudioHistoryCurvesTests(unittest.TestCase):
         report = json.loads(report_path.read_text(encoding="utf-8"))
         coverage = report["coverageByAsset"]
         # Valid JSON integer, too large for the optional evidence reader's float.
-        coverage[next(iter(coverage))] = 10**400
+        asset = next(iter(coverage))
+        coverage[asset] = 10**400
         report_path.write_text(json.dumps(report), encoding="utf-8")
         rehash_run(run.root_dir)
 
+        expected = {
+            "code": "studio.run-evidence-invalid",
+            "path": f"factor-report/coverageByAsset/{asset}",
+            "cause": "factor.number",
+        }
+        (snapshot,) = build_studio_snapshot(root)["projects"]
+        self.assertIsNone(snapshot["factorExplorer"])
+        (issue,) = [
+            d
+            for d in snapshot["diagnostics"]
+            if d["category"] == f"factor-explorer:{latest_id}"
+        ]
+        self.assertEqual(issue["cause"], expected["cause"])
+        self.assertEqual(issue["path"], expected["path"])
+
         latest, older = self.history_page(root)["rows"]
+        self.assertEqual(latest["diagnostic"], expected)
         self.assertEqual((latest["id"], latest["status"]), (latest_id, "succeeded"))
         self.assertEqual(
             latest["primaryValue"], run.result["metrics"]["validation_mean_ic"]
         )
-        self.assertFalse(latest.get("points"))
-        self.assertNotIn("curveKind", latest)
+        for key in ("curveKind", "points", "validationSpread"):
+            self.assertNotIn(key, latest)
+        self.assertNotIn("diagnostic", older)
         self.assertEqual(older["id"], older_id)
         self.assertEqual(older["curveKind"], "long-short-growth")
         self.assertTrue(older["points"])
@@ -192,6 +264,14 @@ class StudioHistoryCurvesTests(unittest.TestCase):
         self.assertEqual(status, 200)
         odd, healthy = page["rows"]
         self.assertEqual((odd["id"], odd["status"]), (latest_id, "succeeded"))
+        self.assertEqual(
+            odd["diagnostic"],
+            {
+                "code": "studio.run-evidence-unavailable",
+                "path": latest_id,
+                "cause": "RuntimeError",
+            },
+        )
         self.assertFalse(odd.get("points"))
         self.assertNotIn("curveKind", odd)
         self.assertEqual(healthy["id"], older_id)

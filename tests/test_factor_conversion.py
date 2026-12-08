@@ -396,9 +396,7 @@ class FactorConversionTests(unittest.TestCase):
     def test_discovery_uses_recorded_market_identity_but_preview_checks_bytes(self):
         workspace = self.copy()
         source = workspace / "projects" / SOURCE
-        asset = next((source / "data/ohlcv").glob("*.csv"))
-        with asset.open("ab") as f:
-            f.write(b"\n")
+        studio_action_tests.alter_normalized_volume(source / "data/ohlcv/AAPL.csv")
         server = self._serve(
             initialize_workspace_ctx(workspace), spawn=studio_action_tests.FakeSpawn()
         )
@@ -421,7 +419,7 @@ class FactorConversionTests(unittest.TestCase):
             },
         )
         self.assertEqual(status, 409)
-        self.assertIn("hash mismatch", refusal["error"]["message"])
+        self.assertIn("Normalized asset hash mismatch", refusal["error"]["message"])
         self.assertFalse((workspace / "projects/not-created").exists())
 
     def test_studio_action_preview_confirmations_audit_and_actions_off(self):

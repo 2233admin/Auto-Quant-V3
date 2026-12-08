@@ -93,6 +93,13 @@ exact delayed-entry/holding clock, matched reference, and overlap policy. It
 contains no editable candidate and runs directly once the content-locked
 package and policy are ready. Template choice is construction input and is not
 recorded as a runtime parent in `autoquant.json`.
+
+The optional `kind` in `autoquant.json` is a display classification. New
+Projects record the template's sole lane id when it has one, otherwise the
+template id (`blank` or `ohlcv-research-desk`). It grants no authority.
+Older manifests without `kind` remain readable; Studio shows an unknown
+archive kind as JSON `null` rather than inferring one from the current Studies.
+
 `--template ohlcv-book-path-stress-lab` creates a fixed descriptive Study over
 one reported or hypothetical funded book. It binds the position snapshot and
 one immutable fixed-unit terminal-loss episode policy, requires split-adjusted

@@ -223,6 +223,23 @@ class IntakeWindowTests(unittest.TestCase):
         self.assertEqual(receipt["datasetHash"], study.dataset_hash)
         self.assertEqual(receipt["datasetSnapshotHash"], sha(snapshot))
         self.assertNotIn("requestedWindow", receipt)
+        # The size map is additive. Keep both platform-specific golden hashes
+        # for all pre-existing snapshot fields, including every CSV hash.
+        records = json.loads(snapshot)
+        self.assertEqual(
+            records.pop("normalizedFileSizes"),
+            {
+                asset["normalizedPath"]: (root / "data" / asset["normalizedPath"])
+                .stat()
+                .st_size
+                for asset in records["assets"]
+            },
+        )
+        legacy_bytes = (
+            (json.dumps(records, indent=2, sort_keys=True) + "\n")
+            .replace("\n", os.linesep)
+            .encode("utf-8")
+        )
         if windows:
             expected = (
                 "024808dc7d4058a2f0c7aeceb8a90d6fdd66e6d145ce54c8004f13436aa0bc75",
@@ -237,6 +254,6 @@ class IntakeWindowTests(unittest.TestCase):
         clock_line = b'    "periods_per_year": 252,' + os.linesep.encode()
         self.assertEqual(raw.count(clock_line), 1)
         self.assertEqual(
-            (sha(snapshot), sha(raw.replace(clock_line, b""))),
+            (sha(legacy_bytes), sha(raw.replace(clock_line, b""))),
             expected,
         )

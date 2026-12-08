@@ -154,8 +154,7 @@ def prepare_inputs(plan, request_path):
 
 
 def verify_target_files(service, target, files):
-    # A resume must match the physical seed, not just the Study source hash
-    # (which deliberately ignores files such as .pyc and __pycache__).
+    # Import caches aren't part of the seed. Compare every other file by bytes.
     root = safe_path(service, str(target / "factors"))
     if not root.is_dir():
         raise blocked("Cannot resume: missing factors/ directory")
@@ -165,7 +164,10 @@ def verify_target_files(service, target, files):
         for entry in pending.pop().iterdir():
             path = safe_path(service, str(entry))
             if path.is_dir():
-                pending.append(path)
+                if path.name != "__pycache__":
+                    pending.append(path)
+                continue
+            if path.suffix == ".pyc" and path.is_file():
                 continue
             name = path.relative_to(target).as_posix()
             if name not in files or not path.is_file():

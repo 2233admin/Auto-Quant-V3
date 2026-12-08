@@ -28,6 +28,11 @@ library identifies the Session leader and a different latest attempt. New
 fixed Factor intakes freeze a verified annualization basis; historical Runs
 retain their original authority. See [[plans/run-bound-compact-factor]].
 
+Unreleased: Studio labels recorded market-data checks, detects changed file
+sizes and offers a fresh byte check for one Project. History and trial rows
+distinguish invalid evidence from missing figures, and Project snapshots name
+withheld Factor audits. See [[docs/STUDIO]].
+
 Unreleased: the hourly Factor Judge reconciles each materialized interval
 without repeated normalization and batches its cross-sectional evidence.
 New intakes fix bounded panel-size deadlines before evaluation; existing

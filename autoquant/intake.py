@@ -3190,6 +3190,7 @@ def materialize_intake_dataset(
     )
     output.mkdir(parents=True)
     asset_records: list[dict[str, Any]] = []
+    normalized_sizes: dict[str, int] = {}
     observed_intraday_dates: list[list[str]] = []
     for asset in intake.assets:
         asset_start = str(asset.frame["timestamp"].iloc[0])
@@ -3268,10 +3269,12 @@ def materialize_intake_dataset(
                     lineterminator="\n",
                     float_format="%.12g",
                 )
+                normalized_path = f"ohlcv/{interval}/{asset.symbol}.csv"
+                normalized_sizes[normalized_path] = target.stat().st_size
                 interval_records.append(
                     {
                         "interval": interval,
-                        "normalizedPath": f"ohlcv/{interval}/{asset.symbol}.csv",
+                        "normalizedPath": normalized_path,
                         "normalizedHash": hash_file(target),
                         "observations": len(frame),
                         "start": (
@@ -3291,10 +3294,12 @@ def materialize_intake_dataset(
                 lineterminator="\n",
                 float_format="%.12g",
             )
+            normalized_path = f"ohlcv/{asset.symbol}.csv"
+            normalized_sizes[normalized_path] = target.stat().st_size
             asset_records.append(
                 {
                     **common,
-                    "normalizedPath": f"ohlcv/{asset.symbol}.csv",
+                    "normalizedPath": normalized_path,
                     "normalizedHash": hash_file(target),
                     "observations": len(asset.frame),
                 }
@@ -3315,6 +3320,7 @@ def materialize_intake_dataset(
         "template": intake.template,
         "studyId": study_id,
         "assets": asset_records,
+        "normalizedFileSizes": normalized_sizes,
     }
     if intake.multi_source:
         snapshot["sources"] = intake.package["sources"]
@@ -4309,6 +4315,33 @@ def _validate_snapshot(
     snapshot: dict[str, Any],
     path: Path,
 ) -> list[ValidationIssue]:
+    if "normalizedFileSizes" not in snapshot:
+        return _validate_snapshot_records(snapshot, path)
+    records = snapshot.copy()
+    sizes = records.pop("normalizedFileSizes")
+    issues = _validate_snapshot_records(records, path)
+    if not issues:
+        expected = {
+            row["normalizedPath"]
+            for asset in snapshot["assets"]
+            for row in asset.get("intervals", [asset])
+        }
+        if (
+            not isinstance(sizes, dict)
+            or sizes.keys() != expected
+            or any(type(size) is not int or size < 0 for size in sizes.values())
+        ):
+            issues.append(
+                _issue(
+                    path,
+                    "intake.snapshot-file-sizes",
+                    "Expected a byte length for each normalized asset path",
+                )
+            )
+    return issues
+
+
+def _validate_snapshot_records(snapshot, path):
     if snapshot.get("schemaVersion") == MULTI_SOURCE_OBSERVED_SCHEMA_VERSION:
         return _validate_v6_snapshot(snapshot, path)
     if snapshot.get("schemaVersion") == OBSERVED_INTRADAY_SCHEMA_VERSION:
@@ -4320,6 +4353,24 @@ def _validate_snapshot(
     if snapshot.get("schemaVersion") == 2:
         return _validate_v2_snapshot(snapshot, path)
     return _validate_v1_snapshot(snapshot, path)
+
+
+def _normalized_size_issues(snapshot, row, path):
+    sizes = snapshot.get("normalizedFileSizes")
+    if isinstance(sizes, dict) and row.get("normalizedPath") in sizes:
+        try:
+            actual = path.stat().st_size
+        except OSError as error:
+            return [_issue(path, "intake.data-stat", str(error))]
+        if actual != sizes[row["normalizedPath"]]:
+            return [
+                _issue(
+                    path,
+                    "intake.data-size",
+                    "Normalized asset byte length differs from the snapshot",
+                )
+            ]
+    return []
 
 
 def _snapshot_annualization(
@@ -4621,6 +4672,7 @@ def load_project_intake(project: ProjectContext) -> dict[str, Any] | None:
                     )
                 )
                 continue
+            issues.extend(_normalized_size_issues(snapshot, row, normalized_path))
             digest = (
                 study.dataset_hashes.get(
                     normalized_path.relative_to(data_root).as_posix()
@@ -5325,7 +5377,9 @@ def _bound_dataset_snapshot(
                         "Snapshot asset is outside the Study dataset closure",
                     )
                 )
-            elif (
+                continue
+            issues.extend(_normalized_size_issues(snapshot, row, normalized_path))
+            if (
                 dataset_files[full_relative] if recorded else hash_file(normalized_path)
             ) != row.get("normalizedHash"):
                 issues.append(

@@ -1041,6 +1041,7 @@ class StudioObservationTests(unittest.TestCase):
             "harness": {},
             "source": {},
             "valid": True,
+            "marketData": {"verification": "recorded-manifest"},
             "diagnostics": [],
             "projects": [],
         }

@@ -119,13 +119,12 @@ def validation_spread(explorer):
 def compact_factor(run):
     from .factor_explorer import factor_run_evidence
     from .run_history import test_audit_visible
+    from .studio_run_evidence import declares_explorer
 
     if (
         run.result["status"] != "succeeded"
         or run.result["objective"]["metric"] != "validation_mean_ic"
-        or not any(
-            a.get("kind") == "factor-report" for a in run.result.get("artifacts", ())
-        )
+        or not declares_explorer(run, "factor")
     ):
         return {}
     return compact_evidence(

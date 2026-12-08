@@ -5,6 +5,7 @@ import json
 from .decision_matrix import BASELINE_HYPOTHESIS
 from .factor_cards import compact_factor
 from .runs import load_run, run_read_memo
+from .studio_run_evidence import declares_explorer, evidence_diagnostics, row_diagnostic
 from .sessions import load_session, list_experiments
 from .workspace import AutoQuantValidationError, ValidationIssue
 from .horizons import RESEARCH_HORIZON, load_research_horizon
@@ -75,7 +76,7 @@ def trial_figures(project, run):
     if (
         r["objective"]["metric"] != "validation_net_sharpe"
         or r["status"] != "succeeded"
-        or not any(a["kind"] == "portfolio-daily" for a in r["artifacts"])
+        or not declares_explorer(run, "portfolio")
     ):
         return compact_factor(run)
     from .portfolio_cards import portfolio_points
@@ -147,11 +148,10 @@ def session_trials(project, session_id, *, runner=None):
             try:
                 result["parameters"] = frozen_parameters(run)
                 result.update(trial_figures(project, run))
-            except Exception:
-                result["diagnostic"] = {
-                    "code": "studio.trial-evidence-unavailable",
-                    "path": r["id"],
-                }
+            except Exception as error:
+                result["diagnostic"] = row_diagnostic(
+                    evidence_diagnostics(r["id"], error)[0]
+                )
             return result
 
         rows = [row(s.baseline_run)]

@@ -10,7 +10,13 @@ from urllib.request import urlopen
 from autoquant.studio import build_workspace_summary, create_studio_server
 from autoquant.studio_actions import ActionError
 from autoquant.studio_project_metadata import metadata, metadata_path
-from autoquant.workspace import initialize_workspace, create_project
+from autoquant.workspace import (
+    PROJECT_MANIFEST,
+    AutoQuantValidationError,
+    create_project,
+    initialize_workspace,
+    load_project,
+)
 from tests import test_studio_actions as http_tests
 
 
@@ -266,20 +272,49 @@ class StudioProjectMetadataTests(unittest.TestCase):
                 self.assertEqual(display, {})
                 self.assertEqual(diagnostic["code"], "studio.invalid-project-metadata")
 
+    def test_project_manifest_kind_is_optional_but_not_an_empty_declaration(self):
+        directory = self.enterContext(TemporaryDirectory())
+        root = initialize_workspace(Path(directory) / "desk").root_dir
+        project = create_project(root, "empty-lab")
+        path = project.root_dir / PROJECT_MANIFEST
+        raw = json.loads(path.read_bytes())
+        self.assertEqual(raw.pop("kind"), "blank")
+        path.write_text(json.dumps(raw), encoding="utf-8")
+        historical = load_project(project.root_dir).manifest
+        self.assertIsNone(historical.kind)
+        self.assertEqual(historical.to_dict(), raw)
+
+        for invalid in (None, "", "   ", 1):
+            with self.subTest(kind=invalid):
+                path.write_text(json.dumps({**raw, "kind": invalid}), encoding="utf-8")
+                with self.assertRaises(AutoQuantValidationError) as caught:
+                    load_project(project.root_dir)
+                self.assertEqual(caught.exception.issues[0].path, f"{path}/kind")
+
     def test_workspace_get_lists_archives_and_restores_legacy_project(self):
         directory = self.enterContext(TemporaryDirectory())
         root = initialize_workspace(Path(directory) / "desk").root_dir
         legacy = create_project(
             root, "old", name="Manifest name", template="ohlcv-factor-lab"
         )
-        create_project(root, "new", name="New factor", template="ohlcv-factor-lab")
+        current = create_project(
+            root, "new", name="New factor", template="ohlcv-factor-lab"
+        )
+        # Both have Factor Studies; only the explicit Project declaration counts.
+        for project, declared_kind in ((legacy, None), (current, "custom-lane")):
+            manifest = project.root_dir / PROJECT_MANIFEST
+            fields = json.loads(manifest.read_bytes())
+            self.assertEqual(fields.pop("kind"), "factor")
+            if declared_kind is not None:
+                fields["kind"] = declared_kind
+            manifest.write_text(json.dumps(fields), encoding="utf-8")
         path = metadata_path(root, legacy)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b'{"archived":true}')
         legacy_row = {
             "id": "old",
             "name": "Manifest name",
-            "kind": "factor",
+            "kind": None,
             "archivedAt": None,
         }
 
@@ -292,9 +327,9 @@ class StudioProjectMetadataTests(unittest.TestCase):
         self.addCleanup(thread.join, timeout=3)
         self.addCleanup(server.shutdown)
 
-        def workspace():
+        def get(route):
             with urlopen(
-                f"http://127.0.0.1:{server.server_port}/api/v1/workspace", timeout=10
+                f"http://127.0.0.1:{server.server_port}/api/v1/{route}", timeout=10
             ) as response:
                 return json.load(response)
 
@@ -324,11 +359,12 @@ class StudioProjectMetadataTests(unittest.TestCase):
             self.assertEqual(status, 200, result)
             return result["data"]
 
-        initial = workspace()
+        initial = get("workspace")
         self.assertEqual(initial["archivedProjects"], [legacy_row])
         self.assertEqual([p["id"] for p in initial["projects"]], ["new"])
         self.assertIsNone(initial["source"]["workspace"]["defaultProject"])
         self.assertEqual(path.read_bytes(), b'{"archived":true}')
+        self.assertEqual(get("project?id=new")["archivedProjects"], [])
 
         actions.create(
             self._confirmed(
@@ -339,24 +375,24 @@ class StudioProjectMetadataTests(unittest.TestCase):
             )
         )
         archived = typed("project.archive", "new")
-        summary = workspace()
+        summary = get("workspace")
         self.assertEqual(summary["projects"], [])
-        self.assertEqual(
-            sorted(summary["archivedProjects"], key=lambda row: row["id"]),
-            [
-                {
-                    "id": "new",
-                    "name": "Display name",
-                    "kind": "factor",
-                    "archivedAt": archived["archivedAt"],
-                },
-                legacy_row,
-            ],
-        )
+        current_row = {
+            "id": "new",
+            "name": "Display name",
+            "kind": "custom-lane",
+            "archivedAt": archived["archivedAt"],
+        }
+        self.assertCountEqual(summary["archivedProjects"], [current_row, legacy_row])
+        for row in (current_row, legacy_row):
+            with self.subTest(project=row["id"]):
+                snapshot = get(f"project?id={row['id']}")
+                self.assertEqual(snapshot["archivedProjects"], [row])
+                self.assertEqual([p["id"] for p in snapshot["projects"]], [row["id"]])
 
         typed("project.restore", "old")
         typed("project.restore", "new")
-        restored = workspace()
+        restored = get("workspace")
         self.assertEqual(restored["archivedProjects"], [])
         self.assertEqual(restored["source"]["workspace"]["defaultProject"], "old")
         self.assertEqual(

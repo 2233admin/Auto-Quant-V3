@@ -12,6 +12,7 @@
     "studies": "studies"
   },
   "id": "sample-research-desk",
+  "kind": "ohlcv-research-desk",
   "name": "Sample Research Desk",
   "research_program": "research.md",
   "schema_version": 1

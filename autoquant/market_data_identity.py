@@ -36,6 +36,9 @@ SNAPSHOT_NAME = "snapshot.json"
 # hashes, market clock/calendar/timezone, adjustment, frequency/intervals,
 # time range, provider/package claims, template and Study id.
 REQUEST_ONLY_SNAPSHOT_FIELDS = frozenset({"requestHash", "requestedAssets"})
+# Byte lengths are a stat tripwire, not a separate economic identity. Old
+# snapshots pin the same normalized content by hash but do not record sizes.
+NON_MARKET_SNAPSHOT_FIELDS = REQUEST_ONLY_SNAPSHOT_FIELDS | {"normalizedFileSizes"}
 
 
 _SNAPSHOT_BYTES = VerifiedReads(32)
@@ -91,9 +94,7 @@ def market_data_identity(project, run):
             ):
                 return None
             manifests[relative] = {
-                k: v
-                for k, v in snapshot.items()
-                if k not in REQUEST_ONLY_SNAPSHOT_FIELDS
+                k: v for k, v in snapshot.items() if k not in NON_MARKET_SNAPSHOT_FIELDS
             }
     except (OSError, ValueError, KeyError, TypeError, AutoQuantValidationError):
         return None
@@ -119,7 +120,7 @@ def snapshot_market_identity(snapshot):
 
     if not isinstance(snapshot, dict) or snapshot.get("kind") != DATASET_SNAPSHOT_KIND:
         return None
-    excluded = REQUEST_ONLY_SNAPSHOT_FIELDS | CONSTRUCTION_ONLY_SNAPSHOT_FIELDS
+    excluded = NON_MARKET_SNAPSHOT_FIELDS | CONSTRUCTION_ONLY_SNAPSHOT_FIELDS
     return hash_json({k: v for k, v in snapshot.items() if k not in excluded})
 
 
