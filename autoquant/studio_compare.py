@@ -96,7 +96,7 @@ def set_comparison_payload(snapshot, query, directory, project_id):
 
 def _history_curves(rows, directory, project_id):
     from .factor_cards import compact_factor
-    from .portfolio_cards import portfolio_points
+    from .portfolio_cards import compact_portfolio
     from .portfolio_explorer import load_portfolio_diagnostics
     from .runs import load_run, run_read_memo
     from .studio_charts import resolve_studio_project
@@ -120,9 +120,8 @@ def _history_curves(rows, directory, project_id):
                 if metric == "validation_mean_ic":
                     row.update(compact_factor(load_run(project, row["id"])))
                 elif declares_explorer(load_run(project, row["id"]), "portfolio"):
-                    row.update(
-                        portfolio_points(load_portfolio_diagnostics(project, row["id"]))
-                    )
+                    explorer = load_portfolio_diagnostics(project, row["id"])
+                    row.update(compact_portfolio(explorer))
             except Exception as error:
                 row["diagnostic"] = row_diagnostic(
                     evidence_diagnostics(row["id"], error)[0]

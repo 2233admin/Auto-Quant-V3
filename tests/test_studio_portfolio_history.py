@@ -13,7 +13,7 @@ from autoquant.portfolio_explorer import _parse_daily
 from autoquant.portfolio_performance import _path_projection
 from autoquant.portfolio_explorer import load_portfolio_diagnostics
 from autoquant.run_history import history_row
-from autoquant.runs import load_run, run_read_memo
+from autoquant.runs import execute_study, load_run, run_read_memo
 from autoquant.sessions import start_session
 from autoquant.studio import build_studio_snapshot
 from autoquant.studio_compare import serve_history
@@ -41,6 +41,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
             template=prepared.template,
             template_intake=prepared,
         )
+        execute_study(project, PORTFOLIO_STUDY_ID)
         session = start_session(project, PORTFOLIO_STUDY_ID)
         sid, run = session.manifest["id"], session.baseline_run
         rid = run.result["id"]

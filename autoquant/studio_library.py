@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .factor_cards import factor_points, validation_spread
 from .factor_run_roles import run_role, study_sessions
-from .portfolio_cards import portfolio_points
+from .portfolio_cards import compact_portfolio
 from .runs import load_run
 from .run_history import audit_visible, finite
 from .research_verdict import factor_development_verdict
@@ -334,13 +334,14 @@ def library_projection(project, snapshot, workspace_root):
             )
         result["strategy"] = {
             "state": state,
+            "request": (snapshot.get("intake") or {}).get("request"),
             "evidence": evidence,
             "net": validation.get("net") if exact else None,
             "sharpe": finite((validation.get("net") or {}).get("sharpe"))
             if exact
             else None,
             "updatedAt": _ended_at(latest or (runs[0] if runs else None)),
-            **(portfolio_points(explorer) if exact else {"points": []}),
+            **(compact_portfolio(explorer) if exact else {"points": []}),
             "studyId": latest["studyId"]
             if latest
             else sorted(portfolio_ids)[0]

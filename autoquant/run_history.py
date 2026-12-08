@@ -61,7 +61,18 @@ def _dataset_identity(dataset):
     }
 
 
-def history_row(run):
+def _portfolio_request(metrics, intake):
+    """The verified desk request, only if this Run's own mandate bound it."""
+    if not intake:
+        return None
+    source = (metrics.get("portfolio_mandate") or {}).get("source")
+    digest = source.get("requestHash") if isinstance(source, dict) else None
+    if digest and digest == intake["manifest"]["requestHash"]:
+        return intake["request"]
+    return None
+
+
+def history_row(run, *, intake=None):
     result = run.result
     metric = result["objective"]["metric"]
     protocol = protocol_of(run)
@@ -87,7 +98,10 @@ def history_row(run):
         "primaryValue": value,
         "validationHeadlines": validation_headlines(net),
         **(
-            {"sharpe": finite(net.get("sharpe", value))}
+            {
+                "sharpe": finite(net.get("sharpe", value)),
+                "request": _portfolio_request(metrics, intake),
+            }
             if metric == "validation_net_sharpe"
             else {}
         ),

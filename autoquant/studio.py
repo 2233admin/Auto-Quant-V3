@@ -1348,7 +1348,7 @@ def _project_snapshot(
     for item in runs_raw:
         summary = item.to_dict()
         verified_run = load_run(project, item.id)
-        summary["history"] = history_row(verified_run)
+        summary["history"] = history_row(verified_run, intake=intake)
         summary["endedAt"] = summary["history"]["endedAt"]
         run_result = verified_run.result
         summary["summary"] = run_result["summary"]
@@ -1438,9 +1438,9 @@ def _project_snapshot(
                 portfolio_candidate.id,
                 point_limit=DEFAULT_PORTFOLIO_POINTS,
             )
-            from .portfolio_cards import portfolio_points
+            from .portfolio_cards import compact_portfolio
 
-            history.update(portfolio_points(portfolio_explorer))
+            history.update(compact_portfolio(portfolio_explorer))
         except Exception as error:
             portfolio_explorer = None
             diagnostics.extend(_explorer_issues("portfolio", history, error))

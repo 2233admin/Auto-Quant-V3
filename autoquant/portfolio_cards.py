@@ -26,3 +26,14 @@ def portfolio_points(explorer):
         if points
         else {"points": []}
     )
+
+
+def compact_portfolio(explorer):
+    """Development path and completed validation episodes of this reconciled Run."""
+    card = portfolio_points(explorer)
+    lifecycle = explorer.get("positionLifecycle") or {}
+    validation = lifecycle.get("validation") or {}
+    episodes = validation.get("completeEpisodes")
+    if type(episodes) is int and episodes >= 0:
+        card["trades"] = episodes
+    return card
