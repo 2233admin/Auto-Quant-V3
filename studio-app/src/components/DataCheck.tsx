@@ -5,10 +5,19 @@ import { uiText } from '../i18n'
 import './dataCheck.css'
 
 export const dataCheckUrl = (project: string) => `/api/v1/project-data-check?${new URLSearchParams({ project })}`
-/** One on-demand byte check of the Project's materialized data; only ever called from the Verify bytes button. */
+/** One on-demand byte check of the Project's materialized data; only ever called from the Verify bytes button. An answer without a `diagnostics` array lists none. */
 export const checkProjectData = (project: string, signal?: AbortSignal) => getJson<ProjectDataCheck>(dataCheckUrl(project), signal)
+  .then((c): ProjectDataCheck => ({ ...c, diagnostics: Array.isArray(c.diagnostics) ? c.diagnostics : [] }))
 
 export type DataCheckState = { state: 'idle' } | { state: 'busy' } | { state: 'done'; check: ProjectDataCheck } | { state: 'error'; message: string }
+const IDLE: DataCheckState = { state: 'idle' }
+/** A check's state with the Project it was run for. */
+export type HeldCheck = { project: string; check: DataCheckState }
+/** The check shown under `projectId`: idle unless the held check was run for that Project. */
+export const checkFor = (held: HeldCheck, projectId: string): DataCheckState => (held.project === projectId ? held.check : IDLE)
+/** The next held check when a check of `project` reports `next`: a report of a Project superseded by another check is dropped. */
+export const heldAfter = (held: HeldCheck, project: string, next: DataCheckState): HeldCheck =>
+  next.state === 'busy' || held.project === project ? { project, check: next } : held
 
 /** Runs the check and reports each state: busy, then Core's answer or the backend's reason. */
 export async function runDataCheck(project: string, report: (state: DataCheckState) => void): Promise<void> {
@@ -36,15 +45,18 @@ export function DataCheckResult({ check }: { check: DataCheckState }) {
 
 /**
  * Beside a Project's valid state: the "Manifest only" tag and Verify bytes when Core checked only the recorded manifest.
- * Nothing otherwise. The check runs on the click alone.
+ * Nothing otherwise. The check runs on the click alone; its result is held with its Project id and shown only under that
+ * Project, so a reused instance never shows another Project's bytes. `initial` is the state for `projectId` at mount.
  */
 export function ManifestCheck({ projectId, marketData, initial }: { projectId: string; marketData: MarketDataVerification | null | undefined; initial?: DataCheckState }) {
-  const [check, setCheck] = useState<DataCheckState>(initial ?? { state: 'idle' })
+  const [held, setHeld] = useState<HeldCheck>({ project: projectId, check: initial ?? IDLE })
   if (!manifestOnly(marketData)) return null
+  const check = checkFor(held, projectId)
   const busy = check.state === 'busy'
+  const run = (project: string) => void runDataCheck(project, next => setHeld(prev => heldAfter(prev, project, next)))
   return <div className="data-check">
     <span className="data-check-tag">{uiText('Manifest only')}</span>
-    <button type="button" className="abtn abtn--quiet data-check-run" disabled={busy} onClick={() => void runDataCheck(projectId, setCheck)}>{busy ? uiText('Verifying…') : uiText('Verify bytes')}</button>
+    <button type="button" className="abtn abtn--quiet data-check-run" disabled={busy} onClick={() => run(projectId)}>{busy ? uiText('Verifying…') : uiText('Verify bytes')}</button>
     <DataCheckResult check={check} />
   </div>
 }

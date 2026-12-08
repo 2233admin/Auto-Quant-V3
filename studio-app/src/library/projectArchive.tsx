@@ -45,11 +45,14 @@ export const confirmProjectAction = (bootstrap: ActionsBootstrap, preview: Proje
   })
 
 type CatalogEntry = { id: string; targets?: { project: string; available?: boolean }[] }
-/** `archivable` maps each Project Core offers to archive to whether it is free (no running job). */
+/**
+ * `archivable` and `restorable` map each Project Core offers to archive or restore to whether it is free (no running
+ * job); the keys of `restorable` are the archived Projects older Cores list nowhere else.
+ */
 export type ArchiveCatalog =
   | { state: 'off' | 'loading' }
   | { state: 'error'; copy: ErrorCopy }
-  | { state: 'ready'; archivable: Map<string, boolean>; archived: string[] }
+  | { state: 'ready'; archivable: Map<string, boolean>; restorable: Map<string, boolean> }
 
 /** The archive and restore targets of the action catalog, reloaded whenever an action finishes. */
 export function useArchiveCatalog(): ArchiveCatalog {
@@ -62,8 +65,8 @@ export function useArchiveCatalog(): ArchiveCatalog {
     const controller = new AbortController()
     actionCall<{ actions: CatalogEntry[] }>(bootstrap, 'GET', bootstrap.catalog, undefined, controller.signal)
       .then(catalog => {
-        const targets = (id: string) => catalog.actions.find(a => a.id === id)?.targets ?? []
-        setLoad({ state: 'ready', archivable: new Map(targets(ARCHIVE_ID).map(t => [t.project, t.available !== false])), archived: targets(RESTORE_ID).map(t => t.project) })
+        const targets = (id: string) => new Map((catalog.actions.find(a => a.id === id)?.targets ?? []).map(t => [t.project, t.available !== false]))
+        setLoad({ state: 'ready', archivable: targets(ARCHIVE_ID), restorable: targets(RESTORE_ID) })
       })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setLoad({ state: 'error', copy: errorCopy(reason, 'load the available actions') }) })
     return () => controller.abort()
@@ -83,6 +86,14 @@ export function archiveBlocked(catalog: ArchiveCatalog, project: string): string
   return free ? null : uiText('This Project has a running job.')
 }
 
+/** Why Restore of `project` is unavailable, or null: the archive rules over the catalog's restore targets. */
+export function restoreBlocked(catalog: ArchiveCatalog, project: string): string | null {
+  if (catalog.state !== 'ready') return archiveBlocked(catalog, project)
+  const free = catalog.restorable.get(project)
+  if (free === undefined) return uiText('Studio does not offer restore for this Project.')
+  return free ? null : uiText('This Project has a running job.')
+}
+
 /** Box-with-lid pictogram drawn on the 24-unit grid of the Studio icons. */
 const ArchiveGlyph = () => <svg className="icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d="M2 3h20v6H2z M4 10h16v11H4z M9 13h6v2H9z" /></svg>
 
@@ -90,6 +101,12 @@ const ArchiveGlyph = () => <svg className="icon" width="14" height="14" viewBox=
 export function ArchiveButton({ name, blocked, reasonId, onArchive }: { name: string; blocked: string | null; reasonId: string; onArchive: () => void }) {
   return <button type="button" className="factor-card-archive" aria-label={uiTemplate('Archive {0}', [name])} title={blocked ?? uiText('Archive')}
     aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onArchive() }}><ArchiveGlyph /></button>
+}
+
+/** Restore of one archived Project; blocked, it stays focusable, names its reason through `reasonId` and does nothing on click, like Archive. */
+export function RestoreButton({ name, blocked, reasonId, onRestore }: { name: string; blocked: string | null; reasonId: string; onRestore: () => void }) {
+  return <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [name])} title={blocked ?? undefined}
+    aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onRestore() }}>{uiText('Restore')}</button>
 }
 
 type PreviewState = { state: 'loading' } | { state: 'ready'; preview: ProjectActionPreview } | { state: 'error'; copy: ErrorCopy }

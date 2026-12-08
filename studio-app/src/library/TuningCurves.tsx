@@ -61,9 +61,12 @@ export function CurveFigure({ comparison: c, drawn, projectId, tr }: { compariso
   // Each level compounds from the Run's first published bar, so a validation-only slice would still carry the train
   // split. The whole published curve is drawn instead, as on the Run comparison page; test passes the shared gate.
   const series = c.factors.map((f) => f.points.filter((p) => p.split !== 'test' || testVisible(f.protocol, f.summary)))
-  // The comparison keeps the three-group curve and names its groups ("Q3−Q1"); older Cores name none.
-  const groups = partitionLabel(c.factors[0])
+  // The comparison names each Run's groups ("Q3−Q1"); older Cores name none. Only groups every Run shares name the figure.
+  const named = c.factors.map(partitionLabel)
+  const groups = named.every((g) => g !== null && g === named[0]) ? named[0] : null
   const splits = (i: number) => [...new Set(series[i].map((p) => p.split))].map(coreWord).join(tr(', ', '、'))
+  // "Q5−Q1 · train · validation": the shared groups, else the generic long-short, then every split drawn.
+  const subtitle = [groups ?? uiText('Long-short'), ...[...new Set(series.flat().map((p) => p.split))].map(coreWord)].join(' · ')
   const dash = (i: number) => (i === 0 ? tr('grey', '灰色') : CURVE_DASH[i] ? tr(i === 2 ? 'dashed' : 'dotted', i === 2 ? '虚线' : '点线') : tr('solid', '实线'))
   const legend = (
     <span className="tn-curve-legend">
@@ -81,9 +84,7 @@ export function CurveFigure({ comparison: c, drawn, projectId, tr }: { compariso
     <>
       <FigureCard
         title={tr('Overlaid curves of the picked attempts', '所选尝试的叠加曲线')}
-        subtitle={groups
-          ? uiTemplate('Cumulative {0} growth multiple, compounded from the first published bar across the train and validation splits (test only where Core publishes a visible test audit); as published, not rebased.', [groups])
-          : tr('Cumulative high-minus-low growth multiple, compounded from the first published bar across the train and validation splits (test only where Core publishes a visible test audit); as published, not rebased.', '高减低累计增长倍数，自首个发布的 K 线起跨训练集和验证集复利（测试集仅在 Core 发布可见的测试审计时绘制）；按发布值绘制，未重新定基。')}
+        subtitle={subtitle}
         label={tr('FIG T1', '图 T1')}
         caption={tr('Line A is grey; the others share one accent and differ by dash. Every level carries all compounding before it, train split included, so a gap between lines in the validation split can come from the train split. Gross of costs; with a horizon above 1 bar the forward returns overlap, which can overstate compounded growth. This is no executed portfolio and picks no winner.', '线 A 为灰色，其余共用一种强调色并以线型区分。每个水平都包含此前的全部复利（含训练集），因此验证集中线与线的差距可能来自训练集。未扣成本；周期大于 1 根 K 线时前向收益有重叠，可能夸大复利增长。这不是实际执行的组合，也不挑选胜者。')}
         development
@@ -198,6 +199,12 @@ const lineName = (l: TrialLine) => (l.hypothesis ? `${l.label} · ${hypothesisTe
 const finiteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 /**
+ * A trial's points the chart may draw. Core withholds test points for a hidden audit before the row is sent; a row that
+ * says its audit is not visible drops any that remain.
+ */
+const permittedPoints = (r: SessionTrialRow) => (r.points ?? []).filter((p) => p.split !== 'test' || r.testAuditVisible !== false)
+
+/**
  * One line per Session trial from the points `/api/v1/session-trials` publishes, all of the first published curve kind.
  * Growth points are placed by their UTC time; rank IC points are the validation split by horizon. Nothing is derived.
  */
@@ -213,7 +220,7 @@ export function trialLines(rows: SessionTrialRow[], labelOf: (row: SessionTrialR
       baseline: r.sequence === 0 || r.role === 'baseline',
       hypothesis: r.hypothesis || null,
       ...(splitLocal ? { splitLocal } : {}),
-      points: (r.points ?? []).flatMap((p) => {
+      points: permittedPoints(r).flatMap((p) => {
         if (mode === 'rank-ic') return p.split === 'validation' && finiteNumber(p.horizon) && finiteNumber(p.meanRankIc) ? [{ x: p.horizon, y: p.meanRankIc }] : []
         const x = typeof p.timestamp === 'string' ? utcMs(p.timestamp) : Number.NaN
         return finiteNumber(p.value) && Number.isFinite(x) ? [splitLocal ? { x, y: p.value, split: p.split } : { x, y: p.value }] : []
@@ -274,12 +281,6 @@ export function TrialCurveChart({ mode, lines, width, height, focus, onFocus, ma
   )
 }
 
-const CURVE_HELP: Record<CurveMode, string> = {
-  growth: 'Each line is one trial’s published cumulative long-short growth multiple, compounded from the first published bar, gross of costs. Test points appear only where Core publishes a visible audit.',
-  portfolio: 'Each line is one trial’s published net growth path. Test points appear only where Core publishes a visible audit.',
-  'rank-ic': 'Each line is one trial’s validation mean rank IC by forward horizon; compare it against zero.',
-}
-
 /**
  * The "Curves compared" card over `/api/v1/session-trials`: `rows` undefined while loading, `error` the backend's reason.
  * The data table under the chart is the drawing's text alternative.
@@ -291,11 +292,6 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
   // A curve kind whose every line lacks enough drawable points draws nothing, the same as no curve.
   const { mode, lines } = published.lines.length ? published : { mode: null, lines: [] }
   const hypotheses = lines.some((l) => l.hypothesis)
-  // A growth curve whose groups Core names is read as that spread, split by split, not as one compounded path.
-  const groups = mode === 'growth' ? partitionLabel(rows?.find((r) => r.curveKind === 'long-short-growth' && splitLocalCurve(r))) : null
-  const help = mode && (groups
-    ? uiTemplate('Each line is one trial’s published {0} gross growth index, drawn split by split. Test points appear only where Core publishes a visible audit.', [groups])
-    : uiText(CURVE_HELP[mode]))
   const body = error
     ? <p className="small muted" role="alert">{uiText('Core could not list the trials of this Session:')} <span className="mono">{error}</span></p>
     : !rows ? <p className="small muted" role="status">{uiText('Loading…')}</p>
@@ -306,7 +302,7 @@ export function TrialCurvesCard({ rows, error, labelOf, marked }: { rows?: Sessi
       <header className="tn-card-head">
         <h2 id="tn-curves">{uiText('Curves compared')}</h2>
         {rows && mode && <span className="small muted">{uiTemplate('{0} of {1} trials drawn', [lines.length, rows.length])}</span>}
-        {mode && <Info label={uiTemplate('{0}: how to read it', [uiText('Curves compared')])}><p>{help}</p><p>{uiText('Hover a line to highlight it; trials picked in the attempt matrix use the accent colour.')}</p></Info>}
+        {mode && <Info label={uiTemplate('{0}: how to read it', [uiText('Curves compared')])}><p>{uiText('Hover a line to highlight it; trials picked in the attempt matrix use the accent colour.')}</p></Info>}
       </header>
       <div className="tn-curves-body" ref={fit}>{body}</div>
       {mode && lines.length > 0 && (

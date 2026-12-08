@@ -12,9 +12,11 @@ export type FactorCurveKind = 'long-short-growth' | 'rank-ic-by-horizon'
 export type FactorPoint = { split: string; value?: number; timestamp?: string; horizon?: number; meanRankIc?: number | null }
 /**
  * The groups a published long-short spread or curve is formed from, e.g. `{groups:5,long:'Q5',short:'Q1'}`; a Run without a
- * tear sheet publishes the three-group `Q3`/`Q1`. Absent from older Cores. A curve carrying it restarts at 1 in each split.
+ * tear sheet publishes the three-group `Q3`/`Q1`. Absent from older Cores. A compact long-short curve says how its levels
+ * compound: `split-local` restarts at 1 in each split, `continuous` compounds from the first published bar; absent from
+ * older Cores, whose curves restart in each split exactly when they name their groups.
  */
-export type SpreadPartition = { groups?: number | null; long?: string | null; short?: string | null }
+export type SpreadPartition = { groups?: number | null; long?: string | null; short?: string | null; compounding?: 'split-local' | 'continuous' | null }
 /** How Core annualized a spread: `declared` with the Study's frozen bars per year, else the reason the annualized fields are null. */
 export type SpreadAnnualization = { status: string; periodsPerYear?: number | null }
 /** The validation row of a Run's long-short spread summary, fields only where published; returns and drawdown are fractions. */
@@ -37,6 +39,8 @@ export type SessionTrialRow = SpreadPartition & {
   objectiveValue?: number | null; parameters?: Record<string, unknown> | null
   /** Factor rows carry a Factor curve kind; Portfolio rows `portfolio-net-growth`, whose points are `{timestamp,split,value}`. */
   curveKind?: FactorCurveKind | 'portfolio-net-growth' | null; points?: FactorPoint[]
+  /** Whether the Run's test audit is visible, as on history rows; not published yet, and test points draw only when true. */
+  testAuditVisible?: boolean | null
   validationSpread?: ValidationSpread | null; validationNet?: ValidationNet | null
   /** The decision-matrix label: `Fixed Session baseline` or the Experiment's recorded hypothesis. */
   hypothesis?: string | null

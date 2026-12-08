@@ -12,8 +12,12 @@ export function spreadTitle(p: SpreadPartition | null | undefined): string {
   return groups ? uiTemplate('Validation {0} spread', [groups]) : uiText('Validation long-short spread')
 }
 
-/** True when a long-short curve names its groups: its levels then restart at 1 in each split and are drawn split by split. */
-export const splitLocalCurve = (p: SpreadPartition | null | undefined) => partitionLabel(p) !== null
+/**
+ * True when a long-short curve's levels restart at 1 in each split, so it is drawn split by split: Core's `compounding`
+ * when published; from older Cores, exactly when the curve names its groups.
+ */
+export const splitLocalCurve = (p: SpreadPartition | null | undefined) =>
+  typeof p?.compounding === 'string' ? p.compounding === 'split-local' : partitionLabel(p) !== null
 
 /**
  * The tooltip of an annualized spread figure: the Study's frozen bars per year, or Core's reason the figure is null.

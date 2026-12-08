@@ -46,7 +46,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const library = (workspace: WorkspaceSummary, initial: FactorLibraryInitial) => withCards(() => withWindow(() => html(
   <ActionsProvider workspace={workspace} routeKey="factors" go={noop} refresh={noop}><FactorLibrary workspace={workspace} go={noop} initial={initial} /></ActionsProvider>,
 )))
-const ready = (archived: string[]): ArchiveCatalog => ({ state: 'ready', archivable: new Map(), archived })
+const ready = (archived: string[]): ArchiveCatalog => ({ state: 'ready', archivable: new Map(), restorable: new Map(archived.map(id => [id, true])) })
 
 test('1: the Archived list names each archived Project with its kind and archive time from archivedProjects', () => {
   const workspace = { ...syntheticWorkspace([]), archivedProjects: [

@@ -47,7 +47,7 @@ function factorProject(name: string, extra: Partial<FactorSummary> = {}, project
 const library = (layout: 'cards' | 'list', projects: ProjectSummary[]) => {
   const workspace = syntheticWorkspace(projects)
   return withLayout(layout, () => withWindow(() => html(
-    <ActionsProvider workspace={workspace} routeKey="factors" go={noop} refresh={noop}><FactorLibrary workspace={workspace} go={noop} initial={{ catalog: { state: 'ready', archivable: new Map(), archived: [] } }} /></ActionsProvider>,
+    <ActionsProvider workspace={workspace} routeKey="factors" go={noop} refresh={noop}><FactorLibrary workspace={workspace} go={noop} initial={{ catalog: { state: 'ready', archivable: new Map(), restorable: new Map() } }} /></ActionsProvider>,
   )))
 }
 const cardOf = (page: string, name: string) => new RegExp(`<li class="factor-card">(?:(?!<li class="factor-card">)[\\s\\S])*?>${name}</a>[\\s\\S]*?</li>`).exec(page)?.[0] ?? ''
@@ -228,15 +228,17 @@ const payload = (trials: SessionTrialRow[]): SessionTrials => ({ projectId: 'pro
 const table = (rows: SessionTrialRow[]) => /<table class="tbl lib-tbl tn-table">([\s\S]*?)<\/table>/.exec(html(<SessionView project={tuningProject} session={sessionSnap} go={noop} trials={{ data: payload(rows) }} />))?.[1] ?? ''
 const linePaths = (card: string) => [...card.matchAll(/<path class="tn-line[^"]*" d="([^"]+)"/g)].map(m => m[1])
 
-test('B: trial curves whose groups Core names break at each split and say so; older trials keep one path and today\'s help', () => {
+test('B: trial curves whose groups Core names break at each split; older trials keep one path; no help sentence either way', () => {
   const named = [trialRow('run-0', 0, Q5), trialRow('run-1', 1, Q5)]
   const card = html(<TrialCurvesCard rows={named} labelOf={r => `#${r.sequence}`} marked={[]} />)
   for (const d of linePaths(card)) assert.equal(count(d, /M/g), 2, d)
-  assert.match(card, /Each line is one trial’s published Q5−Q1 gross growth index, drawn split by split\./)
   const older = html(<TrialCurvesCard rows={[trialRow('run-0', 0), trialRow('run-1', 1)]} labelOf={r => `#${r.sequence}`} marked={[]} />)
   for (const d of linePaths(older)) assert.equal(count(d, /M/g), 1, d)
-  assert.match(older, /Each line is one trial’s published cumulative long-short growth multiple/)
-  assert.match(inChinese(() => html(<TrialCurvesCard rows={named} labelOf={r => `#${r.sequence}`} marked={[]} />)), /每条线是一次试验已发布的 Q5−Q1 毛增长指数，按数据划分分段绘制。/)
+  for (const page of [card, older, inChinese(() => html(<TrialCurvesCard rows={named} labelOf={r => `#${r.sequence}`} marked={[]} />))]) {
+    assert.doesNotMatch(page, /Each line is one trial|每条线是一次试验|Test points appear/)
+    // The reading key stays: hover and the accent colour of the picks.
+    assert.match(page, /Hover a line to highlight it|悬停可突出显示一条线/)
+  }
 })
 
 test('C: a trial\'s null annualized Sharpe is a dash with Core\'s reason beside its spread name; older trials keep a bare dash', () => {

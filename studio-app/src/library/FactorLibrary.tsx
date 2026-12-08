@@ -16,7 +16,7 @@ import { FACTOR_FILTERS, FactorSpark, factorCurveDrawable, factorMetricLine, fac
 import { useFactorLibraryLayout } from './libraryView'
 import { assetClassLabel, factorSplit as splitOf, factorValidation as validationOf, indexFactors, selectFactors, UNDECLARED_CLASS } from './factorFacets'
 import { researchReferences, ResearchReferences } from './FactorResearch'
-import { ARCHIVE_ID, ArchiveButton, archiveBlocked, ProjectActionModal, RESTORE_ID, useArchiveCatalog, type ArchiveCatalog, type ProjectActionRequest, type ProjectActionResult } from './projectArchive'
+import { ARCHIVE_ID, ArchiveButton, archiveBlocked, ProjectActionModal, RESTORE_ID, RestoreButton, restoreBlocked, useArchiveCatalog, type ArchiveCatalog, type ProjectActionRequest, type ProjectActionResult } from './projectArchive'
 
 const SPLITS = ['All', 'Development', 'No validation data']
 const COLUMNS: LibraryColumn[] = [
@@ -148,29 +148,36 @@ export type Overrides = Map<string, { archived: boolean; name: string | null }>
 export type ArchivedEntry = { id: string; name: string; kind: string | null; archivedAt: string | null }
 
 /**
- * Archived Projects: the Workspace's `archivedProjects` (name, kind, archive time), or from older Cores the restore
- * targets of the action catalog by id; plus the archives and minus the restores confirmed on this page. A Project
- * archived from this page keeps its name until the Workspace lists it.
+ * Archived Projects: the Workspace's `archivedProjects` (name, kind, archive time), or from older Cores (or a value that
+ * is not a list) the restore targets of the action catalog by id; plus the archives and minus the restores confirmed on
+ * this page. A Project archived from this page keeps its name until the Workspace lists it.
  */
-export function archivedEntries(listed: ArchivedProject[] | undefined, catalog: ArchiveCatalog, overrides: Overrides): ArchivedEntry[] {
+export function archivedEntries(listed: ArchivedProject[] | null | undefined, catalog: ArchiveCatalog, overrides: Overrides): ArchivedEntry[] {
   const named = (id: string) => overrides.get(id)?.name ?? id
-  const base: ArchivedEntry[] = listed
+  const base: ArchivedEntry[] = Array.isArray(listed)
     ? listed.map(p => ({ id: p.id, name: p.name || p.id, kind: p.kind ?? null, archivedAt: p.archivedAt ?? null }))
-    : (catalog.state === 'ready' ? catalog.archived : []).map(id => ({ id, name: named(id), kind: null, archivedAt: null }))
+    : (catalog.state === 'ready' ? [...catalog.restorable.keys()] : []).map(id => ({ id, name: named(id), kind: null, archivedAt: null }))
   const known = new Set(base.map(e => e.id))
   const added = [...overrides].flatMap(([id, o]) => o.archived && !known.has(id) ? [{ id, name: named(id), kind: null, archivedAt: null }] : [])
   return [...base, ...added].filter(e => overrides.get(e.id)?.archived !== false)
 }
 
+/** One archived Project: name, kind and archive time when published, and Restore or the reason it is unavailable. */
+function ArchivedRow({ entry: e, blocked, onRestore }: { entry: ArchivedEntry; blocked: string | null; onRestore: (request: ProjectActionRequest) => void }) {
+  const reasonId = useId()
+  return <li>
+    <span className="factor-archived-name" translate="no" title={e.id}>{e.name}</span>
+    {e.kind && <span className="factor-card-kind">{uiText(e.kind)}</span>}
+    {e.archivedAt && <time className="factor-archived-at mono" dateTime={e.archivedAt}>{when(e.archivedAt)}</time>}
+    <RestoreButton name={e.name} blocked={blocked} reasonId={reasonId} onRestore={() => onRestore({ actionId: RESTORE_ID, project: e.id, name: e.name })} />
+    {blocked && <span id={reasonId} className="sr-only">{blocked}</span>}
+  </li>
+}
+
 /** Archived Projects with Restore. Always in the page while any exists, so the toggle's `aria-controls` names it. */
-function ArchivedFactors({ entries, open, onRestore }: { entries: ArchivedEntry[]; open: boolean; onRestore: (request: ProjectActionRequest) => void }) {
+function ArchivedFactors({ entries, open, catalog, onRestore }: { entries: ArchivedEntry[]; open: boolean; catalog: ArchiveCatalog; onRestore: (request: ProjectActionRequest) => void }) {
   return <section className="factor-archived" id="factor-archived" aria-label={uiText('Archived')} hidden={!open}>
-    <ul>{entries.map(e => <li key={e.id}>
-      <span className="factor-archived-name" translate="no" title={e.id}>{e.name}</span>
-      {e.kind && <span className="factor-card-kind">{uiText(e.kind)}</span>}
-      {e.archivedAt && <time className="factor-archived-at mono" dateTime={e.archivedAt}>{when(e.archivedAt)}</time>}
-      <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [e.name])} onClick={() => onRestore({ actionId: RESTORE_ID, project: e.id, name: e.name })}>{uiText('Restore')}</button>
-    </li>)}</ul>
+    <ul>{entries.map(e => <ArchivedRow key={e.id} entry={e} blocked={restoreBlocked(catalog, e.id)} onRestore={onRestore} />)}</ul>
   </section>
 }
 
@@ -261,7 +268,7 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
           <button type="button" aria-pressed={layout === 'cards'} onClick={() => setLayout('cards')}><span className="factor-layout-icon" aria-hidden="true" />{t('Cards', '卡片')}</button>
         </div>
       </div>}
-      {archived.length > 0 && <ArchivedFactors entries={archived} open={showArchived} onRestore={setPending} />}
+      {archived.length > 0 && <ArchivedFactors entries={archived} open={showArchived} catalog={catalog} onRestore={setPending} />}
     </div>
     {showFormal && <div className="factor-results">
       {layout === 'list'

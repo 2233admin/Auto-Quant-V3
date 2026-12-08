@@ -14,9 +14,9 @@ function Legacy({ children }: { children: string }) {
 }
 
 /** Core's reconciliation check of a block, when it publishes one: the value only. */
-function Reconciliation({ passed }: { passed: boolean | undefined }) {
+export function Reconciliation({ passed }: { passed: boolean | undefined }) {
   if (passed === undefined) return null
-  return <p className="small muted">{uiTemplate("Server reconciliation {0}.", [passed ? 'passed' : 'FAILED'])}</p>
+  return <p className="small muted">{uiTemplate("Server reconciliation {0}.", [passed ? uiText('passed') : uiText('FAILED')])}</p>
 }
 
 /* ---------------------------------------------------------------- fusion diagnosis */

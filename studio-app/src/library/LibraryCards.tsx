@@ -59,9 +59,9 @@ export function LibraryFilter({ options, counts, selected, onSelect, onReset, la
   return <div className="library-facets"><div ref={ref} className="library-filter mo-hl mo-hl--tabs" data-measure="filter" role="group" aria-label={uiTemplate("{0} filter", [uiText(label)])}>{options.map(f => <button key={f} aria-pressed={selected === f} onClick={() => onSelect(f)}>{display ? display(f) : language === 'zh' ? labels[f] ?? uiText(f) : f}<span>{counts[f]}</span></button>)}</div>{onReset && <button className="library-reset" onClick={onReset}>{uiText("Reset filters")}</button>}</div>
 }
 
-/** Accessible name of a factor's mini curve, shared by list rows and cards: named by its published groups when Core names them. */
+/** Accessible name of a factor's mini curve, shared by list rows and cards: named by its published groups when drawn split by split. */
 export const factorCurveLabel = (partition?: SpreadPartition | null) => {
-  const groups = partitionLabel(partition)
+  const groups = splitLocalCurve(partition) ? partitionLabel(partition) : null
   return groups ? uiTemplate('{0} gross growth by split, permitted splits only', [groups]) : uiText("Latest Run long-short cumulative curve, permitted splits only")
 }
 

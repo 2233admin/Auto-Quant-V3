@@ -400,7 +400,7 @@ test('the toolbar is one row: create and Import data, asset-class segments with 
 /** The library with the action catalog already read; Import data and Archived do not depend on the factor grid. */
 const withCatalog = (workspace: WorkspaceSummary, archived: string[], showArchived = false) => withLayout('cards', () => withWindow(() => renderToStaticMarkup(
   <ActionsProvider workspace={workspace} routeKey="factors" go={() => {}} refresh={() => {}}>
-    <FactorLibrary workspace={workspace} go={() => undefined} initial={{ catalog: { state: 'ready', archivable: new Map(), archived }, showArchived }} />
+    <FactorLibrary workspace={workspace} go={() => undefined} initial={{ catalog: { state: 'ready', archivable: new Map(), restorable: new Map(archived.map(id => [id, true])) }, showArchived }} />
   </ActionsProvider>,
 )))
 
@@ -446,9 +446,9 @@ test('the card archive icon is a named button that previews project.archive and 
   const press = (blocked: string | null) => (ArchiveButton({ name: 'F', blocked, reasonId: 'r', onArchive: () => { asked += 1 } }) as ReactElement<{ onClick: () => void }>).props.onClick()
   press('busy'); assert.equal(asked, 0)
   press(null); assert.equal(asked, 1)
-  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true], ['b', false]]), archived: [] }, 'b'), 'This Project has a running job.')
-  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true]]), archived: [] }, 'a'), null)
-  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map(), archived: [] }, 'z'), 'Studio does not offer archive for this Project.')
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true], ['b', false]]), restorable: new Map() }, 'b'), 'This Project has a running job.')
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map([['a', true]]), restorable: new Map() }, 'a'), null)
+  assert.equal(archiveBlocked({ state: 'ready', archivable: new Map(), restorable: new Map() }, 'z'), 'Studio does not offer archive for this Project.')
   // The request goes through the action client: preview first, then the confirmed body with the exact typed id.
   const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = []
   const previousFetch = globalThis.fetch
