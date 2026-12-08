@@ -125,12 +125,20 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* Default geometry; individual controls may use an explicit square or pill shape. */
-  --radius-control: 10px;
-  --radius-float: 16px;
+  /* One geometry scale for shared controls and their surrounding surfaces. */
+  --radius-card: 16px;
+  --radius-tile: 12px;
+  --radius-option: 8px;
+  --radius-icon: 6px;
+  --radius-pill: 999px;
+  --control-xs: 20px;
+  --control-sm: 24px;
+  --control-md: 32px;
   --chamfer: 0px;
   --rule: 1px;
   --hatch: repeating-linear-gradient(135deg, var(--hatch-ink) 0 1px, transparent 1px 5px);
+  --overlay-scrim: rgb(0 0 0 / 50%);
+  --scan-ink: rgb(255 255 255 / 40%);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --mo-ease: var(--ease-out);
@@ -139,7 +147,6 @@
   --pane-pad: var(--space-3);
   --card-pad: var(--space-3) var(--space-4);
   --card-gap: var(--space-3);
-  --radius-card: 16px;
 }
 
 /* The restored analysis page's names (app/src/analysis/workbench.css, viz_tree.html), kept for it under owner

@@ -2,7 +2,7 @@ import { uiValue } from '../../i18n'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { hashWithJob, sectionOfHash } from '../../actions/jobHash'
 import { Icon, type IconName } from '../../design/icons'
-import { useSlidingHighlight } from '../motion/useSlidingHighlight'
+import { Segmented } from '../ui/Segmented'
 import '../motion/motion.css'
 import './workbench.css'
 
@@ -51,8 +51,6 @@ export function TabList<T extends string>({
   onSelect: (id: T) => void
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const list = useRef<HTMLDivElement>(null)
-  useSlidingHighlight(list, { items: '.wb-tab', active: '.wb-tab[aria-selected="true"]' })
   const move = (event: KeyboardEvent, index: number) => {
     const last = tabs.length - 1
     const next = event.key === 'ArrowRight' ? (index === last ? 0 : index + 1) : event.key === 'ArrowLeft' ? (index === 0 ? last : index - 1) : event.key === 'Home' ? 0 : event.key === 'End' ? last : -1
@@ -62,7 +60,7 @@ export function TabList<T extends string>({
     refs.current[tabs[next].id]?.focus()
   }
   return (
-    <div ref={list} className="wb-tablist mo-hl mo-hl--tabs" role="tablist" aria-label={label}>
+    <Segmented className="wb-tablist" role="tablist" aria-label={label}>
       {tabs.map((t, i) => (
         <button
           key={t.id}
@@ -75,7 +73,7 @@ export function TabList<T extends string>({
           aria-selected={t.id === active}
           aria-controls={`panel-${t.id}`}
           tabIndex={t.id === active ? 0 : -1}
-          className="wb-tab"
+          className="wb-tab ui-segment"
           onClick={() => onSelect(t.id)}
           onKeyDown={(e) => move(e, i)}
         >
@@ -84,7 +82,7 @@ export function TabList<T extends string>({
           {t.badge && <span className="wb-tab-badge">{uiValue(t.badge)}</span>}
         </button>
       ))}
-    </div>
+    </Segmented>
   )
 }
 

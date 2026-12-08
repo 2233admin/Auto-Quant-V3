@@ -1,6 +1,6 @@
 import { uiValue } from '../../i18n'
 import { useId, useRef, type KeyboardEvent } from 'react'
-import { useSlidingHighlight } from '../motion/useSlidingHighlight'
+import { Segmented } from '../ui/Segmented'
 import '../motion/motion.css'
 import './workbench.css'
 
@@ -22,8 +22,6 @@ export function SegmentedToggle<T extends string>({
 }) {
   const reasonId = useId()
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const group = useRef<HTMLDivElement>(null)
-  useSlidingHighlight(group, { items: '.wb-seg-opt', active: '.wb-seg-opt[aria-checked="true"]', skipActiveHover: true })
   const move = (event: KeyboardEvent, index: number) => {
     if (disabledReason) return
     const last = options.length - 1
@@ -35,7 +33,7 @@ export function SegmentedToggle<T extends string>({
     refs.current[options[next].id]?.focus()
   }
   return (
-    <div className="wb-seg-setting"><div ref={group} className="wb-seg mo-hl mo-hl--seg" role="radiogroup" aria-label={label} aria-describedby={disabledReason ? reasonId : undefined}>
+    <div className="wb-seg-setting"><Segmented className="wb-seg" role="radiogroup" aria-label={label} aria-describedby={disabledReason ? reasonId : undefined}>
       {options.map((o, i) => (
         <button
           key={o.id}
@@ -47,13 +45,13 @@ export function SegmentedToggle<T extends string>({
           disabled={!!disabledReason}
           aria-checked={o.id === value}
           tabIndex={o.id === value ? 0 : -1}
-          className="wb-seg-opt"
+          className="wb-seg-opt ui-segment"
           onClick={() => onChange(o.id)}
           onKeyDown={(e) => move(e, i)}
         >
           {uiValue(o.label)}
         </button>
       ))}
-    </div>{disabledReason && <p id={reasonId} className="small muted">{disabledReason}</p>}</div>
+    </Segmented>{disabledReason && <p id={reasonId} className="small muted">{disabledReason}</p>}</div>
   )
 }

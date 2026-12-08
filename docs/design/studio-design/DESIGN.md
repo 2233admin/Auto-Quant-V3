@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: AutoQuant Studio
-description: Black / white / grey instrument research workbench (direction H); white is the contrast device, square corners with 8px chamfers on marked surfaces, sign colour only on focal numbers.
+description: Black / white / grey research workbench with rounded surfaces, pill controls and sign colour on focal numbers.
 colors:
   bg: "#080808"
   rail: "#0d0d0d"
@@ -83,9 +83,11 @@ typography:
     fontWeight: 400
     lineHeight: 36px
 rounded:
-  radius-control: 0px
-  radius-float: 0px
-  chamfer: 8px
+  radius-card: 16px
+  radius-tile: 12px
+  radius-option: 8px
+  radius-icon: 6px
+  radius-pill: 999px
 spacing:
   space-1: 4px
   space-2: 8px
@@ -102,6 +104,21 @@ Status: DECIDED for type, spacing and lines. On 2026-11-04 the owner chose visua
 ## Component appearance
 
 PandaAI (QUBE) is the visual reference for components and Chinese typesetting, not for features or page structure (see `docs/design/pandaai-frontend-study.md`, section 2). The final theme values live in `studio-app/src/design/tokens.css`; each component or page owns its final CSS, including the rounded surfaces adopted on 2026-12-07.
+
+The following scale supersedes the historical shape rules below. `src/components/ui` owns the interactive faces; feature CSS owns their placement. Use `pnpm run check:styles` from `studio-app` to check the boundary.
+
+| Token | Size | Role |
+| --- | --- | --- |
+| `--radius-card` | 16px | Shell cards, panes, table containers, dialogs and popups |
+| `--radius-tile` | 12px | Metric tiles, code blocks and inner surfaces |
+| `--radius-option` | 8px | Menu items and listbox options |
+| `--radius-icon` | 6px | Small square icon actions |
+| `--radius-pill` | 999px | Text actions, inputs, comboboxes, segmented groups/items and chips |
+| `--control-xs` | 20px | Read-only kind chips within cards, never a click target |
+| `--control-sm` | 24px | Compact actions, icon buttons, segments and chips |
+| `--control-md` | 32px | Default actions, inputs, select triggers/options and segmented frames |
+
+Only circular help marks use `50%`. Buttons use 12px medium text; single-line fields and table cells use 12px, with muted regular-weight column headings. Use `ButtonLink` for navigation and `Button` for actions. Selects commit only a different enabled value. Keyboard exploration is cancellable and does not modify the form. A popup is portalled to the body or, inside a native modal, directly to the open dialog so that options remain interactive. Calendar fields use the browser's native value and validity rules; they do not convert dates or time zones.
 
 ## Direction H (owner decision 2026-11-04)
 
