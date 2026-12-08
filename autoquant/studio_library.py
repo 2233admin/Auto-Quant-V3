@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from .factor_cards import factor_points, validation_spread
+from .factor_run_roles import run_role, study_sessions
 from .portfolio_cards import portfolio_points
 from .runs import load_run
 from .run_history import audit_visible, finite
@@ -104,6 +105,37 @@ def _run_dataset(run, intake):
     }
 
 
+def _factor_result(project, row, explorer, session=None):
+    """Bind qualification and selection adjustment to the same Run."""
+    run = evidence = None
+    exact = bool(row and explorer.get("run", {}).get("id") == row["id"])
+    if row:
+        try:
+            run = load_run(project, row["id"])
+            if session:
+                integrity = session["selectionIntegrity"]
+                evidence = {
+                    k: integrity[k] for k in ("researchFamily", "selectionAdjustment")
+                }
+            else:
+                family = build_research_family(project, run)
+                evidence = {
+                    "researchFamily": family.projection,
+                    "selectionAdjustment": build_selection_adjustment(run, family),
+                }
+            evidence["runId"] = row["id"]
+        except (OSError, AutoQuantValidationError):
+            exact = False
+    word = factor_development_verdict(
+        tested=bool(row),
+        exact=exact,
+        run_status=row["status"] if row else None,
+        qualification=explorer.get("factorQualification") if exact else None,
+        adjustment=(evidence or {}).get("selectionAdjustment"),
+    )["word"]
+    return run, evidence, exact, word
+
+
 def library_projection(project, snapshot, workspace_root):
     from .studio_strategy import lineage_summary, observed_strategy_route
 
@@ -125,32 +157,38 @@ def library_projection(project, snapshot, workspace_root):
             reverse=True,
         )
         latest = runs[0] if runs else None
+        session = (
+            study_sessions(snapshot.get("sessions", [])).get(latest["studyId"])
+            if latest
+            else None
+        )
+        selected = latest
+        if session:
+            leader_id = session["session"]["leader"]["runId"]
+            selected = next(
+                r
+                for r in runs
+                if r["id"] == leader_id and r["studyId"] == latest["studyId"]
+            )
         explorer = snapshot.get("factorExplorer") or {}
-        exact = latest and explorer.get("run", {}).get("id") == latest["id"]
-        evidence = None
-        run = None
-        if latest:
+        secondary = {}
+        if selected is not latest:
+            from .factor_explorer import load_factor_diagnostics
+
+            secondary = {
+                "latestRunId": latest["id"],
+                "latestVerdict": _factor_result(project, latest, explorer)[3],
+            }
             try:
-                run = load_run(project, latest["id"])
-                family = build_research_family(project, run)
-                evidence = {
-                    "runId": latest["id"],
-                    "researchFamily": family.projection,
-                    "selectionAdjustment": build_selection_adjustment(run, family),
-                }
-            except (OSError, AutoQuantValidationError):
-                # The snapshot already reports invalid evidence; never break the whole library or invent an adjustment.
-                exact = False
+                explorer = load_factor_diagnostics(project, selected["id"])
+            except Exception:
+                # Optional leader diagnostics must not replace it with another Run's evidence.
+                explorer = {}
+        run, evidence, exact, verdict = _factor_result(
+            project, selected, explorer, session
+        )
         qualification = explorer.get("factorQualification") or {}
-        claim = qualification.get("claim") or {}
-        # One Core rule for Studio and handoff.json (autoquant/research_verdict.py).
-        verdict = factor_development_verdict(
-            tested=bool(latest),
-            exact=bool(exact),
-            run_status=latest["status"] if latest else None,
-            qualification=qualification,
-            adjustment=(evidence or {}).get("selectionAdjustment"),
-        )["word"]
+        claim = qualification.get("claim") or {} if exact else {}
         # Failed preflights have no Run. Preserve their operational failure state.
         audit = Path(workspace_root) / ".autoquant" / "studio-actions.jsonl"
         if (
@@ -181,7 +219,14 @@ def library_projection(project, snapshot, workspace_root):
             request = json.loads(_read(project, "request.json") or "null")
         except ValueError:
             request = None
-        source = _read(project, "factors/candidate.py")
+        if selected is None:
+            source = _read(project, "factors/candidate.py")
+        elif run and "factors/candidate.py" in run.result.get("subject", {}).get(
+            "sourcePaths", []
+        ):
+            source = _read(run, "sources/factors/candidate.py")
+        else:
+            source = ""
         expression = ""
         adapter = re.fullmatch(
             r'import pandas as pd\n\ndef compute_factor\(panel: pd.DataFrame\) -> pd.Series:\n    return \((.+)\).rename\("idea_factor"\)\n?',
@@ -199,13 +244,20 @@ def library_projection(project, snapshot, workspace_root):
                     expression = ast.get_source_segment(source, node.value) or ""
         except SyntaxError:
             pass
-        protocol = explorer.get("protocol") or {}
+        protocol = (explorer.get("protocol") or {}) if exact else {}
         summary = explorer.get("summary") or {}
-        visible = audit_visible(protocol, summary) and bool(
-            (latest or {}).get("history", {}).get("testAuditVisible")
+        visible = (
+            exact
+            and audit_visible(protocol, summary)
+            and bool(selected.get("history", {}).get("testAuditVisible"))
         )
         result["factor"] = {
-            "studyId": latest["studyId"] if latest else sorted(factor_ids)[0],
+            "studyId": selected["studyId"] if selected else sorted(factor_ids)[0],
+            "runId": selected["id"] if selected else None,
+            "role": run_role(selected["id"], latest["id"], session)
+            if selected
+            else None,
+            **secondary,
             "verdict": verdict,
             "evidence": evidence,
             "question": request.get("question")
@@ -219,7 +271,7 @@ def library_projection(project, snapshot, workspace_root):
             "trials": evidence["researchFamily"]["totalExecutions"]
             if evidence
             else len(runs),
-            "updatedAt": _ended_at(latest),
+            "updatedAt": _ended_at(selected),
             "protocol": {"testRole": protocol.get("testRole")},
             "testAudit": visible,
             **(
@@ -227,7 +279,6 @@ def library_projection(project, snapshot, workspace_root):
                 if exact
                 else {"points": []}
             ),
-            # Read from the Run, Project intake and factor explorer this projection already holds; nothing new is parsed.
             "dataset": _run_dataset(run, snapshot.get("intake"))
             if run is not None
             else None,
