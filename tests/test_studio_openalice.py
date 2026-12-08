@@ -105,9 +105,16 @@ class WorkspaceHandoffTests(unittest.TestCase):
         self.pid = self.project.manifest.id
         self.sid = "factor-quality"
         self.enterContext(
-            patch.dict(os.environ, OPENALICE_HOME=str(root), AQ_OPENALICE_URL="http://localhost:4000")
+            patch.dict(
+                os.environ,
+                OPENALICE_HOME=str(root),
+                AQ_OPENALICE_URL="http://localhost:4000",
+            )
         )
-        _write(root / "data/preferences.json", {"autoQuant": {"defaultWorkspaceId": "my desk"}})
+        _write(
+            root / "data/preferences.json",
+            {"autoQuant": {"defaultWorkspaceId": "my desk"}},
+        )
         self.legacy = {
             "schemaVersion": 1,
             "kind": "autoquant-studio-openalice-handoff",
@@ -118,7 +125,9 @@ class WorkspaceHandoffTests(unittest.TestCase):
 
     def _serve(self, project_id=None, *, direct=False):
         directory = self.project.root_dir if direct else self.ws.root_dir
-        server = self.enterContext(create_studio_server(directory, project_id=project_id, port=0))
+        server = self.enterContext(
+            create_studio_server(directory, project_id=project_id, port=0)
+        )
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         self.addCleanup(thread.join)
@@ -144,15 +153,24 @@ class WorkspaceHandoffTests(unittest.TestCase):
         message = "Invalid handoff context"
         self.assertEqual(
             self._get(query),
-            (422, {
-                "schemaVersion": 1,
-                "ok": False,
-                "error": {
-                    "code": "validation.failed",
-                    "message": message,
-                    "issues": [{"path": "query", "code": "openalice.invalid-context", "message": message}],
+            (
+                422,
+                {
+                    "schemaVersion": 1,
+                    "ok": False,
+                    "error": {
+                        "code": "validation.failed",
+                        "message": message,
+                        "issues": [
+                            {
+                                "path": "query",
+                                "code": "openalice.invalid-context",
+                                "message": message,
+                            }
+                        ],
+                    },
                 },
-            }),
+            ),
         )
 
     def test_legacy_and_intent_only_need_no_object(self):
@@ -168,9 +186,17 @@ class WorkspaceHandoffTests(unittest.TestCase):
                 with self.subTest(query=query):
                     self._reject(query)
         for query in (
-            "intent=fix&intent=fix", "intent=fix&%69ntent=build", "project=factor-project&project=",
-            "check=judge.exit", "intent=ask", "intent=fix&note=private-text", "evidence=1",
-            "test=1", "holdout=1", "project=..%2Fsecret", "unknown-key=secret",
+            "intent=fix&intent=fix",
+            "intent=fix&%69ntent=build",
+            "project=factor-project&project=",
+            "check=judge.exit",
+            "intent=ask",
+            "intent=fix&note=private-text",
+            "evidence=1",
+            "test=1",
+            "holdout=1",
+            "project=..%2Fsecret",
+            "unknown-key=secret",
         ):
             with self.subTest(query=query):
                 self._reject(query)
@@ -178,8 +204,12 @@ class WorkspaceHandoffTests(unittest.TestCase):
     def test_objects_must_resolve_together_in_the_served_scope(self):
         create_study(self.project, study_definition())
         other = create_project(self.ws.root_dir, "other-project", name="Other")
-        (other.root_dir / "judges/evaluate.py").write_text(SUCCESS_JUDGE, encoding="utf-8")
-        (other.root_dir / "factors/candidate.py").write_text("SCORE = 2\n", encoding="utf-8")
+        (other.root_dir / "judges/evaluate.py").write_text(
+            SUCCESS_JUDGE, encoding="utf-8"
+        )
+        (other.root_dir / "factors/candidate.py").write_text(
+            "SCORE = 2\n", encoding="utf-8"
+        )
         create_study(other, study_definition())
         session = start_session(self.project, self.sid)
         baseline = session.baseline_run.result["id"]
@@ -195,20 +225,34 @@ class WorkspaceHandoffTests(unittest.TestCase):
         self._serve(direct=True)
         self._accept(run=baseline)
         (self.project.root_dir / HOLDOUT_DIRECTORY).mkdir()
-        for query in ({"project": self.pid}, {"study": self.sid}, {"run": baseline}, {"session": session.manifest["id"]}):
+        for query in (
+            {"project": self.pid},
+            {"study": self.sid},
+            {"run": baseline},
+            {"session": session.manifest["id"]},
+        ):
             self._reject(urlencode(query))
 
     def test_run_check_binds_to_failed_run_and_actual_session_history(self):
         create_study(self.project, study_definition())
         session = start_session(self.project, self.sid)
         sess = session.manifest["id"]
-        (session.worktree_project.root_dir / "factors/candidate.py").write_text("raise ValueError('private detail')\n")
+        (session.worktree_project.root_dir / "factors/candidate.py").write_text(
+            "raise ValueError('private detail')\n"
+        )
         experiment = evaluate_experiment(self.project, sess, "Private hypothesis")
         failed = experiment.result["candidate"]["runId"]
         create_study(self.project, study_definition(study_id="other-study"))
         standalone = execute_study(self.project, self.sid)
         self._serve()
-        self._accept(project=self.pid, study=self.sid, run=failed, session=sess, intent="fix", check="judge.exit")
+        self._accept(
+            project=self.pid,
+            study=self.sid,
+            run=failed,
+            session=sess,
+            intent="fix",
+            check="judge.exit",
+        )
         self._accept(run=failed, check="judge.exit")
         for query in (
             {"run": failed, "study": "other-study"},
@@ -222,7 +266,7 @@ class WorkspaceHandoffTests(unittest.TestCase):
     def test_arbitrary_recorded_judge_error_code_is_not_forwarded(self):
         judge = self.project.root_dir / "judges/evaluate.py"
         judge.write_text(
-            'import json, os\nfrom pathlib import Path\n'
+            "import json, os\nfrom pathlib import Path\n"
             'Path(os.environ["AUTOQUANT_RUN_OUTPUT"]).write_text(json.dumps({'
             '"schema_version":1,"status":"failed","summary":"private",'
             '"metrics":{},"artifacts":[],"errors":[{"code":"test.audit-below-target","message":"private"}]}))\n'
@@ -231,7 +275,9 @@ class WorkspaceHandoffTests(unittest.TestCase):
         run = execute_study(self.project, self.sid)
         self._serve()
         self.assertEqual(run.result["errors"][0]["code"], "test.audit-below-target")
-        self._reject(urlencode({"run": run.result["id"], "check": "test.audit-below-target"}))
+        self._reject(
+            urlencode({"run": run.result["id"], "check": "test.audit-below-target"})
+        )
 
     def test_preflight_requires_current_candidate_and_a_failed_code(self):
         # Use different safe identifiers for the failed row and error code;
@@ -246,14 +292,27 @@ class WorkspaceHandoffTests(unittest.TestCase):
             encoding="utf-8",
         )
         definition = study_definition()
-        study = create_study(self.project, replace(
-            definition, judge=replace(definition.judge, paths=["judges/evaluate.py"])
-        ))
-        _write(study.root_dir / "preflight.json", {
-            "schemaVersion": 1,
-            "kind": "autoquant-candidate-preflight",
-            "runner": {"kind": "python", "entrypoint": script, "paths": [script], "arguments": [], "timeoutSeconds": 10},
-        })
+        study = create_study(
+            self.project,
+            replace(
+                definition,
+                judge=replace(definition.judge, paths=["judges/evaluate.py"]),
+            ),
+        )
+        _write(
+            study.root_dir / "preflight.json",
+            {
+                "schemaVersion": 1,
+                "kind": "autoquant-candidate-preflight",
+                "runner": {
+                    "kind": "python",
+                    "entrypoint": script,
+                    "paths": [script],
+                    "arguments": [],
+                    "timeoutSeconds": 10,
+                },
+            },
+        )
         session = start_session(self.project, self.sid)
         sess = session.manifest["id"]
         candidate = session.worktree_project.root_dir / "factors/candidate.py"
@@ -263,7 +322,15 @@ class WorkspaceHandoffTests(unittest.TestCase):
         self._accept(session=sess, intent="fix", check="factor.numeric")
         self._accept(session=sess, check="factor.non-finite")
         self._reject(urlencode({"session": sess, "check": "factor.api"}))
-        self._reject(urlencode({"session": sess, "run": session.baseline_run.result["id"], "check": "factor.numeric"}))
+        self._reject(
+            urlencode(
+                {
+                    "session": sess,
+                    "run": session.baseline_run.result["id"],
+                    "check": "factor.numeric",
+                }
+            )
+        )
         candidate.write_text("SCORE = 3\n")
         self._reject(urlencode({"session": sess, "check": "factor.numeric"}))
         execute_candidate_check(self.project, sess)

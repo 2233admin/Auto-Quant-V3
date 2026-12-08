@@ -2683,7 +2683,9 @@ class StudioActionsTests(unittest.TestCase):
             workspace.root_dir,
             "factor-project",
             template="ohlcv-factor-lab",
-            template_intake=prepare_project_intake(request, package, "ohlcv-factor-lab"),
+            template_intake=prepare_project_intake(
+                request, package, "ohlcv-factor-lab"
+            ),
         )
         path = project.root_dir / "factors/candidate.py"
         fixed = path.read_bytes()

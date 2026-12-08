@@ -137,7 +137,11 @@ def openalice_handoff(environ: Mapping[str, str] | None = None) -> dict[str, Any
 
 def _invalid_context() -> AutoQuantValidationError:
     return AutoQuantValidationError(
-        [ValidationIssue("query", "openalice.invalid-context", "Invalid handoff context")]
+        [
+            ValidationIssue(
+                "query", "openalice.invalid-context", "Invalid handoff context"
+            )
+        ]
     )
 
 
@@ -162,7 +166,9 @@ def _parse_context(raw: str) -> dict[str, str]:
     return {key: context[key] for key in _FIELDS if key in context}
 
 
-def _session_has_run(project: ProjectContext, session: SessionContext, run_id: str) -> bool:
+def _session_has_run(
+    project: ProjectContext, session: SessionContext, run_id: str
+) -> bool:
     if run_id in (session.baseline_run.result["id"], session.leader_run.result["id"]):
         return True
     return any(e.run_id == run_id for e in list_experiments(project, session))
@@ -186,7 +192,9 @@ def _match_objects(
         ):
             return None
         study = result["study"]["id"]
-    session = load_session(project, context["session"]) if "session" in context else None
+    session = (
+        load_session(project, context["session"]) if "session" in context else None
+    )
     if session is not None:
         if study is not None and session.manifest["studyId"] != study:
             return None
@@ -198,7 +206,10 @@ def _match_objects(
 
 
 def _failed_check(
-    project: ProjectContext, run: RunContext | None, session: SessionContext | None, code: str
+    project: ProjectContext,
+    run: RunContext | None,
+    session: SessionContext | None,
+    code: str,
 ) -> bool:
     if run is not None:
         result = run.result
@@ -208,8 +219,12 @@ def _failed_check(
         current = candidate_check_state(project, session)["current"]
         if not current or current["status"] != "failed":
             return False
-        result = load_candidate_check(project, session.manifest["id"], current["id"]).result
-        if any(row["status"] == "failed" and row["id"] == code for row in result["checks"]):
+        result = load_candidate_check(
+            project, session.manifest["id"], current["id"]
+        ).result
+        if any(
+            row["status"] == "failed" and row["id"] == code for row in result["checks"]
+        ):
             return True
     return result["status"] == "failed" and any(
         isinstance(row, dict) and row.get("code") == code for row in result["errors"]
@@ -217,7 +232,9 @@ def _failed_check(
 
 
 @run_read_memo()
-def _validate_objects(directory: Path, project_id: str | None, context: dict[str, str]) -> None:
+def _validate_objects(
+    directory: Path, project_id: str | None, context: dict[str, str]
+) -> None:
     from .studio import _resolve_source
     from .studio_charts import resolve_studio_project
 
@@ -237,11 +254,15 @@ def _validate_objects(directory: Path, project_id: str | None, context: dict[str
             if match is not None:
                 raise _invalid_context()
             match = (project, *objects)
-    if match is None or ("check" in context and not _failed_check(*match, context["check"])):
+    if match is None or (
+        "check" in context and not _failed_check(*match, context["check"])
+    ):
         raise _invalid_context()
 
 
-def workspace_handoff(directory: Path, project_id: str | None, raw_query: str) -> dict[str, Any]:
+def workspace_handoff(
+    directory: Path, project_id: str | None, raw_query: str
+) -> dict[str, Any]:
     """Attach only requested, jointly verified ids, never Workspace payloads."""
     try:
         context = _parse_context(raw_query)

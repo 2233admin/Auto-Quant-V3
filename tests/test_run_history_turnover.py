@@ -42,7 +42,9 @@ class RunHistoryTurnoverTests(unittest.TestCase):
                 split[METRIC] = value
                 self.assertEqual(history_row(run)[FIELD], value)
         del split[METRIC]
-        self.assertNotIn(FIELD, history_row(run))  # Even when the test audit is visible.
+        self.assertNotIn(
+            FIELD, history_row(run)
+        )  # Even when the test audit is visible.
 
     def test_portfolio_requires_validation_basis_and_valid_figure(self):
         run = portfolio_run()

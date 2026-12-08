@@ -2761,7 +2761,9 @@ def _handler(
                 if path == OPENALICE_HANDOFF_PATH:
                     self._json(
                         HTTPStatus.OK,
-                        workspace_handoff(directory, project_id, urlsplit(self.path).query),
+                        workspace_handoff(
+                            directory, project_id, urlsplit(self.path).query
+                        ),
                         head_only=head_only,
                     )
                     return
