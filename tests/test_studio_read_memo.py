@@ -3,13 +3,16 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from autoquant import runs as runs_module
+from autoquant import trial_families
 from autoquant.runs import list_runs, load_run, run_read_memo
 from autoquant.sessions import evaluate_experiment, start_session
 from autoquant.studies import create_study
 from autoquant.studio import build_studio_snapshot
+from autoquant.workspace import initialize_workspace
 from tests.study_helpers import make_project, study_definition
 
 
@@ -92,6 +95,40 @@ class StudioRunReadMemoTests(unittest.TestCase):
                 with self.assertRaises(Exception):
                     load_run(project, run_id)
                 self.assertEqual(disk.call_count, 2)
+
+
+class StudioFamilyIndexMemoTests(unittest.TestCase):
+    def test_one_scan_per_workspace_and_fresh_reads_after_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            workspace, project = make_project(directory)
+            root = workspace.root_dir
+            other = initialize_workspace(Path(directory) / "empty").root_dir
+            create_study(project, study_definition())
+            first = (project.manifest.id, "factor-quality")
+            with mock.patch.object(
+                trial_families,
+                "_workspace_projects",
+                wraps=trial_families._workspace_projects,
+            ) as scan:
+                with run_read_memo():
+                    self.assertEqual(set(trial_families._live_index(root)), {first})
+                    self.assertEqual(trial_families._live_index(other), {})
+                    self.assertEqual(set(trial_families._live_index(root)), {first})
+                self.assertEqual(
+                    scan.call_args_list, [mock.call(root), mock.call(other)]
+                )
+
+                create_study(project, study_definition(study_id="second"))
+                with run_read_memo():
+                    self.assertEqual(
+                        set(trial_families._live_index(root)),
+                        {first, (project.manifest.id, "second")},
+                    )
+
+                scan.reset_mock()
+                trial_families._live_index(root)
+                trial_families._live_index(root)
+                self.assertEqual(scan.call_count, 2)
 
 
 if __name__ == "__main__":
