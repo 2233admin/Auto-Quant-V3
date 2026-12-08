@@ -622,7 +622,16 @@ CLI_COMMANDS = [
                 "ohlcv-factor-lab override; otherwise fixed Factor intake uses the verified clock when available.",
                 default="None",
             ),
-            *WINDOW_ARGUMENTS,
+            *[
+                argument(
+                    bound,
+                    "option",
+                    "string",
+                    False,
+                    f"Inclusive Factor {bound}: session date or UTC base-close timestamp ending in Z.",
+                )
+                for bound in ("start", "end")
+            ],
             *CROSS_SECTION_ARGUMENTS,
             JSON_ARGUMENT,
         ],
@@ -1046,14 +1055,14 @@ CLI_COMMANDS = [
                 "option",
                 "string",
                 False,
-                "Required manual start; optional inclusive start for external daily Factor intake.",
+                "Required manual start; optional inclusive bound for external Factor intake.",
             ),
             argument(
                 "end",
                 "option",
                 "string",
                 False,
-                "Required manual end; optional inclusive end for external daily Factor intake.",
+                "Required manual end; optional inclusive bound for external Factor intake.",
             ),
             argument(
                 "timeout",

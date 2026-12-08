@@ -52,8 +52,8 @@ def valid_periods_per_year(value: Any) -> bool:
 
     return (
         type(value) in (int, float)
-        and math.isfinite(value)
         and PERIODS_PER_YEAR_MINIMUM <= value <= PERIODS_PER_YEAR_MAXIMUM
+        and math.isfinite(value)
     )
 
 

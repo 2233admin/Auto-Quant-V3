@@ -43,7 +43,7 @@ def parameter_support(package, request=None):
     elif temporal:
         section = "intake.cross-section-mode"
     reasons = {
-        "windowSupported": None if daily else "intake.window-unsupported",
+        "windowSupported": None,
         "crossSectionSupported": section,
         "horizonSupported": None,
         "groupsSupported": "study.quantile-population"

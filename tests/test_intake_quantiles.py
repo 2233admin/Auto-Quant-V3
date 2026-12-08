@@ -165,6 +165,16 @@ class FactorLabIntakeQuantileTests(unittest.TestCase):
                 [issue.code for issue in caught.exception.issues],
                 ["study.quantile-population"],
             )
+            temporal = json.loads(request.read_bytes())
+            temporal["factorPolicy"]["predictionAssets"] = [assets[0]]
+            request.write_text(json.dumps(temporal), encoding="utf-8")
+            with self.assertRaises(AutoQuantValidationError) as caught:
+                prepare_project_intake(
+                    request, package, "ohlcv-factor-lab", quantiles=20
+                )
+            self.assertIn(
+                "study.quantile-population", [i.code for i in caught.exception.issues]
+            )
 
     def test_ten_groups_need_ten_assets(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
