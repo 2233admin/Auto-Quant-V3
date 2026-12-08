@@ -1,4 +1,5 @@
 import { Button } from '../../components/ui'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
@@ -66,13 +67,15 @@ export function FeatureSpacePage({ project, runId, bar, go }: { project: Project
   const pickBar = (index: number) => go(routeHref({ view: 'features', id: project.id, run: runId, bar: index }))
   return (
     <div className="pg fs-page">
-      <header className="pg-head">
-        <h1>{uiText('Feature space')}<Info label={uiText('About the feature space')}>{uiText('Each point is one bar placed by its feature vector and coloured by the label that followed it. The highlighted points are the neighbours Core chose for the selected bar.')}</Info></h1>
-        <div className="pc-controls">
-          <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'features', id: project.id, run: id }))} />
-          <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
-        </div>
-      </header>
+      <PageHeader
+        title={uiText('Feature space')}
+        back={{ label: uiText('Run'), href: routeHref({ view: 'run', id: project.id, run: runId }) }}
+        titleAction={<Info label={uiText('About the feature space')}>{uiText('Each point is one bar placed by its feature vector and coloured by the label that followed it. The highlighted points are the neighbours Core chose for the selected bar.')}</Info>}
+      />
+      <div className="pc-controls">
+        <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'features', id: project.id, run: id }))} />
+        <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
+      </div>
       {load.state === 'loading' && <p className="muted">{uiText('Loading…')}</p>}
       {load.state === 'error' && <Notice kind="error" label={uiText('Error')} title={uiText('Could not load the feature space')} subtitle={load.message} />}
       {space?.status === 'not-published' && <Notice kind="info" label={uiText('Info')} title={uiText('This Run publishes no feature vectors.')} subtitle={uiValue(space.reason)} />}

@@ -1,6 +1,7 @@
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import { useState, type ReactNode } from 'react'
 import type { ProjectSnapshot } from '../../api'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { Info } from '../../components/Info'
 import { MetricTile } from '../../components/MetricTile'
 import { HeroLine, HeroTiles, type HeroTile } from '../hero'
@@ -178,17 +179,14 @@ function FidelityTable({ a, testVisible }: { a: AllocationDiagnostics; testVisib
 export function AllocationPage({ project }: { project: ProjectSnapshot }) {
   const a = project.allocationExplorer as AllocationDiagnostics | null
   const [split, setSplit] = useState<Split>('validation')
-  const back = routeHref({ view: 'project', id: project.id })
+  const back = { label: uiText("Back to the Project"), href: routeHref({ view: 'project', id: project.id }) }
+  const projectLabel = <>{uiText("Project ")}<span translate="no">{project.name}</span></>
   if (!a) {
     return (
       <div className="pg al">
-        <header className="pg-head">
-          <h1>{uiText("Strategic allocation")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a></p>
-        </header>
+        <PageHeader title={uiText("Strategic allocation")} back={back} description={projectLabel} />
         <Empty title={uiText("No evidence in this Project")}>
           <p>{uiText("This Project has no Allocation Run.")}</p>
-          <p className="small"><a href={back}>{uiText("Back to the Project")}</a></p>
         </Empty>
       </div>
     )
@@ -256,17 +254,19 @@ export function AllocationPage({ project }: { project: ProjectSnapshot }) {
 
   return (
     <div className="pg al">
-      <header className="pg-head">
-        <h1>{uiText("Strategic allocation")}</h1>
-        <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a>{uiText(" · Run ")}<span className="mono">{a.run?.id?.replace(/^run-/, '') ?? '—'}</span>
+      <PageHeader
+        title={uiText("Strategic allocation")}
+        back={back}
+        description={<>{projectLabel}{uiText(" · Run ")}<span className="mono" translate="no">{a.run?.id?.replace(/^run-/, '') ?? '—'}</span></>}
+        descriptionAction={
           <Info label={uiText("About this page")}>
             <p>{uiText("Equal-risk-contribution construction against a fixed-weight reference. Research diagnostics; no trading authority. Selection uses the ")}{a.splitProtocol?.selectionSplit ?? uiText("validation")}{uiText(" split only. Test is ")}<span className="mono">{a.splitProtocol?.testRole ?? '—'}</span>
               {c?.testUsedForSelection === false ? uiText(" and is never used for selection") : ''}.
               {!testVisible && uiText(" No test audit is published for this Run, so no test number is drawn on this page.")}
             </p>
           </Info>
-        </p>
-      </header>
+        }
+      />
 
       <SectionNav
         items={[

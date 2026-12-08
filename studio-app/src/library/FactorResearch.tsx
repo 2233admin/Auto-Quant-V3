@@ -1,7 +1,8 @@
 import { ButtonLink, Chip } from '../components/ui'
 import type { FactorReference, ProjectSummary, WorkspaceSummary } from '../api'
 import { CopyButton } from '../actions/CopyButton'
-import { FactChips, PaneCard, SectionBar, Tabs, TitleCard } from '../components/workbench'
+import { FactChips, PaneCard, SectionBar, Tabs } from '../components/workbench'
+import { PageHeader } from '../components/ui/PageHeader'
 import { useHashTab } from '../components/workbench/Tabs'
 import { signedNumber } from '../design/signConvention'
 import { translate, useLanguage } from '../i18n'
@@ -111,7 +112,8 @@ export function ReferenceDetail({ project, reference: r }: ReferenceEntry) {
   const source = sourceHref(r.source)
   const strategy = r.strategyUrl ? sourceHref(r.strategyUrl) : undefined
   return <article>
-    <TitleCard title={r.name} type={label} backHref={factorListHref} backLabel={t('Back to factor list', '返回因子列表')} subtitle={[project.name, r.market, ...(r.tags ?? [])].filter(Boolean).join(' · ')} />
+    <PageHeader title={<span translate="no">{r.name}</span>} back={{ href: factorListHref, label: t('Back to factor list', '返回因子列表') }}
+      description={<span translate="no">{[project.name, r.market, ...(r.tags ?? [])].filter(Boolean).join(' · ')}</span>} descriptionAction={<Chip size="xs">{label}</Chip>} />
     <Tabs label={t('Factor detail', '因子详情')} active={active} onSelect={select} tabs={[
       { id: 'reference-history', label: t('Historical performance', '历史表现') },
       { id: 'reference-rule', label: t('Formula and usage', '公式与用法') },
@@ -143,7 +145,8 @@ export function ReferenceSelection({ workspace, route }: { workspace: WorkspaceS
   return <div className="pg object-library">{project && reference
     ? <ReferenceDetail key={`${project.id}/${reference.id}`} project={project} reference={reference} />
     : <>
-      <TitleCard title={t('Research reference unavailable', '研究参考不可用')} subtitle={t('The selected reference is not present in this workspace.', '当前工作区不存在所选研究参考。')} type={t('Research reference', '研究参考')} backHref={factorListHref} backLabel={t('Back to factor list', '返回因子列表')} />
+      <PageHeader title={t('Research reference unavailable', '研究参考不可用')} description={t('The selected reference is not present in this workspace.', '当前工作区不存在所选研究参考。')}
+        back={{ href: factorListHref, label: t('Back to factor list', '返回因子列表') }} descriptionAction={<Chip size="xs">{t('Research reference', '研究参考')}</Chip>} />
       <PaneCard label={t('Reference selection', '参考选择')}><p>{t('Research references are not formal factor studies. This link may belong to a different workspace or a removed reference; it is not evidence of verified historical performance.', '研究参考不是正式因子研究。此链接可能属于其他工作区或已移除的参考；它不能证明已有验证过的历史表现。')}</p><a href={factorListHref}>{t('Back to factor list', '返回因子列表')}</a></PaneCard>
     </>}</div>
 }

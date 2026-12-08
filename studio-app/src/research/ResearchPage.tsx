@@ -3,6 +3,7 @@ import { Section, SectionNav } from '../design/layout'
 import { Icon } from '../design/icons'
 import { DataTable, type Col } from '../library/DataTable'
 import { Notice } from '../Notice'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Loading } from '../components/States'
 import { HeroLine, HeroTiles } from '../pages/hero'
 import { routeHref } from '../route'
@@ -106,18 +107,22 @@ function Unavailable({ data }: { data: ProjectResearch }) {
 /** A Project's Shinka research direction: hypotheses, trials against the noise frontier, claim, ledger and verdict. */
 export function ResearchPage({ id, h, name, tick, go }: { id: string; h?: string; name: string; tick: Date | null; go: (href: string) => void }) {
   const load = useResearchJson<ProjectResearch>(researchUrl(id), tick)
-  if (load.state === 'loading') return <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
-  if (load.state === 'error') return <div className="pg"><Notice kind="error" label={uiText("Error")} title={uiText("Could not load this research direction.")} subtitle={load.message} /></div>
+  const head = (
+    <PageHeader
+      title={<span translate="no">{name}</span>}
+      description={<span translate="no">{(load.state === 'ready' && load.data.research?.direction) || id}</span>}
+      back={{ label: uiText("Research directions"), href: routeHref({ view: 'research' }) }}
+      actions={<a href={routeHref({ view: 'project', id })}>{uiText("Open the Project page")}</a>}
+    />
+  )
+  if (load.state === 'loading') return <div className="pg rs-page">{head}<Loading label={uiText("Loading…")} minHeight={240} /></div>
+  if (load.state === 'error') return <div className="pg rs-page">{head}<Notice kind="error" label={uiText("Error")} title={uiText("Could not load this research direction.")} subtitle={load.message} /></div>
   const data = load.data
   const d = data.research
   const current = h ? d?.hypotheses.find((x) => x.id === h) : d?.hypotheses[0]
   return (
     <div className="pg rs-page">
-      <header className="pg-head">
-        <h1 translate="no">{name}</h1>
-        <p className="muted small" translate="no">{d?.direction ?? id}</p>
-        <p className="small"><a href={routeHref({ view: 'project', id })}>{uiText("Open the Project page")}</a></p>
-      </header>
+      {head}
       <DemoNotice demo={data.demo} />
       {d && current ? (
         <>

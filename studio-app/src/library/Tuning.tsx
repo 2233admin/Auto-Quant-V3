@@ -19,7 +19,8 @@ import { Modal } from '../shell/Modal'
 import { loadState, sessionOf, useAllProjects, type Loaded } from './data'
 import { DataTable, type Col } from './DataTable'
 import { libraryKind } from './LibraryCards'
-import { Empty, LoadNote, PageHead } from './parts'
+import { Empty, LoadNote } from './parts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { RunKindSegment, type RunKind } from './RunFilters'
 import { searchObjects, type RunObject } from './RunHistory'
 import { useRead } from './runHistoryApi'
@@ -127,7 +128,7 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
   const lede = project ? <><span translate="no">{project.name}</span> · {uiTemplate('{0} tuning tasks', [project.sessions.length])}</> : undefined
   return (
     <div className="pg tuning">
-      <PageHead icon="tuning" micro="TUNING" title={uiText('Tuning tasks')} lede={lede} />
+      <PageHeader icon="tuning" title={uiText('Tuning tasks')} description={lede} />
       <LoadNote all={all} />
       {missing && <p className="small muted" role="status">{uiText('This Project has no Session.')}</p>}
       {everything.length === 0 && loading > 0 ? (

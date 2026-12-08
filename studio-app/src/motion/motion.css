@@ -16,7 +16,7 @@ html[data-fx='1'] .nav:hover .icon { transform: translateX(2px); }
 /* ---- Entrances ---- */
 html[data-fx='1'] .sec-bar { animation: fx-wipe 320ms var(--ease-out) backwards; }
 html[data-fx='1'] .sec-bar::after { animation: fx-hatch 380ms var(--ease-out) 120ms backwards; }
-html[data-fx='1'] .wb-title-card::after, html[data-fx='1'] .runrow::after, html[data-fx='1'] .wb-pane-head::after {
+html[data-fx='1'] .runrow::after, html[data-fx='1'] .wb-pane-head::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--stroke); transform-origin: left; pointer-events: none; animation: fx-hairline 800ms var(--ease-out) backwards; }
 html[data-fx='1'] .runrow::after { animation-delay: 120ms; }
 html[data-fx='1'] .library-row, html[data-fx='1'] .ct, html[data-fx='1'] .wb-actions-row > :is(button, a),

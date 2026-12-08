@@ -1,4 +1,4 @@
-import { Button } from './components/ui'
+import { Button, PageHeader } from './components/ui'
 import { uiText, useLanguage } from './i18n'
 import { useEffect, useState } from 'react'
 import { ActionsProvider } from './actions/ActionsContext'
@@ -135,13 +135,14 @@ export default function App() {
   routeTitles['data-intake'] = 'Import data'
   document.title = [uiText(routeTitles[route.view] ?? 'AutoQuant Studio'), ...(projectId ? [known?.name ?? projectId] : []), 'AutoQuant Studio'].join(' · ')
 
+  const pendingHeader = <PageHeader title={uiText(routeTitles[route.view] ?? 'AutoQuant Studio')} description={known?.name ?? projectId} />
   let page
   if (new URLSearchParams(window.location.search).get('view') === 'kit') {
     page = <WorkbenchGallery />
   } else if (route.view === 'data-intake') {
     page = <DataIntake workspace={data.workspace} />
   } else if (route.view === 'assistant' && !data.workspace) {
-    page = <div className="pg"><Loading label={uiText("Loading…")} minHeight={240} /></div>
+    page = <div className="pg">{pendingHeader}<Loading label={uiText("Loading…")} minHeight={240} /></div>
   } else if (route.view === 'assistant' && hosted) {
     page = <HostedAssistantNote />
   } else if (route.view === 'assistant') {
@@ -160,7 +161,7 @@ export default function App() {
     page = data.workspace ? (
       <Projects workspace={data.workspace} freshness={<Updated data={data} />} error={data.error} go={go} />
     ) : (
-      <div className="pg">{data.error ? <Notice kind="error" label={uiText("Error")} title={uiText("Could not load the Workspace.")} subtitle={data.error} /> : <Loading label={uiText("Loading…")} minHeight={240} />}</div>
+      <div className="pg">{pendingHeader}{data.error ? <Notice kind="error" label={uiText("Error")} title={uiText("Could not load the Workspace.")} subtitle={data.error} /> : <Loading label={uiText("Loading…")} minHeight={240} />}</div>
     )
   } else if (project.state === 'ready') {
     page =
@@ -196,6 +197,7 @@ export default function App() {
   } else if (project.state === 'error') {
     page = (
       <div className="pg">
+        {pendingHeader}
         <Notice kind="error" label={uiText("Error")} title={uiText("Could not load this Project")} subtitle={project.message} />
         <p>
           <a href={routeHref({ view: 'factors' })}>{uiText("Back to Factors")}</a>
@@ -205,6 +207,7 @@ export default function App() {
   } else {
     page = (
       <div className="pg">
+        {pendingHeader}
         <Loading label={uiText("Loading…")} minHeight={240} />
       </div>
     )

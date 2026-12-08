@@ -44,20 +44,21 @@ export function DataCheckResult({ check }: { check: DataCheckState }) {
   </div>
 }
 
-/**
- * Beside a Project's valid state: the "Manifest only" tag and Verify bytes when Core checked only the recorded manifest.
- * Nothing otherwise. The check runs on the click alone; its result is held with its Project id and shown only under that
- * Project, so a reused instance never shows another Project's bytes. `initial` is the state for `projectId` at mount.
- */
-export function ManifestCheck({ projectId, marketData, initial }: { projectId: string; marketData: MarketDataVerification | null | undefined; initial?: DataCheckState }) {
+/** Shared by inline checks and fixed-height headers, which show the potentially long report below the header. */
+export function useManifestCheck(projectId: string, marketData: MarketDataVerification | null | undefined, initial?: DataCheckState) {
   const [held, setHeld] = useState<HeldCheck>({ project: projectId, check: initial ?? IDLE })
-  if (!manifestOnly(marketData)) return null
+  if (!manifestOnly(marketData)) return { controls: null, result: null }
   const check = checkFor(held, projectId)
   const busy = check.state === 'busy'
-  const run = (project: string) => void runDataCheck(project, next => setHeld(prev => heldAfter(prev, project, next)))
-  return <div className="data-check">
+  const verify = () => void runDataCheck(projectId, next => setHeld(prev => heldAfter(prev, projectId, next)))
+  const controls = <>
     <Chip size="xs" className="data-check-tag">{uiText('Manifest only')}</Chip>
-    <Button type="button" variant="quiet" size="sm" className="data-check-run" disabled={busy} onClick={() => run(projectId)}>{busy ? uiText('Verifying…') : uiText('Verify bytes')}</Button>
-    <DataCheckResult check={check} />
-  </div>
+    <Button type="button" variant="quiet" size="sm" className="data-check-run" disabled={busy} onClick={verify}>{busy ? uiText('Verifying…') : uiText('Verify bytes')}</Button>
+  </>
+  return { controls, result: <DataCheckResult check={check} /> }
+}
+
+export function ManifestCheck({ projectId, marketData, initial }: { projectId: string; marketData: MarketDataVerification | null | undefined; initial?: DataCheckState }) {
+  const { controls, result } = useManifestCheck(projectId, marketData, initial)
+  return controls && <div className="data-check">{controls}{result}</div>
 }

@@ -8,7 +8,7 @@ import type { Catalog, CatalogAction } from '../actions/types'
 import { Loading } from '../components/States'
 import { useReservedRows } from '../components/reserve'
 import { Glyph } from '../design/icons'
-import { PageHead } from '../library/parts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Notice } from '../Notice'
 import { SectionBar, SignConventionSetting } from '../components/workbench'
 import { STATE_COPY } from '../components/stateCopy'
@@ -139,11 +139,12 @@ const RULES = [
 export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null }) {
   const language = useLanguage()
   const t = (en: string, zh: string) => translate(language, en, zh)
+  const head = <PageHeader icon="settings" title={t('Settings', '设置')} description={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
   if (!workspace) {
     return (
       // The loaded page's container and head, so neither the width nor the title moves when the workspace arrives.
       <div className="settings-page">
-        <PageHead icon="settings" micro="SETTINGS" title={t('Settings', '设置')} lede={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
+        {head}
         <Loading label={uiText("Loading…")} minHeight={640} />
       </div>
     )
@@ -152,7 +153,7 @@ export function SettingsPage({ workspace }: { workspace: WorkspaceSummary | null
   const version = `AQ ${h.version}${h.commit ? `@${h.commit.slice(0, 7)}` : ''}${h.dirty ? '+dirty' : ''}`
   return (
     <div className="settings-page">
-          <PageHead icon="settings" micro="SETTINGS" title={t('Settings', '设置')} lede={t('Where this Studio runs and what it may do.', '此 Studio 的运行位置与权限。')} />
+          {head}
           <SignConventionSetting readOnly={!workspace.actions?.enabled} />
           <ActionsSection workspace={workspace} />
           <WorkspaceSection workspace={workspace} />

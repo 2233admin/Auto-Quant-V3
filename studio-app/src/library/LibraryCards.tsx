@@ -7,11 +7,10 @@ import { when } from '../format'
 import { testVisible } from '../pages/testGate'
 import { SignedValue } from '../components/workbench/SignedValue'
 import { MetricInfo, type MetricId } from '../components/MetricInfo'
-import { Icon } from '../design/icons'
+import { PageHeader } from '../components/ui/PageHeader'
 import { signedNumber, signRole } from '../design/signConvention'
 import type { Density, Sort } from './libraryView'
 export { groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './libraryView'
-import { PageMark } from '../design/marks'
 import './cards.css'
 export const labels: Record<string, string> = { All: '全部', Supported: '支持', Inconclusive: '结论不明确', 'Not tested': '未测试', 'Could not be tested': '无法测试', Backtested: '已回测', Tuned: '已调优', Defined: '已定义', Development: '开发' }
 
@@ -43,9 +42,9 @@ export const strategyMetricLine = (s: StrategySummary) => s.net
 export const factorPoints = (s: FactorSummary) => s.points.filter(p => p.split !== 'test' || testVisible(s.protocol, { testAudit: s.testAudit }))
 
 export function LibraryTitle({ strategy = false, count }: { strategy?: boolean; count?: number }) {
-  const language = useLanguage()
-  const micro = `${strategy ? 'STRATEGY LIBRARY' : 'FACTOR LIBRARY'}${count === undefined ? '' : ` / ${String(count).padStart(2, '0')}`}`
-  return <header className="library-title sec-bar" data-measure="title"><Icon name={strategy ? 'strategies' : 'factors'} /><h1>{strategy ? translate(language, 'Strategies', '策略') : translate(language, 'Factors', '因子')}</h1><p>{strategy ? uiText('Build and backtest portfolios') : uiText('Manage factors and run analyses')}</p><PageMark kind="barcode" micro={micro} /></header>
+  const title = uiText(strategy ? 'Strategies' : 'Factors')
+  return <PageHeader icon={strategy ? 'strategies' : 'factors'} title={count === undefined ? title : `${title} (${count})`}
+    description={uiText(strategy ? 'Build and backtest portfolios' : 'Manage factors and run analyses')} />
 }
 
 /**

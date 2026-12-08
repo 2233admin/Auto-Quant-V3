@@ -1,6 +1,7 @@
 import { uiTemplate, uiText } from '../i18n'
 import { useState } from 'react'
-import { Icon, PageMark, SectionBar } from '../design/marks'
+import { SectionBar } from '../design/marks'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Notice } from '../Notice'
 import { Loading } from '../components/States'
 import { LIBRARY_URL, useResearchJson, type KnowledgeLibrary as Library, type ResearchLibrary } from './researchApi'
@@ -59,7 +60,7 @@ function Body({ lib }: { lib: Library }) {
 /** The Workspace knowledge library (raw sources compiled into a wiki, with its log), read-only. */
 export function KnowledgeLibrary({ tick }: { tick: Date | null }) {
   const load = useResearchJson<ResearchLibrary>(LIBRARY_URL, tick)
-  const head = <header className="library-title sec-bar"><Icon name="folder" /><h1>{uiText("Knowledge library")}</h1><p>{uiText("Research sources and findings")}</p><PageMark kind="barcode" micro="LIBRARY / RAW → WIKI → LOG" /></header>
+  const head = <PageHeader icon="folder" title={uiText("Knowledge library")} description={uiText("Research sources and findings")} />
   let body
   if (load.state === 'loading') body = <Loading label={uiText("Loading…")} minHeight={240} />
   else if (load.state === 'error') body = <Notice kind="error" label={uiText("Error")} title={uiText("Could not load the knowledge library.")} subtitle={load.message} />

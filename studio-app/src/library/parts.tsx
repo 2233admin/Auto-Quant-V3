@@ -1,8 +1,6 @@
 import { uiTemplate, uiText, uiValue } from '../i18n'
 import type { ReactNode } from 'react'
-import { Info } from '../components/Info'
-import { Glyph, Icon, type IconName } from '../design/icons'
-import { PageMark } from '../design/marks'
+import { Glyph } from '../design/icons'
 import { plural } from '../format'
 import { Notice } from '../Notice'
 import { Empty as EmptyState, type EmptyKind } from '../components/States'
@@ -26,20 +24,6 @@ export function VerdictBadge({ verdict, none, detail }: { verdict: Verdict | nul
       <Glyph kind={v.glyph} signal={v.signal} />
       <span className={v.signal ? 'sig' : undefined}>{uiValue(v.word)}</span>
     </span>
-  )
-}
-
-export function PageHead({ title, lede, info, icon = 'runs', micro }: { title: string; lede?: ReactNode; info?: ReactNode; icon?: IconName; micro?: string }) {
-  return (
-    <header className="pg-head sec-bar">
-      <Icon name={icon} />
-      <h1>{title}</h1>
-      {(lede || info) && <p className="muted small">
-        {lede && uiValue(lede)}
-        {info && <Info label={uiTemplate("About {0}", [title])}>{info}</Info>}
-      </p>}
-      {micro && <PageMark kind="ruler" micro={micro} />}
-    </header>
   )
 }
 

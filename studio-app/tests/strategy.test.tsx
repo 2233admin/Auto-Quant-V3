@@ -88,6 +88,9 @@ test('Strategy tabs and lifecycle use the published lifecycle enum, independentl
     for (const state of ['Defined', 'Backtested', 'Tuned'] as const) {
       const project = { ...base, library: { factor: null, strategy: { state, net: { sharpe: -100 }, points: [], updatedAt: null } } }
       const html = renderToStaticMarkup(<StrategyPage project={project} go={() => {}} />)
+      assert.equal((html.match(/<h1\b/g) ?? []).length, 1)
+      const head = html.match(/<header\b[^>]*data-measure="title"[^>]*>[\s\S]*?<\/header>/)?.[0] ?? ''
+      for (const text of [project.name, project.description, state, 'Back to Strategies', '/?view=strategies']) assert.ok(head.includes(text), text)
       for (const word of ['Backtest', 'Versions', 'Tuning', 'Analyses', state]) assert.ok(html.includes(word))
       assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Tuning/)
     }

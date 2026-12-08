@@ -3,16 +3,18 @@ import type { WorkspaceSummary } from '../api'
 import { Empty, Loading } from '../components/States'
 import { Glyph } from '../design/icons'
 import { attentionItems } from '../ideas'
-import { PageHead } from '../library/parts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { routeHref } from '../route'
 import './ideas.css'
 /** Everything in the Workspace that needs a person to look, read from the Workspace summary. */
 export function AttentionPage({ workspace }: { workspace: WorkspaceSummary | null }) {
   const language = useLanguage()
   const t = (en: string, zh: string) => translate(language, en, zh)
+  const title = t('Attention', '待处理')
   if (!workspace) {
     return (
       <div className="pg">
+        <PageHeader icon="attention" title={title} />
         <Loading label={t('Loading…', '加载中…')} minHeight={240} />
       </div>
     )
@@ -20,10 +22,8 @@ export function AttentionPage({ workspace }: { workspace: WorkspaceSummary | nul
   const items = attentionItems(workspace)
   return (
     <div className="pg">
-      <PageHead
-        icon="attention" micro="ATTENTION"
-        title={t('Attention', '待处理')}
-        lede={items.length === 0 ? t('Everything in this Workspace verifies.', '工作区中的所有项目均已通过验证。') : language === 'zh' ? `有 ${items.length} 项需要查看。` : uiTemplate("{0} {1} a look.", [items.length, items.length === 1 ? 'item needs' : 'items need'])}
+      <PageHeader icon="attention" title={title}
+        description={items.length === 0 ? t('Everything in this Workspace verifies.', '工作区中的所有项目均已通过验证。') : language === 'zh' ? `有 ${items.length} 项需要查看。` : uiTemplate("{0} {1} a look.", [items.length, items.length === 1 ? 'item needs' : 'items need'])}
       />
       {items.length === 0 ? (
         <Empty kind="message" title={t('Nothing needs attention', '没有需要处理的事项')} minHeight={96} />

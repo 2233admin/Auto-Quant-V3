@@ -120,6 +120,8 @@ The following scale supersedes the historical shape rules below. `src/components
 
 Only circular help marks use `50%`. Buttons use 12px medium text; single-line fields and table cells use 12px, with muted regular-weight column headings. Use `ButtonLink` for navigation and `Button` for actions. Selects commit only a different enabled value. Keyboard exploration is cancellable and does not modify the form. A popup is portalled to the body or, inside a native modal, directly to the open dialog so that options remain interactive. Calendar fields use the browser's native value and validity rules; they do not convert dates or time zones.
 
+`PageHeader` owns the 56px page identity card. Lists keep the icon, heading, one-line description and actions on one line. Details keep navigation, editable identity and source tags in the card; growing diagnostics and filter toolbars belong below it. Embedded views reuse the outer page heading.
+
 ## Direction H (owner decision 2026-11-04)
 
 DECIDED (owner, 2026-11-04, after comparing rendered mock-ups A to H and reviewing `result.html` of direction H: "good, just change the fonts"). Direction H supersedes direction B's VISUAL layer only; every structural decision of direction B stays: flat rail with one right hairline, aligned library rows, a Factor library that lists only Factor Projects, the answer strip first on result pages with provenance below, no box in a box, the 4 / 8 / 12 / 16 / 24 / 32 spacing scale.

@@ -12,7 +12,7 @@ import { FactorHero } from '../src/pages/GroupReturn'
 import { IcByHorizonPlot } from '../src/pages/FactorCharts'
 import { studyTestVisible } from '../src/pages/testGate'
 import { candidateExpression, expressionSource } from '../src/pages/ideaEditor'
-import { ParamGrid, StatusLine, TitleCard } from '../src/components/workbench'
+import { ParamGrid, StatusLine } from '../src/components/workbench'
 import type { FactorSummary, StrategySummary } from '../src/api'
 import { FACTOR_FILTERS, factorMetricLine, factorPoints, filterCounts, isFactorProject, LibraryRow, libraryKind, strategyMetricLine } from '../src/library/LibraryCards'
 import { FactorLibrary } from '../src/library/FactorLibrary'
@@ -322,11 +322,10 @@ test('expression adapter round-trips only its exact authored wrapper', () => {
   assert.equal(expressionSource('', arbitrary), arbitrary)
 })
 
-test('locked parameters are read-only inputs and title owns the Factors return link', () => {
+test('locked parameters are read-only inputs', () => {
   const html = renderToStaticMarkup(<ParamGrid params={[{ label: 'Assets', value: 'A, B' }]} />)
   assert.match(html, /readOnly=""/)
   assert.match(html, /Locked by the Study/)
-  assert.match(renderToStaticMarkup(<TitleCard title="Momentum" subtitle="Question" backHref="/" type="Factor" />), /aria-label="Back to Factors"/)
 })
 
 test('completed status retains progress; whole-action jobs do not invent stage counts', () => {

@@ -209,6 +209,7 @@ test('Versions lists the Portfolio Study code versions with validation values an
   assert.doesNotMatch(page, HIDDEN)
   const history = html(OFF, <StrategyVersions project={desk()} go={() => {}} initial="backtests" />)
   assert.match(history, /role="radio" aria-checked="true"[^>]*>Backtests</)
+  assert.doesNotMatch(history, /<h1\b/, 'embedded backtests must not add a second page heading')
   assert.doesNotMatch(history, /Versions of Study/)
   assert.match(inChinese(() => html(OFF, <StrategyVersions project={desk()} go={() => {}} />)), />代码版本<[\s\S]*>回测记录</)
   assert.match(html(OFF, <StrategyVersions project={desk([], null)} go={() => {}} />), /This Project has no Portfolio Study\./)

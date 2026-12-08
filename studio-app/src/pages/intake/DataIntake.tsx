@@ -1,10 +1,11 @@
-import { Select } from '../../components/ui'
+import { Chip, Select } from '../../components/ui'
 import { useEffect, useState } from 'react'
 import { uiTemplate, uiText, useLanguage } from '../../i18n'
 import type { WorkspaceSummary } from '../../api'
 import { useActions } from '../../actions/ActionsContext'
 import { jobError, waitJob } from '../../actions/ideaApi'
-import { ActionRow, PaneCard, TitleCard } from '../../components/workbench'
+import { ActionRow, PaneCard } from '../../components/workbench'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { Empty, Loading } from '../../components/States'
 import { STATE_COPY } from '../../components/stateCopy'
 import { Info } from '../../components/Info'
@@ -90,7 +91,8 @@ export function DataIntake({ workspace }: { workspace: WorkspaceSummary | null }
   const field = (label: string, value: string, set: (v: string) => void, maxLength = 120) => <label className="intake-field">{uiText(label)}<input className="fe-input" value={value} maxLength={maxLength} onChange={e => { set(e.target.value); changed() }} /></label>
   const label = step === 0 ? uiText('Preview columns') : step === 1 ? uiText('Run quality check') : step === 2 ? uiText('Continue to intake') : preview ? uiText('Confirm and bind dataset') : uiText('Preview intake command')
   return <div className="pg intake-page">
-    <TitleCard title={uiText('Import data')} subtitle={uiText('Inspect, check and bind staged data.')} backHref={routeHref({ view: 'factors' })} type={uiText('Data intake')} />
+    <PageHeader title={uiText('Import data')} description={uiText('Inspect, check and bind staged data.')}
+      back={{ href: routeHref({ view: 'factors' }), label: uiText('Back to Factors') }} descriptionAction={<Chip size="xs">{uiText('Data intake')}</Chip>} />
     <ol className="intake-steps">{STEPS.map((title, index) => <li key={title} aria-current={step === index ? 'step' : undefined}><span className="mono">{index + 1}</span>{uiText(title)}</li>)}</ol>
     <PaneCard label={uiText('Data intake')}>
       {state.mode === 'loading' ? <Loading /> : !bootstrap && <Empty kind="readOnly"><p>{STATE_COPY.readOnlyReason}</p><code>uv run aq studio serve &lt;workspace&gt; --allow-actions</code></Empty>}

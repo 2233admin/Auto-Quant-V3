@@ -1,6 +1,7 @@
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot } from '../../api'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { Section } from '../../design/layout'
 import { routeHref } from '../../route'
 import { PathTable, PortfolioChart, PortfolioChartInfo, type SplitWindow } from './PortfolioChart'
@@ -183,18 +184,22 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
   useEffect(() => {
     if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' }))
   }, [anchor, tab])
+  const header = !embedded && (
+    <PageHeader
+      title={uiText("Portfolio")}
+      back={{ label: uiText("Back to the Project"), href: routeHref({ view: 'project', id: project.id }) }}
+      description={<>{uiText("Project ")}<span translate="no">{project.name}</span></>}
+    />
+  )
   if (!pf) {
     return (
       <div className="pg pf">
-        <header className="pg-head">
-          <h1>{uiText("Portfolio")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={routeHref({ view: 'project', id: project.id })}>{project.name}</a></p>
-        </header>
+        {header}
         <Empty title={uiText("No evidence in this Project")}>
           <p>{uiText("This Project has no Portfolio Run.")}</p>
-          <p className="small">
-            <a href={routeHref({ view: 'project', id: project.id })}>{uiText("Back to the Project")}</a>
-          </p>
+          {embedded && <p className="small">
+            {uiText("Project ")}<a href={routeHref({ view: 'project', id: project.id })} translate="no">{project.name}</a>
+          </p>}
         </Empty>
         {provenance}
       </div>
@@ -345,7 +350,6 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       <div className="answer-strip" data-measure="answer">
         <VerdictBlock tone="warn" word={WORD[verdict]} reasons={reasons.map((r) => ({ tone: r.tone, text: r.text, field: r.field }))} detail={sentence} clause={clause} focal={focal} stats={stats} />
       </div>
-      {!embedded && <h1 className="type-page-title">{uiText("Portfolio")}</h1>}
       <div className="result-pair">
         <div className="rp-left">
           {groups ? <MetricGrid groups={groups} hiddenNote={testVisible ? undefined : hiddenNote} /> : <p><NA why={`strategyViability.${effective}.net is not in the payload`} /></p>}
@@ -462,5 +466,5 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
     </PaneCard>
   )
 
-  return embedded ? right : <WorkbenchShell right={right} />
+  return embedded ? right : <WorkbenchShell right={<>{header}{right}</>} />
 }

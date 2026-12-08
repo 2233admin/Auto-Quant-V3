@@ -16,7 +16,7 @@
   /* Final states only: entrance animations, count-ups and their decoration are screen motion. A count-up's final span
      always holds the value it is counting to, so paper shows that value even when printed mid-count. */
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .wb-title-card::after, .runrow::after, .wb-pane-head::after, .mo-hl::before, .mo-hl::after { content: none !important; }
+  .runrow::after, .wb-pane-head::after, .mo-hl::before, .mo-hl::after { content: none !important; }
   /* The moving active fill is screen-only. Keep the selected value legible even when background printing is off. */
   .ui-segment:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true']) { color: var(--text) !important; background: none !important; text-decoration: underline; }
   .countup > .countup-frame, .countup > .countup-reserve { display: none !important; }

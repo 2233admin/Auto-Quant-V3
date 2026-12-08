@@ -13,8 +13,6 @@
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Workbench layout (kit): chart slot, header, links, selector. */
-.rp-lhead h1 { margin: 0 0 var(--space-1); overflow-wrap: anywhere; font: var(--type-page-title); }
-.rp-lhead p { margin: 0; }
 .rp-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--type-small); }
 .wb-pane-body .runsel { margin: 0; display: block; }
 .wb-pane-body .runsel .ui-select { min-width: 0; width: 100%; }

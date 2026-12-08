@@ -35,7 +35,7 @@ import { FactorVariantDialog, type ChangeLine } from './FactorVariantDialog'
 import { datasetOptions, presetDataset } from './datasetGroups'
 import {
   frozenParams, groupsUnused, horizonChoices, isDraftRestart, isModified, launchRestart, openLaunchedVariant, paramProblem, previewRestart,
-  quantileChoices, restartParams, variantChanges, type DescribeParams, type DraftRestart, type ParamValues, type VariantChanges, type VariantLaunch,
+  quantileChoices, restartParams, variantChanges, type DraftRestart, type ParamValues, type VariantChanges, type VariantLaunch,
 } from './factorVariant'
 import './factorEdit.css'
 import './ideas.css'
@@ -189,8 +189,6 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   // Edited primary parameters: a draft for a new Study; null means the frozen values.
   const [edited, setEdited] = useState<ParamValues | null>(null)
   const [variantOpen, setVariantOpen] = useState(false)
-  const [titleOverride, setTitleOverride] = useState<DescribeParams | null>(null)
-  useEffect(() => setTitleOverride(null), [project.name, project.description])
   const matchingSessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === STUDY)
   const session = matchingSessions.find(s => (s.session?.status ?? s.status) === 'active' && s.authority?.valid) ?? matchingSessions.find(s => (s.session?.status ?? s.status) === 'active') ?? matchingSessions[0]
   const sessionId = session?.session?.id ?? session?.id ?? null
@@ -396,8 +394,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   const draftLine = preview?.actionId === 'session.start' && restartInputs
     ? uiTemplate('Draft carried to the new Session: {0} bytes', [(preview.params as unknown as { sourceBytes?: number }).sourceBytes ?? new Blob([restartInputs.source]).size]) : null
   return <div className="pg idea-workbench">
-    <FactorTitle projectId={project.id} name={titleOverride?.name ?? project.name} description={titleOverride?.description ?? project.description ?? ''} backHref={routeHref({ view: 'factors' })}
-      bootstrap={b} busy={!!busyReason} onSaved={saved => { setTitleOverride(saved); jobFinished() }} marketData={project.marketData} />
+    <FactorTitle project={project} busy={!!busyReason} runStatus={shownRun?.status} />
     <WorkbenchShell id="idea" ratio={40} left={<PaneCard label={uiText("Factor idea editor")} tabs={<TabList label={uiText("Idea editor")} tabs={[{ id: 'hypothesis', label: uiText("Factor") }, { id: 'history', label: uiText("History") }]} active={editorTab} onSelect={setEditorTab} />} actions={<ActionRow primary={primary} secondary={secondary} chip={idea?.bound ? undefined : trialChip} quietReason={recoveryShown && !modified} />}>
       <div className="idea-form" data-modified={modified || undefined} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (modified) openVariant(); else if (!reason) void prepare() } }} hidden={editorTab !== 'hypothesis'} role="tabpanel" aria-label={uiText("Factor")}>
         {!idea?.bound && <>

@@ -1,4 +1,5 @@
 import { Button, Select } from '../components/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { WorkspaceSummary } from '../api'
@@ -423,7 +424,7 @@ function AssistantSurface({ workspace, context, drawer = false }: SurfaceProps) 
   return (
     <div className={'assistant' + (drawer ? ' assistant--drawer' : '')}>
       <header className="assistant-head">
-        <div className="assistant-title"><Icon name="assistant" /><div><h1>{t('Local agent', '本地智能体')}</h1></div><span className="mk" aria-hidden="true" translate="no">LOCAL AGENT</span></div>
+        <h2>{t('Local agent', '本地智能体')}</h2>
         <label htmlFor={providerField}>{t('Local agent', '本地智能体')}
           <Select id={providerField} value={session?.provider ?? provider} disabled={busy || !index} onChange={newChat}
             options={[
@@ -542,6 +543,7 @@ function LocalAgentFallback({ children }: { children: ReactNode }) {
 export function AssistantPage({ workspace }: { workspace: WorkspaceSummary | null; go?: (href: string) => void }) {
   return (
     <div className="pg oa-page">
+      <PageHeader icon="assistant" title={uiText('Assistant')} />
       <OpenAliceHandoff />
       <LocalAgentFallback><AssistantSurface workspace={workspace} /></LocalAgentFallback>
     </div>

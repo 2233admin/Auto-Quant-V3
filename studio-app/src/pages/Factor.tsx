@@ -24,6 +24,7 @@ import { downloadJson } from '../download'
 import { useActions } from '../actions/ActionsContext'
 import { LoopProgress, LoopResult, type LoopOutcome } from '../actions/LoopProgress'
 import { FactorEditor, lockedFacts } from './FactorEditor'
+import { FactorTitle } from './FactorTitle'
 import { otherLaneOf } from './run/runTypes'
 import { Info } from '../components/Info'
 import { HeadlineMetrics, type HeadlineSplit } from '../components/HeadlineMetrics'
@@ -444,7 +445,6 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
             </div>
           }
         >
-          <h1 className="sr-only">{uiText("Factor evidence ")}<span translate="no">{study.run.id}</span></h1>
           <div className="result-pair">
             <div className="result-figure"><FactorHero study={study} /></div>
             {validation ? (
@@ -529,12 +529,15 @@ export function FactorPage({ project, study, run, go }: { project: ProjectSnapsh
   const protocolError = !wanted && project.diagnostics?.find(issue => issue.code === 'factor.cross-section' && issue.category?.startsWith('factor-explorer:'))
   // The latest Factor Run exists, but Core withholds its explorer because the hidden audit is withheld.
   const withheld = !wanted && !inline ? project.factorExplorerWithheld ?? null : null
-  if (explorer && !mismatch) return <Content study={explorer} project={project} loadingRun={pending} go={navigate} loop={loop} />
+  const shownRunId = other || mismatch ? null : wanted ?? explorer?.run.id ?? withheld?.runId
+  const title = <FactorTitle key={project.id} project={project} runStatus={shownRunId ? project.runs.find(r => r.id === shownRunId)?.status : undefined} />
+  if (explorer && !mismatch) return <div className="factor-workbench">
+    {title}
+    <Content study={explorer} project={project} loadingRun={pending} go={navigate} loop={loop} />
+  </div>
   return (
     <div className="pg">
-      <header className="pg-head">
-        <h1>{tr('Factor evidence', '因子证据')}</h1>
-      </header>
+      {title}
       <RunSelector project={project} shown={wanted ?? inline?.run.id ?? ''} loading={pending} go={navigate} />
       <LoopStatus loop={loop} project={project} />
       {other && otherHref ? (

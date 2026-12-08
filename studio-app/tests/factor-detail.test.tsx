@@ -6,6 +6,8 @@ import { test, type TestContext } from 'node:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../src/api'
+import { ActionsProvider } from '../src/actions/ActionsContext'
+import { syntheticWorkspace } from './libraryFixture'
 import type { Idea } from '../src/actions/ideaApi'
 import type { ActionsBootstrap, Job } from '../src/actions/types'
 import { ActionRow } from '../src/components/workbench'
@@ -58,7 +60,7 @@ function serve(t: TestContext, reply: (call: Call) => unknown): Call[] {
   const calls: Call[] = []
   const previousFetch = globalThis.fetch
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout, clearTimeout } })
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { hash: '' }, setTimeout, clearTimeout } })
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const call = { method: init?.method ?? 'GET', url: String(input), body: init?.body ? JSON.parse(String(init.body)) : null }
     calls.push(call)
@@ -466,13 +468,17 @@ test('rename and describe preview and confirm project.describe; the title shows 
   assert.equal(describeProblem({ name: 'ok', description: '' }), null)
   setLanguage('en')
   const title = (bootstrap: ActionsBootstrap | null, busy = false, description = 'Does momentum rank returns?') => renderToStaticMarkup(
-    <FactorTitle projectId="p" name="Momentum" description={description} backHref="/?view=factors" bootstrap={bootstrap} busy={busy} onSaved={() => {}} />)
+    <ActionsProvider workspace={{ ...syntheticWorkspace([]), actions: bootstrap ?? undefined }} routeKey="factor" go={() => {}} refresh={() => {}}>
+      <FactorTitle project={{ id: 'p', name: 'Momentum', description }} busy={busy} />
+    </ActionsProvider>)
   const on = title(b)
-  assert.match(on, /<h1 translate="no">Momentum<\/h1><button[^>]*aria-label="Rename"[^>]*>/)
-  assert.match(on, /<p title="Does momentum rank returns\?" translate="no">Does momentum rank returns\?<\/p><button[^>]*aria-label="Edit description"/)
+  assert.match(on, /<h1\b[^>]*>(?:<span\b[^>]*>)?Momentum</)
+  assert.match(on, /<button\b[^>]*aria-label="Rename"/)
+  assert.match(on, />Does momentum rank returns\?</)
+  assert.match(on, /<button\b[^>]*aria-label="Edit description"/)
   assert.doesNotMatch(title(null), /aria-label="(?:Rename|Edit description)"/)
   assert.match(title(b, true), /aria-label="Rename" title="Wait for the current action to finish." aria-disabled="true"/)
-  assert.match(title(null, false, ''), /class="ft-empty">No description</)
+  assert.match(title(null, false, ''), />No description</)
   const source = readFileSync(resolve(SRC, 'pages/FactorTitle.tsx'), 'utf8')
   assert.match(source, /if \(event\.key === 'Enter'\) \{ event\.preventDefault\(\); void submit\(\) \}/)
   assert.match(source, /if \(event\.key === 'Escape'\) \{ event\.preventDefault\(\); cancel\(\) \}/)

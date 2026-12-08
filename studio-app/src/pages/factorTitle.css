@@ -1,8 +1,7 @@
 /* Factor page title with inline rename and describe. Tokens only. */
-.ft { height: auto; min-height: 56px; }
-.ft .wb-title-copy { flex: 1 1 auto; }
-.ft-line { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
-.ft-line > h1, .ft-line > p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-header-line:has(.ft-input) { min-height: var(--control-sm); }
+.page-header .ft-input { height: var(--control-sm); }
+.page-header-sub .data-check { flex: none; flex-wrap: nowrap; }
 .ft-empty { color: var(--faint); }
 .ft-pencil { flex: none; }
 .ft-input { min-width: 0; width: min(100%, 48ch); height: var(--control-md); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--bg); color: var(--text); font: var(--type-small); }

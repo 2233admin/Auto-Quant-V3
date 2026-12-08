@@ -135,16 +135,16 @@ function checkScript(file, source, report) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(sf)
       if (tag === 'select' && file !== `${ui}Select.tsx`) at(node.tagName, 'Replace the native <select> with <Select> from components/ui.')
-      if (!file.startsWith(ui)) {
-        for (const attr of node.attributes.properties) {
-          if (!ts.isJsxAttribute(attr) || !attr.initializer) continue
-          const name = attr.name.getText(sf)
-          if (name !== 'className' && name !== 'type') continue
-          const value = ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : attr.initializer
-          for (const text of literals(value)) {
-            if (name === 'className' && /(?:^|\s)(?:abtn[\w-]*|btn(?:--[\w-]+)?)(?:\s|$)/.test(text.text)) at(text, 'Replace the legacy button class with <Button> or <IconButton> from components/ui.')
-            if (name === 'type' && /^(?:date|datetime-local)$/i.test(text.text)) at(text, 'Use <DateField> or <DateTimeField> from components/ui instead of a native date input.')
-          }
+      for (const attr of node.attributes.properties) {
+        if (!ts.isJsxAttribute(attr) || !attr.initializer) continue
+        const name = attr.name.getText(sf)
+        if (name !== 'className' && name !== 'type') continue
+        const value = ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : attr.initializer
+        for (const text of literals(value)) {
+          if (name === 'className' && file !== `${ui}PageHeader.tsx` && /(?:^|\s)(?:pg-head|library-title|wb-title-card|rp-lhead)(?:\s|$)/.test(text.text)) at(text, 'Use <PageHeader> from components/ui instead of a legacy page header.')
+          if (file.startsWith(ui)) continue
+          if (name === 'className' && /(?:^|\s)(?:abtn[\w-]*|btn(?:--[\w-]+)?)(?:\s|$)/.test(text.text)) at(text, 'Replace the legacy button class with <Button> or <IconButton> from components/ui.')
+          if (name === 'type' && /^(?:date|datetime-local)$/i.test(text.text)) at(text, 'Use <DateField> or <DateTimeField> from components/ui instead of a native date input.')
         }
       }
     }

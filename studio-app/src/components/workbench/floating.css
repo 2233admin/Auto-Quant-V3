@@ -34,14 +34,12 @@
 .floating-shell .main:has(.idea-workbench, .strategy-workbench) > .top { display: none; }
 .floating-shell .page:has(.idea-workbench, .strategy-workbench) { padding: var(--space-2); }
 
-/* ---- Workbench title card ---- */
-.wb-title-card { display: flex; align-items: center; height: 56px; padding: 0 var(--space-6); gap: var(--space-4); position: relative; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); margin-bottom: var(--space-2); }
-.wb-title-back { flex: none; width: var(--control-sm); padding-inline: 0; margin-left: calc(-1 * var(--space-2)); }
-.wb-title-copy { min-width: 0; display: grid; gap: 0; }
-.wb-title-copy h1 { margin: 0; font: var(--type-page-title); font-size: 16px; line-height: 1.3; letter-spacing: 0; }
-.wb-title-copy p { margin: 0; color: var(--muted); font: var(--type-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
-.wb-title-type { margin-left: var(--space-1); align-self: center; }
-.wb-title-copy + .wb-title-type { margin-left: auto; }
+.idea-workbench > .page-header, .strategy-workbench > .page-header { margin-bottom: var(--space-2); }
+@media (min-width: 1000px) {
+  /* Keep the global bar; reserve the new title row above the scrolling evidence panes. */
+  .factor-workbench { display: flex; flex-direction: column; gap: var(--space-2); height: calc(100dvh - 72px); }
+  .factor-workbench .wb-shell { flex: 1; width: 100%; min-height: 0; }
+}
 
 /* ---- Parameter grid ---- */
 .wb-param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-3); }
@@ -76,11 +74,6 @@
 .floating-shell .rail.is-narrow .brand-text, .floating-shell .rail.is-narrow .nav-idx, .floating-shell .rail.is-narrow .search .lang, .floating-shell .rail.is-narrow .search span { display: none; }
 .floating-shell .rail.is-narrow .nav { padding: var(--space-2) 0; }
 .floating-shell .rail.is-narrow .rail-collapse { justify-content: center; padding: 0; }
-.wb-title-back svg.icon { width: 16px; height: 16px; }
-.wb-title-copy h1[translate='no'] { font-family: var(--font-sans); font-weight: 600; letter-spacing: 0; }
-.wb-title-card .mkw { margin-left: auto; display: none; }
-.wb-title-card .mkw + .wb-title-type { margin-left: 0; }
-.wb-title-type::before { content: ''; width: 8px; height: 8px; margin-right: var(--space-2); background: var(--contrast); flex: none; }
 .floating-shell .nav-idx { display: none; }
 .railitem.is-reserve { display: flex; align-items: center; }
 .railitem.is-reserve::after { content: ''; width: 60%; height: 8px; background: var(--control); }

@@ -1,0 +1,10 @@
+.page-header { box-sizing: border-box; height: 56px; min-width: 0; flex: none; display: flex; align-items: center; gap: var(--space-3); padding-inline: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); color: var(--text); }
+.page-header > .icon { flex: none; width: 24px; height: 24px; }
+.page-header-copy, .page-header-line, .page-header-actions { display: flex; align-items: center; min-width: 0; gap: var(--space-1); }
+.page-header-copy { flex: 1; gap: var(--space-3); }
+.page-header .page-header-line > h1, .page-header-description { min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.page-header .page-header-line > h1 { font: var(--type-page-title); }
+.page-header-description { font: var(--type-small); color: var(--muted); }
+.page-header-actions { flex: none; gap: var(--space-2); }
+.page-header--list .page-header-line:first-child { flex-shrink: 0; max-width: 100%; }
+.page-header--detail .page-header-copy { flex-direction: column; align-items: stretch; gap: 0; }

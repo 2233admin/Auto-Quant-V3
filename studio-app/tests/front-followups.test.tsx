@@ -14,7 +14,7 @@ import { SessionView } from '../src/library/Tuning'
 import { TrialCurvesCard } from '../src/library/TuningCurves'
 import { protocolFactRows } from '../src/pages/compare/protocolFacts'
 import { FactorPage } from '../src/pages/Factor'
-import { FactorTitle } from '../src/pages/FactorTitle'
+import { IdeaWorkbench } from '../src/pages/IdeaWorkbench'
 import { syntheticFactors, syntheticWorkspace } from './libraryFixture'
 
 const noop = () => {}
@@ -252,7 +252,7 @@ test('3: a queued or running evaluation is an in-progress row after the trials; 
 // ------------------------------------------------------------------- 4. withheld audit
 
 const factorPage = (over: Partial<ProjectSnapshot>) => withWindow(() => html(
-  <ActionsProvider workspace={null} routeKey="factor" go={noop} refresh={noop}><FactorPage project={{ id: 'p', runs: [], factorExplorer: null, diagnostics: [], sessions: [], ...over } as unknown as ProjectSnapshot} /></ActionsProvider>,
+  <ActionsProvider workspace={null} routeKey="factor" go={noop} refresh={noop}><FactorPage project={{ id: 'p', name: 'Momentum', description: 'Question', studies: [], runs: [], factorExplorer: null, diagnostics: [], sessions: [], ...over } as unknown as ProjectSnapshot} /></ActionsProvider>,
 ))
 
 test('4: a withheld audit names its Run instead of saying there is no verified Factor Run', () => {
@@ -274,11 +274,20 @@ test('5: a recorded-manifest Project shows Manifest only and Verify bytes on lib
   const card = (name: string) => new RegExp(`<li class="factor-card">(?:(?!<li class="factor-card">)[\\s\\S])*?>${name}</a>[\\s\\S]*?</li>`).exec(cards)?.[0] ?? ''
   assert.match(card(manifest.name), /<div class="data-check"><span[^>]*>Manifest only<\/span><button[^>]*>Verify bytes<\/button><\/div>/)
   assert.doesNotMatch(card(plain.name), /data-check/)
-  const title = (marketData?: { verification: string }) => html(<FactorTitle projectId="p" name="Momentum" description="d" backHref="/?view=factors" bootstrap={null} onSaved={noop} marketData={marketData} />)
-  assert.match(title({ verification: 'recorded-manifest' }), /Manifest only[\s\S]*Verify bytes/)
-  assert.doesNotMatch(title(), /data-check/)
-  assert.doesNotMatch(title({ verification: 'bytes' }), /data-check/)
-  assert.match(inChinese(() => title({ verification: 'recorded-manifest' })), />仅核对清单<\/span><button[^>]*>核对数据字节<\/button>/)
+  for (const render of [factorPage, (over: Partial<ProjectSnapshot>) => withWindow(() => html(
+    <ActionsProvider workspace={null} routeKey="factor" go={noop} refresh={noop}><IdeaWorkbench project={{ id: 'p', name: 'Momentum', description: 'Question', runs: [], sessions: [], studies: [], ...over } as ProjectSnapshot} /></ActionsProvider>,
+  ))]) {
+    const run = { id: 'run-1', studyId: 'ohlcv-factor-quality', subject: { kind: 'factor', name: 'Candidate' }, status: 'succeeded', startedAt: '2026-12-01T12:00:00Z', primaryMetric: 'validation_mean_ic', primaryValue: null, summary: '' }
+    const page = render({ runs: [run], factorExplorerWithheld: { code: 'studio.audit-withheld', runId: run.id }, marketData: manifest.marketData })
+    assert.equal((page.match(/data-measure="title"/g) ?? []).length, 1)
+    assert.equal((page.match(/<h1\b/g) ?? []).length, 1)
+    const head = page.match(/<header\b[^>]*data-measure="title"[^>]*>[\s\S]*?<\/header>/)?.[0] ?? ''
+    assert.match(head, /href="\/\?view=factors"[^>]*aria-label="Back to Factors"/)
+    for (const text of ['Momentum', 'Question', 'Manifest only', 'Verify bytes', 'Run succeeded']) assert.ok(head.includes(text), text)
+    assert.doesNotMatch(render({}), /Verify bytes/)
+    assert.doesNotMatch(render({ marketData: { verification: 'bytes' } }), /Verify bytes/)
+    assert.match(inChinese(() => render({ marketData: manifest.marketData })), />仅核对清单<\/span><button[^>]*>核对数据字节<\/button>/)
+  }
 })
 
 test('5: Verify bytes calls the on-demand check only when asked and shows valid or invalid with each file path', async () => {

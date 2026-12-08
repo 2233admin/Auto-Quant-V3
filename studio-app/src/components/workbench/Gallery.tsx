@@ -1,6 +1,7 @@
 import { uiTemplate, uiText } from '../../i18n'
 import { useState } from 'react'
 import { StateCatalogue } from './StateCatalogue'
+import { PageHeader } from '../ui/PageHeader'
 import { Swatch } from '../../pages/FactorCharts'
 import { MotionDemos } from '../motion/MotionDemos'
 import { ActionRow, ChartCard, FactChips, MetricGrid, PaneCard, SegmentedToggle, StatusLine, TabList, VerdictBar, WorkbenchShell, useHashTab, type StatusState } from '.'
@@ -167,5 +168,5 @@ export function WorkbenchGallery() {
   )
 
   if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('catalogue') === 'states') return <StateCatalogue />
-  return <WorkbenchShell left={leftPane} right={rightPane} ratio={40} />
+  return <><PageHeader title={uiText('Components')} /><WorkbenchShell left={leftPane} right={rightPane} ratio={40} /></>
 }

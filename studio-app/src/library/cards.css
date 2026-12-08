@@ -3,9 +3,6 @@
 .floating-shell .page:has(.object-library) { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .floating-shell .object-library { display: block; max-width: none; position: relative; padding: var(--space-6) var(--space-6) var(--space-8); }
 
-.library-title { display: flex; align-items: baseline; gap: var(--space-3); padding: 0; border: 0; background: transparent; }
-.library-title h1 { margin: 0; font: var(--type-page-title); color: var(--text); }
-.library-title p { margin: 0; font: var(--type-small); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
 /* Toolbar on one row: create (primary) and secondary left, verdict tabs, then split, search right-aligned. */
 .library-toolbar { display: flex; align-items: center; margin: var(--space-4) 0 0; flex-wrap: wrap; margin-top: var(--space-2); min-height: 48px; padding-bottom: 0; gap: var(--space-2) var(--space-3); border-bottom: 0; }
@@ -155,9 +152,6 @@
 .factor-archived-at { color: var(--muted); font: var(--type-small-mono); }
 /* The action catalog could not load: one line with Studio's reason. */
 .factor-catalog-error { flex-basis: 100%; margin: 0; color: var(--signal); }
-.library-title.sec-bar { gap: var(--space-4); align-items: center; height: 56px; padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); }
-.library-title.sec-bar > svg.icon { width: 24px; height: 24px; }
-.library-title .mkw { margin-left: 0; }
 .object-library > * { position: relative; z-index: 1; }
 .object-library > .library-topo { position: absolute; z-index: 0; inset: auto 0 0 0; width: 100%; height: 64%; pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent, currentColor 40%); mask-image: linear-gradient(to bottom, transparent, currentColor 40%); }
@@ -189,4 +183,3 @@
 .library-spark-area { pointer-events: none; }
 @keyframes fx-xfade { from { opacity: 0; } to { opacity: 1; } }
 html[data-fx='1'] .library-body { animation: fx-xfade 220ms var(--ease-out) backwards; }
-.library-title .mk { display: none; }

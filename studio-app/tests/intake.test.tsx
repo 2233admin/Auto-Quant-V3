@@ -46,6 +46,8 @@ test('data intake actions-off state supplies a visible reason and no staging pic
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { hash: '' } } })
   try {
     const html = renderToStaticMarkup(<ActionsProvider workspace={workspace} routeKey="intake" go={() => {}} refresh={() => {}}><DataIntake workspace={workspace} /></ActionsProvider>)
+    const header = html.match(/<header\b[^>]*data-measure="title"[^>]*>[\s\S]*?<\/header>/)?.[0] ?? ''
+    for (const text of ['Import data', 'Inspect, check and bind staged data.', 'Data intake', 'Back to Factors']) assert.ok(header.includes(text), text)
     assert.match(html, /Read-only session: actions are off\./)
     assert.match(html, /--allow-actions/)
     assert.match(html, /aria-disabled="true"/)

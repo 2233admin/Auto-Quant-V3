@@ -1,4 +1,5 @@
 import { Button, DateField, DateTimeField, IconButton, Select } from '../../components/ui'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText, uiValue } from '../../i18n'
@@ -195,28 +196,28 @@ export function RunChartPage({ project, runId, b, asset, at, to, go }: { project
   }
   const onBrush = (range: Brush) => { analogs.setBrush(range); analogs.request(range, analogs.params) }
   const portfolio = otherLaneOf(project, runId)?.view === 'portfolio'
+  const runHref = routeHref({ view: 'run', id: project.id, run: runId })
+  const compareHref = routeHref({ view: 'compare', id: project.id, a: runId, b })
+  const back = b ? { label: uiText('Compare'), href: compareHref } : { label: uiText('Run'), href: runHref }
   return (
     <div className="pg pc-page">
-      <header className="pg-head">
-        <h1>{uiText('Price and signal')}</h1>
-        <div className="pc-controls">
-          <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => set({ run: id })} />
-          <RunSelect bar allowEmpty label={uiText('Side by side with')} runs={project.runs} value={b} onChange={(id) => set({ b: id || undefined })} />
-          {lead && lead.assets.length > 1 && (
-            <label>{uiText('Asset')}{' '}
-              <Select translate="no" value={lead.asset} onChange={next => set({ asset: next })}
-                options={lead.assets.map(asset => ({ value: asset, label: asset }))} />
-            </label>
-          )}
-          {lead && !replay && <Button type="button" onClick={() => setReplay({ cursor: Math.min(lead.bars.time.length - 1, 60), playing: false, speed: 4 })}>{uiText('Replay bars')}</Button>}
-        </div>
-        <nav className="rp-links" aria-label={uiText('Related pages')}>
-          <a href={routeHref({ view: 'run', id: project.id, run: runId })}>{uiText('Run')}</a>
-          <a href={routeHref({ view: 'features', id: project.id, run: runId })}>{uiText('Feature space')}</a>
-          {b && <a href={routeHref({ view: 'compare', id: project.id, a: runId, b })}>{uiText('Compare')}</a>}
-          {portfolio && <a href={routeHref({ view: 'report', id: project.id, run: runId })}>{uiText('Strategy report')}</a>}
-        </nav>
-      </header>
+      <PageHeader title={uiText('Price and signal')} back={back} />
+      <div className="pc-controls">
+        <RunSelect bar label={uiText('Run')} runs={project.runs} value={runId} onChange={(id) => set({ run: id })} />
+        <RunSelect bar allowEmpty label={uiText('Side by side with')} runs={project.runs} value={b} onChange={(id) => set({ b: id || undefined })} />
+        {lead && lead.assets.length > 1 && (
+          <label>{uiText('Asset')}{' '}
+            <Select translate="no" value={lead.asset} onChange={next => set({ asset: next })}
+              options={lead.assets.map(asset => ({ value: asset, label: asset }))} />
+          </label>
+        )}
+        {lead && !replay && <Button type="button" onClick={() => setReplay({ cursor: Math.min(lead.bars.time.length - 1, 60), playing: false, speed: 4 })}>{uiText('Replay bars')}</Button>}
+      </div>
+      <nav className="rp-links" aria-label={uiText('Related pages')}>
+        {b && <a href={runHref}>{uiText('Run')}</a>}
+        <a href={routeHref({ view: 'features', id: project.id, run: runId })}>{uiText('Feature space')}</a>
+        {portfolio && <a href={routeHref({ view: 'report', id: project.id, run: runId })}>{uiText('Strategy report')}</a>}
+      </nav>
       {load.state === 'loading' && <p className="muted">{uiText('Loading…')}</p>}
       {load.state === 'error' && <Notice kind="error" label={uiText('Error')} title={uiText('Could not load the price chart')} subtitle={load.message} />}
       {payload && payload.kind === 'autoquant-run-price-chart-pair' && payload.status === 'not-comparable' && <ChartRefusal differences={payload.differences} />}

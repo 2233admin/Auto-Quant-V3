@@ -421,7 +421,7 @@ test('the object list replaces the Project filter and drops the Project column o
   // One object: its card is filled, the header names it, the window is the row header and the link to the Run.
   const one = html(<RunHistoryView history={{ rows: [...rows, other], loading: false }} go={noop} initial={{ filters: { ...emptyFilters, project: 'other' } }} />)
   assert.match(one, /<button[^>]*aria-current="true"[^>]*title="Other desk"[^>]*><span class="run-object-name" translate="no">Other desk<\/span><span class="run-object-meta"><span[^>]*>factor<\/span> · 1 Runs<\/span><span class="run-object-time mono">2099-01-01 00:00<\/span><span class="run-object-tags"><span[^>]*data-tag="asset-class"[^>]*>Equity<\/span><\/span><\/button>/)
-  assert.match(one, /<p class="muted small"><span translate="no">Other desk<\/span> · 1 Runs<\/p>/)
+  assert.match(one.split('</header>')[0], /<span translate="no">Other desk<\/span> · 1 Runs/)
   assert.doesNotMatch(one, /<th[^>]*>(<button[^>]*>)?Project/)
   assert.match(one, /<th scope="row"><a class="run-window" href="\/\?view=run&amp;project=other&amp;id=o-1"/)
   // A Project's own page is one object already: no list, and the column stays.

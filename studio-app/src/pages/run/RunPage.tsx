@@ -1,4 +1,5 @@
 import { uiTemplate, uiText, uiValue } from '../../i18n'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { EvidenceNavigation } from '../../components/workbench/EvidenceNavigation'
 import { MetadataTree } from '../../components/workbench/MetadataTree'
 import { FactorComparisons } from '../FactorComparisons'
@@ -296,13 +297,12 @@ export function RunPage({ project, runId, go }: { project: ProjectSnapshot; runI
   const runLabelId = runId.replace(/^run-/, '')
   const left = (
     <section id="evidence-metadata">
-      <header className="rp-lhead">
-        <h1>{uiText("Run ")}<span className="mono" translate="no">{runLabelId}</span>
-        </h1>
-        <p className="muted small">
-          {plural(project.runs.length, 'Run')}{uiText(" in this Project. ")}<LaunchedLabel runId={runId} />
-        </p>
-      </header>
+      <PageHeader
+        title={<>{uiText("Run ")}<span className="mono" translate="no">{runLabelId}</span></>}
+        back={{ label: uiText("Run history"), href: routeHref({ view: 'runs' }) }}
+        description={<>{plural(project.runs.length, 'Run')}{uiText(" in this Project. ")}</>}
+        descriptionAction={<LaunchedLabel runId={runId} />}
+      />
       <RunSelect bar label={uiText("Run")} runs={project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'run', id: project.id, run: id }))} />
       <nav className="rp-links" aria-label={uiText("Related pages")}>
         <a href={factorHref}>{uiText("Full Factor evidence")}</a>

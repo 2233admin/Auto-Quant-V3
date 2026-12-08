@@ -52,13 +52,13 @@ test('the Projects page lists every Project of the Workspace with its link, and 
   ))
   setLanguage('en')
   const html = render()
-  assert.match(html, /<h1>Projects<\/h1>/)
+  assert.match(html, /<h1\b[^>]*>Projects<\/h1>/)
   assert.match(html, />Momentum factor<\/a>/)
   assert.match(html, />Fresh question<\/a>/)
   assert.match(html, /href="\/\?view=factor&amp;id=momentum&amp;idea=1"/)
   setLanguage('zh')
   try {
-    assert.match(render(), /<h1>项目<\/h1>/)
+    assert.match(render(), /<h1\b[^>]*>项目<\/h1>/)
   } finally {
     setLanguage('en')
   }

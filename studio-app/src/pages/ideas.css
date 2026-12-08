@@ -1,6 +1,4 @@
 /* Ideas home, Attention and Settings. Tokens only. */
-.idea-head { align-items: center; gap: var(--space-2) var(--space-3); }
-.idea-head .idea-new { margin-left: auto; }
 .idea-form { display: grid; gap: var(--space-3); }
 .idea-form[hidden] { display: none; }
 .idea-trial { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
@@ -179,7 +177,6 @@
 .idea-question-fold > summary .icon { width: 12px; height: 12px; }
 .idea-question-fold[open] > summary { margin-bottom: var(--space-2); }
 .idea-question-full { font: var(--type-small); color: var(--text); }
-.idea-workbench .wb-title-copy p { max-width: 72ch; }
 .idea-workbench .wb-pane-row .wb-pane-tabs { flex: 1 1 auto; }
 .idea-workbench .wb-pane-row .wb-actions-reason { flex-basis: 100%; width: 100%; font: var(--type-label); white-space: normal; }
 .idea-run-selector .wb-stat dd.type-value-focal { font: var(--type-value-focal); }
@@ -192,7 +189,6 @@
 .idea-workbench .wb-pane-body:has(> .idea-form) { display: flex; flex-direction: column; padding-top: var(--space-3); }
 .idea-workbench .idea-source { flex: 1 1 180px; min-height: 160px; gap: var(--space-2); }
 .idea-workbench .idea-source .cf-area { height: 100%; min-height: 0; }
-.settings-page .pg-head { margin: 0; }
 .settings-page .set-sec + .set-sec { padding: 0; border: 0; }
 .settings-page .set-sec .sec-bar { margin: 0; }
 .settings-page .set-sec > :not(.sec-bar) { margin-inline: var(--space-3); }

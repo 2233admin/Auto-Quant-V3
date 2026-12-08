@@ -2,6 +2,7 @@ import { Chip } from '../../components/ui'
 import { coreWord, uiTemplate, uiText, uiValue } from '../../i18n'
 import { useState, type ReactNode } from 'react'
 import type { ProjectSnapshot } from '../../api'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { Info } from '../../components/Info'
 import { MetricTile } from '../../components/MetricTile'
 import { HeroLine, HeroTiles, type HeroTile } from '../hero'
@@ -187,17 +188,14 @@ function ActionDetail({ r, split }: { r: RlDiagnostics; split: Split }) {
 export function RlPage({ project }: { project: ProjectSnapshot }) {
   const r = project.rlExplorer as RlDiagnostics | null
   const [split, setSplit] = useState<Split>('validation')
-  const back = routeHref({ view: 'project', id: project.id })
+  const back = { label: uiText("Back to the Project"), href: routeHref({ view: 'project', id: project.id }) }
+  const projectLabel = <>{uiText("Project ")}<span translate="no">{project.name}</span></>
   if (!r) {
     return (
       <div className="pg rl">
-        <header className="pg-head">
-          <h1>{uiText("Governed RL policy")}</h1>
-          <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a></p>
-        </header>
+        <PageHeader title={uiText("Governed RL policy")} back={back} description={projectLabel} />
         <Empty title={uiText("No evidence in this Project")}>
           <p>{uiText("This Project has no Governed RL Run.")}</p>
-          <p className="small"><a href={back}>{uiText("Back to the Project")}</a></p>
         </Empty>
       </div>
     )
@@ -268,17 +266,19 @@ export function RlPage({ project }: { project: ProjectSnapshot }) {
 
   return (
     <div className="pg rl">
-      <header className="pg-head">
-        <h1>{uiText("Governed RL policy")}</h1>
-        <p className="muted small">{uiText("Project ")}<a href={back}>{project.name}</a>{uiText(" · Run ")}<span className="mono">{r.run?.id?.replace(/^run-/, '') ?? '—'}</span>{uiText(" · study ")}<span className="mono">{r.run?.studyId ?? '—'}</span>
+      <PageHeader
+        title={uiText("Governed RL policy")}
+        back={back}
+        description={<>{projectLabel}{uiText(" · Run ")}<span className="mono" translate="no">{r.run?.id?.replace(/^run-/, '') ?? '—'}</span>{uiText(" · study ")}<span className="mono" translate="no">{r.run?.studyId ?? '—'}</span></>}
+        descriptionAction={
           <Info label={uiText("About this page")}>
             <p>{uiText("A Q-learning policy that mixes fixed factor sleeves under a locked mandate. Research diagnostics; no trading authority. Selection uses the ")}{r.protocol?.selectionSplit ?? uiText("validation")}{uiText(" split only. Test is ")}<span className="mono">{r.protocol?.testRole ?? '—'}</span>
               {r.protocol?.testEntersSelection === false ? uiText(" and never enters selection") : ''}.
               {!testVisible && uiText(" No test audit is published for this Run, so no test number is drawn on this page.")}
             </p>
           </Info>
-        </p>
-      </header>
+        }
+      />
 
       <SectionNav
         items={[

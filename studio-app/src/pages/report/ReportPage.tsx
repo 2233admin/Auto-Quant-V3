@@ -1,4 +1,5 @@
 import { Button, ButtonLink, Select } from '../../components/ui'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError, getJson, type ProjectSnapshot } from '../../api'
 import { uiTemplate, uiText } from '../../i18n'
@@ -451,20 +452,20 @@ export function ReportPage({ project, runId, split, go }: { project: ProjectSnap
   const goSplit = (next: Split) => { setPage(1); go(routeHref({ view: 'report', id: project.id, run: runId, split: next }) + window.location.hash) }
   return (
     <div className="pg rpt-page">
-      <header className="pg-head">
-        <h1>{uiText('Strategy report')}</h1>
-        <div className="rpt-controls">
-          <RunSelect bar label={uiText('Portfolio Run')} runs={portfolioRuns.length ? portfolioRuns : project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'report', id: project.id, run: id, split: active }))} />
-          <span className="rpt-split"><span>{uiText('Split:')}</span><SegmentedToggle label={uiText('Split')} options={splitOptions} value={active} onChange={goSplit} /></span>
-        </div>
-        <nav className="rp-links" aria-label={uiText('Related pages')}>
-          <a href={routeHref({ view: 'portfolio', id: project.id })}>{uiText('Portfolio')}</a>
-          <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
-          <a href={routeHref({ view: 'compare', id: project.id, a: runId })}>{uiText('Compare')}</a>
-        </nav>
-        {report && <ReportHead report={report} />}
-        {report && !visible && <p className="small muted">{uiText('Test-split evidence is withheld until the Run publishes a visible test audit.')}</p>}
-      </header>
+      <PageHeader
+        title={uiText('Strategy report')}
+        back={{ label: uiText('Portfolio'), href: routeHref({ view: 'portfolio', id: project.id }) }}
+      />
+      <div className="rpt-controls">
+        <RunSelect bar label={uiText('Portfolio Run')} runs={portfolioRuns.length ? portfolioRuns : project.runs} value={runId} onChange={(id) => go(routeHref({ view: 'report', id: project.id, run: id, split: active }))} />
+        <span className="rpt-split"><span>{uiText('Split:')}</span><SegmentedToggle label={uiText('Split')} options={splitOptions} value={active} onChange={goSplit} /></span>
+      </div>
+      <nav className="rp-links" aria-label={uiText('Related pages')}>
+        <a href={routeHref({ view: 'chart', id: project.id, run: runId })}>{uiText('Price and signal')}</a>
+        <a href={routeHref({ view: 'compare', id: project.id, a: runId })}>{uiText('Compare')}</a>
+      </nav>
+      {report && <ReportHead report={report} />}
+      {report && !visible && <p className="small muted">{uiText('Test-split evidence is withheld until the Run publishes a visible test audit.')}</p>}
       {load.state === 'loading' && <p className="muted" aria-live="polite">{uiText('Loading…')}</p>}
       {load.state === 'error' && <Notice kind="error" label={uiText('Error')} title={uiText('Could not load the strategy report')} subtitle={load.message} />}
       {report && (

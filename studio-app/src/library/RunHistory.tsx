@@ -5,7 +5,8 @@ import type { WorkspaceSummary } from '../api'
 import { routeHref } from '../route'
 import { when } from '../format'
 import { DataTable, type Col } from './DataTable'
-import { Empty, PageHead } from './parts'
+import { Empty } from './parts'
+import { PageHeader } from '../components/ui/PageHeader'
 import { dayOf } from './data'
 import { activeFilterCount, emptyFilters, kindWord, matchesRun, RunFilters, RunKindSegment, type Filters, type RunKind } from './RunFilters'
 import { compareUrl, MAX_COMPARE, MIN_COMPARE, runKey, useHistory, useRead, type Comparison, type HistoryRun } from './runHistoryApi'
@@ -146,16 +147,16 @@ export type HistoryState = { rows: HistoryRun[]; loading: boolean; error?: strin
  */
 export type RunHistoryInitial = { filters?: Filters; picked?: string[]; object?: string; columns?: string[] }
 
-export function RunHistory({ workspace, go, projectId, lane, revision }: { workspace: WorkspaceSummary | null; go: (href: string) => void; projectId?: string; lane?: string; revision?: string }) {
+export function RunHistory({ workspace, go, projectId, lane, revision, embedded }: { workspace: WorkspaceSummary | null; go: (href: string) => void; projectId?: string; lane?: string; revision?: string; embedded?: boolean }) {
   const history = useHistory(revision ?? workspace?.generatedAt ?? '')
-  return <RunHistoryView history={history} go={go} projectId={projectId} lane={lane} />
+  return <RunHistoryView history={history} go={go} projectId={projectId} lane={lane} embedded={embedded} />
 }
 
 /**
  * Master-detail: on the Workspace page the object list (kind segment, search, object cards) sits beside the selected
  * object's Runs, the first object chosen by default. The filters fold behind one Filter button; Compare stays in view.
  */
-export function RunHistoryView({ history, go, projectId, lane, initial }: { history: HistoryState; go: (href: string) => void; projectId?: string; lane?: string; initial?: RunHistoryInitial }) {
+export function RunHistoryView({ history, go, projectId, lane, initial, embedded = false }: { history: HistoryState; go: (href: string) => void; projectId?: string; lane?: string; initial?: RunHistoryInitial; embedded?: boolean }) {
   const language = useLanguage()
   const [filters, setFilters] = useState(() => ({ ...(initial?.filters ?? emptyFilters), project: '' }))
   // null: the first object of the list; '': every object.
@@ -206,7 +207,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const empty = emptyRunMessage(language, { total: rows.length, inTab: scope.length, projectId, lane, tabLane: kindWord(filters.object) })
   const lede = selectedObject ? <><span translate="no">{selectedObject.name}</span> · {uiTemplate('{0} Runs', [selectedObject.count])}</> : undefined
   return <div className="pg run-history">
-    <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={lede} />
+    {!embedded && <PageHeader icon={projectId ? 'versions' : 'runs'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} description={lede} />}
     {history.loading && <p role="status">{uiText('Loading…')}</p>}
     {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
     <div className={objectList ? 'run-split' : undefined}>

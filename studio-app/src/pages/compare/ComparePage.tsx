@@ -1,6 +1,7 @@
 import type { ProjectSnapshot } from '../../api'
 import { uiText } from '../../i18n'
 import { routeHref } from '../../route'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { RunSelect } from '../run/RunSelect'
 import { compareUrl, MAX_COMPARE, MIN_COMPARE, useRead, type HistoryRun } from '../../library/runHistoryApi'
 import { EvidenceInvalidBadge, evidenceInvalid } from '../../library/runColumns'
@@ -29,14 +30,16 @@ export function ComparePage({ project, go, ...picks }: Picks & { project: Projec
   // Show the next empty picker only after every earlier slot is filled.
   const visible = slots.slice(0, Math.min(MAX_COMPARE, Math.max(MIN_COMPARE, chosen.length + 1)))
   return <div className="pg">
-    <header className="pg-head cmp-head"><h1>{uiText('Compare Runs')}</h1>
-      <p className="small muted">{uiText('Read-only development evidence.')}</p>
-      <div className="cmp-pick">
-        {visible.map((s, i) => s.project !== project.id
-          ? <p key={i} className="mono small">{runLabel(i)}: {s.project} / {s.run}</p>
-          : <RunSelect key={i} bar label={runLabel(i)} runs={project.runs} value={s.run} allowEmpty={i >= MIN_COMPARE} onChange={id => set(i, id)} />)}
-      </div>
-    </header>
+    <PageHeader
+      title={uiText('Compare Runs')}
+      description={uiText('Read-only development evidence.')}
+      back={{ label: uiText('Run history'), href: routeHref({ view: 'runs' }) }}
+    />
+    <div className="cmp-pick">
+      {visible.map((s, i) => s.project !== project.id
+        ? <p key={i} className="mono small">{runLabel(i)}: {s.project} / {s.run}</p>
+        : <RunSelect key={i} bar label={runLabel(i)} runs={project.runs} value={s.run} allowEmpty={i >= MIN_COMPARE} onChange={id => set(i, id)} />)}
+    </div>
     <p className="basis small" role={read?.error ? 'alert' : 'status'}>{compareReason(chosen.length, read?.data, read?.error)}</p>
     {read?.data && <>
       <RunIdentities runs={read.data.runs} />

@@ -1,4 +1,5 @@
 import { Button } from '../ui'
+import { PageHeader } from '../ui/PageHeader'
 import { useState } from 'react'
 import { uiText } from '../../i18n'
 import { STATE_COPY as copy } from '../stateCopy'
@@ -10,7 +11,7 @@ import { SignConventionSetting } from './SignConventionSetting'
 /** Review-only kit catalogue, never a fabricated research result. */
 export function StateCatalogue() {
   const [refreshed,setRefreshed] = useState(false)
-  return <div><h1 className="type-page-title">{uiText("State catalogue · component examples")}</h1><div className="state-catalogue">
+  return <div><PageHeader title={uiText("State catalogue · component examples")} /><div className="state-catalogue">
     <section><VerdictBar tone="ok" word={copy.supported}>{uiText("Development evidence only.")}</VerdictBar></section>
     <section><VerdictBar tone="warn" word={copy.inconclusive}>{uiText("The evidence does not establish this claim.")}</VerdictBar></section>
     <section><VerdictBar tone="bad" word={copy.couldNotTest}>{uiText("The required protocol was unavailable.")}</VerdictBar></section>

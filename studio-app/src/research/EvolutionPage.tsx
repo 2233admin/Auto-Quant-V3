@@ -1,5 +1,6 @@
 import { uiTemplate, uiText } from '../i18n'
 import { useState } from 'react'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Section, SectionNav } from '../design/layout'
 import { Icon } from '../design/icons'
 import { Notice } from '../Notice'
@@ -80,10 +81,10 @@ function Body({ r, run, p, tick, go }: { r: EvolutionRun; run: RunKey; p?: strin
 export function EvolutionPage({ run, p, name, tick, go }: { run: RunKey; p?: string; name: string; tick: Date | null; go: (href: string) => void }) {
   const load = useResearchJson<EvolutionRun>(runUrl(run), tick)
   const head = (
-    <header className="pg-head">
-      <h1 translate="no">{name} · {run.h}/{run.e}</h1>
-      <p className="small"><a href={routeHref({ view: 'research', id: run.id, h: run.h })}>{uiText("Back to the research direction")}</a></p>
-    </header>
+    <PageHeader
+      title={<span translate="no">{name} · {run.h}/{run.e}</span>}
+      back={{ label: uiText("Back to the research direction"), href: routeHref({ view: 'research', id: run.id, h: run.h }) }}
+    />
   )
   if (load.state !== 'ready') return <div className="pg rs-page">{head}<p className="muted">{load.state === 'error' ? load.message : uiText("Loading…")}</p></div>
   const r = load.data

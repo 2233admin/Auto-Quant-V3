@@ -111,3 +111,13 @@ test('the style guard reports offending lines and repairs, including in similarl
   at('pages/Select.tsx', 6, /DateTimeField/)
   at('theme.ts', 1, /--pa-/)
 })
+
+test('only PageHeader may use legacy header classes', () => {
+  for (const name of ['pg-head', 'library-title', 'wb-title-card', 'rp-lhead']) {
+    const code = `<header className={'other ${name}'} />`
+    const result = check({ 'components/ui/Other.tsx': code, 'components/ui/PageHeader.tsx': code })
+    assert.equal(result.status, 1)
+    assert.match(result.output, /Other\.tsx:1: Use <PageHeader>/)
+    assert.doesNotMatch(result.output, /PageHeader\.tsx:/)
+  }
+})
