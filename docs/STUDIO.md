@@ -75,6 +75,25 @@ Defined, Backtested and Tuned are published-data lifecycle states, never
 scientific verdicts. A neighborhood makes the object Tuned even when its base
 return is negative; it does not establish a successful optimization.
 
+`library.strategy.request` is the desk's bound Research Request, in the same
+shape as `library.factor.request`, or JSON `null` without verified intake.
+Use `request.assets[].assetClass`, not the instrument name or a guessed market.
+`trades` counts **completed validation position episodes** for the card's exact
+successful Run (`positionLifecycle.validation.completeEpisodes`). A published
+zero is `"trades":0`; unpublished or unavailable evidence omits the key.
+There is no fallback to test, even when its audit is visible. Portfolio rows
+of `GET /api/v1/runs` carry the same optional integer; their `request` is null
+unless the Run's mandate binds the desk request hash. Field examples (a
+`request` excerpt, then a complete projection of these fields when unbound):
+
+```json
+{"request":{"assets":[{"symbol":"BTC","assetClass":"crypto","venue":"BINANCE-SPOT"}]},"trades":61}
+```
+
+```json
+{"request":null}
+```
+
 Build strategy appears on Factor answer cards and in the Strategies library's
 source selector. A tested standalone Factor Lab opens a mandate dialog and,
 after two confirmations, runs `aq project from-factor` to create a research
@@ -1084,6 +1103,30 @@ Read-only HTTP routes include:
   whose bytes differ from the change record and a path that resolves outside
   its Run, through a symlink or a directory junction, are refused with 422
   `validation.failed`)
+- `GET /api/v1/run-sources?project=P&run=R` (read-only; no action token).
+  The response is the Run's complete sorted candidate inventory, including
+  unchanged files. It can be empty. Each parameter is required exactly once.
+
+```json
+{"schemaVersion":1,"kind":"autoquant-run-sources","project":"timing","run":"run-example","files":[{"path":"factors/empty.py","sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","size":0,"text":""}]}
+```
+
+`path` is relative to the frozen `sources/` tree; `sha256` and `size` describe
+the original bytes. A withheld row retains all four keys, sets `text:null`
+and adds `"withheld":"too-large"` (over 262144 bytes), `"over-budget"`
+(over the remaining 1048576-byte response budget) or `"not-utf8"`, in that
+order. Withheld files spend no budget and are never truncated. These are
+presentation limits, not limits on Core's integrity verification. Studio
+returns no Judge, dependency, data file, split metrics or live source.
+
+| HTTP | `error.code` | Condition |
+| --- | --- | --- |
+| 404 | `run-sources.not-found` | Unknown or out-of-scope Project, or unknown Run. |
+| 409 | `run-sources.tampered` | Existing Run fails verification, including missing recorded bytes, inconsistent hashes and links. No partial inventory. |
+| 422 | `validation.failed` | Invalid or repeated required query parameter; `error.issues[].code` is `run-sources.query`. |
+
+404 and 409 use `{"schemaVersion":1,"ok":false,"error":{"code":"run-sources.tampered","message":"Frozen Run evidence did not verify","issues":[]}}`
+(409 example). A 422 issue is `{"path":"run","code":"run-sources.query","message":"Exactly one run is required"}`.
 
 There is no arbitrary file, shell, command, mutation, Experiment, or promotion
 endpoint. Browser responses use a restrictive Content Security Policy and do
@@ -1408,7 +1451,7 @@ title. The id is independent of this name. The runner deletes the staged
 source-bearing job input before publishing a terminal job status.
 
 `changes` is optional. Unchanged settings come from the bound Factor Lab
-request and Study. The daily V1/V4 intake contract accepts:
+request and Study. All six Factor package schemas support variants:
 
 | Field | Meaning |
 | --- | --- |
@@ -1418,6 +1461,42 @@ request and Study. The daily V1/V4 intake contract accepts:
 | `predictionAssets`, `assets`, `source` | Explicit prediction symbols, strict request asset records and an optional replacement staged package manifest. Otherwise the source package and original asset hashes must match. The package owns the full research universe. |
 | `crossSection` | Complete replacement using the wizard's `table`, `universe`, `universeCoverage`, `allowStaticUniverse`, `exclude`, `minListedDays`, `winsorizeTailBps` and `neutralizeGroups` keys; null clears it. Inheritance requires a matching staged table digest when table-backed. |
 | `costModel` | Null removes costs; `{model:"linear-traded-notional-v1",baseCostBps,portfolioPolicy?}` binds the rate. Supply a complete caller-owned `portfolioPolicy` if the source request has none. Only the new explicitly costed Study locks the request dependency. |
+
+**Parameter availability.** `GET /api/v1/idea?project=P` returns `data.parameterSupport`.
+`GET /api/v1/actions?project=P` returns the same object on the `factor.variant`
+entry (`data.actions[].parameterSupport`). It is `null` without a bound Factor Lab,
+or on the global catalog without a selected Project. These reads describe the
+recorded binding; the action still verifies the actual bytes. Both the intake
+and variant previews return `data.parameterSupport` for the proposed inputs.
+For a cross-sectional V2 or V3 idea:
+
+```json
+{"parameterSupport":{"windowSupported":{"supported":false,"reason":"intake.window-unsupported"},"crossSectionSupported":{"supported":false,"reason":"study.cross-section-daily"},"horizonSupported":{"supported":true,"reason":null},"groupsSupported":{"supported":true,"reason":null}}}
+```
+
+`GET /api/v1/idea-datasets` returns `data.datasets[]` with `schemaVersion`
+(integer 1–6) and `parameterSupport` in the same shape, before a population
+is selected. The existing `frequency` string is the base interval (`1d` for
+V1/V4). The `provider` string on V6 lists its source provider names in manifest
+order, separated by `", "`. Each request asset uses its declared class and
+venue. A new horizon counts completed base bars, e.g. `"8 completed 1h bars"`.
+
+| Capability | When disabled (`reason`) |
+| --- | --- |
+| `windowSupported` | `intake.window-unsupported` on V2/V3/V5/V6. An inclusive date trim is defined only for V1/V4. A timestamped `1d` package is not date-only. |
+| `crossSectionSupported` | `study.cross-section-daily` on V2/V3/V5/V6. On V1/V4: `study.cross-section-universe` above 256 dataset assets, or `intake.cross-section-mode` without four prediction assets. |
+| `horizonSupported` | No package-level refusal. Studio accepts a new primary horizon of 1–60 bars (`horizon.policy`); Core checks the largest evaluated horizon against the purged splits (`horizon.insufficient-history`). |
+| `groupsSupported` | `study.quantile-population` for a temporal population, including all V5/V6 packages. For cross-sectional studies a specific count must be 3, 5 or 10 (`schema.choice`) and fit the prediction population (`study.quantile-population`). |
+
+A supported row has `reason:null`; support does not guarantee a particular
+value, table or selection passes strict intake. Parameter refusals use HTTP 422,
+`error.code:"validation.failed"` and a field code in `error.issues[].code`.
+`crossSection` is a dated eligibility declaration, not the `predictionAssets`
+list. V5/V6 require exactly one explicit prediction asset (`request.observed-bar-target`).
+Only a `decision-signal` claim may choose prediction assets (`request.factor-prediction-assets-claim`).
+When that asset differs from the legacy availability clock, the new intake
+snapshot records, for example, `"availability":{"predictionAsset":"SPY","eligibleFactorObservations":240}`
+(excerpt). An unmarked historical snapshot retains its original verification rule.
 
 `changes.direction` is not supported. The Factor Lab fixes its objective to
 maximize `validation_mean_ic` and binds score orientation to the outcome

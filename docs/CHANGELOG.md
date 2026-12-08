@@ -23,6 +23,8 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: Studio binds V1–V6 Factor packages and reports which parameters can change. Strategy rows expose declared markets and validation trade counts; the Run sources endpoint serves frozen candidate code. See [[docs/STUDIO]].
+
 Unreleased: compact Factor figures use the Run's declared gross spread. The
 library identifies the Session leader and a different latest attempt. New
 fixed Factor intakes freeze a verified annualization basis; historical Runs

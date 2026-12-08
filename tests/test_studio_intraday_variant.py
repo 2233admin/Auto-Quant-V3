@@ -24,14 +24,20 @@ from autoquant.templates import OHLCV_STUDY_ID as STUDY
 from autoquant.trial_families import family_state
 from autoquant.trial_family_ledger import declare_family
 from autoquant.workspace import create_project, initialize_workspace, load_project
-from tests.intake_helpers import write_multi_interval_inputs, write_session_interval_inputs
+from tests.intake_helpers import (
+    write_multi_interval_inputs,
+    write_session_interval_inputs,
+)
 from tests.test_studio_variant import CANDIDATE, TRIAL_SOURCE, variant_case
 
 
 def bind(workspace, project_id, request, package):
     prepared = prepare_project_intake(request, package, "ohlcv-factor-lab", quantiles=3)
     return create_project(
-        workspace.root_dir, project_id, template=prepared.template, template_intake=prepared
+        workspace.root_dir,
+        project_id,
+        template=prepared.template,
+        template_intake=prepared,
     )
 
 
@@ -69,7 +75,12 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertRegex(preview["commandHash"], r"^sha256:[0-9a-f]{64}$")
         self.assertIs(preview["requiresSecondConfirm"], True)
         accepted = actions.create(
-            {**body, "commandHash": preview["commandHash"], "confirm": True, "secondConfirm": True}
+            {
+                **body,
+                "commandHash": preview["commandHash"],
+                "confirm": True,
+                "secondConfirm": True,
+            }
         )
         self.assertEqual(accepted["project"], body["params"]["newProject"])
         job = actions.runner.get(accepted["jobId"])
@@ -82,27 +93,35 @@ class StudioIntradayVariantTests(unittest.TestCase):
         expected = {
             "horizonSupported": supported,
             "groupsSupported": supported,
-            "windowSupported": supported if daily else {
-                "supported": False, "reason": "intake.window-unsupported"
-            },
-            "crossSectionSupported": supported if daily else {
-                "supported": False, "reason": "study.cross-section-daily"
-            },
+            "windowSupported": supported
+            if daily
+            else {"supported": False, "reason": "intake.window-unsupported"},
+            "crossSectionSupported": supported
+            if daily
+            else {"supported": False, "reason": "study.cross-section-daily"},
         }
         pid = preview["project"]
-        variant = next(a for a in actions.catalog(pid)["actions"] if a["id"] == "factor.variant")
+        variant = next(
+            a for a in actions.catalog(pid)["actions"] if a["id"] == "factor.variant"
+        )
         self.assertEqual(variant["parameterSupport"], expected)
         self.assertEqual(idea_view(actions, pid)["parameterSupport"], expected)
         self.assertEqual(preview["parameterSupport"], expected)
 
     def assert_window_refused(self, start, end, *runs):
         params = self.body["params"]
-        changes = {**params["changes"], "window": {"start": start, "end": end}}
-        with self.assertRaises(ActionError) as refusal:
-            self.actions.preview({**self.body, "params": {**params, "changes": changes}})
-        error = refusal.exception
-        self.assertEqual((error.status, error.code), (422, "validation.failed"))
-        self.assertIn("intake.window-unsupported", [issue.code for issue in error.issues])
+        for option, expected in (
+            ({"window": {"start": start, "end": end}}, "intake.window-unsupported"),
+            ({"crossSection": {"winsorizeTailBps": 250}}, "study.cross-section-daily"),
+        ):
+            with self.subTest(option=option), self.assertRaises(ActionError) as refusal:
+                changes = {**params["changes"], **option}
+                self.actions.preview(
+                    {**self.body, "params": {**params, "changes": changes}}
+                )
+            error = refusal.exception
+            self.assertEqual((error.status, error.code), (422, "validation.failed"))
+            self.assertIn(expected, [issue.code for issue in error.issues])
         self.assertFalse(self.target_path.exists())
         self.assert_source_unchanged(*runs)
 
@@ -116,7 +135,10 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertNotEqual(run.result["id"], selected_run.result["id"])
         self.assertEqual(run.result["status"], "succeeded")
         self.assertNotEqual(run.result["study"]["hash"], self.source_study.study_hash)
-        self.assertEqual(run.result["subject"]["sourceHash"], selected_run.result["subject"]["sourceHash"])
+        self.assertEqual(
+            run.result["subject"]["sourceHash"],
+            selected_run.result["subject"]["sourceHash"],
+        )
         self.assertEqual(
             (run.root_dir / "sources" / CANDIDATE).read_bytes(),
             (selected_run.root_dir / "sources" / CANDIDATE).read_bytes(),
@@ -126,14 +148,20 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertIn(base_interval, request["horizon"])
         self.assertNotIn("daily", request["horizon"])
         self.assertEqual(
-            request["horizonPolicy"], {"primaryForwardBars": 4, "diagnosticForwardBars": [4, 7]}
+            request["horizonPolicy"],
+            {"primaryForwardBars": 4, "diagnosticForwardBars": [4, 7]},
         )
         original = frozen_parameters(selected_run)
         self.assertEqual(original["primaryForwardBars"], 1)
         self.assertEqual(original["quantiles"], 3)
         self.assertEqual(
             frozen_parameters(run),
-            {**original, "primaryForwardBars": 4, "diagnosticForwardBars": [4, 7], "quantiles": 5},
+            {
+                **original,
+                "primaryForwardBars": 4,
+                "diagnosticForwardBars": [4, 7],
+                "quantiles": 5,
+            },
         )
         sheet = load_tearsheet(run)
         self.assertEqual((sheet["primaryHorizon"], sheet["quantiles"]), (4, 5))
@@ -143,15 +171,22 @@ class StudioIntradayVariantTests(unittest.TestCase):
         for key in ("packageManifestHash", "intervalSurface", "assets", "timeRange"):
             self.assertEqual(after[key], before[key], key)
         self.assertEqual(after["intervalSurface"]["baseInterval"], base_interval)
-        self.assertEqual(family_state(target, STUDY)["id"], preview["trial"]["familyId"])
+        self.assertEqual(
+            family_state(target, STUDY)["id"], preview["trial"]["familyId"]
+        )
         self.assertEqual(family_state(target, STUDY)["deskTrialCount"], 1)
 
     def assert_source_unchanged(self, *runs):
         current = load_study(self.source, STUDY)
         self.assertEqual(current.manifest_path.read_bytes(), self.study_bytes)
         self.assertEqual(current.input_hash, self.source_study.input_hash)
-        self.assertEqual([item.id for item in list_sessions(self.source)], [self.session.manifest["id"]])
-        self.assertCountEqual([item.id for item in list_runs(self.source)], [r.result["id"] for r in runs])
+        self.assertEqual(
+            [item.id for item in list_sessions(self.source)],
+            [self.session.manifest["id"]],
+        )
+        self.assertCountEqual(
+            [item.id for item in list_runs(self.source)], [r.result["id"] for r in runs]
+        )
         for old in runs:
             reopened = load_run(self.source, old.result["id"])
             self.assertEqual(reopened.manifest, old.manifest)
@@ -167,7 +202,9 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assertIs(preview["resume"], False)
         self.assertEqual(preview["trial"]["nextTrial"], 1)
         with self.assertRaises(ActionError) as refusal:
-            self.actions.create({**self.body, "commandHash": preview["commandHash"], "confirm": True})
+            self.actions.create(
+                {**self.body, "commandHash": preview["commandHash"], "confirm": True}
+            )
         self.assertEqual(refusal.exception.code, "studio.second-confirm-required")
         self.assertFalse(self.target_path.exists())
         refs = self.submit(self.actions, self.body, preview)
@@ -175,17 +212,23 @@ class StudioIntradayVariantTests(unittest.TestCase):
         self.assert_source_unchanged(baseline)
 
     def test_v3_session_apply_resumes_with_the_selected_experiment_not_the_draft(self):
-        self.set_up_variant(write_session_interval_inputs, base_interval="15m", sessions=12)
+        self.set_up_variant(
+            write_session_interval_inputs, base_interval="15m", sessions=12
+        )
         sid = self.session.manifest["id"]
         candidate = self.session.worktree_project.root_dir / CANDIDATE
         candidate.write_bytes(TRIAL_SOURCE)
-        experiment = evaluate_experiment(self.source, sid, "Rank by five completed base bars.")
+        experiment = evaluate_experiment(
+            self.source, sid, "Rank by five completed base bars."
+        )
         selected = load_run(self.source, experiment.result["candidate"]["runId"])
         self.assertEqual(selected.result["status"], "succeeded")
         self.body["params"]["trial"] = {"session": sid, "run": selected.result["id"]}
         draft = b"raise RuntimeError('unsubmitted Session edit')\n"
         candidate.write_bytes(draft)
-        self.assert_window_refused("2026-09-29", "2026-10-09", self.session.baseline_run, selected)
+        self.assert_window_refused(
+            "2026-09-29", "2026-10-09", self.session.baseline_run, selected
+        )
 
         # A different question at the target's horizon requires declaration before
         # the baseline can start. This produces a real, resumable intake receipt.
@@ -199,7 +242,9 @@ class StudioIntradayVariantTests(unittest.TestCase):
         bind(self.ws, "related", path, self.package)
         with self.assertRaises(ActionError) as refusal:
             self.actions.preview(self.body)
-        self.assertEqual(refusal.exception.code, "trial-gate.family-declaration-required")
+        self.assertEqual(
+            refusal.exception.code, "trial-gate.family-declaration-required"
+        )
         intake = {**self.body, "params": {**self.body["params"], "intakeOnly": True}}
         preview = self.actions.preview(intake)
         self.assertIsNone(preview["trial"])
@@ -244,11 +289,17 @@ class StudioIntradayVariantTests(unittest.TestCase):
             target = load_project(ws.projects_dir / "variant")
             new = load_session(target, refs["sessionId"]).baseline_run
             self.assertEqual(frozen_parameters(new)["window"], window)
-            self.assertEqual(load_project_intake(target)["manifest"]["requestedWindow"], window)
+            self.assertEqual(
+                load_project_intake(target)["manifest"]["requestedWindow"], window
+            )
             source = load_project(ws.projects_dir / "source")
             original = load_run(source, session.baseline_run.result["id"])
-            self.assertLess(frozen_parameters(original)["window"]["start"], window["start"])
-            self.assertGreater(frozen_parameters(original)["window"]["end"], window["end"])
+            self.assertLess(
+                frozen_parameters(original)["window"]["start"], window["start"]
+            )
+            self.assertGreater(
+                frozen_parameters(original)["window"]["end"], window["end"]
+            )
             self.assertEqual(len(list_runs(source)), 1)
             self.assertEqual(len(list_runs(target)), 1)
             self.assertEqual(family_state(target, STUDY)["deskTrialCount"], 2)

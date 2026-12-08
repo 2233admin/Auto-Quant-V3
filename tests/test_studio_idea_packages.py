@@ -147,7 +147,9 @@ class StudioIdeaPackageTests(unittest.TestCase):
         self.assertEqual(idea["request"], intake["request"])
         self.assertEqual(idea["request"]["horizon"], request["horizon"])
         self.assertEqual(idea["request"]["horizonPolicy"]["primaryForwardBars"], 3)
-        self.assertEqual(idea["request"]["factorPolicy"]["predictionAssets"], predictions)
+        self.assertEqual(
+            idea["request"]["factorPolicy"]["predictionAssets"], predictions
+        )
 
     def test_observed_package_choices_preserve_asset_labels_and_target_clock(self):
         _, v4 = write_intake_inputs(self.staging)
@@ -182,7 +184,9 @@ class StudioIdeaPackageTests(unittest.TestCase):
         result = compositor.compose(authority, self.staging / "composed")
         v6 = Path(result["datasetPackage"])
         pid = "observed-volume"
-        create_project(self.root, pid, description=QUESTION, template="ohlcv-factor-lab")
+        create_project(
+            self.root, pid, description=QUESTION, template="ohlcv-factor-lab"
+        )
         choices = self.discover()
         self.assertCountEqual(
             choices, [path.relative_to(self.root).as_posix() for path in (v4, v5, v6)]
@@ -221,7 +225,9 @@ class StudioIdeaPackageTests(unittest.TestCase):
                 }
                 preview = self.api("POST", "actions/preview", bind)
                 request = preview["request"]
-                self.assertEqual(request["factorPolicy"]["predictionAssets"], predictions)
+                self.assertEqual(
+                    request["factorPolicy"]["predictionAssets"], predictions
+                )
                 self.assertEqual(
                     {
                         a["symbol"]: (a["assetClass"], a["venue"])
@@ -241,3 +247,41 @@ class StudioIdeaPackageTests(unittest.TestCase):
                     availability = snapshot["availability"]
                     self.assertEqual(availability["eligibleFactorObservations"], 240)
                     self.assertEqual(availability["unionObservations"], 479)
+                    # Per-target bars support a horizon edit, not a date trim,
+                    # extra prediction asset, or cross-sectional groups.
+                    variant = {
+                        "actionId": "factor.variant",
+                        "project": pid,
+                        "params": {
+                            "study": "ohlcv-factor-quality",
+                            "newProject": "observed-h3",
+                            "changes": {"horizon": 3},
+                        },
+                    }
+                    fork = self.api("POST", "actions/preview", variant)
+                    self.assertEqual(fork["request"]["horizon"], "3 completed 1d bars")
+                    self.assertEqual(
+                        fork["parameterSupport"]["groupsSupported"],
+                        {"supported": False, "reason": "study.quantile-population"},
+                    )
+                    for change, reason in (
+                        ({"quantiles": 3}, "study.quantile-population"),
+                        (
+                            {"predictionAssets": list(labels)},
+                            "request.observed-bar-target",
+                        ),
+                    ):
+                        with self.subTest(change=change):
+                            status, error = self._request(
+                                self.server,
+                                "POST",
+                                "/api/v1/actions/preview",
+                                {
+                                    **variant,
+                                    "params": {**variant["params"], "changes": change},
+                                },
+                            )
+                            self.assertEqual(status, 422, error)
+                            self.assertIn(
+                                reason, [i["code"] for i in error["error"]["issues"]]
+                            )
