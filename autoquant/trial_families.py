@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .runs import list_runs, load_run
+from .runs import _memoized, list_runs, load_run
 from .workspace import (
     AutoQuantValidationError,
     ProjectContext,
@@ -410,6 +410,10 @@ def _declared(
 
 
 def _live_index(root: Path) -> dict[tuple[str, str], dict[str, Any]]:
+    return _memoized(("trial-family-index", root), lambda: _scan_live_index(root))
+
+
+def _scan_live_index(root: Path) -> dict[tuple[str, str], dict[str, Any]]:
     index = {}
     for owner in _workspace_projects(root):
         if _holdout_bound(owner):
