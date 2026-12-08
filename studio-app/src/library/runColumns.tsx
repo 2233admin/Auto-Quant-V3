@@ -135,7 +135,7 @@ export function runColumns(picked: string[], toggle: (key: string) => void, pick
     { id: 'return', label: uiText('Total return'), align: 'r', sort: r => figure(r).totalReturn, render: r => percentCell(figure(r).totalReturn, !runFailed(r), spreadNote(r)) },
     { id: 'sharpe', label: uiText('Sharpe'), align: 'r', sort: r => figure(r).sharpe, render: r => { const v = figure(r).sharpe; const note = sharpeNote(r); return v === null ? <span className="run-none" title={note}>—</span> : <span className="run-figure" data-sign={runFailed(r) ? undefined : signRole(v)} title={note}>{signedNumber(v, 2)}</span> } },
     { id: 'drawdown', label: uiText('Max drawdown'), align: 'r', sort: r => figure(r).maxDrawdown, render: r => percentCell(figure(r).maxDrawdown, false, spreadNote(r)) },
-    // Listed only while some row publishes a turnover (see `RunHistoryView`); Factor rows have none.
+    // Listed only while some row publishes a turnover (see `RunHistoryView`); a row without one shows a dash, a published zero stays zero.
     { id: 'turnover', label: uiText('Turnover / yr'), align: 'r', sort: r => turnoverOf(r), render: r => { const v = turnoverOf(r); return v === null ? <span className="run-none">—</span> : <span className="run-figure mono">{`${v.toFixed(1)}x`}</span> } },
     { id: 'status', label: uiText('Status'), sort: r => runStateWord(r), render: r => { const invalid = evidenceInvalid(r); const role = currentRole(r); return <>
       <span className="run-status" data-state={runFailed(r) ? 'failed' : 'ok'} title={r.status}>{uiText(runStateWord(r))}</span>

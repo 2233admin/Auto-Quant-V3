@@ -19,6 +19,7 @@ import { readingOrder } from '../metrics/catalogue'
 import { FactorValuesCard } from './FactorValues'
 import { TearGroupStats } from './TearGroupStats'
 import { AuditWithheld, type WithheldAudit } from './AuditWithheld'
+import { pageHandoff, useHandoff } from './assistant/openaliceLink'
 
 export type IdeaVerdictState = 'Supported' | 'Inconclusive' | 'Could not be tested'
 
@@ -44,6 +45,8 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   /** Puts the shown Run's frozen candidate into the editor as an unsaved draft; `loadSourceReason` is why it cannot now. */ onLoadSource?: (source: string) => void; loadSourceReason?: string | null
   /** The editor holds unsaved edits: loading asks for a second click before replacing them. */ loadSourceDirty?: boolean }) {
   const [parameters, setParameters] = useState(false)
+  const handoff = useHandoff()
+  const studyId = run?.studyId ?? project.library?.factor?.studyId ?? null
   const sessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === run?.studyId)
   const integrity = sessions[0]?.selectionIntegrity
   // Session adjustment describes its leader, which may differ from this candidate Run.
@@ -110,10 +113,11 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
       </div>
       <div className="idea-action-chips" data-measure="chips"><ActionRow align="start" secondary={[
         { label: uiText("Parameters"), onClick: () => setParameters(true) },
-        ...(sections ? [{ label: uiText("AI optimise"), href: routeHref({ view: 'tuning', id: project.id }) }, { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
+        ...(sections ? [...(handoff.available ? [{ label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, studyId, run, 'optimise')) }] : []), { label: uiText("Versions"), href: '#tab-versions' }] : diagnostics ? [diagnostics] : []),
+        ...(handoff.available && (failedRun || failedJob) && !pending ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, studyId, run, 'fix')) }] : []),
         ...(run && !pending ? [{ ...printAction(), label: uiText("Export PDF"), ariaLabel: uiText("Export PDF") }, { label: uiText("Export JSON"), onClick: exportJson }] : []),
         ...(onDeclareTrial ? [{ label: uiText("Declare another trial"), onClick: onDeclareTrial }] : []),
-      ]} /></div>
+      ]} />{handoff.error && <p className="small sig" role="alert">{handoff.error}</p>}</div>
       <div className="idea-status" data-measure="status"><StatusLine state={pending ? 'running' : loading || !hasAttempt ? 'idle' : failedJob || failedRun ? 'failed' : 'done'} text={statusText}
         percent={liveMeasured || (measuredDone && !pending) ? undefined : pending ? null : loading ? undefined : hasAttempt && !failedJob && !failedRun ? 100 : undefined}
         details={job?.stageMode === 'measured' && (liveMeasured || !pending) && <StagePipeline job={job} />} elapsed={hasAttempt ? duration : undefined} /></div>

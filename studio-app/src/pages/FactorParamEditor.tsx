@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { Capability, ParameterSupport } from '../actions/ideaApi'
 import { Info } from '../components/Info'
 import { uiTemplate, uiText } from '../i18n'
-import type { ParamValues } from './factorVariant'
+import { closeInput, inputClose, UTC_CLOSE, type ParamValues } from './factorVariant'
 import { PredictionAssetCheckbox } from './PredictionAssetCheckbox'
 import type { ParamRow } from './StudyParams'
 import './paramEditor.css'
@@ -59,14 +59,19 @@ export function FactorParamEditor({ rows, frozen, value, onChange, horizons, qua
     </Tag>
   }
   const direction = row('direction')
+  // A timestamped intraday Study freezes UTC closes: its bounds are UTC date and time, sent as Core's instants.
+  const utc = UTC_CLOSE.test(frozen.start) || UTC_CLOSE.test(frozen.end)
+  const shown = (bound: string) => (utc ? closeInput(bound) : bound)
+  const typed = (input: string) => (utc ? inputClose(input) : input)
   return <fieldset className="pe" disabled={disabled}>
     <legend className="sr-only">{uiText('Analysis parameters')}</legend>
     <div className="pe-row pe-row--wide" data-param="window" data-changed={changed.window || undefined}>
       {label('window')}
       <span className="pe-window" role="group" aria-labelledby={`${id}-window`} aria-describedby={off.window ? `${id}-window-r` : undefined}>
-        <input type="date" aria-label={uiText('Analysis window start')} value={value.start} max={value.end || undefined} disabled={!!off.window} onChange={e => set({ start: e.target.value })} />
+        <input type={utc ? 'datetime-local' : 'date'} aria-label={utc ? uiText('Analysis window start (UTC)') : uiText('Analysis window start')} value={shown(value.start)} max={shown(value.end) || undefined} disabled={!!off.window} onChange={e => set({ start: typed(e.target.value) })} />
         <span aria-hidden="true">→</span>
-        <input type="date" aria-label={uiText('Analysis window end')} value={value.end} min={value.start || undefined} disabled={!!off.window} onChange={e => set({ end: e.target.value })} />
+        <input type={utc ? 'datetime-local' : 'date'} aria-label={utc ? uiText('Analysis window end (UTC)') : uiText('Analysis window end')} value={shown(value.end)} min={shown(value.start) || undefined} disabled={!!off.window} onChange={e => set({ end: typed(e.target.value) })} />
+        {utc && <span className="small muted" translate="no">UTC</span>}
       </span>
       {reason('window')}
     </div>

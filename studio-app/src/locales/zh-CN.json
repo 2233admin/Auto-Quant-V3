@@ -3825,5 +3825,12 @@
   "Counted source trials in this research family: {0}": "此研究族已计数的源码试验：{0}",
   "Starting a Session opens a trial family; the baseline Run counts as one source trial unless an identical successful one is reused.": "开始会话会打开一个试验族；基线运行计为一次源码试验，除非复用相同且成功的基线。",
   "Replace unsaved edits": "替换未保存的修改",
-  "Blocked: job {0} is already running in this Project.": "已阻止：任务 {0} 正在此项目中运行。"
+  "Blocked: job {0} is already running in this Project.": "已阻止：任务 {0} 正在此项目中运行。",
+  "Analysis window start (UTC)": "分析区间起点（UTC）",
+  "Analysis window end (UTC)": "分析区间终点（UTC）",
+  "Enter both window bounds as UTC date and time, start before end.": "请以 UTC 日期和时间填写区间两端，起点早于终点。",
+  "AI fix": "AI 修复",
+  "Only repairable failed Runs of the bound initial Factor Study can be repaired here": "只有已绑定初始因子研究中可修复的失败运行才能在此修复",
+  "A Session exists; edit its worktree instead of the initial candidate": "已有会话，请编辑其工作树而不是初始候选",
+  "The browser blocked the new tab. Allow pop-ups for Studio and try again.": "浏览器拦截了新标签页。请允许 Studio 弹出窗口后重试。"
 }

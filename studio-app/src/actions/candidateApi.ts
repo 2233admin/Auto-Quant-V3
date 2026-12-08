@@ -1,4 +1,4 @@
-import { actionCall, ActionHttpError } from './client'
+import { actionCall, ActionHttpError, classify } from './client'
 import type { ActionsBootstrap, Preview } from './types'
 
 /**
@@ -26,13 +26,17 @@ export type CandidateDoc = {
 
 export type SaveResult = { sha256: string; bytes: number }
 
-/** Reads need no token and work with actions off: the editor then renders the same source read-only. */
+/**
+ * Reads need no token and work with actions off: the editor then renders the same source read-only. A refusal keeps
+ * Core's code (for example `studio.blocked` for an initial candidate that may not be repaired).
+ */
 export async function getCandidate(project: string, session: string, signal?: AbortSignal): Promise<CandidateDoc> {
   const query = new URLSearchParams({ project, session })
   const response = await fetch(`/api/v1/candidate?${query}`, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' })
   const body = await response.json().catch(() => null)
   if (!response.ok || body?.ok === false) {
-    throw new Error(body?.error?.message ?? `${response.status} ${response.statusText}`)
+    const code: string = body?.error?.code ?? `http.${response.status}`
+    throw new ActionHttpError(classify(response.status, code), response.status, code, body?.error?.message ?? `${response.status} ${response.statusText}`, body?.error?.issues ?? [])
   }
   const data = body?.data as CandidateDoc
   return { ...data, blockedReason: data.blockedReason ?? undefined }

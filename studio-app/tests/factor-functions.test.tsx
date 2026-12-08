@@ -263,11 +263,19 @@ test('staged datasets are grouped by asset class and base interval; intraday pac
   const pkg = (id: string, frequency: string, assetClass?: string) => ({ path: `data/${id}`, id, sha256: 's', assets: ['A'], provider: 'p', adjustment: 'raw', frequency, ...(assetClass ? { assetClass } : {}) })
   const listed = [pkg('us-daily', '1d', 'equity'), pkg('btc-hourly', '1h', 'crypto'), pkg('us-daily-2', '1d', 'equity'), pkg('spy-hourly', '1h')]
   assert.deepEqual(datasetGroups(listed).map(g => [g.label, g.datasets.map(d => d.id)]), [
-    ['equity · 1d', ['us-daily', 'us-daily-2']], ['crypto · 1h', ['btc-hourly']], ['1h', ['spy-hourly']],
+    ['Equity · 1d', ['us-daily', 'us-daily-2']], ['Crypto · 1h', ['btc-hourly']], ['1h', ['spy-hourly']],
   ])
   const options = renderToStaticMarkup(<select><DatasetOptions datasets={listed} /></select>)
-  assert.match(options, /<optgroup label="crypto · 1h"><option value="data\/btc-hourly">btc-hourly · p<\/option><\/optgroup>/)
+  assert.match(options, /<optgroup label="Crypto · 1h"><option value="data\/btc-hourly">btc-hourly · p<\/option><\/optgroup>/)
   assert.doesNotMatch(options, /disabled/)
+  // The declared market fields: `mixed` reads as Mixed, and the option names the package's venue and market calendar.
+  const venue = { ...pkg('binance-perp', '1h', 'crypto'), venue: 'binance', market: { clock: 'continuous', calendar: '24x7', timezone: 'UTC' } }
+  const mixed = { ...pkg('basket', '1d', 'mixed'), venue: null, market: { calendar: 'XNYS' } }
+  assert.deepEqual(datasetGroups([venue, mixed]).map(g => g.label), ['Crypto · 1h', 'Mixed · 1d'])
+  assert.match(renderToStaticMarkup(<select><DatasetOptions datasets={[venue, mixed]} /></select>),
+    /<option value="data\/binance-perp">binance-perp · p · binance · 24x7<\/option><\/optgroup><optgroup label="Mixed · 1d"><option value="data\/basket">basket · p · XNYS<\/option>/)
+  setLanguage('zh')
+  try { assert.deepEqual(datasetGroups([venue, mixed]).map(g => g.label), ['加密资产 · 1h', '多类别 · 1d']) } finally { setLanguage('en') }
   // Without the newer fields every package still lists, grouped by its interval.
   assert.deepEqual(datasetGroups([pkg('a', '1d'), pkg('b', '1d')]).map(g => g.label), ['1d'])
   // The New factor dialog hands its choice to the new Project's page, which preselects it only when listed.
@@ -569,4 +577,13 @@ test('the Run table lists turnover per year only once a row publishes it; a row 
   assert.match(after, /<span class="run-none">—<\/span>/)
   setLanguage('zh')
   try { assert.match(renderToStaticMarkup(<RunHistoryView history={{ rows: published, loading: false }} go={() => {}} initial={{ object: '' }} />), /class="lib-sort">年换手率/) } finally { setLanguage('en') }
+})
+
+test('a Factor Run with a frozen bars per year shows its turnover; a published zero stays zero, an absent one is a dash', () => {
+  setLanguage('en')
+  const rows = [historyRun('f-1', { annualizedOneWayTurnover: 8.44, startedAt: '2026-11-03T00:00:00Z' }), historyRun('f-2', { annualizedOneWayTurnover: 0, startedAt: '2026-11-02T00:00:00Z' }), historyRun('f-3')]
+  assert.deepEqual(rows.map(turnoverOf), [8.44, 0, null])
+  const html = renderToStaticMarkup(<RunHistoryView history={{ rows, loading: false }} go={() => {}} initial={{ object: '' }} />)
+  assert.match(html, /class="lib-sort">Turnover \/ yr/)
+  assert.deepEqual([...html.matchAll(/<span class="run-figure mono">([^<]*x)<\/span>/g)].map(m => m[1]), ['8.4x', '0.0x'], 'the Run without a turnover shows none')
 })

@@ -5,14 +5,18 @@ import type { SelectionIntegrity } from '../api'
 
 /** One creation-time capability (autoquant/studio_factor_parameters.py): `reason` is Core's code when unsupported. */
 export type Capability = { supported: boolean; reason: string | null }
-export type ParameterSupport = { windowSupported?: Capability; crossSectionSupported?: Capability; horizonSupported?: Capability; groupsSupported?: Capability }
+/** `choices`: the group counts Core accepts for this population; absent from older servers. */
+export type ParameterSupport = { windowSupported?: Capability; crossSectionSupported?: Capability; horizonSupported?: Capability; groupsSupported?: Capability & { choices?: number[] } }
+/** A package's declared clock (`market` in the manifest), never inferred from a ticker. */
+export type DatasetMarket = { clock?: string; calendar?: string; timezone?: string }
 /**
- * A staged package. `frequency` is its base interval; `schemaVersion`, `parameterSupport` and `assetClass` are published
- * by newer servers only.
+ * A staged package. `frequency` is its base interval; `schemaVersion`, `parameterSupport`, `assetClass`, `venue` and
+ * `market` are published by newer servers only. `assetClass` is the declared class (`mixed` when assets differ); `venue`
+ * is the one venue every asset declares, else null.
  */
 export type DatasetChoice = {
   path: string; id: string; sha256: string; assets: string[]; provider: string; adjustment: string; frequency: string
-  schemaVersion?: number; parameterSupport?: ParameterSupport | null; assetClass?: string | null
+  schemaVersion?: number; parameterSupport?: ParameterSupport | null; assetClass?: string | null; venue?: string | null; market?: DatasetMarket | null
 }
 export type DatasetChoices = { datasets: DatasetChoice[]; unavailable: { path: string; reason: string }[]; stagingCommand: string; stagingNote: string }
 export type IdeaBinding = { hypothesis: string; hypothesisSha256: string; verdictPolicy: string; jobId?: string; runId?: string; actionId?: string; trialHypothesis?: string }

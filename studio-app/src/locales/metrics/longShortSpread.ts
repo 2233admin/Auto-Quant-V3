@@ -1,8 +1,8 @@
 import { ALPHALENS, JQFACTOR } from './references'
 
 const SPREAD_CORE = {
-  en: 'Each bar, assets are sorted by factor into the equal-weight groups the Study declares (3, 5 or 10); the spread is the top group minus the bottom group at the primary horizon, gross of costs, as the full tear sheet publishes it. A Run without a tear sheet uses three fixed groups (low, middle, high). Core names the groups, for example Q5−Q1.',
-  zh: '每根K线按因子值排序，把资产分成 Study 声明的等权分组（3、5 或 10 组）；价差为主预测周期上最高组减最低组，未扣成本，取自完整因子报告。没有完整因子报告的运行使用固定的低、中、高三组。Core 会标出分组，例如 Q5−Q1。',
+  en: 'Each bar, assets are sorted by factor into the equal-weight groups the Study declares (3, 5, 10 or 20); the spread is the top group minus the bottom group at the primary horizon, gross of costs, as the full tear sheet publishes it. A Run without a tear sheet uses three fixed groups (low, middle, high). Core names the groups, for example Q5−Q1.',
+  zh: '每根K线按因子值排序，把资产分成 Study 声明的等权分组（3、5、10 或 20 组）；价差为主预测周期上最高组减最低组，未扣成本，取自完整因子报告。没有完整因子报告的运行使用固定的低、中、高三组。Core 会标出分组，例如 Q5−Q1。',
 }
 const SPREAD_CAVEAT = {
   en: 'Alphalens and jqfactor_analyzer default to five quantile groups; an AutoQuant Study declares its own count (default 3), so compare spreads with the same groups. With a horizon above 1 bar, overlapping multi-bar returns are compounded bar by bar, which overstates totals and drawdowns. Not available in single-asset temporal mode.',

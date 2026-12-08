@@ -24,9 +24,9 @@ function scheduleOf(s: Policy['decisionSchedule'] | undefined): Policy['decision
 }
 
 /**
- * The conversion dialog's starting values taken from this desk's recorded mandate (Core `lineage_summary`: roles,
- * benchmark, the whole portfolio policy). A fact the snapshot does not publish keeps the source route's own Core default;
- * the snapshot never publishes the desk's question, so the question is always that default. Nothing is confirmed here.
+ * The conversion dialog's starting values taken from this desk's recorded mandate (Core `lineage_summary`: question,
+ * roles, benchmark, the whole portfolio policy). A fact the snapshot does not publish (older servers omit the question)
+ * keeps the source route's own Core default. Nothing is confirmed here.
  */
 export function deskConversion(source: StrategyConversion, desk: DeskMandate | null | undefined, newProject: string): StrategyConversion {
   const d = source.defaults
@@ -43,8 +43,9 @@ export function deskConversion(source: StrategyConversion, desk: DeskMandate | n
   const caps = p?.assetMaxAbsWeights
   if (numbers(caps)) policy.assetMaxAbsWeights = { ...caps }
   policy.decisionSchedule = scheduleOf(p?.decisionSchedule) ?? d.portfolioPolicy.decisionSchedule
+  const question = desk?.question
   const defaults: StrategyMandate = {
-    ...d, direction: directionFor(roles) ?? d.direction, positionRoles: roles,
+    ...d, question: typeof question === 'string' && question.trim() ? question : d.question, direction: directionFor(roles) ?? d.direction, positionRoles: roles,
     benchmarkPolicy: benchmarkOf(desk?.benchmarkPolicy ?? undefined) ?? d.benchmarkPolicy, portfolioPolicy: policy, callerConfirmed: false,
   }
   return { ...source, defaults, suggestedProjectId: newProject }

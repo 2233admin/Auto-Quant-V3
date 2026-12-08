@@ -21,6 +21,7 @@ import './portfolio.css'
 import { MetricInfo } from '../../components/MetricInfo'
 import type { MetricId } from '../../metrics/catalogue'
 import { Empty } from '../../components/States'
+import { pageHandoff, useHandoff } from '../assistant/openaliceLink'
 
 type Split = 'validation' | 'test'
 type Verdict = 'fail' | 'inconclusive'
@@ -176,6 +177,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
   const pf = project.portfolioExplorer
   const [split, setSplit] = useState<Split>('validation')
   const [paramsOpen, setParamsOpen] = useState(false)
+  const handoff = useHandoff()
   const detailTabs = embedded ? TAB_IDS.filter(id => id !== 'neighborhood') : TAB_IDS
   const [tab, selectTab, anchor] = useHashTab<TabId>(detailTabs, 'detail', ANCHOR_TAB)
   useEffect(() => {
@@ -298,6 +300,8 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
     : { label: <><Icon name="export" />{uiText("Export JSON")}</>, disabled: true, disabledReason: uiText("No test audit is published for this Run: the raw snapshot is exported only when every number in it may be shown.") }
   const resultActions: ActionButton[] = [
     { label: <><Icon name="params" />{uiText("Parameters")}</>, onClick: () => setParamsOpen(true), title: uiText("Show the parameters of the Study and the Run") },
+    ...(handoff.available ? [{ label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, run?.studyId, runRow ?? (run?.id ? { id: run.id } : null), 'optimise')) }] : []),
+    ...(handoff.available && runRow?.status === 'failed' ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, run?.studyId, runRow, 'fix')) }] : []),
     { label: <><Icon name="folder" />{uiText("Open Project")}</>, href: routeHref({ view: 'project', id: project.id }) },
     ...(run?.id ? [{ label: <><Icon name="doc" />{uiText("Run summary")}</>, href: routeHref({ view: 'run', id: project.id, run: run.id }) }] : []),
     exportButton,
@@ -336,6 +340,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
       }
     >
       <ActionRow secondary={resultActions} align="start" />
+      {handoff.error && <p className="small sig" role="alert">{handoff.error}</p>}
       {run?.id && <RunTools projectId={project.id} runId={run.id} report />}
       <div className="answer-strip" data-measure="answer">
         <VerdictBlock tone="warn" word={WORD[verdict]} reasons={reasons.map((r) => ({ tone: r.tone, text: r.text, field: r.field }))} detail={sentence} clause={clause} focal={focal} stats={stats} />

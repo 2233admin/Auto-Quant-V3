@@ -9,7 +9,7 @@ import { uiTemplate, uiText, uiValue } from '../i18n'
 import { analysisError, PreviewWindow } from './AnalysisParameters'
 import {
   confirmVariantIntake, isTrialConfirmation, latestOnly, launchStudyVariant, previewMatches, reviewVariant, reviewVariantIntake, suggestVariantId, TARGET_STUDY,
-  validVariantId, variantParams, type VariantChanges, type VariantLaunch, type VariantPreview, type VariantTrial,
+  validVariantId, variantParams, windowDifference, type VariantChanges, type VariantLaunch, type VariantPreview, type VariantTrial,
 } from './factorVariant'
 
 export type ChangeLine = { label: string; from: string; to: string }
@@ -167,19 +167,24 @@ export function FactorVariantDialog({ b, projectId, study, session, changes, tri
   }
   const primary = variantPrimary({ busy, idReason, gate, preview, id, second, onReview: reviewAgain, onConfirm: () => void confirm(), declaring, intakeSecond, onCreate: () => void createTarget() })
   const shown = previewMatches(preview, id) ? preview : null
+  const bounds = shown && windowDifference(shown)
   return <div className="adialog-body">
     <header className="adialog-head"><h2>{uiText('Save as new study and run')}</h2><p className="small">{uiText('The frozen Study is not changed; a new Project gets these settings.')}</p></header>
     <div className="adialog-scroll">
       <label className="afield">{uiText('New Project id')}<input className="fe-input mono" value={id} maxLength={64} spellCheck={false} aria-invalid={idReason ? true : undefined} disabled={busy}
         onChange={e => { setId(e.target.value); reset() }} onKeyDown={e => { if (e.key === 'Enter' && primary.onClick && !shown) { e.preventDefault(); reviewAgain() } }} /></label>
-      <dl className="akv">{trial && <><dt>{uiText('Trial')}</dt><dd><span className="mono" translate="no" data-trial-session={trial.session}>{trial.run}</span></dd></>}{lines.map(l => <Fragment key={l.label}><dt>{l.label}</dt><dd><span className="mono" translate="no">{l.from}</span> → <span className="mono" translate="no">{l.to}</span></dd></Fragment>)}</dl>
+      <dl className="akv">{trial && <><dt>{uiText('Trial')}</dt><dd><span className="mono" translate="no" data-trial-session={trial.session}>{trial.run}</span></dd></>}{lines.map(l => <Fragment key={l.label}><dt>{l.label}</dt><dd><span className="mono" translate="no">{l.from}</span> → <span className="mono" translate="no">{l.to}</span></dd></Fragment>)}
+        {bounds && <>
+          <dt>{uiText('Requested window')}</dt><dd data-window="requested">{bounds.requested ? <span className="mono" translate="no">{bounds.requested.start ?? '—'} – {bounds.requested.end ?? '—'}</span> : uiText('Not set: the whole dataset is used')}</dd>
+          <dt>{uiText('Effective window')}</dt><dd data-window="effective"><span className="mono" translate="no">{bounds.effective.start} – {bounds.effective.end}</span></dd>
+        </>}</dl>
       {gate && <TrialGateNotice gate={gate} disabled={busy} onAcknowledge={acknowledge} />}
       {declaring && <DeclarationSteps declaring={declaring} second={intakeSecond} disabled={busy} onSecond={setIntakeSecond} />}
       {declaring && !declaring.intake && <FamilyDeclaration bootstrap={b} projectId={id} studyId={TARGET_STUDY} families={declaring.families} onDeclared={() => void review(id, false)} />}
       {busy && !shown && <p className="small muted" role="status">{uiText('Loading…')}</p>}
       {shown && <>
         {shown.trial && <VariantTrialFacts trial={shown.trial} />}
-        <PreviewWindow result={shown} />
+        <PreviewWindow result={shown} windowLines={false} />
         <pre className="cmd mono" translate="no">{shown.display}</pre>
         <p className="small muted">{uiValue(shown.writes)}</p>
         <details><summary>{uiText('Command hash')}</summary><p className="mono small">{shown.commandHash}</p></details>

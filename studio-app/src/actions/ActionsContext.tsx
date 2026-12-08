@@ -26,11 +26,18 @@ export type ActionsApi = {
   go: (href: string) => void
   /** A page that shows job progress inline (the Factor workbench) asks for the floating job dock to stay hidden. */
   hideDock: (hide: boolean) => void
+  /** A host (OpenAlice) launched this Studio; pages offer no hand-off to the host they already sit in. */
+  hosted: boolean
 }
 
 const Context = createContext<ActionsApi | null>(null)
 
 export const useOptionalActions = () => useContext(Context)
+
+/** True inside a host-launched Studio; false with no provider (a page rendered on its own). */
+export function useHosted(): boolean {
+  return useContext(Context)?.hosted ?? false
+}
 
 export function useActions(): ActionsApi {
   const value = useContext(Context)
@@ -95,8 +102,8 @@ export function ActionsProvider({
   }, [refresh])
 
   const api = useMemo<ActionsApi>(
-    () => ({ state, activeJobId, jobRunning: activeJobId !== null && activeJobId !== finishedJobId, setActiveJobId, version, jobFinished, go, hideDock }),
-    [state, activeJobId, finishedJobId, setActiveJobId, version, jobFinished, go, hideDock],
+    () => ({ state, activeJobId, jobRunning: activeJobId !== null && activeJobId !== finishedJobId, setActiveJobId, version, jobFinished, go, hideDock, hosted: !!workspace?.host }),
+    [state, activeJobId, finishedJobId, setActiveJobId, version, jobFinished, go, hideDock, workspace?.host],
   )
 
   return (
