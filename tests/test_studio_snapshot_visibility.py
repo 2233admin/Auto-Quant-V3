@@ -186,6 +186,23 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
         self.assertNotIn("metricLayers", row)
         self.assertNotIn(str(audit_score), row["summary"])
 
+    def test_failed_run_keeps_its_failure_reason(self):
+        workspace, project, _run = make_lab(self.root)
+        candidate = project.root_dir / "factors" / "candidate.py"
+        candidate.write_text(
+            "def compute_factor(panel):\n    raise RuntimeError('boom deliberately')\n",
+            encoding="utf-8",
+        )
+        failed = execute_study(project, OHLCV_STUDY_ID)
+        self.assertEqual(failed.result["status"], "failed")
+
+        snapshot = build_project_snapshot(workspace.root_dir, project.manifest.id)
+        rows = {row["id"]: row for row in snapshot["projects"][0]["runs"]}
+        row = rows[failed.result["id"]]
+        self.assertIs(row["history"]["testAuditVisible"], False)
+        self.assertEqual(row["summary"], failed.result["summary"])
+        self.assertIn("boom deliberately", row["summary"])
+
     def test_project_retains_portfolio_validation_diagnosis_without_raw_test_path(self):
         workspace, project, run = make_lab(self.root, template="ohlcv-portfolio-lab")
         visible = self._project(workspace, project)

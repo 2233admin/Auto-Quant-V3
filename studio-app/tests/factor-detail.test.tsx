@@ -301,12 +301,12 @@ test('every Core sentence the variant dialog shows has a Chinese entry', () => {
   const constant = (source: string, name: string) => [...(new RegExp(`^${name} = \\(([\\s\\S]*?)^\\)`, 'm').exec(source)?.[1] ?? '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]).join('')
   const actions = core('studio_actions.py')
   const variant = core('studio_variant.py')
-  const sentences = [constant(actions, 'START_NOTICE'), constant(actions, 'START_WRITES'), /else "(Creates a new Factor Project[^"]*)"/.exec(variant)?.[1] ?? '']
+  const sentences = [constant(actions, 'START_NOTICE'), constant(actions, 'START_WRITES'), /writes = "(Creates a new Factor Project[^"]*)"/.exec(variant)?.[1] ?? '']
   for (const sentence of sentences) {
     assert.ok(sentence.length > 20, 'the Core sentence was found')
     assert.ok(catalog[sentence], sentence)
   }
-  assert.match(variant, /"writes": START_WRITES\s+if resume\s+else "Creates a new Factor Project/)
+  assert.match(variant, /display, writes = f"session\.start \{new\}", START_WRITES\s+else:\s+display = .+\s+writes = "Creates a new Factor Project/)
   assert.match(variant, /"notice": START_NOTICE,/)
   // The gate message is Core's f-string; the catalogue holds it as a template with the same fixed words.
   const gate = /f"Family \{family\} already has \{state\['otherProjectTrials'\]\} trials from Projects \{projects\}; "\s+f"this command would spend counted trial \{state\['nextTrial'\]\} of "\s+f"\{state\['budget'\]\['maxCountedTrialsPerFamily'\]\} per \{state\['budget'\]\['windowDays'\]\} days "\s+"against the same question from another Project\. Repeating a question across Projects is the "\s+"selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try\."/
