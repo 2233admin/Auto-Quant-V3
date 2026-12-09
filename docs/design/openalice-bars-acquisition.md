@@ -41,7 +41,7 @@ timestamps are provider bar labels, not verified close instants.
 
 Strict intake copies the provider claim into the content-locked snapshot, so
 the barIds, interval, timezone and adjustment are part of the market identity
-(`autoquant/market_data_identity.py`); `run_instruments` reads them back for
+(`autoquant/data/market_data_identity.py`); `run_instruments` reads them back for
 `aq handoff`. `encode_openalice_source_uri` and the Skill's encoder are the
 same function (tested).
 

@@ -4,9 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from autoquant.run_history import history_page, history_row
-from autoquant.runs import load_run
-from autoquant.workspace import load_project
+from autoquant.evidence.run_history import history_page, history_row
+from autoquant.core.runs import load_run
+from autoquant.core.workspace import load_project
 from tests.test_run_compare import example_run
 from tests.test_run_history import SAMPLE, snapshot
 

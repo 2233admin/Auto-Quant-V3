@@ -50,7 +50,7 @@ Project's own Research Request) and `requestedAssets` (validated at intake to
 equal the request's asset symbols). Two Projects asking different questions
 over byte-identical market data therefore carry different dataset hashes. For
 redundancy that is exactly the pair that must be compared, so
-`autoquant/market_data_identity.py` derives a market-data identity:
+`autoquant/data/market_data_identity.py` derives a market-data identity:
 
 - the Run dataset definition (id, version, paths, time range, universe, interval
   surface) without its aggregate hash;

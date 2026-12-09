@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import jsonschema
 
-from autoquant.factor_tearsheet import (
+from autoquant.factor.factor_tearsheet import (
     SPLITS,
     compute_tearsheet,
     group_path,
@@ -24,14 +24,17 @@ from autoquant.factor_tearsheet import (
     quantile_count,
     summary_of,
 )
-from autoquant.factor_tearsheet_reader import _validate_cross_section, load_tearsheet
-from autoquant.factor_explorer import (
+from autoquant.factor.factor_tearsheet_reader import (
+    _validate_cross_section,
+    load_tearsheet,
+)
+from autoquant.factor.factor_explorer import (
     load_factor_diagnostics,
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
 )
-from autoquant.runs import load_run
-from autoquant.studies import parse_study_definition, STUDY_JSON_SCHEMA
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.runs import load_run
+from autoquant.core.studies import parse_study_definition, STUDY_JSON_SCHEMA
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.test_factor_explorer import make_lab, rehash_run
 
 

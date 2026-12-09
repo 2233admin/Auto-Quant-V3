@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from autoquant.python_runner import interpreter_command, main
+from autoquant.core.python_runner import interpreter_command, main
 
 
 class PythonRunnerTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class PythonRunnerTests(unittest.TestCase):
     def test_main_runs_the_harness_python_and_returns_its_exit_code(self) -> None:
         completed = mock.Mock(returncode=3)
         with mock.patch(
-            "autoquant.python_runner.subprocess.run", return_value=completed
+            "autoquant.core.python_runner.subprocess.run", return_value=completed
         ) as run:
             self.assertEqual(main(["script.py", "--flag"]), 3)
         run.assert_called_once_with(
@@ -43,7 +43,7 @@ class PythonRunnerTests(unittest.TestCase):
             [
                 sys.executable,
                 "-c",
-                "import sys; from autoquant.python_runner import main; sys.exit(main(sys.argv[1:]))",
+                "import sys; from autoquant.core.python_runner import main; sys.exit(main(sys.argv[1:]))",
                 "-c",
                 script,
                 "--terms",

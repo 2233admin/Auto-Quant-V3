@@ -5,12 +5,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant import templates
-from autoquant.checks import load_candidate_preflight
-from autoquant.intake import prepare_project_intake
-from autoquant.studies import load_study
-from autoquant.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID, RL_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+import autoquant.core.templates as templates
+from autoquant.core.checks import load_candidate_preflight
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.studies import load_study
+from autoquant.core.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID, RL_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.intake_helpers import write_cross_market_daily_inputs, write_intake_inputs
 
 

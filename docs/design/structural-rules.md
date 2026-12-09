@@ -26,7 +26,7 @@ therefore not governed. Hidden directories (including `.sentrux` itself) are
 never measured.
 
 `autoquant/.sentrux/` sits inside the Python package, so it is excluded from
-the Harness source hash in `autoquant/runs.py` and from the wheel in
+the Harness source hash in `autoquant/core/runs.py` and from the wheel in
 `pyproject.toml`. Re-saving a baseline never changes the Harness identity that
 Runs record (see [[docs/design/distribution-build-identity]]).
 
@@ -81,7 +81,7 @@ These are recorded so nobody assumes they are enforced:
   the same commit as the rebuild and say so.
 - **"Oversized files must not grow."** The ratchet compares god-file
   identities, not per-file line counts, so a grandfathered file such as
-  `autoquant/portfolio_explorer.py` (10,555 lines) can still grow without
+  `autoquant/portfolio/portfolio_explorer.py` (10,555 lines) can still grow without
   failing. Shrinking it is tracked in [[plans/product-maturity-roadmap]].
 - **Cycles in Python/TypeScript.** `max_cycles` resolves Rust modules only, so
   it is not set; `cycles_increased` in the baseline is the only cycle signal.

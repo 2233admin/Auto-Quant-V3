@@ -5,19 +5,19 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant import studio_variant_worker as worker
-from autoquant.cli import main
-from autoquant.factor_tearsheet_reader import load_tearsheet
-from autoquant.intake import prepare_project_intake
-from autoquant.mandates import DEFAULT_PORTFOLIO_POLICY
-from autoquant.sessions import list_sessions, load_session, start_session
-from autoquant.studio import create_studio_server
-from autoquant.studio_actions import ActionError
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.trial_families import family_state
-from autoquant.trial_family_ledger import declare_family
-from autoquant.trial_gate import gate_state
-from autoquant.workspace import create_project, initialize_workspace, load_project
+import autoquant.studio.studio_variant_worker as worker
+from autoquant.cli.cli import main
+from autoquant.factor.factor_tearsheet_reader import load_tearsheet
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.mandates import DEFAULT_PORTFOLIO_POLICY
+from autoquant.core.sessions import list_sessions, load_session, start_session
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_actions import ActionError
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.desk.trial_families import family_state
+from autoquant.desk.trial_family_ledger import declare_family
+from autoquant.desk.trial_gate import gate_state
+from autoquant.core.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import write_intake_inputs
 from tests.test_studio_actions import FakeHandle, FakeSpawn, alter_normalized_volume
 

@@ -6,10 +6,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from autoquant.runs import RunContext, load_run
-from autoquant.split_overlap import split_overlap
-from autoquant.trial_families import study_fingerprint
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.core.runs import RunContext, load_run
+from autoquant.core.split_overlap import split_overlap
+from autoquant.desk.trial_families import study_fingerprint
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.study_helpers import study_definition
 
 
@@ -247,7 +247,7 @@ class SplitOverlapTests(unittest.TestCase):
             recorded(self.a if n % 2 else self.b, n, A, ["unrelated"])
         recorded(self.a, 200, A, ASSETS, study="included")
         current = recorded(self.b, 201, B, ASSETS[:-1])
-        with patch("autoquant.runs.load_run", wraps=load_run) as verified:
+        with patch("autoquant.core.runs.load_run", wraps=load_run) as verified:
             result = split_overlap(current, self.root)
         self.assertEqual(
             [call.args[1] for call in verified.call_args_list],

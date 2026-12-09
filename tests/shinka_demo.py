@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.core.workspace import create_project, initialize_workspace
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "shinka-demo"
 

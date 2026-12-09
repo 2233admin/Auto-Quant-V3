@@ -5,14 +5,14 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_claims import (
+from autoquant.factor.factor_claims import (
     build_factor_claim,
     factor_outcome,
     factor_outcome_contract,
     known_style_candidate_source,
     normalize_factor_policy,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 class KnownStyleCandidateTests(unittest.TestCase):

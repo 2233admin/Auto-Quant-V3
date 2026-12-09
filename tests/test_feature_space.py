@@ -11,14 +11,14 @@ from unittest import mock
 
 import numpy as np
 
-from autoquant.feature_space import (
+from autoquant.factor.feature_space import (
     DEFAULT_LABEL_HORIZON,
     build_feature_space,
     load_run_feature_space,
     placement,
     trustworthiness,
 )
-from autoquant.workspace import load_project
+from autoquant.core.workspace import load_project
 
 SAMPLE = Path(__file__).resolve().parents[1] / "projects" / "sample-research-desk"
 FACTOR = "run-20260801T145000180368Z-1fd810b3fe0e"
@@ -129,7 +129,9 @@ class FeatureSpaceTest(unittest.TestCase):
                 "file": path,
             }
             project = load_project(SAMPLE)
-            with mock.patch("autoquant.feature_space._artifact", return_value=item):
+            with mock.patch(
+                "autoquant.factor.feature_space._artifact", return_value=item
+            ):
                 payload = load_run_feature_space(project, FACTOR, bar=100)
         self.assertEqual(payload["status"], "published")
         ids = [n["index"] for n in payload["query"]["neighbours"]]

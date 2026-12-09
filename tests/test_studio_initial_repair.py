@@ -6,8 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from autoquant import studio_ideas
-from autoquant.studio_actions import ActionError
+import autoquant.studio.studio_ideas as studio_ideas
+from autoquant.studio.studio_actions import ActionError
 
 
 class InitialRepairTests(unittest.TestCase):

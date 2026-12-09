@@ -11,7 +11,7 @@ OpenAlice publishes no API for another local app to converse through (its web
 conversation routes are internal and origin-gated; independent-client pairing
 is a later protocol), so Studio does not relay chat. The Assistant page and the
 current-object drawer open OpenAlice's own AutoQuant desk instead:
-`GET /api/v1/openalice` (`autoquant/studio_openalice.py`) builds the link from
+`GET /api/v1/openalice` (`autoquant/studio/studio_openalice.py`) builds the link from
 `AQ_OPENALICE_URL`, else `<OPENALICE_HOME>/data/config/ports.json`, else port
 47331, plus `autoQuant.defaultWorkspaceId` from `data/preferences.json`
 (without it, the AutoQuant landing page). It reads no credentials and never
@@ -33,9 +33,9 @@ Assistant is a local Studio controller. The provider CLI owns account login,
 refresh and credentials. Studio does not read credential files, collect new
 provider keys or proxy account access tokens.
 
-The conversation store and aq broker live in autoquant/studio_assistant.py;
-stdio MCP translation lives in autoquant/studio_assistant_bridge.py.
-Providers are adapted in autoquant/studio_assistant_providers.py.
+The conversation store and aq broker live in autoquant/studio/studio_assistant.py;
+stdio MCP translation lives in autoquant/studio/studio_assistant_bridge.py.
+Providers are adapted in autoquant/studio/studio_assistant_providers.py.
 [[docs/design/studio-local-actions]] continues to own action preview, exact
 command hashes, job execution, cancellation, confirmation and operational audit.
 

@@ -1164,7 +1164,7 @@ this objective`.
 - **step line**: running best (record frontier).
 - **dashed line**: the expected maximum Sharpe of `k` noise trials, evaluated at
   each prefix `k >= 2` by calling the same function the selection adjustment
-  uses (`expected_maximum_sharpe` in `autoquant/selection.py`) on the first `k`
+  uses (`expected_maximum_sharpe` in `autoquant/core/selection.py`) on the first `k`
   successful trial Sharpes, then annualized. The line rises as trials grow, so
   "the more you try, the higher the bar" is visible.
 - **marker**: the selected record, drawn with a distinct shape and labelled with

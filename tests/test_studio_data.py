@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from autoquant.studio_actions import ActionError
-from autoquant.studio_data import staging_path
-from autoquant.workspace import initialize_workspace
+from autoquant.studio.studio_actions import ActionError
+from autoquant.studio.studio_data import staging_path
+from autoquant.core.workspace import initialize_workspace
 from tests import test_studio_actions as helpers
 from tests.test_data_quality import small_frame
 
@@ -198,7 +198,7 @@ class StudioDataTests(unittest.TestCase):
             self.assertEqual(status, 422)
         file = self.staging / "AAA.csv"
         with mock.patch(
-            "autoquant.data_sources.no_links",
+            "autoquant.data.data_sources.no_links",
             side_effect=ValueError("Symlinks and junctions are not permitted"),
         ):
             status, _ = self._request(
@@ -238,7 +238,7 @@ class StudioDataTests(unittest.TestCase):
         self.assertEqual(status, 422)
 
     def test_existing_pristine_project_retains_its_question(self):
-        from autoquant.workspace import create_project
+        from autoquant.core.workspace import create_project
 
         project = create_project(
             self.root,

@@ -7,11 +7,15 @@ import unittest
 from dataclasses import replace
 from datetime import date, timedelta
 
-from autoquant.cross_section_contract import METHOD, TABLE_PATH, canonical_table_bytes
-from autoquant.runs import execute_study
-from autoquant.studies import create_study, load_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.data.cross_section_contract import (
+    METHOD,
+    TABLE_PATH,
+    canonical_table_bytes,
+)
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import create_study, load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import FAILURE_JUDGE
 from tests.test_factor_lab import make_factor_lab
 

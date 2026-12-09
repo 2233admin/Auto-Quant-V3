@@ -416,7 +416,7 @@ Workspace may carry a knowledge library in `library/`
 
 Routes: `GET /api/v1/project/research?id=P`, `GET /api/v1/research-library`, and
 for one experiment `GET /api/v1/project/research/run|program|prompt|meta?id=P&h=H&e=E`
-(with `program=`, `prompt=` or `n=`; `autoquant/studio_evolution.py`). The
+(with `program=`, `prompt=` or `n=`; `autoquant/studio/studio_evolution.py`). The
 evolution routes read the experiment's databases through the engine's read-only
 `ProgramDatabase`/`SystemPromptDatabase`, never send private (held-out) metrics,
 only whether some were recorded, and stay inside the Project's `research/`.

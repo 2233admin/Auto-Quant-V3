@@ -8,12 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.cross_section_reader import load_cross_section
-from autoquant.factor_explorer import load_factor_diagnostics
-from autoquant.factor_tearsheet_reader import load_tearsheet
-from autoquant.runs import execute_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import initialize_workspace, load_project
+from autoquant.data.cross_section_reader import load_cross_section
+from autoquant.factor.factor_explorer import load_factor_diagnostics
+from autoquant.factor.factor_tearsheet_reader import load_tearsheet
+from autoquant.core.runs import execute_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import initialize_workspace, load_project
 from tests.intake_helpers import write_intake_inputs
 
 

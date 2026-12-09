@@ -9,7 +9,7 @@ import { CoverageTable } from '../src/pages/FactorCoverage'
 
 const SRC = resolve(process.cwd(), 'studio-app/src')
 
-// Shapes written by autoquant/factor_explorer.py (`inputAvailability.byAsset`, `coverage`); tests/test_factor_explorer.py pins the keys.
+// Shapes written by autoquant/factor/factor_explorer.py (`inputAvailability.byAsset`, `coverage`); tests/test_factor_explorer.py pins the keys.
 const available = {
   available: true,
   timestamps: 1000,

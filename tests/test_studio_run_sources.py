@@ -12,10 +12,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from autoquant.runs import execute_study
-from autoquant.studies import create_study
-from autoquant.studio import create_studio_server
-from autoquant.workspace import create_project
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.workspace import create_project
 from tests.study_helpers import make_project, study_definition
 
 

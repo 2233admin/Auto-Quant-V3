@@ -9,7 +9,7 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.dossiers import (
+from autoquant.evidence.dossiers import (
     DOSSIER_ANALYSIS_JSON_SCHEMA,
     DOSSIER_RESULT_JSON_SCHEMA,
     DOSSIER_STATUS_JSON_SCHEMA,
@@ -18,21 +18,21 @@ from autoquant.dossiers import (
     load_dossier_status,
     publish_dossier,
 )
-from autoquant.intake import prepare_project_intake
-from autoquant.orientation import build_agent_work_brief
-from autoquant.reports import load_report, publish_report
-from autoquant.run_reports import publish_run_report
-from autoquant.research_program import load_research_program
-from autoquant.runs import execute_study, list_runs
-from autoquant.sessions import complete_session, list_sessions, start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import hash_json
-from autoquant.templates import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.desk.orientation import build_agent_work_brief
+from autoquant.evidence.reports import load_report, publish_report
+from autoquant.evidence.run_reports import publish_run_report
+from autoquant.desk.research_program import load_research_program
+from autoquant.core.runs import execute_study, list_runs
+from autoquant.core.sessions import complete_session, list_sessions, start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import hash_json
+from autoquant.core.templates import (
     OHLCV_STUDY_ID,
     PORTFOLIO_STUDY_ID,
     RL_STUDY_ID,
 )
-from autoquant.workspace import (
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

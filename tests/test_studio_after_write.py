@@ -11,10 +11,14 @@ from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant import factor_explorer, factor_redundancy, studio
-from autoquant.runs import execute_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+import autoquant.factor.factor_explorer as factor_explorer
+
+import autoquant.factor.factor_redundancy as factor_redundancy
+
+import autoquant.studio.studio as studio
+from autoquant.core.runs import execute_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 WORKSPACE = "/api/v1/workspace"

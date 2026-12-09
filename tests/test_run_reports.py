@@ -7,22 +7,26 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.dossiers import load_dossier, load_dossier_status, publish_dossier
-from autoquant.intake import load_project_intake, prepare_project_intake
-from autoquant.orientation import build_agent_work_brief
-from autoquant.reports import REPORT_ANALYSIS_JSON_SCHEMA, REPORT_MARKDOWN
-from autoquant.research_program import load_research_program
-from autoquant.reviews import load_review_package, publish_review
-from autoquant.run_reports import (
+from autoquant.evidence.dossiers import (
+    load_dossier,
+    load_dossier_status,
+    publish_dossier,
+)
+from autoquant.data.intake import load_project_intake, prepare_project_intake
+from autoquant.desk.orientation import build_agent_work_brief
+from autoquant.evidence.reports import REPORT_ANALYSIS_JSON_SCHEMA, REPORT_MARKDOWN
+from autoquant.desk.research_program import load_research_program
+from autoquant.evidence.reviews import load_review_package, publish_review
+from autoquant.evidence.run_reports import (
     list_run_reports,
     load_run_report,
     publish_run_report,
 )
-from autoquant.runs import execute_study
-from autoquant.studies import StudyResearchRequest, create_study
-from autoquant.sessions import list_sessions, start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.workspace import (
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import StudyResearchRequest, create_study
+from autoquant.core.sessions import list_sessions, start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_or_intake_project,
     create_project,

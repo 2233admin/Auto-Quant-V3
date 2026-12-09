@@ -8,8 +8,8 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.dossiers import publish_dossier
-from autoquant.holdouts import (
+from autoquant.evidence.dossiers import publish_dossier
+from autoquant.evidence.holdouts import (
     HOLDOUT_ASSESSMENT_ANALYSIS_JSON_SCHEMA,
     HOLDOUT_ASSESSMENT_JSON_SCHEMA,
     HOLDOUT_BINDING_JSON_SCHEMA,
@@ -25,22 +25,22 @@ from autoquant.holdouts import (
     run_holdout,
     validate_holdout_assessment_analysis,
 )
-from autoquant.intake import prepare_project_intake
-from autoquant.orientation import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.desk.orientation import (
     AGENT_WORK_BRIEF_JSON_SCHEMA,
     build_agent_work_brief,
 )
-from autoquant.reports import publish_report
-from autoquant.runs import execute_study, load_run
-from autoquant.sessions import start_session
-from autoquant.studio import STUDIO_SNAPSHOT_JSON_SCHEMA, build_studio_snapshot
-from autoquant.studies import hash_file
-from autoquant.templates import (
+from autoquant.evidence.reports import publish_report
+from autoquant.core.runs import execute_study, load_run
+from autoquant.core.sessions import start_session
+from autoquant.studio.studio import STUDIO_SNAPSHOT_JSON_SCHEMA, build_studio_snapshot
+from autoquant.core.studies import hash_file
+from autoquant.core.templates import (
     OHLCV_STUDY_ID,
     PORTFOLIO_STUDY_ID,
     RL_STUDY_ID,
 )
-from autoquant.workspace import (
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

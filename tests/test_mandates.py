@@ -8,11 +8,11 @@ import jsonschema
 import numpy as np
 import pandas as pd
 
-from autoquant.briefs import (
+from autoquant.desk.briefs import (
     RESEARCH_REQUEST_JSON_SCHEMA,
     validate_research_request,
 )
-from autoquant.mandates import (
+from autoquant.core.mandates import (
     PORTFOLIO_MANDATE_JSON_SCHEMA,
     build_portfolio_mandate,
     validate_portfolio_mandate,
@@ -26,7 +26,7 @@ from autoquant.project_templates.ohlcv_portfolio_lab.portfolio_core import (
     simulate_targets,
 )
 from autoquant.project_templates.ohlcv_portfolio_lab import portfolio_core
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 UNIVERSE = ["A", "B", "C", "D", "E"]

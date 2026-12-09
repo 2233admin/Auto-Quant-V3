@@ -9,12 +9,12 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.cli import _run_compare_text
-from autoquant.sessions import list_experiments, start_session
-from autoquant.runs import execute_study
-from autoquant.intake import load_study_dataset_snapshot
-from autoquant.studies import create_study, hash_json, load_study
-from autoquant.version import current_version
+from autoquant.cli.cli import _run_compare_text
+from autoquant.core.sessions import list_experiments, start_session
+from autoquant.core.runs import execute_study
+from autoquant.data.intake import load_study_dataset_snapshot
+from autoquant.core.studies import create_study, hash_json, load_study
+from autoquant.core.version import current_version
 from tests.intake_helpers import (
     write_intake_inputs,
     write_observed_intraday_inputs,

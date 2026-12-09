@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from autoquant.studio_actions import ActionError
-from autoquant.studio_variant import verify_target_files
+from autoquant.studio.studio_actions import ActionError
+from autoquant.studio.studio_variant import verify_target_files
 
 
 class StudioVariantBytecodeTests(unittest.TestCase):

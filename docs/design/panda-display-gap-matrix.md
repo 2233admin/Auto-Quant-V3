@@ -30,7 +30,7 @@ Evidence was gathered from the code and from real payloads:
   plus Portfolio explorers present; RL, Book Risk, Allocation, Event Study and
   Book Path Stress explorers are `null`) served with `--port 8851`.
 - Payloads read from `/api/v1/snapshot`. Both servers were stopped afterwards.
-- Line numbers refer to the working tree on 2026-11-01. `autoquant/studio.py`
+- Line numbers refer to the working tree on 2026-11-01. `autoquant/studio/studio.py`
   has uncommitted edits in that tree, so its line numbers can drift by a few
   lines against the last commit.
 
@@ -53,7 +53,7 @@ Key facts that shape every row:
    five, and none at all for single-asset temporal factors. The BTC Project
    reports `quantileEvidence.status = protocol-unavailable` with reason code
    `temporal-tertiles-not-defined`, `quantilePath.points` empty.
-   Source: `autoquant/factor_explorer.py:1176` (`_parse_quantiles`), `:3501`
+   Source: `autoquant/factor/factor_explorer.py:1176` (`_parse_quantiles`), `:3501`
    (`_quantile_summary`), `:3550` (`_quantile_evidence`).
 2. `quantilePath` is already published (`factor_explorer.py:3791`
    `_paths`, `:4247`) but is sampled to the IC path timestamps (180 of
@@ -67,7 +67,7 @@ Key facts that shape every row:
    (`studio-app/src/pages/Project.tsx:265`).
 4. There is no price, OHLCV, order book or account-ledger endpoint. The Studio
    API is `health`, `snapshot`, `workspace`, `project`, `run` plus the
-   opt-in `--allow-actions` routes (`autoquant/studio.py:2327` to `:2420`).
+   opt-in `--allow-actions` routes (`autoquant/studio/studio.py:2327` to `:2420`).
 
 ## Matrix A. Factor result page
 
@@ -101,7 +101,7 @@ mean, Rank IC, IC std, IC_IR, IR, P(IC < -0.02), P(IC > 0.02), t, p.
 ## Matrix C. Strategy backtest result page
 
 All Portfolio rows below come from the repository-root Project's
-`portfolioExplorer` (`autoquant/portfolio_explorer.py:7428`
+`portfolioExplorer` (`autoquant/portfolio/portfolio_explorer.py:7428`
 `load_portfolio_diagnostics`), which the new Studio does not render.
 
 | Item | Reference shows | AutoQuant source today | Studio now | Root cause if no | Smallest change (files) | Effort | Value |
@@ -123,8 +123,8 @@ All Portfolio rows below come from the repository-root Project's
 |---|---|---|---|---|---|---|---|
 | Before / after table with delta column | Table: metric, before, after, change; agent's plain failure statement | `ComparePage` metricRows with A, B, delta and a "reading" word (`studio-app/src/pages/compare/ComparePage.tsx:37`), basis lock in `basis.ts` | yes: Compare page | n/a | Add the Portfolio metric group once the Portfolio page exists | S | high |
 | Run selector (timestamp dropdown) | Dropdown of runs | `project.runs[]` | yes: `RunSelect.tsx`, Factor `RunSelector` (`Factor.tsx:215`) | n/a | none | n/a | high |
-| Run history across strategies and factors | Table split by Strategy / Factor and market with thumbnails | `GET /api/v1/runs` rows (`autoquant/run_history.py:64` `history_row`): lane, object kind, verdict, primary metric and value, dataset id, `assetClass` and `baseInterval` from the Run's own dataset block | yes (partial, 2026-12-07): workspace-wide `?view=runs` with lane tabs and counts, an asset-class filter and a Dataset column (`studio-app/src/library/RunHistory.tsx:81`, `RunFilters.tsx:29`, `runColumns.tsx:71`); per-factor Analysis history tab (`FactorAnalysisHistory.tsx:12`); no thumbnail | rows carry no curve | A sparkline per row needs Core to publish sampled points in the history row | S to M | med |
-| Version history (V1, V2, rollback) | Versions tagged human or system, compare | `sessions[].experiments[]` (sequence, verdict KEEP/REVERT/CRASH, hypothesis, `leaderValue`, `candidateValue`, `improvement`, `runId`); since 2026-12-07 the two frozen source texts of one Experiment from `GET /api/v1/experiment-sources` (`autoquant/studio_versions.py:90`) | yes (2026-12-07): Factor page Versions tab, V1, V2 … per Study in evaluation order with a line diff against the leader each was judged against (`FactorVersions.tsx:102`, `VersionDiff.tsx:23`); read-only, no restore to a chosen version | restore to a chosen version is a new trial and waits for an owner decision | none in Studio; a restore command needs Core | M | med |
+| Run history across strategies and factors | Table split by Strategy / Factor and market with thumbnails | `GET /api/v1/runs` rows (`autoquant/evidence/run_history.py:64` `history_row`): lane, object kind, verdict, primary metric and value, dataset id, `assetClass` and `baseInterval` from the Run's own dataset block | yes (partial, 2026-12-07): workspace-wide `?view=runs` with lane tabs and counts, an asset-class filter and a Dataset column (`studio-app/src/library/RunHistory.tsx:81`, `RunFilters.tsx:29`, `runColumns.tsx:71`); per-factor Analysis history tab (`FactorAnalysisHistory.tsx:12`); no thumbnail | rows carry no curve | A sparkline per row needs Core to publish sampled points in the history row | S to M | med |
+| Version history (V1, V2, rollback) | Versions tagged human or system, compare | `sessions[].experiments[]` (sequence, verdict KEEP/REVERT/CRASH, hypothesis, `leaderValue`, `candidateValue`, `improvement`, `runId`); since 2026-12-07 the two frozen source texts of one Experiment from `GET /api/v1/experiment-sources` (`autoquant/studio/studio_versions.py:90`) | yes (2026-12-07): Factor page Versions tab, V1, V2 … per Study in evaluation order with a line diff against the leader each was judged against (`FactorVersions.tsx:102`, `VersionDiff.tsx:23`); read-only, no restore to a chosen version | restore to a chosen version is a new trial and waits for an owner decision | none in Studio; a restore command needs Core | M | med |
 | Trial counter beside every number | Absent in the reference | `selectionIntegrity.candidateTrials`, `researchFamily.uniqueSourceTrials`, `selectionAdjustment` | yes: Project "Selection-adjusted evidence" (`ProjectResearch.tsx:266`); the tuning page states the attempts spent and the research family's executions (`TuningMatrix.tsx:45`) | n/a | Repeat the count on the Factor and Run pages (S) | S | high |
 | Tuning combination status matrix | Grid of dots per combination, counters queued/running/done | Closest: `portfolioExplorer.parameterNeighborhood.validation.configurations[]` (15 configs: `netSharpe`, `totalReturn`, `annualizedOneWayTurnover`, `netSharpeDeltaVsBase`; `portfolio_explorer.py:2044`); Session `decisionMatrix.trials[]` | partial (2026-12-07): tuning page attempt matrix, one cell per attempt in evaluation order with its decision and objective value, plus a run chart of the objective (`TuningMatrix.tsx:91`, `TuningCurves.tsx:147`); the neighborhood is a table (`Tuning.tsx:172`) | attempts are free-form hypotheses, not cells of a declared grid; AutoQuant has no live concurrent search runner | A declared grid changes the research contract and waits for an owner decision | S to M | med |
 | Overlaid tuning curves (all combos, normalised) | Up to 64 curves in one chart | Factor Runs: the cumulative group curves `/api/v1/run-compare` publishes. Portfolio: the neighborhood publishes per-config scalars only, not per-config growth series | partial (2026-12-07): the tuning page overlays the published curves of two to four picked attempts, Factor lane only (`TuningCurves.tsx:25`) | Portfolio curves are not in run-compare; per-config growth series are not published | Core: optionally project per-config `netGrowth` (sampled) in `_parameter_neighborhood_projection` (`portfolio_explorer.py:2044`). Pair with the noise-frontier band in the chart | M | med (their overfit warning is "dispersed curves"; scalars already show dispersion) |
@@ -236,7 +236,7 @@ Needs a Core or server change:
 - Per-configuration growth series (`portfolio_explorer.py:2044`).
 - Stage records; bars endpoint (only if ever wanted). The source texts of a
   version are published since 2026-12-07 by `GET /api/v1/experiment-sources`
-  (`autoquant/studio_versions.py`); Studio draws the line diff itself.
+  (`autoquant/studio/studio_versions.py`); Studio draws the line diff itself.
 
 Every Core addition changes a read-model schema, so it also needs the matching
 schema entry (for example `portfolio_explorer.py:7777` for the path point

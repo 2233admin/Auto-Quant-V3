@@ -59,7 +59,7 @@ three refuses with `handoff.validity-required`; nothing is defaulted.
 
 ## Verdict rules
 
-- Words come from `autoquant/research_verdict.py`, the same rule the Studio
+- Words come from `autoquant/evidence/research_verdict.py`, the same rule the Studio
   idea card uses: `Supported`, `Inconclusive`, `Could not be tested`. There
   is no `Refuted`. Only Factor objectives (`validation_mean_ic`) have a
   verdict policy today; other objectives report `word: null` with reason

@@ -8,7 +8,7 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from autoquant import cross_section_contract as contract
+import autoquant.data.cross_section_contract as contract
 
 
 WINDOW = {"start": "2024-01-01", "end": "2024-12-31"}
@@ -437,12 +437,12 @@ class BindingTests(unittest.TestCase):
             path = Path(root) / "judge.py"
             for source, expected in [
                 (
-                    "'from autoquant.factor_cross_section import declare_cross_section'",
+                    "'from autoquant.factor.factor_cross_section import declare_cross_section'",
                     False,
                 ),
                 ("import autoquant.factor_cross_section_extra", False),
                 (
-                    "from autoquant.factor_cross_section import declare_cross_section",
+                    "from autoquant.factor.factor_cross_section import declare_cross_section",
                     True,
                 ),
                 ("broken(", False),

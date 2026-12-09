@@ -10,7 +10,7 @@ existing Studio local action gates described in [[docs/design/studio-local-actio
 network-free diagnostic module. CSV loading and strict OHLCV validation are
 imported from intake; column coercion is shared with its normalizer. Diagnostic
 coercion retains original row order, duplicates and invalid values. Strict
-intake does not become permissive, and `autoquant/intake.py` remains unchanged.
+intake does not become permissive, and `autoquant/data/intake.py` remains unchanged.
 
 Report V1 (`autoquant-data-quality-report`) includes source/options hash,
 per-asset row counts and observed ranges, checks with `pass`/`warn`/`fail`,

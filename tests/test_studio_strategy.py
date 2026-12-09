@@ -9,12 +9,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant.studio_actions import ActionError, ActionService
-from autoquant.studio_strategy import observed_strategy_route, strategy_route
-from autoquant.studies import create_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.studio_library import library_projection
-from autoquant.workspace import load_project
+from autoquant.studio.studio_actions import ActionError, ActionService
+from autoquant.studio.studio_strategy import observed_strategy_route, strategy_route
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.studio.studio_library import library_projection
+from autoquant.core.workspace import load_project
 from tests.study_helpers import make_project, study_definition
 from tests.test_studio_actions import FakeSpawn
 
@@ -176,9 +176,9 @@ class StudioStrategyTests(unittest.TestCase):
             self.assertEqual(state(snapshot), "Backtested")
             # Several unique source trials in the research family are also counted tuning.
             with (
-                patch("autoquant.studio_library.load_run"),
+                patch("autoquant.studio.studio_library.load_run"),
                 patch(
-                    "autoquant.studio_library.build_research_family",
+                    "autoquant.studio.studio_library.build_research_family",
                     return_value=type(
                         "F",
                         (),
@@ -186,7 +186,7 @@ class StudioStrategyTests(unittest.TestCase):
                     )(),
                 ),
                 patch(
-                    "autoquant.studio_library.build_selection_adjustment",
+                    "autoquant.studio.studio_library.build_selection_adjustment",
                     return_value={"passes": False},
                 ),
             ):
@@ -221,7 +221,8 @@ class StudioStrategyTests(unittest.TestCase):
             self.assertIn("ohlcv-research-desk", route["argv"])
             self.assertNotIn("ohlcv-portfolio-lab", route["argv"])
             with patch(
-                "autoquant.studio_strategy.load_research_program", return_value=None
+                "autoquant.studio.studio_strategy.load_research_program",
+                return_value=None,
             ):
                 with self.assertRaisesRegex(
                     ActionError, "not a request-bound standalone Factor Lab"
@@ -272,7 +273,8 @@ class StudioStrategyTests(unittest.TestCase):
             workspace, project, service, spawn, body = self.setup_service(directory)
             program = admitted_program(project)
             with patch(
-                "autoquant.studio_strategy.load_research_program", return_value=program
+                "autoquant.studio.studio_strategy.load_research_program",
+                return_value=program,
             ):
                 preview = service.preview(body)
                 self.assertEqual(spawn.calls, [])

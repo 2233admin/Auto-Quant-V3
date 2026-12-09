@@ -17,7 +17,7 @@ promotion, or Studio presentation.
 ## Platform differences
 
 The command string is shell syntax, so quote it for the platform shell. The
-launcher (`autoquant/shell_launch.py`) puts the child in its own process group
+launcher (`autoquant/cli/shell_launch.py`) puts the child in its own process group
 (`start_new_session` on POSIX, `CREATE_NEW_PROCESS_GROUP` on Windows) and a
 timeout ends the whole tree (`killpg` on POSIX, `taskkill /T /F` on Windows).
 On Windows the child also gets `PYTHONUTF8=1` unless the caller sets it, and

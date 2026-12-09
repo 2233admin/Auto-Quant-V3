@@ -10,19 +10,19 @@ from unittest.mock import patch
 
 import jsonschema
 
-from autoquant.factor_explorer import (
+from autoquant.factor.factor_explorer import (
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
     MAX_CUMULATIVE_POINTS,
     _cumulative_quantiles,
     _spread_summary,
     load_factor_diagnostics,
 )
-from autoquant.intake import prepare_project_intake
-from autoquant.runs import execute_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import hash_file
-from autoquant.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID
-from autoquant.workspace import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import hash_file
+from autoquant.core.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -502,7 +502,7 @@ class FactorEvidenceExplorerTests(unittest.TestCase):
                 )
             with (
                 patch(
-                    "autoquant.factor_explorer.MAX_ARTIFACT_BYTES",
+                    "autoquant.factor.factor_explorer.MAX_ARTIFACT_BYTES",
                     1,
                 ),
                 self.assertRaisesRegex(
@@ -697,8 +697,8 @@ class FactorDiagnosticsReadMemoTests(unittest.TestCase):
     def test_one_studio_build_parses_a_factor_run_once_and_copies_the_result(
         self,
     ) -> None:
-        from autoquant import factor_explorer
-        from autoquant.runs import run_read_memo
+        import autoquant.factor.factor_explorer as factor_explorer
+        from autoquant.core.runs import run_read_memo
 
         with tempfile.TemporaryDirectory() as directory:
             _, project, run = make_lab(Path(directory))

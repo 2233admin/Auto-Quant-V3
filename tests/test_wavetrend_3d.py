@@ -11,8 +11,8 @@ from types import ModuleType, SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_components import validate_factor_component_metadata
-from autoquant.factor_runtime import (
+from autoquant.factor.factor_components import validate_factor_component_metadata
+from autoquant.factor.factor_runtime import (
     FactorRuntimeError,
     build_factor_panel,
     evaluate_factor,

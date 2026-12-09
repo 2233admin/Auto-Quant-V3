@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.intake import prepare_project_intake
+from autoquant.data.intake import prepare_project_intake
 
-from autoquant.tradingview_csv import (
+from autoquant.data.tradingview_csv import (
     AUDIT_FILE,
     PACKAGE_FILE,
     TradingViewAsset,
@@ -21,7 +21,7 @@ from autoquant.tradingview_csv import (
     convert_tradingview_exports,
     main,
 )
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "tradingview"

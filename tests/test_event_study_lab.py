@@ -12,21 +12,21 @@ from pathlib import Path
 import jsonschema
 import pandas as pd
 
-from autoquant.event_explorer import (
+from autoquant.events.event_explorer import (
     EVENT_STUDY_DIAGNOSTICS_JSON_SCHEMA,
     load_event_study_diagnostics,
 )
-from autoquant.event_studies import (
+from autoquant.events.event_studies import (
     EVENT_STUDY_POLICY,
     load_event_study_policy,
 )
-from autoquant.intake import load_project_intake, prepare_project_intake
-from autoquant.orientation import build_agent_work_brief
-from autoquant.runs import execute_study
-from autoquant.sessions import start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import EVENT_STUDY_ID
-from autoquant.workspace import (
+from autoquant.data.intake import load_project_intake, prepare_project_intake
+from autoquant.desk.orientation import build_agent_work_brief
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import EVENT_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

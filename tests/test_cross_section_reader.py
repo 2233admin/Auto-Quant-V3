@@ -10,13 +10,17 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from autoquant.cross_section_contract import METHOD, TABLE_PATH, canonical_table_bytes
-from autoquant.cross_section_reader import load_cross_section
-from autoquant.factor_explorer import load_factor_diagnostics
-from autoquant.runs import execute_study, load_run, run_read_memo
-from autoquant.studies import load_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import AutoQuantValidationError, load_project
+from autoquant.data.cross_section_contract import (
+    METHOD,
+    TABLE_PATH,
+    canonical_table_bytes,
+)
+from autoquant.data.cross_section_reader import load_cross_section
+from autoquant.factor.factor_explorer import load_factor_diagnostics
+from autoquant.core.runs import execute_study, load_run, run_read_memo
+from autoquant.core.studies import load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import AutoQuantValidationError, load_project
 from tests.test_factor_explorer import rehash_run
 from tests.test_factor_lab import make_factor_lab
 

@@ -226,7 +226,7 @@ function respond(t: TestContext, reply: (body: Record<string, unknown>, n: numbe
   })
   return sent
 }
-// Core's message as autoquant/trial_gate.py words it.
+// Core's message as autoquant/desk/trial_gate.py words it.
 const GATE = 'Family tf-0123456789abcdef already has 3 trials from Projects momentum, reversal; this command would spend counted trial 4 of 20 per 30 days against the same question from another Project. Repeating a question across Projects is the selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try.'
 const trialFacts = { familyId: 'tf-0123456789abcdef', otherProjects: ['momentum', 'reversal'], otherProjectTrials: 3, nextTrial: 4, notice: 'starting a Session opens a trial family; the baseline Run counts as one source trial unless an identical successful one is reused', confirmTrial: true }
 const variantPreview = (newProject: string, trial: Record<string, unknown> | undefined = trialFacts) => ({
@@ -300,8 +300,8 @@ test('every Core sentence the variant dialog shows has a Chinese entry', () => {
   const core = (file: string) => readFileSync(resolve(process.cwd(), 'autoquant', file), 'utf8')
   // A parenthesised run of adjacent Python string literals, joined the way Python joins them.
   const constant = (source: string, name: string) => [...(new RegExp(`^${name} = \\(([\\s\\S]*?)^\\)`, 'm').exec(source)?.[1] ?? '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1]).join('')
-  const actions = core('studio_actions.py')
-  const variant = core('studio_variant.py')
+  const actions = core('studio/studio_actions.py')
+  const variant = core('studio/studio_variant.py')
   const sentences = [
     constant(actions, 'START_NOTICE'),
     constant(actions, 'START_WRITES'),
@@ -319,7 +319,7 @@ test('every Core sentence the variant dialog shows has a Chinese entry', () => {
   assert.match(variant, /"notice": START_NOTICE,/)
   // The gate message is Core's f-string; the catalogue holds it as a template with the same fixed words.
   const gate = /f"Family \{family\} already has \{state\['otherProjectTrials'\]\} trials from Projects \{projects\}; "\s+f"this command would spend counted trial \{state\['nextTrial'\]\} of "\s+f"\{state\['budget'\]\['maxCountedTrialsPerFamily'\]\} per \{state\['budget'\]\['windowDays'\]\} days "\s+"against the same question from another Project\. Repeating a question across Projects is the "\s+"selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try\."/
-  assert.match(core('trial_gate.py'), gate)
+  assert.match(core('desk/trial_gate.py'), gate)
   assert.ok(catalog['Family {0} already has {1} trials from Projects {2}; this command would spend counted trial {3} of {4} per {5} days against the same question from another Project. Repeating a question across Projects is the selection-bias risk; rerun with --confirm-trial only after deciding it is worth another try.'])
 })
 

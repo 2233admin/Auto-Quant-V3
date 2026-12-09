@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from autoquant.event_envelope import (
+from autoquant.events.event_envelope import (
     build_event_envelope,
     guard_status,
     per_year,

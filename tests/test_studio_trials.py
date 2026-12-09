@@ -8,13 +8,13 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from autoquant import studio_trials
-from autoquant.sessions import evaluate_experiment, start_session
-from autoquant.studio import create_studio_server
-from autoquant.studio_actions import ActionAudit, JobRunner
-from autoquant.studio_trials import session_trials
-from autoquant.studies import create_study
-from autoquant.templates import OHLCV_STUDY_ID
+import autoquant.studio.studio_trials as studio_trials
+from autoquant.core.sessions import evaluate_experiment, start_session
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_actions import ActionAudit, JobRunner
+from autoquant.studio.studio_trials import session_trials
+from autoquant.core.studies import create_study
+from autoquant.core.templates import OHLCV_STUDY_ID
 from tests.study_helpers import make_project, study_definition
 from tests.test_factor_explorer import make_lab, rehash_run
 from tests.test_studio_actions import FakeHandle

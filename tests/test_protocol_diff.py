@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from autoquant.protocol_diff import declared_protocol, protocol_differences
-from autoquant.run_history import history_row
+from autoquant.core.protocol_diff import declared_protocol, protocol_differences
+from autoquant.evidence.run_history import history_row
 from tests.test_run_compare import example_run
 
 

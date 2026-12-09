@@ -8,8 +8,8 @@ from urllib.request import urlopen
 
 import pandas as pd
 
-from autoquant.factor_tearsheet import summary_of
-from autoquant.studio import create_studio_server
+from autoquant.factor.factor_tearsheet import summary_of
+from autoquant.studio.studio import create_studio_server
 from tests.test_factor_explorer import make_lab, rehash_run
 
 

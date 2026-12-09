@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.intake import load_project_intake, prepare_project_intake
-from autoquant.reviews import (
+from autoquant.data.intake import load_project_intake, prepare_project_intake
+from autoquant.evidence.reviews import (
     REVIEW_MARKDOWN,
     list_reviews,
     load_review,
@@ -14,12 +14,12 @@ from autoquant.reviews import (
     publish_review,
     validate_review_analysis,
 )
-from autoquant.reports import publish_report
-from autoquant.run_reports import publish_run_report
-from autoquant.runs import execute_study
-from autoquant.sessions import start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.workspace import (
+from autoquant.evidence.reports import publish_report
+from autoquant.evidence.run_reports import publish_run_report
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_or_intake_project,
     initialize_workspace,

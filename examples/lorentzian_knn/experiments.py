@@ -129,7 +129,7 @@ def kernel_experiment(ohlc: tuple[np.ndarray, ...]) -> dict:
 
 
 def _audit(ohlc: tuple[np.ndarray, ...], bars: int, kernel, kind: str) -> str:
-    from autoquant.factor_runtime import FactorRuntimeError, evaluate_factor
+    from autoquant.factor.factor_runtime import FactorRuntimeError, evaluate_factor
 
     def compute_factor(panel: pd.DataFrame) -> pd.Series:
         estimate = kernel(panel["close"].to_numpy(dtype=float))
@@ -250,7 +250,7 @@ def synthetic_walk(
 
 
 def synthetic_runtime(bars: int = 35_000) -> dict:
-    from autoquant.factor_runtime import evaluate_factor
+    from autoquant.factor.factor_runtime import evaluate_factor
 
     ohlc = synthetic_walk(bars, 9)
     result = {
@@ -289,7 +289,7 @@ def synthetic_runtime(bars: int = 35_000) -> dict:
 def canary(bars: int = 1200, seeds: tuple[int, ...] = (1, 2, 3)) -> dict:
     """In-sample IC and prefix-audit detection for labels shifted into the future."""
 
-    from autoquant.factor_runtime import FactorRuntimeError, evaluate_factor
+    from autoquant.factor.factor_runtime import FactorRuntimeError, evaluate_factor
 
     result = {}
     for search in ("exact", "approximate"):

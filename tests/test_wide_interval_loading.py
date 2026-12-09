@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from autoquant.intervals import (
+from autoquant.data.intervals import (
     IntervalContractError,
     configurable_interval_surface,
     interval_surface,

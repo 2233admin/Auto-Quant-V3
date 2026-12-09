@@ -3,8 +3,8 @@
 import unittest
 from unittest import mock
 
-from autoquant import studio_factor_parameters as parameters
-from autoquant.workspace import AutoQuantValidationError
+import autoquant.studio.studio_factor_parameters as parameters
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 class StudioFactorParameterTests(unittest.TestCase):

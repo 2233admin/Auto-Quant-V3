@@ -12,21 +12,21 @@ import pandas as pd
 import jsonschema
 
 from tests.study_helpers import python_command
-from autoquant.factor_claims import FACTOR_CLAIM, build_factor_claim
-from autoquant.prediction_modes import (
+from autoquant.factor.factor_claims import FACTOR_CLAIM, build_factor_claim
+from autoquant.core.prediction_modes import (
     FACTOR_POPULATION,
     build_factor_population,
 )
-from autoquant.decision_support import (
+from autoquant.evidence.decision_support import (
     build_leader_decision_support,
     factor_qualification_markdown_lines,
 )
-from autoquant.factor_explorer import (
+from autoquant.factor.factor_explorer import (
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
     load_factor_diagnostics,
 )
-from autoquant.intake import prepare_project_intake
-from autoquant.orientation import build_agent_work_brief
+from autoquant.data.intake import prepare_project_intake
+from autoquant.desk.orientation import build_agent_work_brief
 from autoquant.project_templates.ohlcv_factor_lab.factor_diagnostics import (
     HORIZONS,
     causal_regime_labels,
@@ -35,19 +35,19 @@ from autoquant.project_templates.ohlcv_factor_lab.factor_diagnostics import (
     hac_inference,
     purged_split_masks,
 )
-from autoquant.research_agenda import factor_research_agenda
-from autoquant.research import run_campaign
-from autoquant.runs import execute_study, load_run
-from autoquant.sessions import (
+from autoquant.desk.research_agenda import factor_research_agenda
+from autoquant.desk.research import run_campaign
+from autoquant.core.runs import execute_study, load_run
+from autoquant.core.sessions import (
     evaluate_experiment,
     load_session,
     session_snapshot,
     start_session,
 )
-from autoquant.studies import load_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.studies import load_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

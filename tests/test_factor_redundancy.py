@@ -11,20 +11,20 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_redundancy import (
+from autoquant.factor.factor_redundancy import (
     _pairs,
     comparable,
     load_factor_redundancy,
     pair_diagnostics,
     validation_pairs,
 )
-from autoquant.market_data_identity import market_data_identity
-from autoquant.run_compare import compare_runs
-from autoquant.runs import RunContext
-from autoquant.studies import hash_file, hash_json
-from autoquant.runs import execute_study, load_run
-from autoquant.factor_explorer import load_factor_diagnostics
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.data.market_data_identity import market_data_identity
+from autoquant.evidence.run_compare import compare_runs
+from autoquant.core.runs import RunContext
+from autoquant.core.studies import hash_file, hash_json
+from autoquant.core.runs import execute_study, load_run
+from autoquant.factor.factor_explorer import load_factor_diagnostics
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.test_run_compare import example_run
 
 
@@ -272,9 +272,12 @@ class FactorRedundancyTests(unittest.TestCase):
                 for r in runs
             ]
             with (
-                patch("autoquant.factor_redundancy.list_runs", return_value=summaries),
                 patch(
-                    "autoquant.factor_redundancy.load_run",
+                    "autoquant.factor.factor_redundancy.list_runs",
+                    return_value=summaries,
+                ),
+                patch(
+                    "autoquant.factor.factor_redundancy.load_run",
                     side_effect=lambda _, rid: next(
                         r for r in runs if r.result["id"] == rid
                     ),
@@ -381,8 +384,10 @@ class FactorRedundancyTests(unittest.TestCase):
                 )
             ]
             with (
-                patch("autoquant.factor_redundancy.list_runs", return_value=summary),
-                patch("autoquant.factor_redundancy.load_run", return_value=peer),
+                patch(
+                    "autoquant.factor.factor_redundancy.list_runs", return_value=summary
+                ),
+                patch("autoquant.factor.factor_redundancy.load_run", return_value=peer),
             ):
                 result = load_factor_redundancy(
                     target_project, target, peer_projects=[peer_project]
