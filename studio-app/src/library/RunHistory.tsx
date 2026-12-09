@@ -130,11 +130,11 @@ export function RunObjectList({ objects, total, selected, onSelect, kind, onKind
 }
 
 /** Optional table columns, by id, each a checkbox; the closed chooser takes no row space. */
-function ColumnChooser({ cols, shown, onChange }: { cols: Col<HistoryRun>[]; shown: readonly string[]; onChange: (shown: string[]) => void }) {
+function ColumnChooser({ cols, ids, shown, onChange }: { cols: Col<HistoryRun>[]; ids: readonly string[]; shown: readonly string[]; onChange: (shown: string[]) => void }) {
   return <details className="lib-more run-columns">
     <summary>{uiText('Columns')}{shown.length > 0 && <span className="mono"> {shown.length}</span>}</summary>
     <div className="lib-more-panel" role="group" aria-label={uiText('Columns')}>
-      {OPTIONAL_RUN_COLUMNS.map(id => <label key={id} className="small"><input type="checkbox" checked={shown.includes(id)} onChange={e => onChange(e.target.checked ? [...shown, id] : shown.filter(x => x !== id))} /> {cols.find(c => c.id === id)?.label}</label>)}
+      {ids.map(id => <label key={id} className="small"><input type="checkbox" checked={shown.includes(id)} onChange={e => onChange(e.target.checked ? [...shown, id] : shown.filter(x => x !== id))} /> {cols.find(c => c.id === id)?.label}</label>)}
     </div>
   </details>
 }
@@ -219,7 +219,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
         <p className="small muted run-count" ref={count} tabIndex={-1}>{history.loading ? uiText('Loading…') : uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
         {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
-        <ColumnChooser cols={allCols} shown={extra} onChange={setExtra} />
+        <ColumnChooser cols={allCols} ids={chooserColumns(dropped, allCols.filter(c => (c.id !== 'ended' || ended) && (c.id !== 'turnover' || turnover)).map(c => c.id))} shown={extra} onChange={setExtra} />
       </div>
       <div id="run-filters" className="run-filters" hidden={!filtersOpen}><RunFilters rows={rows} value={filters} onChange={setFilters} objectList={objectList} /></div>
       <SelectedRuns runs={chosenRows} onRemove={toggle} onEmptied={focusCount} sameBasis={sameBasis} onSameBasis={setSameBasis} />
@@ -236,6 +236,16 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
  * validation metric always stay; a column the reader added through Columns is never dropped. `null` (not measured, as
  * in a static render) drops nothing.
  */
+/**
+ * The Columns chooser offers the optional columns plus every column the pane width hid, so a reader can bring back any
+ * column the table dropped for them. `available` lists the ids the table could show here (hidden ones included), so a
+ * column this history never publishes (no turnover, no end time) is not offered.
+ */
+export function chooserColumns(dropped: ReadonlySet<string>, available: readonly string[]): string[] {
+  const optional: readonly string[] = OPTIONAL_RUN_COLUMNS
+  return [...optional, ...[...dropped].filter(id => !optional.includes(id) && available.includes(id))]
+}
+
 export function droppedForWidth(width: number | null): ReadonlySet<string> {
   if (width === null) return new Set()
   const drop: string[] = []

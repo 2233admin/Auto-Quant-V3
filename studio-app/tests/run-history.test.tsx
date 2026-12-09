@@ -454,3 +454,13 @@ test('a narrow table pane drops the low-priority columns first and never the key
   assert.deepEqual([...droppedForWidth(640)].sort(), ['curve', 'dataset', 'duration', 'ended', 'run', 'started', 'turnover'])
   for (const key of ['window', 'return', 'drawdown', 'status', 'metric', 'pick']) assert.ok(!droppedForWidth(300).has(key), key)
 })
+
+test('the Columns chooser offers every column the pane width hid, and only ones this history can show', async () => {
+  const { chooserColumns, droppedForWidth } = await import('../src/library/RunHistory')
+  assert.deepEqual(chooserColumns(droppedForWidth(900), ['window', 'run']), ['object', 'dataset', 'duration', 'run'])
+  const narrow = chooserColumns(droppedForWidth(500), ['window', 'sharpe', 'started', 'curve', 'run', 'dataset', 'duration'])
+  for (const id of ['sharpe', 'started', 'curve']) assert.ok(narrow.includes(id), id)
+  // No turnover or end time published here: not offered.
+  assert.ok(!narrow.includes('turnover') && !narrow.includes('ended'))
+  assert.equal(new Set(narrow).size, narrow.length)
+})
