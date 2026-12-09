@@ -38,6 +38,25 @@ def snapshot(rows):
 
 
 class RunHistoryTests(unittest.TestCase):
+    def test_project_filter_keeps_one_projects_runs_and_total(self):
+        run = example_run()
+        row = history_row(run)
+        other = dict(row, id="run-other", project={"id": "q", "name": "q"})
+        both = snapshot([row])
+        both["projects"].append(
+            {"id": "q", "diagnostics": [{"message": "q only"}], "sessions": [], "runs": [{"id": "run-other", "history": other}]}
+        )
+        everything = history_page(both)
+        self.assertEqual(everything["total"], 2)
+        only_p = history_page(both, project="p")
+        self.assertEqual([r["id"] for r in only_p["rows"]], [row["id"]])
+        self.assertEqual(only_p["total"], 1)
+        self.assertEqual(only_p["diagnostics"], [])
+        only_q = history_page(both, project="q")
+        self.assertEqual([r["id"] for r in only_q["rows"]], ["run-other"])
+        self.assertEqual(only_q["diagnostics"], [{"message": "q only"}])
+        self.assertEqual(history_page(both, project="missing")["total"], 0)
+
     def test_history_has_exact_provenance_validation_and_core_verdict(self):
         row = history_row(example_run())
         self.assertEqual(row["primaryValue"], 0.2)
@@ -232,6 +251,10 @@ class RunHistoryTests(unittest.TestCase):
                 self.assertEqual(payload["rows"][0]["id"], run.result["id"])
                 self.assertEqual(payload["rows"][0]["assetClass"], "equity")
                 self.assertIsNone(payload["rows"][0]["baseInterval"])
+                with urlopen(base + f"/api/v1/runs?project={project.manifest.id}") as response:
+                    self.assertEqual(json.load(response)["total"], 1)
+                with urlopen(base + "/api/v1/runs?project=elsewhere") as response:
+                    self.assertEqual(json.load(response)["rows"], [])
                 with self.assertRaises(HTTPError) as error:
                     urlopen(base + "/api/v1/runs?limit=201")
                 self.assertEqual(error.exception.code, 422)

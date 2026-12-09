@@ -36,7 +36,8 @@ but cannot establish an equivalent baseline.
 
 `GET /api/v1/runs?offset=0&limit=200` returns at most 200 rows per page, with a
 total, provenance and diagnostics. Studio loads all pages before filtering and
-sorting, so facets do not silently cover only the first page. Workspace/Session
+sorting, so facets do not silently cover only the first page. An optional
+`project=<id>` restricts rows, `total` and Project diagnostics to one Project. Workspace/Session
 diagnostics remain visible without hiding independent verified Runs. Invalid Run
 evidence follows the existing snapshot diagnostic contract. All identity reads
 use the verified Run reader, never raw unverified JSON. Project-restricted Studio

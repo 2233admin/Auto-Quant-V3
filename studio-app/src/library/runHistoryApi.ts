@@ -81,8 +81,11 @@ export function useRead<T>(url: string | undefined) {
   return state?.url === url ? state : undefined
 }
 
-/** Each response is capped at 200 rows; load every page, never silently truncate history. */
-export function useHistory(revision: string) {
+/**
+ * Each response is capped at 200 rows; load every page, never silently truncate history. `project` asks Core for that
+ * Project's Runs only, so a Project page does not read the whole workspace's evidence.
+ */
+export function useHistory(revision: string, project?: string) {
   const [state, setState] = useState<{ rows: HistoryRun[]; error?: string; warnings?: string; loading: boolean }>({ rows: [], loading: true })
   useEffect(() => {
     const controller = new AbortController()
@@ -92,7 +95,7 @@ export function useHistory(revision: string) {
       const warnings = new Set<string>()
       let total = 1
       while (rows.length < total) {
-        const page = await getJson<HistoryPage>(`/api/v1/runs?offset=${rows.length}&limit=200`, controller.signal)
+        const page = await getJson<HistoryPage>(`/api/v1/runs?offset=${rows.length}&limit=200${project ? `&project=${encodeURIComponent(project)}` : ''}`, controller.signal)
         total = page.total
         rows.push(...page.rows)
         page.diagnostics.forEach(d => warnings.add(d.message))
@@ -101,6 +104,6 @@ export function useHistory(revision: string) {
       if (!controller.signal.aborted) setState({ rows, loading: false, warnings: [...warnings].join('; ') })
     })().catch((e: unknown) => { if (!controller.signal.aborted) setState({ rows: [], loading: false, error: String(e) }) })
     return () => controller.abort()
-  }, [revision])
+  }, [revision, project])
   return state
 }

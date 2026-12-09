@@ -15,7 +15,7 @@ const VIEWS = [
 export const projectAnalysisRuns = (rows: HistoryRun[], projectId: string) => rows.filter(r => r.project.id === projectId && ANALYSIS_LANES.has(r.lane))
 
 export function StrategyAnalyses({ project, go }: { project: ProjectSnapshot; go: (href: string) => void }) {
-  const history = useHistory(project.library?.strategy?.updatedAt ?? '')
+  const history = useHistory(project.library?.strategy?.updatedAt ?? '', project.id)
   const rows = projectAnalysisRuns(history.rows, project.id)
   const columns = runColumns([], () => {}).filter(c => c.id !== 'pick').map(c => c.id === 'run' ? { ...c, render: (r: HistoryRun) => <code>{r.id}</code> } : c)
   const evidence = (r: HistoryRun) => {
