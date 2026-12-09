@@ -435,3 +435,44 @@ test('the first object is chosen by default; the kind segment and the name searc
     assert.match(zh, /共 2 个对象|共 3 个对象/)
   } finally { setLanguage('en') }
 })
+
+test('while the history loads no count reads as zero, and a failed load says so and offers Retry', () => {
+  const loading = html(<RunHistoryView history={{ rows: [], loading: true }} go={noop} />)
+  assert.match(loading, /role="status"[^>]*>Loading Runs…</)
+  assert.doesNotMatch(loading, /0 objects|0 of 0 Runs|0 Runs/)
+  assert.doesNotMatch(loading, /data-empty-kind/)
+  let retried = 0
+  const failed = html(<RunHistoryView history={{ rows: [], loading: false, error: 'TypeError: Failed to fetch', retry: () => { retried++ } }} go={noop} />)
+  assert.match(failed, /role="alert"[^>]*>Could not load Run history\. TypeError: Failed to fetch <button type="button" class="abtn abtn--quiet">Retry<\/button>/)
+  assert.equal(retried, 0)
+})
+
+test('a narrow table pane drops the low-priority columns first and never the key ones', async () => {
+  const { droppedForWidth } = await import('../src/library/RunHistory')
+  assert.deepEqual([...droppedForWidth(null)], [])
+  assert.deepEqual([...droppedForWidth(900)], [])
+  assert.deepEqual([...droppedForWidth(640)].sort(), ['curve', 'dataset', 'duration', 'ended', 'run', 'started', 'turnover'])
+  for (const key of ['window', 'return', 'drawdown', 'status', 'metric', 'pick']) assert.ok(!droppedForWidth(300).has(key), key)
+})
+
+test('the Columns chooser offers every column the pane width hid, and only ones this history can show', async () => {
+  const { chooserColumns, droppedForWidth } = await import('../src/library/RunHistory')
+  assert.deepEqual(chooserColumns(droppedForWidth(900), ['window', 'run']), ['object', 'dataset', 'duration', 'run'])
+  const narrow = chooserColumns(droppedForWidth(500), ['window', 'sharpe', 'started', 'curve', 'run', 'dataset', 'duration'])
+  for (const id of ['sharpe', 'started', 'curve']) assert.ok(narrow.includes(id), id)
+  // No turnover or end time published here: not offered.
+  assert.ok(!narrow.includes('turnover') && !narrow.includes('ended'))
+  assert.equal(new Set(narrow).size, narrow.length)
+})
+
+test('a sort on a column the table hides still orders the rows', async () => {
+  const { DataTable } = await import('../src/library/DataTable')
+  type Row = { id: string; at: number }
+  const rows: Row[] = [{ id: 'b', at: 1 }, { id: 'c', at: 3 }, { id: 'a', at: 2 }]
+  const name = { id: 'name', label: 'Name', render: (r: Row) => r.id }
+  const at = { id: 'at', label: 'At', sort: (r: Row) => r.at, render: (r: Row) => String(r.at) }
+  const order = (html: string) => [...html.matchAll(/<td>([abc])<\/td>/g)].map(m => m[1]).join('')
+  const hidden = renderToStaticMarkup(<DataTable rows={rows} cols={[name]} sortCols={[name, at]} rowKey={r => r.id} initial={{ id: 'at', dir: -1 }} caption="t" />)
+  assert.equal(order(hidden), 'cab')
+  assert.doesNotMatch(hidden, />At</)
+})
