@@ -37,3 +37,13 @@
 .rck-limits li {
   margin: 4px 0;
 }
+.rck-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.rck-stale {
+  opacity: 0.5;
+}
+.rck-pending {
+  margin: 4px 0;
+}

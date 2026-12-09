@@ -99,9 +99,14 @@ scenario's gross return positive. If Kelly already satisfies the risk
 constraint, RCK equals Kelly (`constraint-inactive`). Otherwise RCK starts from
 a strictly feasible point on the segment from cash towards Kelly
 (`constraint-active`). If none exists, the answer is all cash (`cash-only`).
-Weights below `1e-9` are set to zero and the book renormalized. The payload
-reports `riskConstraintValue`, `expectedLogGrowth` and `expectedReturn` per
-period for both books.
+Weights below `1e-9` are set to zero and the book renormalized only when the
+cleaned book keeps positive wealth in every scenario and, for RCK, still meets
+the constraint; otherwise the barrier iterate is kept. Zero-probability
+scenarios are dropped before solving. Asset names must be unique, non-empty,
+and not `cash` or `probability`. The payload reports `riskConstraintValue`,
+`expectedLogGrowth` and `expectedReturn` per period for both books; a value
+that overflows float64 (for example Kelly's risk value at a `lambda` in the
+tens of thousands) is `null`, so `--json` output stays strict JSON.
 
 ### Path simulation
 

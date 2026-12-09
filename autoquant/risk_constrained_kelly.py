@@ -210,6 +210,17 @@ def read_scenarios(path: str | Path) -> tuple[list[str], np.ndarray, np.ndarray]
 def _validated(
     assets: list[str], returns: Any, probabilities: Any
 ) -> tuple[list[str], np.ndarray, np.ndarray]:
+    if (
+        len(set(assets)) != len(assets)
+        or any(not isinstance(name, str) or not name.strip() for name in assets)
+        or any(name.strip().lower() in {CASH, PROBABILITY_COLUMN} for name in assets)
+    ):
+        raise _fail(
+            "scenarios/assets",
+            "rck.scenarios-assets",
+            "Asset names must be unique, non-empty, and not 'cash' or "
+            "'probability' (cash is added automatically)",
+        )
     matrix = np.asarray(returns, dtype=float)
     if matrix.ndim != 2 or matrix.shape[1] != len(assets) or not assets:
         raise _fail(
@@ -343,9 +354,30 @@ def _barrier_solve(
         t *= 20.0
 
 
-def _clean(b: np.ndarray) -> np.ndarray:
+def _clean(
+    b: np.ndarray, gross: np.ndarray, p: np.ndarray, lam: float | None
+) -> np.ndarray:
+    """Zero negligible weights only when that keeps the book valid.
+
+    The cleaned book must keep positive wealth in every scenario and, for
+    RCK, still satisfy the risk constraint; otherwise the barrier iterate is
+    returned as is, because a tiny weight can be what keeps a scenario alive.
+    """
+
+    raw = b / b.sum()
     cleaned = np.where(b < 1e-9, 0.0, b)
-    return cleaned / cleaned.sum()
+    cleaned = cleaned / cleaned.sum()
+    if (gross @ cleaned <= 0).any():
+        return raw
+    if lam is not None and not _risk_value(gross, p, cleaned, lam) <= 1.0:
+        return raw
+    return cleaned
+
+
+def _finite(value: float) -> float | None:
+    """JSON has no Infinity or NaN; an overflowed value is reported as null."""
+
+    return value if math.isfinite(value) else None
 
 
 def _strict_start(
@@ -384,11 +416,12 @@ def _portfolio(
 ) -> dict[str, Any]:
     result = {
         "weights": {asset: float(weight) for asset, weight in zip(assets, b)},
-        "expectedLogGrowth": _growth(gross, p, b),
-        "expectedReturn": float(p @ (gross @ b)) - 1.0,
+        "expectedLogGrowth": _finite(_growth(gross, p, b)),
+        "expectedReturn": _finite(float(p @ (gross @ b)) - 1.0),
     }
     if lam is not None:
-        result["riskConstraintValue"] = _risk_value(gross, p, b, lam)
+        # null means E[(r'b)^-lambda] overflowed float64: far above one.
+        result["riskConstraintValue"] = _finite(_risk_value(gross, p, b, lam))
     return result
 
 
@@ -400,7 +433,10 @@ def solve_kelly(
     names, gross, p = _validated(assets, returns, probabilities)
     n = gross.shape[1]
     b, steps = _barrier_solve(gross, p, np.full(n, 1.0 / n), None)
-    return {**_portfolio(names, gross, p, _clean(b), None), "newtonSteps": steps}
+    return {
+        **_portfolio(names, gross, p, _clean(b, gross, p, None), None),
+        "newtonSteps": steps,
+    }
 
 
 def solve_risk_constrained_kelly(
@@ -417,7 +453,7 @@ def solve_risk_constrained_kelly(
     names, gross, p = _validated(assets, returns, probabilities)
     n = gross.shape[1]
     kelly_raw, kelly_steps = _barrier_solve(gross, p, np.full(n, 1.0 / n), None)
-    kelly = _clean(kelly_raw)
+    kelly = _clean(kelly_raw, gross, p, None)
     if _risk_value(gross, p, kelly, lam) <= 1.0:
         rck, status, rck_steps = kelly, "constraint-inactive", 0
     else:
@@ -428,7 +464,7 @@ def solve_risk_constrained_kelly(
             status, rck_steps = "cash-only", 0
         else:
             raw, rck_steps = _barrier_solve(gross, p, start, lam)
-            rck, status = _clean(raw), "constraint-active"
+            rck, status = _clean(raw, gross, p, lam), "constraint-active"
     return {
         "lambda": lam,
         "status": status,
@@ -484,7 +520,7 @@ def simulate_paths(
         "paths": paths,
         "seed": seed,
         "rebalance": "every-period-to-fixed-weights",
-        "meanLogGrowthPerPeriod": float(cumulative[:, -1].mean() / periods),
+        "meanLogGrowthPerPeriod": _finite(float(cumulative[:, -1].mean() / periods)),
         "lossFrequency": [
             {
                 "loss": loss,
@@ -600,9 +636,12 @@ def solution_summary_text(payload: dict[str, Any]) -> str:
             f"{row['loss'] * 100:g}%: {row['frequency'] * 100:.2f}%"
             for row in item["simulation"]["lossFrequency"]
         )
+        growth = item["expectedLogGrowth"]
+        risk = item["riskConstraintValue"]
         lines.append(
-            f"{label}: growth/period={item['expectedLogGrowth']:.6f} "
-            f"E[(r'b)^-lambda]={item['riskConstraintValue']:.6f}"
+            f"{label}: growth/period="
+            f"{'-inf' if growth is None else f'{growth:.6f}'} "
+            f"E[(r'b)^-lambda]={'overflow' if risk is None else f'{risk:.6f}'}"
         )
         lines.append(f"  weights: {weights}")
         lines.append(f"  simulated loss frequency: {frequencies}")

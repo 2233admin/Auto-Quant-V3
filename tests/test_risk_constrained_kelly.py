@@ -144,6 +144,53 @@ class RiskConstrainedKellySolverTests(unittest.TestCase):
         self.assertGreater(rck["expectedLogGrowth"], 0.0)
         self.assertLessEqual(rck["riskConstraintValue"], 1.0 + 1e-9)
 
+    def test_reserved_and_duplicate_asset_names_are_refused(self) -> None:
+        for assets in (["cash"], ["Cash"], ["A", "A"], [""], ["probability"]):
+            with self.subTest(assets=assets):
+                with self.assertRaises(AutoQuantValidationError):
+                    solve_report(
+                        assets,
+                        [[0.1] * len(assets)],
+                        alpha=0.8,
+                        beta=0.05,
+                        paths=10,
+                    )
+
+    def test_cleanup_keeps_a_tiny_weight_that_keeps_a_scenario_alive(self) -> None:
+        # The optimal cash weight is about 2e-11; dropping it would make the
+        # loss scenario wipe out wealth.
+        solution = solve_risk_constrained_kelly(
+            ["bet"],
+            [[1.0], [-1.0]],
+            [0.99999999999, 0.00000000001],
+            alpha=0.8,
+            beta=0.05,
+        )
+        for key in ("kelly", "riskConstrainedKelly"):
+            book = solution[key]
+            self.assertIsNotNone(book["expectedLogGrowth"], key)
+            self.assertTrue(math.isfinite(book["expectedLogGrowth"]), key)
+            self.assertGreater(book["weights"]["cash"], 0.0, key)
+        self.assertLessEqual(
+            solution["riskConstrainedKelly"]["riskConstraintValue"], 1.0 + 1e-9
+        )
+
+    def test_overflowed_kelly_risk_is_null_and_json_is_strict(self) -> None:
+        payload = solve_report(
+            ["bet"],
+            [[1.0], [-0.2]],
+            [0.6, 0.4],
+            alpha=0.9999,
+            beta=0.05,
+            paths=50,
+        )
+        self.assertIsNone(payload["kelly"]["riskConstraintValue"])
+        text = json.dumps(payload, allow_nan=False)
+        self.assertNotIn("Infinity", text)
+        self.assertTrue(
+            math.isfinite(payload["riskConstrainedKelly"]["riskConstraintValue"])
+        )
+
     def test_zero_probability_scenarios_are_ignored(self) -> None:
         solution = solve_risk_constrained_kelly(
             ["bet"], [[1.0], [-1.0]], [1.0, 0.0], alpha=0.8, beta=0.05

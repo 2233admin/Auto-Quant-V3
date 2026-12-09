@@ -35,21 +35,24 @@ export function RiskBudgetPage() {
   const [alpha, setAlpha] = useState('0.8')
   const [beta, setBeta] = useState('0.05')
   const [losses, setLosses] = useState('10, 15, 20, 30, 50')
-  const [state, setState] = useState<{ data?: RckBudget; error?: string }>({})
+  const [state, setState] = useState<{ url?: string; data?: RckBudget; error?: string }>({})
+  const url = rckBudgetUrl(alpha, beta, losses)
 
   useEffect(() => {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      getJson<RckBudget>(rckBudgetUrl(alpha, beta, losses), controller.signal)
-        .then((data) => setState({ data }))
+      getJson<RckBudget>(url, controller.signal)
+        .then((data) => setState({ url, data }))
         .catch((reason: unknown) => {
-          if (!controller.signal.aborted) setState({ error: reason instanceof Error ? reason.message : String(reason) })
+          if (!controller.signal.aborted) setState({ url, error: reason instanceof Error ? reason.message : String(reason) })
         })
     }, 150)
     return () => { window.clearTimeout(timer); controller.abort() }
-  }, [alpha, beta, losses])
+  }, [url])
 
   const data = state.data
+  // A result from earlier inputs stays visible but is marked until the current request answers.
+  const stale = state.url !== url
   return (
     <div className="pg rck">
       <PageHead
@@ -74,9 +77,10 @@ export function RiskBudgetPage() {
           <input type="text" value={losses} onChange={(e) => setLosses(e.target.value)} />
         </label>
       </section>
-      {state.error && <Notice kind="error" label={t('Error', '错误')} title={t('Could not compute this budget', '无法计算这个预算')} subtitle={state.error} />}
+      {stale && <p className="muted small rck-pending" role="status">{t('Updating for the new inputs…', '正在按新输入重新计算…')}</p>}
+      {state.error && !stale && <Notice kind="error" label={t('Error', '错误')} title={t('Could not compute this budget', '无法计算这个预算')} subtitle={state.error} />}
       {data && !state.error && (
-        <>
+        <div className={stale ? 'rck-result rck-stale' : 'rck-result'} aria-busy={stale}>
           <p className="rck-lambda">
             <span className="muted" translate="no">λ = ln β / ln α =</span> <strong className="mono" translate="no">{data.budget.lambda.toFixed(3)}</strong>
             <span className="muted small">{t(
@@ -84,6 +88,7 @@ export function RiskBudgetPage() {
               ` · 约束 E[(rᵀb)^−λ] ≤ 1 保证 Prob(min W/W0 < ${data.budget.alpha}) ≤ ${data.budget.beta}`,
             )}</span>
           </p>
+          <div className="rck-table-scroll">
           <table className="tbl rck-table">
             <thead>
               <tr>
@@ -102,6 +107,7 @@ export function RiskBudgetPage() {
               ))}
             </tbody>
           </table>
+          </div>
           <section className="rck-limits">
             <h2>{t('What this bound does not say', '这个上界不能说明什么')}</h2>
             <ol>
@@ -114,7 +120,7 @@ export function RiskBudgetPage() {
               '交易授权：无。这里只是对上面数字的计算，不读数据、不产生 Run、不计入试验次数。要在情景表上给出仓位权重，请运行 aq rck solve。',
             )}</p>
           </section>
-        </>
+        </div>
       )}
     </div>
   )
