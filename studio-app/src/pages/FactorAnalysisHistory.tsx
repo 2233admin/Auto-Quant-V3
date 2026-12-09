@@ -6,9 +6,22 @@ import { translate, uiText, uiValue, useLanguage } from '../i18n'
 import { routeHref } from '../route'
 import { factorRuns, factorVersions, runHeadline, valueColumn, versionOfRun } from './factorVersionsData'
 import { HeadlineHead, HeadlineValue } from './FactorVersions'
+import { CompactSpark, compactCurveDrawable } from '../library/LibraryCards'
+import { runPoints } from '../library/runColumns'
+import { useHistory, type HistoryRun } from '../library/runHistoryApi'
 import './versions.css'
 
-/** Every Factor Run of this Project, newest first; successful Runs can open their diagnostics. Read-only. */
+/** The Run's compact curve as the Run history table draws it; a dash when Core published none, nothing while loading. */
+export function RunCurve({ row, loading }: { row: HistoryRun | undefined; loading: boolean }) {
+  if (loading) return null
+  const points = row ? runPoints(row) : []
+  return row && compactCurveDrawable(row.curveKind, points) ? <CompactSpark kind={row.curveKind} points={points} partition={row} /> : <span className="faint">—</span>
+}
+
+/**
+ * Every Factor Run of this Project, newest first, each with its compact curve from this Project's Run history; successful
+ * Runs can open their diagnostics. Read-only.
+ */
 export function FactorAnalysisHistory({ project, shownRunId }: { project: ProjectSnapshot; shownRunId: string }) {
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
@@ -17,6 +30,8 @@ export function FactorAnalysisHistory({ project, shownRunId }: { project: Projec
   const sets = new Map(project.studies.map((s) => [s.id, factorVersions(project, s.id)]))
   const versionsOf = (studyId: string) => sets.get(studyId) ?? factorVersions(project, studyId)
   const column = valueColumn(null, runs.map((r) => runHeadline(r).metric))
+  const history = useHistory(`${runs.length}:${runs[0]?.startedAt ?? ''}`, project.id)
+  const curves = new Map(history.rows.map((r) => [r.id, r]))
   return (
     <Section
       title={tr('Analysis history', '分析历史')}
@@ -37,6 +52,7 @@ export function FactorAnalysisHistory({ project, shownRunId }: { project: Projec
                 <th scope="col">{tr('Status', '状态')}</th>
                 <th scope="col">{tr('Decision', '决定')}</th>
                 <HeadlineHead metric={column.metric} />
+                <th scope="col" className="fv-curve">{uiText('Curve')}</th>
                 <th scope="col"><span className="sr-only">{tr('Evidence', '证据')}</span></th>
               </tr>
             </thead>
@@ -60,6 +76,7 @@ export function FactorAnalysisHistory({ project, shownRunId }: { project: Projec
                       )}
                     </td>
                     <HeadlineValue metric={headline.metric} value={headline.value} named={column.perRow} />
+                    <td className="fv-curve"><RunCurve row={curves.get(r.id)} loading={history.loading} /></td>
                     <td>
                       {r.status !== 'succeeded' ? (
                         <span className="muted">{uiText('Factor diagnostics require a successful Run.')}</span>

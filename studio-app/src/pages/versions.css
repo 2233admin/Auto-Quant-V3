@@ -39,3 +39,6 @@
 .vd-t tr:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 .vd-skip td { padding: var(--space-1) var(--space-2); background: var(--hover); color: var(--muted); }
 .vd-all { margin: var(--space-2); }
+/* The compact curve column, the size the Run history table draws it. */
+.fv-t .fv-curve { width: 120px; vertical-align: middle; }
+.fv-t td.fv-curve { padding-block: 0; }

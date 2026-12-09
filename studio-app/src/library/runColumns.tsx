@@ -72,7 +72,7 @@ export function validationWindow(r: HistoryRun): { start: string | null; end: st
 const windowText = (w: { start: string | null; end: string | null }) => `${w.start ? utcDay(w.start) : '—'} – ${w.end ? utcDay(w.end) : '—'}`
 
 /** Compact chart points a row may show: test points only with a visible audit. */
-const runPoints = (r: HistoryRun) => (r.points ?? []).filter(p => p.split !== 'test' || r.testAuditVisible)
+export const runPoints = (r: Pick<HistoryRun, 'points' | 'testAuditVisible'>) => (r.points ?? []).filter(p => p.split !== 'test' || r.testAuditVisible)
 
 /** Selection state the pick column shows: no new pick once `full`, and why an unpicked Run is not on the reference A's baseline. */
 export type PickState = { full?: boolean; basisNote?: (r: HistoryRun) => string | undefined }

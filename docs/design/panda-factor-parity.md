@@ -42,12 +42,12 @@ copies the reference product's look, text or marks.
 
 | Section | Rows | have | partial | missing |
 | --- | --- | --- | --- | --- |
-| A Factor library and factor object | 17 | 12 | 4 | 1 |
+| A Factor library and factor object | 17 | 13 | 3 | 1 |
 | B Analysis parameters and data | 13 | 8 | 3 | 2 |
 | C Result page | 27 | 26 | 0 | 1 |
 | D AI iteration | 11 | 2 | 8 | 1 |
 | E Factor to strategy and tuning | 9 | 3 | 5 | 1 |
-| Total | 77 | 51 | 20 | 6 |
+| Total | 77 | 52 | 19 | 6 |
 
 Counts are have / partial / missing. Before the result-page batches, section C
 stood at 15 / 6 / 6 and the total at 30 / 31 / 16; after R1 (issue 87), at
@@ -57,7 +57,7 @@ section A from 6 / 9 / 2 to 12 / 4 / 1 and section E from 3 / 4 / 2 to
 C5, C17, C21 and C24 to `have`; the one remaining gap in section C, C10, waits
 for the owner's decision. The declared cross-section (issue 92) moved
 section B from 4 / 4 / 5 to 7 / 4 / 2: B1, B5 and B8 to `have`, B6 to
-`partial`.
+`partial`. Issue 122 moved A16 to `have`, section A to 13 / 3 / 1.
 
 ## Work packages
 
@@ -93,7 +93,7 @@ gets its own issue and `plans/` entry before work starts.
 | A13 | Named versions | have | V1, V2 … numbered per Study in evaluation order, each with its KEEP / REVERT / CRASH decision (`studio-app/src/pages/factorVersionsData.ts:36`); display labels only, Core stores no version name | |
 | A14 | Roll back to a version | partial | Automatic restore to the leader only (`autoquant/sessions.py:2697`); the Versions tab is read-only and offers no restore to a chosen version (`studio-app/src/pages/FactorVersions.tsx:177`) | L |
 | A15 | Compare versions | have | Line diff of each changed file against the leader the version was judged against (a file over the size limit or not UTF-8 is withheld with its reason), from `GET /api/v1/experiment-sources` (`autoquant/studio_versions.py:90`, `studio-app/src/pages/VersionDiff.tsx:23`); line-ending changes are marked | |
-| A16 | Run history | partial | Lane tabs with counts, an asset-class filter and a Dataset column with the base interval (`studio-app/src/library/RunHistory.tsx:81`, `studio-app/src/library/RunFilters.tsx:29`), and a per-factor Analysis history tab (`studio-app/src/pages/FactorAnalysisHistory.tsx:12`); rows draw no thumbnail curve | L |
+| A16 | Run history | have | Lane tabs with counts, an asset-class filter and a Dataset column with the base interval (`studio-app/src/library/RunHistory.tsx:81`, `studio-app/src/library/RunFilters.tsx:29`) and a curve column (`studio-app/src/library/runColumns.tsx:148`); the per-factor Analysis history tab draws the same compact curve per Run from `GET /api/v1/runs?project=` (`studio-app/src/pages/FactorAnalysisHistory.tsx:25`) | L |
 | A17 | Run selector | have | `studio-app/src/pages/Factor.tsx:240` | |
 
 ## B Analysis parameters and data
