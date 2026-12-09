@@ -218,7 +218,10 @@ kbd { border-radius: 0; font: var(--type-micro); letter-spacing: 0.06em; color: 
 .wb-chart-head .wb-chart-legend { padding-top: var(--space-2); }
 .wb-chart-body { margin-top: var(--space-2); }
 .wb-chart-bar .wb-chart-title { flex: none; white-space: nowrap; }
-.wb-chart-bar .wb-split { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+/* A chart bar holds the title and its controls (split, toggle); in a narrow pane the controls wrap to a second line
+   instead of being cut off by the bar's overflow. */
+.wb-chart-bar { flex-wrap: wrap; row-gap: var(--space-1); }
+.wb-chart-bar .wb-split { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
 .regmark { position: absolute; pointer-events: none; z-index: 2; color: var(--faint); }
 .regmark .reg { stroke: var(--faint); }
 .regmark-tl { top: 2px; left: 2px; }

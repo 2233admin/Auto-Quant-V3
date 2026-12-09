@@ -94,6 +94,10 @@ a.railitem:hover { color: var(--text); }
   padding: 0 var(--space-6) 0 var(--space-6); border-bottom: 1px solid var(--line); background: var(--bg);
 }
 .crumbs { min-width: 0; }
+/* Every page: the name keeps at least 14rem; below that the tools (refresh state, pause, theme) take a second row of
+   the bar instead of squeezing the title, and the tools themselves wrap rather than overlapping. */
+.top { flex-wrap: wrap; row-gap: 0; }
+.top .crumbs { flex: 1 1 14rem; min-width: 0; }
 .crumbs ol { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; white-space: nowrap; color: var(--muted); font-size: var(--size-body); }
 .crumbs li { display: flex; flex: none; align-items: center; gap: var(--space-2); }
 /* Only data (a direction's title, a run's name) gives way; the section and page names keep their words. */
@@ -104,15 +108,12 @@ a.railitem:hover { color: var(--text); }
 .crumbs a { max-width: 300px; color: var(--muted); text-decoration: none; }
 .crumbs a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .crumbs .is-here { max-width: 420px; color: var(--text); font-weight: 500; }
-.tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; font-size: var(--size-small); }
+.tools { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2); min-height: 40px; white-space: nowrap; font-size: var(--size-small); }
 /*
  * The run page's four view tabs leave a long run name a few characters per line below about 1280 px:
  * there the tools move to a second row of the bar instead, and the name keeps at least 14rem.
  */
-.top:has(.vtabs) { flex-wrap: wrap; row-gap: 0; }
-.top:has(.vtabs) .crumbs { min-width: min(100%, 14rem); }
 .top:has(.vtabs) .vtabs { min-height: 51px; }
-.top:has(.vtabs) .tools { min-height: 40px; }
 .updated {
   display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-control);
   background: none; color: var(--faint); font: inherit; cursor: pointer;

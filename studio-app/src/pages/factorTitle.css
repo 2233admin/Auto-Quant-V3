@@ -1,5 +1,5 @@
 /* Factor page title with inline rename and describe. Tokens only. */
-.ft { height: auto; min-height: 56px; }
+.wb-title-card.ft { height: auto; min-height: 56px; padding-block: var(--space-2); }
 .ft .wb-title-copy { flex: 1 1 auto; }
 .ft-line { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 .ft-line > h1, .ft-line > p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
