@@ -197,7 +197,7 @@ Each phase is one PR and keeps `main` green.
   - Two independent records `compare` as `equivalent`, so the harness itself
     is deterministic.
   - The 19 MB baseline is kept outside Git, at
-    `D:	mp\polars-eqaseline-pandas-2.3.3-py311.json`. Each phase records
+    `D:/tmp/polars-eq/baseline-pandas-2.3.3-py311.json` (any contributor regenerates it with `record` on the pre-migration commit). Each phase records
     its own run and compares it against this baseline.
   - `tests/test_judge_equivalence.py` covers the tolerance rules (5 tests).
 
