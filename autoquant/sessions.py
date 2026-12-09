@@ -30,7 +30,11 @@ from .runs import (
     load_run,
     same_harness_runtime,
 )
-from .selection import build_research_family, build_selection_adjustment
+from .selection import (
+    build_research_family,
+    build_selection_adjustment,
+    research_family_boundary,
+)
 from .studies import (
     StudyContext,
     copy_hashed_files,
@@ -75,6 +79,17 @@ LEGACY_EXTERNAL_HOLDOUT_RULE = "required-after-test-guided-iteration"
 VISIBLE_TEST_EXTERNAL_HOLDOUT_RULE = (
     "required-after-visible-test-and-candidate-iteration"
 )
+
+
+@dataclass(frozen=True)
+class SessionEvidence:
+    """Recorded Session pointers, without a live worktree handle."""
+
+    root_dir: Path
+    manifest_path: Path
+    manifest: dict[str, Any]
+    baseline_run: RunContext
+    leader_run: RunContext
 
 
 @dataclass(frozen=True)
@@ -222,14 +237,16 @@ def _sessions_root(project: ProjectContext) -> Path:
 
 
 def _session_root(project: ProjectContext, session_id: str) -> Path:
-    if not SESSION_ID.fullmatch(session_id):
+    if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
         raise AutoQuantValidationError(
             [_issue(session_id, "session.id", "Invalid Session id")]
         )
     return confined_path(_sessions_root(project), session_id, f"session/{session_id}")
 
 
-def _experiment_root(session: SessionContext, experiment_id: str) -> Path:
+def _experiment_root(
+    session: SessionContext | SessionEvidence, experiment_id: str
+) -> Path:
     if not EXPERIMENT_ID.fullmatch(experiment_id):
         raise AutoQuantValidationError(
             [_issue(experiment_id, "experiment.id", "Invalid Experiment id")]
@@ -1379,13 +1396,13 @@ def _validate_completion_receipt(
     return receipt
 
 
-def load_session(project: ProjectContext, session_id: str) -> SessionContext:
+def _load_session_evidence(project: ProjectContext, session_id: str) -> SessionEvidence:
     root = _session_root(project, session_id)
     if root.is_symlink() or not root.is_dir():
         raise AutoQuantValidationError(
             [_issue(root, "session.missing", f"Unknown Session: {session_id}")]
         )
-    manifest_path = root / SESSION_MANIFEST
+    manifest_path = confined_path(root, SESSION_MANIFEST, "session/manifest")
     manifest = _read_json(manifest_path, "session")
     _validate_session_manifest(manifest, manifest_path, session_id)
     if manifest["projectId"] != project.manifest.id:
@@ -1403,21 +1420,13 @@ def load_session(project: ProjectContext, session_id: str) -> SessionContext:
                 )
             ]
         )
-    worktree_root = confined_path(root, manifest["worktree"], "session/worktree")
-    worktree = load_project(worktree_root, expected_id=project.manifest.id)
     baseline = load_run(project, manifest["baseline"]["runId"])
     leader = load_run(project, manifest["leader"]["runId"])
-    _validate_baseline_guard(project, manifest, baseline)
-    delegation = validate_session_brief(
-        project,
-        root,
-        manifest,
-        baseline.result,
-    )
     for key, run in (("baseline", baseline), ("leader", leader)):
         pointer = manifest[key]
         if (
-            run.result["study"]["id"] != manifest["studyId"]
+            run.result["project"]["id"] != project.manifest.id
+            or run.result["study"]["id"] != manifest["studyId"]
             or run.result["subject"]["sourceHash"] != pointer["sourceHash"]
             or run.result["objective"]["metric"] != pointer["metric"]
             or _metric_value(run) != float(pointer["value"])
@@ -1431,6 +1440,26 @@ def load_session(project: ProjectContext, session_id: str) -> SessionContext:
                     )
                 ]
             )
+    return SessionEvidence(root, manifest_path, manifest, baseline, leader)
+
+
+def load_session(project: ProjectContext, session_id: str) -> SessionContext:
+    evidence = _load_session_evidence(project, session_id)
+    root, manifest_path, manifest = (
+        evidence.root_dir,
+        evidence.manifest_path,
+        evidence.manifest,
+    )
+    baseline, leader = evidence.baseline_run, evidence.leader_run
+    worktree_root = confined_path(root, manifest["worktree"], "session/worktree")
+    worktree = load_project(worktree_root, expected_id=project.manifest.id)
+    _validate_baseline_guard(project, manifest, baseline)
+    delegation = validate_session_brief(
+        project,
+        root,
+        manifest,
+        baseline.result,
+    )
     context = SessionContext(
         root,
         manifest_path,
@@ -1849,10 +1878,12 @@ def list_sessions(project: ProjectContext) -> list[SessionSummary]:
 
 def _history_issues(
     project: ProjectContext,
-    session: SessionContext,
+    session: SessionContext | SessionEvidence,
 ) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
     expected = dict(session.manifest["baseline"])
+    baseline = session.baseline_run.result
+    boundary = research_family_boundary(baseline)
     experiments = list_experiments(project, session)
     for sequence, experiment in enumerate(experiments, start=1):
         result = load_experiment(project, session, experiment.id).result
@@ -1873,6 +1904,20 @@ def _history_issues(
                 )
             )
         run = load_run(project, result["candidate"]["runId"])
+        if (
+            result["studyId"] != session.manifest["studyId"]
+            or run.result["project"]["id"] != project.manifest.id
+            or research_family_boundary(run.result) != boundary
+            or run.result["study"]["hash"] != baseline["study"]["hash"]
+            or not same_harness_runtime(run.result["harness"], baseline["harness"])
+        ):
+            issues.append(
+                _issue(
+                    experiment.path,
+                    "session.history-authority",
+                    "Experiment does not use the Session baseline's fixed authority",
+                )
+            )
         if result["objective"] != run.result["objective"]:
             issues.append(
                 _issue(
@@ -2842,7 +2887,7 @@ def _validate_experiment_result(
 
 def load_experiment(
     project: ProjectContext,
-    session: SessionContext,
+    session: SessionContext | SessionEvidence,
     experiment_id: str,
 ) -> ExperimentContext:
     root = _experiment_root(session, experiment_id)
@@ -2895,6 +2940,10 @@ def load_experiment(
         experiment_id,
         session.manifest["id"],
     )
+    if result["verdict"] != manifest["verdict"]:
+        raise AutoQuantValidationError(
+            [_issue(root, "experiment.verdict", "Verdict differs from terminal manifest")]
+        )
     changes_value = json.loads((root / EXPERIMENT_CHANGES).read_text(encoding="utf-8"))
     if (
         not isinstance(changes_value, list)
@@ -2909,11 +2958,12 @@ def load_experiment(
                 )
             ]
         )
-    run = load_run(project, manifest["runId"])
-    if (
-        run.result["id"] != result["candidate"]["runId"]
-        or run.result["subject"]["sourceHash"] != result["candidate"]["sourceHash"]
-    ):
+    if manifest["runId"] != result["candidate"]["runId"]:
+        raise AutoQuantValidationError(
+            [_issue(root, "experiment.run", "Candidate differs from terminal manifest")]
+        )
+    run = load_run(project, result["candidate"]["runId"])
+    if run.result["subject"]["sourceHash"] != result["candidate"]["sourceHash"]:
         raise AutoQuantValidationError(
             [_issue(root, "experiment.run", "Candidate Run differs from Experiment")]
         )
@@ -2922,9 +2972,13 @@ def load_experiment(
 
 def list_experiments(
     project: ProjectContext,
-    session: SessionContext,
+    session: SessionContext | SessionEvidence,
 ) -> list[ExperimentSummary]:
-    root = session.root_dir / "experiments"
+    root = confined_path(session.root_dir, "experiments", "session/experiments")
+    if not root.is_dir():
+        raise AutoQuantValidationError(
+            [_issue(root, "experiment.missing", "Missing Session experiments directory")]
+        )
     summaries: list[ExperimentSummary] = []
     for entry in sorted(root.iterdir(), key=lambda item: item.name):
         if entry.name.startswith("."):
