@@ -3855,5 +3855,9 @@
   "The parent desk has no recorded Factor ancestry": "父研究台没有记录的因子来源",
   "The parent desk's Factor lineage is invalid": "父研究台的因子谱系无效",
   "The Portfolio Session has no kept candidate": "该组合会话没有保留的候选",
-  "No Portfolio Session with a kept candidate": "没有含保留候选的组合会话"
+  "No Portfolio Session with a kept candidate": "没有含保留候选的组合会话",
+  "The range, bars per candle or limit is not valid.": "区间、合并根数或条数上限无效。",
+  "The dataset does not declare this asset.": "数据集未声明该资产。",
+  "The dataset could not be verified.": "数据集无法通过校验。",
+  "No recorded dataset is bound.": "未绑定已录数据集。"
 }

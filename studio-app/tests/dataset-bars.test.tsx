@@ -63,7 +63,7 @@ function page(hash: string, node: ReactNode): string {
 const STUDY = 'ohlcv-portfolio-quality'
 const R1 = 'run-20261201T010000000000Z-111111111111'
 const desk = (id: string) => ({
-  id, name: 'Desk', description: 'Q',
+  id, name: 'Desk', description: 'Q', intake: {},
   studies: [{ id: STUDY, name: 'P', description: '', subjectKind: 'factor', primaryMetric: 'validation_net_sharpe', direction: 'maximize' }],
   runs: [{ id: R1, status: 'succeeded', studyId: STUDY, subject: { kind: 'factor', name: 'f' }, primaryMetric: 'validation_net_sharpe', primaryValue: 1.3, startedAt: '2026-12-01T01:00:00+00:00', summary: '' }],
   sessions: [] as SessionSnapshot[],
@@ -85,7 +85,7 @@ function study(): FactorDiagnostics {
     tearSheet: tearStudy().tearSheet, warning: '',
   } as unknown as FactorDiagnostics
 }
-const factorProject = (id: string) => ({ id, name: 'F', description: '', runs: [], sessions: [], diagnostics: [], studies: [], factorExplorer: null }) as unknown as ProjectSnapshot
+const factorProject = (id: string) => ({ id, name: 'F', description: '', runs: [], sessions: [], diagnostics: [], studies: [], factorExplorer: null, intake: {} }) as unknown as ProjectSnapshot
 
 // ------------------------------------------------------------------- 1. tab hidden on 404
 
@@ -99,7 +99,7 @@ test('1: the bars tab is not offered when the endpoint answers 404, and is offer
   const old = await readBarsLoad(barsProbeUrl('old'))
   assert.equal(old.state, 'absent', 'an older server answers an unknown route with 404')
   assert.equal(barsTabShown(old), false)
-  assert.deepEqual(await readBarsLoad(barsProbeUrl('gone')), { state: 'absent', code: 'studio.dataset-unknown', message: 'No dataset is bound to Project gone' })
+  assert.deepEqual(await readBarsLoad(barsProbeUrl('gone')), { state: 'absent', code: 'studio.dataset-unknown', message: 'No recorded dataset is bound.' })
   assert.equal(barsTabShown((await readBarsLoad(barsProbeUrl('odd')))), true, 'a refusal other than 404 shows the tab, with the reason inside it')
   assert.equal(barsTabShown(await readBarsLoad(barsProbeUrl('new'))), true)
   assert.equal(barsTabShown({ state: 'loading' }), false, 'nothing is offered before the server answers')
@@ -115,6 +115,10 @@ test('1: the bars tab is not offered when the endpoint answers 404, and is offer
   const linked = page('#tab-bars', <StrategyPage project={desk('old')} go={() => {}} />)
   assert.match(linked, /id="panel-backtest"/)
   assert.doesNotMatch(linked, /id="panel-bars"/)
+  // A Project without verified intake is never asked: no request, no tab.
+  const before = calls.length
+  assert.doesNotMatch(page('', <StrategyPage project={{ ...desk('new'), intake: null }} go={() => {}} />), /id="tab-bars"/)
+  assert.equal(calls.length, before)
   const shown = page('', <StrategyPage project={desk('new')} go={() => {}} />)
   assert.match(shown, /id="tab-bars"[^>]*>Price bars</)
   // A refusal is not kept (the next read retries), so the page asks again on mount and only then offers the tab.
@@ -266,7 +270,7 @@ test('4: changing the asset while a request is out aborts it and drops its late 
   await settle()
   assert.deepEqual(seen, ['loading', 'loading', 'BRAVO', 'loading'], 'leaving the tab drops the answer still on its way')
   // The panel wires the same loader: its effect starts one load per URL and cancels on change.
-  assert.match(source('pages/chart/datasetBars.ts'), /useEffect\(\(\) => \{\s*const own = loader\.current!\s*own\.load\(url\)\s*return \(\) => own\.cancel\(\)\s*\}, \[url\]\)/)
+  assert.match(source('pages/chart/datasetBars.ts'), /useEffect\(\(\) => \{\s*const own = loader\.current!\s*if \(url\) own\.load\(url\)\s*return \(\) => own\.cancel\(\)\s*\}, \[url\]\)/)
 })
 
 // ------------------------------------------------------------------- 5. intake window on an intraday package

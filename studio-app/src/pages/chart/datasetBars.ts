@@ -81,9 +81,18 @@ export async function readDatasetBars(url: string, signal?: AbortSignal, limit =
   }
 }
 
+// The server refuses with a code and no text: the reason shown is the catalogue's.
+const BARS_REASONS: Record<string, () => string> = {
+  'studio.bars-query': () => uiText('The range, bars per candle or limit is not valid.'),
+  'studio.asset-unknown': () => uiText('The dataset does not declare this asset.'),
+  'studio.dataset-invalid': () => uiText('The dataset could not be verified.'),
+  'studio.dataset-unknown': () => uiText('No recorded dataset is bound.'),
+  'studio.project-unknown': () => uiText('Unknown Project.'),
+}
+
 export function barsFailure(reason: unknown): BarsLoad {
   const code = reason instanceof ApiError ? reason.code ?? null : null
-  const message = reason instanceof Error ? reason.message : String(reason)
+  const message = (code && BARS_REASONS[code]?.()) || (reason instanceof Error ? reason.message : String(reason))
   return { state: reason instanceof ApiError && reason.status === 404 ? 'absent' : 'error', code, message }
 }
 
@@ -123,23 +132,27 @@ export function barsLoader(apply: (url: string, load: BarsLoad) => void, read: (
   }
 }
 
-/** The bars at `url`, starting from a cached answer when there is one. */
-export function useDatasetBars(url: string): BarsLoad {
-  const [state, setState] = useState<{ url: string; load: BarsLoad }>(() => ({ url, load: settled.get(url) ?? { state: 'loading' } }))
+const UNBOUND: BarsLoad = { state: 'absent', code: null, message: '' }
+
+/** The bars at `url`, starting from a cached answer when there is one; a null `url` asks nothing. */
+export function useDatasetBars(url: string | null): BarsLoad {
+  const [state, setState] = useState<{ url: string | null; load: BarsLoad }>(() => ({ url, load: (url && settled.get(url)) || { state: 'loading' } }))
   const loader = useRef<ReturnType<typeof barsLoader> | null>(null)
   loader.current ??= barsLoader((at, load) => setState({ url: at, load }))
   useEffect(() => {
     const own = loader.current!
-    own.load(url)
+    if (url) own.load(url)
     return () => own.cancel()
   }, [url])
+  if (!url) return UNBOUND
   return state.url === url ? state.load : settled.get(url) ?? { state: 'loading' }
 }
 
 /** Whether a page offers the bars tab: not while the probe is out, never after a 404. */
 export const barsTabShown = (probe: BarsLoad) => probe.state === 'ready' || probe.state === 'error'
 
-export const useDatasetBarsProbe = (project: string) => useDatasetBars(barsProbeUrl(project))
+/** Asked only for a Project the server reports as bound to verified intake: a 404 is never the expected answer. */
+export const useDatasetBarsProbe = (project: string, bound: boolean) => useDatasetBars(bound ? barsProbeUrl(project) : null)
 
 /**
  * The response as the price chart's read model: bars and split starts as published, every Run layer absent. A row

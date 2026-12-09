@@ -171,8 +171,8 @@ def _splits(project, bound):
             != manifest["datasetSnapshotHash"]
         ):
             continue
-        windows = protocol_of(run)["splitWindows"] or {}
         try:
+            windows = protocol_of(run)["splitWindows"] or {}
             splits = [
                 {
                     "name": name,
@@ -184,7 +184,7 @@ def _splits(project, bound):
                 and windows[name].get("start") is not None
                 and windows[name].get("end") is not None
             ]
-        except (_BarError, AttributeError, TypeError):
+        except (_BarError, AttributeError, KeyError, TypeError):
             continue  # An unreadable boundary never fails the bars themselves.
         if (
             splits

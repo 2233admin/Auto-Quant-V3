@@ -21,7 +21,7 @@ const ALIASES: Record<string, Tab> = { 'pf-neighborhood': 'tuning', 'pf-book': '
 export function StrategyPage({ project, go }: { project: ProjectSnapshot; go: (href: string) => void }) {
   const [hashTab, selectTab] = useHashTab<Tab>(TAB_IDS, 'backtest', ALIASES)
   // The bars tab is offered once the server answers the bound dataset's bars with anything but 404.
-  const bars = barsTabShown(useDatasetBarsProbe(project.id))
+  const bars = barsTabShown(useDatasetBarsProbe(project.id, project.intake != null))
   const tab = hashTab === 'bars' && !bars ? 'backtest' : hashTab
   // Once opened, the code editor stays mounted (hidden on other tabs) so an unsaved draft and hypothesis survive a tab switch.
   const [codeOpened, setCodeOpened] = useState(tab === 'code')

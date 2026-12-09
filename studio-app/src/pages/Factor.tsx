@@ -289,7 +289,7 @@ export function FactorEvidenceSections({ study, project, selectRef }: { study: F
   const failing = !!runRow && ((runRow.errors ?? []).length > 0 || runRow.status !== 'succeeded')
   const [hashTab, selectTab, anchor] = useHashTab<TabId>(TAB_IDS, 'evidence', ANCHOR_TAB)
   // The bars tab is offered once the server answers the bound dataset's bars with anything but 404.
-  const bars = barsTabShown(useDatasetBarsProbe(project.id))
+  const bars = barsTabShown(useDatasetBarsProbe(project.id, project.intake != null))
   const tab = hashTab === 'bars' && !bars ? 'evidence' : hashTab
   useEffect(() => {
     if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' }))
