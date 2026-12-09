@@ -1,6 +1,6 @@
 # Factor-to-Portfolio conversion
 
-Status: V1 implemented.
+Status: V1 Factor conversion and V2 desk-fork lineage implemented.
 
 Related: [[docs/design/research-program-orchestration]],
 [[docs/design/cross-study-factor-dependencies]],
@@ -221,10 +221,29 @@ opens `?view=strategy&id=<new-id>` at lifecycle Defined.
 
 `source_factor_evidence` admits only a standalone Factor Lab (`conversion.not-factor-lab`). It binds the latest successful Factor Run to the canonical `factors/**` hash (`conversion.source-changed`). `plan_conversion` seeds the desk from those exact files. An original Factor at revision A, a Portfolio Session leader at B and an unevaluated draft at C are three different authorities: neither rebuilding from A nor copying C builds the requested B. Full-package desk intake also refuses `conversion.data-mismatch` if it would expand a tested window.
 
-A minimal Core extension would add a distinct desk-fork planner, not loosen `from-factor`:
+`strategy.fork` and `aq project fork-desk` use a separate planner. The caller
+names the parent desk, Portfolio Session, new Project and new confirmed
+mandate. A baseline-only Session, REVERT or CRASH is not an edited leader;
+the planner needs a verified KEEP in that Session. It reads the complete
+`factors/**` files from the verified leader Run, checks the market binding
+against the parent intake and verifies the original Factor anchor by id and
+result hash. The original Factor may since have advanced. A frozen holdout
+or a desk without Factor ancestry cannot seed a child.
 
-1. Resolve one verified Portfolio Session leader on a non-holdout parent desk. Read the complete confined `factors/**` closure from that Run and reconcile its hashes to the leader, not the latest attempt or working copy.
-2. Freeze the original Factor anchor as ancestry, and the parent desk, Study, Session, leader Run, result and source hashes as the seed authority. Bind both, the exact market identity and the caller's new mandate to the preview hash. Recheck all inputs in the worker before transactional creation. Do not inherit a passed Factor gate or verdict for B.
-3. Version the lineage reader: V1 binds inherited trials to **one** source Project's distinct Factor sources. Selection currently excludes just that Project when adding other desk-family trials. Preserve V1 reads and carry a cutoff ledger of both ancestries so failed and rejected trials count and no trial is counted twice. Require both confirmations for creation and retain the ordinary family gate on the separately confirmed first baseline.
+The fingerprint binds the new Project, parent lineage digest, anchor,
+Session, leader Run/result/source, exact market identity, composed request,
+mandate bytes and ancestry trial keys. The worker replans and compares that
+fingerprint before entering the same transactional desk construction as V1.
+The child inherits neither an admission nor a verdict. Creation spends no
+trial; the first baseline remains a distinct, family-gated operation.
 
-This is a proposed Core contract. Studio exposes no desk-fork action.
+V2 keeps `source` as original Factor ancestry and adds `parentDesk` with
+`projectId`, `studyId`, `sessionId`, `leaderRunId`, `resultHash`, `sourceHash`
+and `lineageHash`. `candidate` identifies the **parent leader** copied into
+the child. `trials.ledger` freezes sorted distinct `[projectId, studyId,
+sourceHash]` keys from the original Factor snapshot, any earlier fork and the
+parent's live and registered trials. Rejected and failed sources count;
+repeated executions of one key do not. Future same-family projections exclude
+only those exact inherited keys, so later parent trials still enter at their
+proper cutoff. V1 lineage bytes, counting and published projections are
+unchanged. The HTTP contract is documented in [[docs/STUDIO]].

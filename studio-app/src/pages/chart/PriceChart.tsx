@@ -30,16 +30,16 @@ export function focusView(focus: Brush, count: number): View {
  * linked equity pane. Wheel or +/− zooms, drag or PageUp/PageDown pans, arrows move the readout bar, Home resets.
  * `follow` keeps the latest bar in view (bar replay). With `onBrush`, Shift-drag (or [ then ] at the readout bar)
  * selects a bar range; `analogs` draws Core's analog matches and `focus` brings a range into view (eased only when
- * `motion` plays, instant otherwise).
+ * `motion` plays, instant otherwise). `volume` adds a volume pane; `span` is the bar count of the initial and reset view.
  */
-export function PriceChart({ chart, height = 460, follow = false, label, onBrush, analogs, focus, motion = false }: { chart: RunChart; height?: number; follow?: boolean; label: string; onBrush?: (brush: Brush) => void; analogs?: AnalogLayer | null; focus?: Focus | null; motion?: boolean }) {
+export function PriceChart({ chart, height = 460, follow = false, label, onBrush, analogs, focus, motion = false, volume = false, span = DEFAULT_SPAN }: { chart: RunChart; height?: number; follow?: boolean; label: string; onBrush?: (brush: Brush) => void; analogs?: AnalogLayer | null; focus?: Focus | null; motion?: boolean; volume?: boolean; span?: number }) {
   const wrap = useRef<HTMLDivElement>(null)
   const base = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
   const layoutRef = useRef<Layout | null>(null)
   const [width, setWidth] = useState(0)
   const count = chart.bars.time.length
-  const [view, setView] = useState<View>(() => tailView(count, DEFAULT_SPAN))
+  const [view, setView] = useState<View>(() => tailView(count, span))
   const [hover, setHover] = useState<number | null>(null)
   const [keyboard, setKeyboard] = useState(false)
   const [palette, setPalette] = useState<Palette | null>(null)
@@ -51,9 +51,9 @@ export function PriceChart({ chart, height = 460, follow = false, label, onBrush
   const easing = useRef(0)
   const stopEasing = () => { cancelAnimationFrame(easing.current); easing.current = 0 }
 
-  useEffect(() => setView(tailView(count, DEFAULT_SPAN)), [identity]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setView(tailView(count, span)), [identity]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (follow) setView((v) => tailView(count, Math.max(v.end - v.start, Math.min(DEFAULT_SPAN, count))))
+    if (follow) setView((v) => tailView(count, Math.max(v.end - v.start, Math.min(span, count))))
     else setView((v) => clampView(v, count))
   }, [count, follow])
 
@@ -109,12 +109,12 @@ export function PriceChart({ chart, height = 460, follow = false, label, onBrush
       if (!ctx) return
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
       const started = performance.now()
-      layoutRef.current = drawPrice(ctx, chart, view, width, height, palette, equity, (name) => uiText(SPLIT[name] ?? name))
+      layoutRef.current = drawPrice(ctx, chart, view, width, height, palette, equity, (name) => uiText(SPLIT[name] ?? name), { volume })
       if (analogs) drawAnalogOverlay(ctx, layoutRef.current, view, palette, analogs)
       window.__aqChartBench?.draws.push(performance.now() - started)
     })
     return () => cancelAnimationFrame(frame)
-  }, [chart, view, width, height, palette, equity, analogs])
+  }, [chart, view, width, height, palette, equity, analogs, volume])
 
   useEffect(() => {
     const canvas = overlay.current
@@ -219,7 +219,7 @@ export function PriceChart({ chart, height = 460, follow = false, label, onBrush
       '+': () => setView((v) => zoomView(v, count, 0.5, 1 / 1.25)),
       '=': () => setView((v) => zoomView(v, count, 0.5, 1 / 1.25)),
       '-': () => setView((v) => zoomView(v, count, 0.5, 1.25)),
-      Home: () => { setView(tailView(count, DEFAULT_SPAN)); setHover(null) },
+      Home: () => { setView(tailView(count, span)); setHover(null) },
       '[': () => { if (onBrush) { keyAnchor.current = current; setKeyboard(true); setHover(current); setLive(normalizeBrush(current, current, count)) } },
       ']': () => {
         const range = onBrush && keyAnchor.current !== null ? normalizeBrush(keyAnchor.current, current, count) : null
@@ -233,7 +233,7 @@ export function PriceChart({ chart, height = 460, follow = false, label, onBrush
     event.preventDefault()
     stopEasing()
     action()
-  }, [count, hover, view, onBrush])
+  }, [count, hover, view, onBrush, span])
 
   const i = hover
   const state = i !== null ? chart.signal.state?.[i] : null
@@ -253,7 +253,7 @@ export function PriceChart({ chart, height = 460, follow = false, label, onBrush
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onPointerLeave={() => { if (!drag.current) setHover(null) }}
-        onDoubleClick={() => setView(tailView(count, DEFAULT_SPAN))}
+        onDoubleClick={() => setView(tailView(count, span))}
         onKeyDown={onKeyDown}
       />
       {i !== null && i < count && (

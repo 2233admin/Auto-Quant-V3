@@ -113,6 +113,11 @@ family; failed Runs count. `deskTrialCount` is the total; for one Project,
 `otherProjectTrials` excludes its own trials (already in its Project
 family) and the #18 lineage source Project (already in
 `inheritedSourceTrials`).
+For a V2 desk fork, the inherited unit is the frozen trial key rather than
+an entire Project. Only keys in `factor-lineage.json`'s ancestry ledger are
+excluded from the additional same-family count; later trials by a parent
+remain eligible. This is selection accounting, not a budget waiver. See
+[[docs/design/factor-to-portfolio-conversion]].
 
 When `otherProjectTrials > 0`, `build_research_family` adds
 `deskInheritedTrials`, a `deskFamily` block (family id, fingerprint hash,

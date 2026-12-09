@@ -91,6 +91,24 @@ def _matching_runs(
     )
 
 
+def other_desk_trials(project, study_id, inheritance, cutoff=None):
+    # V1's count covers one entire Factor Project. V2's cutoff ledger
+    # covers exact keys; later sources from an ancestor remain eligible.
+    return desk_inheritance(
+        project,
+        study_id,
+        cutoff=cutoff,
+        exclude_projects=(
+            frozenset({inheritance["sourceProjectId"]})
+            if inheritance and "ledger" not in inheritance
+            else frozenset()
+        ),
+        exclude_trials=frozenset(
+            tuple(row) for row in (inheritance or {}).get("ledger", ())
+        ),
+    )
+
+
 def build_research_family(
     project: ProjectContext,
     anchor: RunContext,
@@ -174,19 +192,8 @@ def build_research_family(
         )
         projection["inheritance"] = inheritance
     if isinstance(project, ProjectContext):
-        # The desk ledger adds trials other Projects spent on the same
-        # question; the lineage source is excluded because it is already
-        # counted above. See docs/design/desk-trial-families.md.
-        lineage_source = (
-            frozenset({inheritance["sourceProjectId"]})
-            if inheritance is not None
-            else frozenset()
-        )
-        desk = desk_inheritance(
-            project,
-            anchor.result["study"]["id"],
-            cutoff=cutoff,
-            exclude_projects=lineage_source,
+        desk = other_desk_trials(
+            project, anchor.result["study"]["id"], inheritance, cutoff
         )
         if desk is not None:
             projection["deskInheritedTrials"] = desk["otherProjectTrials"]

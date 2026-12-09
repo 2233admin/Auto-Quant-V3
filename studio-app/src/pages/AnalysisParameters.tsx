@@ -4,7 +4,7 @@ import { CopyButton } from '../actions/CopyButton'
 import { uiTemplate, uiText } from '../i18n'
 import { BarsPerYearField, parseBarsPerYear } from './BarsPerYearField'
 import { QuantileSelect } from './QuantileSelect'
-import { defaultAnalysis, withoutTable, type AnalysisDraft, type CreationProtocol, type Exclusion, type StagedTable } from './ideaEditor'
+import { closeInput, defaultAnalysis, inputClose, withoutTable, type AnalysisDraft, type CreationProtocol, type Exclusion, type StagedTable } from './ideaEditor'
 import { DeclarationSummary, ruleLabels } from './DeclarationSummary'
 
 const composeCommand = 'aq-python .agents/skills/package-autoquant-cross-section-table/scripts/compose_table.py --manifest staging/table-inputs.json --output staging/cross-section-tables/factor-cross-section.json'
@@ -115,13 +115,20 @@ type Props = {
   onChange: (value: AnalysisDraft) => void; onInspect: () => void; inspectReason: string | null; daily?: boolean
   /** The chosen package's group counts and, when groups are unsupported, the server's reason (see `QuantileSelect`). */
   groups?: { choices?: readonly number[] | null; reason?: string | null }
+  /**
+   * The analysis window on its own: `utc` takes UTC date and time (sent as Core's UTC closes), `reason` disables it.
+   * Absent, the window follows `daily` like the cross-section settings.
+   */
+  windowField?: { utc: boolean; reason: string | null }
 }
-export function AnalysisParameters({ value: v, inventory, countThreshold, onChange, onInspect, inspectReason, daily = true, groups }: Props) {
+export function AnalysisParameters({ value: v, inventory, countThreshold, onChange, onInspect, inspectReason, daily = true, groups, windowField }: Props) {
   const coverageName = useId()
   const set = (patch: Partial<AnalysisDraft>) => onChange({ ...v, ...patch })
   const table = inventory?.tables.find(t => t.path === v.table)
   const selectedUniverse = table?.universes[v.universe]
   const unsupported = !daily ? uiText('Only daily V1 or V4 Factor Lab packages support this setting.') : ''
+  const windowReason = windowField ? windowField.reason ?? '' : unsupported
+  const utc = !!windowField?.utc
   const needTable = unsupported || (!table ? uiText('Choose a staged cross-section table first.') : '')
   const tableReason = unsupported || (!inventory ? uiText('Load the Core preview to see staged tables.') : !inventory.tables.length ? uiText('Core found no usable staged cross-section tables.') : '')
   const groupReason = needTable || (!Object.keys(table?.groups ?? {}).length ? uiText('This table contains no label sets.') : '')
@@ -129,8 +136,8 @@ export function AnalysisParameters({ value: v, inventory, countThreshold, onChan
   const listedReason = needTable || (!table?.hasListingDates ? uiText('This table contains no listing dates.') : '')
   const why = (s: string | null) => s && <small className="muted">{s}</small>
   return <section aria-label={uiText('Analysis parameters')}>
-    <fieldset><legend>{uiText('Analysis window')}</legend>{(['start', 'end'] as const).map(k => <label key={k} className="afield">{k === 'start' ? uiText('Start date') : uiText('End date')}
-      <input className="fe-input" type="date" disabled={!daily} value={v[k]} onChange={e => set({ [k]: e.target.value })} />{why(unsupported)}</label>)}</fieldset>
+    <fieldset><legend>{uiText('Analysis window')}</legend>{(['start', 'end'] as const).map(k => <label key={k} className="afield">{utc ? (k === 'start' ? uiText('Analysis window start (UTC)') : uiText('Analysis window end (UTC)')) : k === 'start' ? uiText('Start date') : uiText('End date')}
+      <input className="fe-input" type={utc ? 'datetime-local' : 'date'} disabled={!!windowReason} value={utc ? closeInput(v[k]) : v[k]} onChange={e => set({ [k]: utc ? inputClose(e.target.value) : e.target.value })} />{why(windowReason)}</label>)}</fieldset>
     <label className="afield">{uiText('Outcome length in bars (rebalance period in other tools)')}<input className="fe-input" type="number" min={1} max={60} value={v.horizon} onChange={e => set({ horizon: Number(e.target.value) })} /></label>
     <QuantileSelect value={v.quantiles} onChange={quantiles => set({ quantiles })} choices={groups?.choices} reason={groups?.reason} />
     <BarsPerYearField value={v.barsPerYear} onChange={barsPerYear => set({ barsPerYear })} />

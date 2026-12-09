@@ -23,13 +23,15 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: Studio serves recorded OHLCV with server-side buckets and conditional GETs. `strategy.fork` seeds a new desk from a verified Portfolio Session leader and records both trial ancestries without spending a trial. See [[docs/STUDIO]].
+
 Unreleased: a new observed-only (V5/V6) intake whose prediction asset is not
 the first non-context request asset now counts eligible observations on that
 asset's own clock and records `availability.predictionAsset`; its dataset and
 Study identity differ from what earlier versions produced for the same inputs,
 and earlier versions cannot read it. Existing Projects verify under their
 original rule.
-Unreleased: Studio supports UTC base-close Factor windows, failed-baseline draft repair, 20-group tear sheets, declared dataset markets, Run-bound validation turnover, mandate questions and identifier-only OpenAlice links. Desk-leader forks still require a separate Core lineage contract. See [[docs/STUDIO]].
+Unreleased: Studio supports UTC base-close Factor windows, failed-baseline draft repair, 20-group tear sheets, declared dataset markets, Run-bound validation turnover, mandate questions and identifier-only OpenAlice links. See [[docs/STUDIO]].
 
 Unreleased: Studio binds V1–V6 Factor packages and reports which parameters can change. Strategy rows expose declared markets and validation trade counts; the Run sources endpoint serves frozen candidate code. See [[docs/STUDIO]].
 

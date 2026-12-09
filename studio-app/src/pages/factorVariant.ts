@@ -7,7 +7,9 @@ import { isTerminal, type ActionsBootstrap, type Job, type Preview } from '../ac
 import { uiText } from '../i18n'
 import { routeHref } from '../route'
 import { analysisError } from './AnalysisParameters'
-import { QUANTILE_CHOICES, type AnalysisWindow, type CreationProtocol } from './ideaEditor'
+import { QUANTILE_CHOICES, UTC_CLOSE, type AnalysisWindow, type CreationProtocol } from './ideaEditor'
+
+export { closeInput, inputClose, UTC_CLOSE } from './ideaEditor'
 
 /**
  * The factor page's write paths to Core (docs/STUDIO.md): `factor.variant` (a new Project and Study from edited
@@ -23,8 +25,6 @@ export const VARIANT_HORIZONS = [3, 20, 30] as const
 /** autoquant/workspace.py PROJECT_ID. */
 const PROJECT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-/** Core's UTC close bound (autoquant/intake_windows.py UTC_CLOSE). */
-export const UTC_CLOSE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/
 
 /**
  * The five primary parameters of the compact grid, as the editor holds them. The window bounds are dates, or UTC closes
@@ -53,11 +53,6 @@ export function utcWindow(dataset: Pick<ParamSource['dataset'], 'timeRange' | 'b
   const range = dataset.timeRange
   return UTC_CLOSE.test(range?.start ?? '') && UTC_CLOSE.test(range?.end ?? '') && dataset.baseInterval !== '1d'
 }
-
-/** A UTC close as the `datetime-local` control shows it, to the minute. */
-export const closeInput = (value: string) => value.slice(0, 16)
-/** The control's value back as a UTC close Core accepts: seconds and `Z` added. */
-export const inputClose = (value: string) => (value ? `${value.length === 16 ? `${value}:00` : value.slice(0, 19)}Z` : '')
 
 /** The frozen values of the shown Run, exactly as published. */
 export function frozenParams(study: ParamSource): ParamValues {

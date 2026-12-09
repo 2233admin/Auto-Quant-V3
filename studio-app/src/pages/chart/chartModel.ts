@@ -125,6 +125,25 @@ export function minMaxColumns(bars: Bars, view: View, width: number): Column[] {
   return out
 }
 
+/**
+ * The tallest published volume bar per pixel column, with the bar it belongs to (its colour). Drawn at that pixel this
+ * is what drawing every overlapping volume bar shows; nothing is summed or resampled.
+ */
+export function volumeColumns(bars: Bars, view: View, width: number): { px: number; i: number; volume: number }[] {
+  const first = Math.max(0, Math.floor(view.start))
+  const last = Math.min(bars.volume.length - 1, Math.ceil(view.end) - 1)
+  const out: { px: number; i: number; volume: number }[] = []
+  for (let i = first; i <= last; i++) {
+    const v = bars.volume[i]
+    if (!finite(v)) continue
+    const px = pixelOf(view, width, i)
+    const tail = out[out.length - 1]
+    if (tail && tail.px === px) { if (v > tail.volume) { tail.volume = v; tail.i = i } }
+    else out.push({ px, i, volume: v })
+  }
+  return out
+}
+
 /** Min, max and last value of one line series per pixel column, so spikes survive decimation. */
 export function lineEnvelope(values: readonly (number | null)[], view: View, width: number): { i: number; min: number; max: number; last: number }[] {
   const first = Math.max(0, Math.floor(view.start))
