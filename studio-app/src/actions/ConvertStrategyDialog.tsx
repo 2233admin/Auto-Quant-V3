@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { StrategyConversion, StrategyMandate } from '../api'
-import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
+import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { routeHref } from '../route'
 import { actionCall } from './client'
 import { CopyButton } from './CopyButton'
 import { Info } from '../components/Info'
 import { previewAction, launchPreviewed } from './candidateApi'
+import { isForkPreview, launchFork, previewFork, type ForkPreview } from './forkApi'
 import { MandateSummary } from './MandateSummary'
-import { ANCHORS, MANDATE_BOUNDS, POLICY_FIELDS, ROLES, SCHEDULE_KINDS, assetText, canPreview, directionFor, formDefaults, mandateFrom, maxAbsWeightLimit, parseNumber, rangeText, validateMandate, type Anchor, type Benchmark, type Bi, type MandateExtras, type Policy, type PolicyKey, type Role, type ScheduleKind } from './strategyMandate'
+import { ANCHORS, MANDATE_BOUNDS, POLICY_FIELDS, ROLES, SCHEDULE_KINDS, assetText, canPreview, directionFor, formDefaults, mandateFrom, maxAbsWeightLimit, parseNumber, rangeText, validateMandate, type Anchor, type Benchmark, type Bi, type MandateExtras, type MandateSeed, type Policy, type PolicyKey, type Role, type ScheduleKind } from './strategyMandate'
 import type { ActionsBootstrap, Job, Preview } from './types'
 import { isTerminal } from './types'
 import './convert-strategy.css'
@@ -60,16 +61,49 @@ export function ConversionReview({ preview, second, onSecond }: { preview: Conve
   </div>
 }
 
-/** Collects every caller-owned Portfolio fact, previews the exact Core command, then needs a second confirmation. */
-export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title, onClose, onDone }: {
-  bootstrap: ActionsBootstrap; projectId: string; conversion: StrategyConversion; title?: string; onClose: () => void; onDone: (href: string, jobId: string) => void
+/** `strategy.fork`'s confirm step: the exact command, the parent desk and Factor identifiers, the inherited count, then the second confirmation. */
+export function ForkReview({ preview, second, onSecond }: { preview: ForkPreview; second: boolean; onSecond: (checked: boolean) => void }) {
+  const p = preview.parentDesk
+  const mandate = preview.params.mandate
+  const id = (label: string, value: string) => <><dt>{uiText(label)}</dt><dd className="mono" translate="no">{value}</dd></>
+  return <div className="convert-preview">
+    <pre className="cmd mono" translate="no">{preview.display}</pre><CopyButton text={preview.display} label={uiText('Copy command')} />
+    <dl className="convert-facts" data-fork>
+      {id('Parent strategy', p.projectId)}{id('Session', p.sessionId)}{id('Leader Run', p.leaderRunId)}{id('Candidate source hash', p.sourceHash)}
+      {id('Result hash', p.resultHash)}{id('Lineage hash', p.lineageHash)}{id('Source Factor Project', preview.fork.sourceProjectId)}{id('Source Factor Run', preview.fork.sourceRunId)}
+      {id('New research desk id', preview.fork.newProject)}{id('Fork fingerprint', preview.fork.fingerprint)}
+      <dt>{uiText('Inherited counted trials')}</dt><dd data-inherited>{preview.trial.inheritedSourceTrials}</dd>
+      {id('Mandate SHA-256', preview.mandateSha256)}{id('Command hash', preview.commandHash)}
+    </dl>
+    {preview.trial.notice && <p className="small">{uiValue(preview.trial.notice)}</p>}
+    <p className="small">{uiValue(preview.writes)}</p>
+    <MandateSummary mandate={mandate} />
+    <details><summary>{uiText('Caller-provided mandate')}</summary><pre className="cmd mono" translate="no">{JSON.stringify(mandate, null, 2)}</pre></details>
+    <label><input type="checkbox" checked={second} onChange={e => onSecond(e.target.checked)} /> {uiText('I confirm creating the research desk and continuing its counted research family. Only the Core Judge decides results.')}</label>
+  </div>
+}
+
+/** `strategy.fork` from the desk in `projectId`: the chosen Portfolio Session's leader seeds the new desk; the form starts from `seed`. */
+export type ForkSource = { session: string; seed: MandateSeed; rlLaneSufficient: boolean }
+type Source = { conversion: StrategyConversion; fork?: undefined } | { conversion?: undefined; fork: ForkSource }
+
+/**
+ * Collects every caller-owned Portfolio fact, previews the exact Core command, then needs a second confirmation. With
+ * `fork` it previews `strategy.fork` on the desk `projectId` instead of `strategy.build`; `choice` sits above the form.
+ */
+export function ConvertStrategyDialog(props: Source & {
+  bootstrap: ActionsBootstrap; projectId: string; title?: string; choice?: ReactNode; onClose: () => void; onDone: (href: string, jobId: string) => void
+  /** The fork's job id once the server accepted it, before its terminal result. */
+  onLaunched?: (jobId: string) => void
 }) {
+  const { bootstrap, projectId, conversion, fork, title, choice, onClose, onDone, onLaunched } = props
+  const seed: MandateSeed = props.fork ? props.fork.seed : props.conversion
   const language = useLanguage()
   const tr = (en: string, zh: string) => translate(language, en, zh)
   const t = (text: Bi) => translate(language, text.en, text.zh)
-  const d = conversion.defaults
-  const [start] = useState(() => formDefaults(d, conversion.assets))
-  const [newId, setNewId] = useState(conversion.suggestedProjectId)
+  const d = seed.defaults
+  const [start] = useState(() => formDefaults(d, seed.assets))
+  const [newId, setNewId] = useState(seed.suggestedProjectId)
   const [question, setQuestion] = useState(d.question)
   const [roles, setRoles] = useState<Record<string, Role>>(d.positionRoles)
   const [benchmark, setBenchmark] = useState<Benchmark>(start.benchmark)
@@ -77,19 +111,24 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
   const [policy, setPolicy] = useState<Policy>(start.policy)
   const [extras, setExtras] = useState<MandateExtras>(start.extras)
   const [confirmed, setConfirmed] = useState(false)
-  const [preview, setPreview] = useState<ConversionPreview | null>(null)
+  const [preview, setPreview] = useState<ConversionPreview | ForkPreview | null>(null)
   const [second, setSecond] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
+  const [stale, setStale] = useState(false)
   const direction = directionFor(roles)
   const errors = validateMandate({ newId, question, roles, benchmark, policy, extras })
   const problems = Object.keys(errors).length
   const ready = canPreview(confirmed, errors)
   const capLimit = errors.maxAbsWeight ? undefined : parseNumber(policy.maxAbsWeight) ?? undefined
   const review = async () => {
-    setBusy(true); setError(''); setSecond(false)
-    try { setPreview(await previewAction<ConversionPreview>(bootstrap, 'strategy.build', projectId, { newProject: newId, mandate: mandateFrom(question, roles, benchmark, benchmarkAsset, policy, true, extras) })) }
+    setBusy(true); setError(''); setSecond(false); setStale(false)
+    const mandate = mandateFrom(question, roles, benchmark, benchmarkAsset, policy, true, extras)
+    try {
+      setPreview(fork ? await previewFork(bootstrap, projectId, { session: fork.session, newProject: newId, mandate })
+        : await previewAction<ConversionPreview>(bootstrap, 'strategy.build', projectId, { newProject: newId, mandate }))
+    }
     catch (e) { setError(e instanceof Error ? e.message : String(e)) }
     finally { setBusy(false) }
   }
@@ -97,6 +136,12 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
     if (!preview || !second) return
     setBusy(true); setError(''); setStatus(uiText('Creating the research desk…'))
     try {
+      if (isForkPreview(preview)) {
+        const outcome = await launchFork(bootstrap, preview, onLaunched)
+        if (outcome.state === 'stale') { setPreview(outcome.preview); setSecond(false); setStale(true); setStatus(''); return }
+        onDone(routeHref({ view: 'strategy', id: outcome.project }), outcome.jobId)
+        return
+      }
       const { jobId } = await launchPreviewed(bootstrap, preview, true)
       for (;;) {
         const job = await actionCall<Job>(bootstrap, 'GET', `/api/v1/jobs/${encodeURIComponent(jobId)}`)
@@ -130,13 +175,14 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
   }
   return <div className="adialog-body"><header className="adialog-head"><h2>{title ?? uiText('Build strategy from this Factor')}</h2><p>{uiText('Creates a new research desk. The source Project is not changed.')}</p></header>
     <div className="adialog-scroll">
-      <dl className="convert-facts">
+      {!preview && choice}
+      {conversion && <dl className="convert-facts">
         <dt>{uiText('Source Factor Run')}</dt><dd className="mono" translate="no">{conversion.sourceRunId}</dd>
         <dt>{uiText('Candidate source hash')}</dt><dd className="mono" translate="no">{conversion.sourceHash.slice(0, 16)}</dd>
         <dt>{uiText('Inherited counted trials')}</dt><dd>{uiTemplate('{0} distinct Factor sources tried in the source Project continue in the new desk.', [conversion.inheritedSourceTrials])}</dd>
         <dt>{uiText('Market data')}</dt><dd><span className="mono" translate="no">{conversion.datasetPackage}</span> · {uiTemplate('{0} bars, proven identical by hash', [conversion.observations])}</dd>
-      </dl>
-      {!conversion.rlLaneSufficient && <p className="small muted">{uiText('The optional governed RL lane needs 240 bars; this data is shorter, so only Factor and Portfolio can run. RL would fail its fixed Judge and is not offered.')}</p>}
+      </dl>}
+      {!(fork ?? conversion)?.rlLaneSufficient && <p className="small muted">{uiText('The optional governed RL lane needs 240 bars; this data is shorter, so only Factor and Portfolio can run. RL would fail its fixed Judge and is not offered.')}</p>}
       {!preview && <fieldset className="convert-form">
         <legend>{uiText('Caller-owned Portfolio facts')}<Info label={uiText('About signal construction')}>{tr('Signal construction (ranking, thresholds, sizing) is fixed Harness authority and is not a caller choice: this mandate has no top-N selection, weighting scheme, minimum holding period or stop rule.', '信号构建（排序、阈值、仓位）由固定 Harness 决定，不由调用方选择：此授权没有前 N 名选股、加权方式、最短持有期或止损规则。')}</Info></legend>
         <div className="convert-field"><label htmlFor={fieldId('newProject')}>{uiText('New research desk id')}</label><input id={fieldId('newProject')} className="mono" value={newId} {...describe([], 'newProject')} onChange={e => setNewId(e.target.value)} />{problem('newProject')}</div>
@@ -145,7 +191,7 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
         <table className="convert-roles"><caption>{uiText('Tradable assets and position roles')}</caption>
           <thead><tr><th scope="col">{tr('Asset', '资产')}</th><th scope="col">{tr('Position role', '持仓角色')}</th><th scope="col">{tr('Position cap', '持仓上限')}</th>{benchmark === 'fixed-weights' && <th scope="col">{tr('Benchmark weight', '基准权重')}</th>}</tr></thead>
           <tbody>
-            {conversion.assets.map(symbol => <tr key={symbol}><th scope="row" className="mono" translate="no">{symbol}</th><td>
+            {seed.assets.map(symbol => <tr key={symbol}><th scope="row" className="mono" translate="no">{symbol}</th><td>
               <select aria-label={symbol} value={roles[symbol]} {...describe([], 'direction')} onChange={e => { setRoles({ ...roles, [symbol]: e.target.value as Role }); touch() }}>
                 {ROLES.map(role => <option key={role} value={role}>{uiText(role)}</option>)}</select></td>
               <td><input className="mono" inputMode="decimal" aria-label={`${symbol} ${tr('position cap', '持仓上限')}`} placeholder={policy.maxAbsWeight} value={assetText(extras.assetCaps, symbol)} {...describe([helpId('assetCaps')], `cap:${symbol}`)} onChange={e => setExtra({ assetCaps: { ...extras.assetCaps, [symbol]: e.target.value } })} />{problem(`cap:${symbol}`)}</td>
@@ -159,7 +205,7 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
           {benchmark === 'fixed-weights' && <span className="convert-help" id={helpId('benchmark')}>{tr('Enter weights in the asset table; any requested asset may be funded, context-only included. Core bound per weight:', '在资产表中填写权重；任何请求资产都可以纳入，包括仅作参考的资产。每个权重的 Core 范围：')} <span className="mono" translate="no">{rangeText(MANDATE_BOUNDS.benchmarkWeight)}</span>{tr(`, summing to ${MANDATE_BOUNDS.benchmarkWeight.sum}.`, `，合计为 ${MANDATE_BOUNDS.benchmarkWeight.sum}。`)}</span>}
           {benchmark === 'fixed-weights' && problem('benchmarkWeights')}</div>
         {benchmark === 'asset' && <label className="convert-field"><span>{uiText('Benchmark asset')}</span><select value={benchmarkAsset} onChange={e => { setBenchmarkAsset(e.target.value); touch() }}>
-          {conversion.assets.map(symbol => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label>}
+          {seed.assets.map(symbol => <option key={symbol} value={symbol}>{symbol}</option>)}</select></label>}
         <div className="convert-field"><label htmlFor={fieldId('scheduleKind')}>{tr('Decision schedule', '决策时间表')}</label><select id={fieldId('scheduleKind')} value={extras.scheduleKind} {...describe([helpId('scheduleKind')])} onChange={e => setExtra({ scheduleKind: e.target.value as ScheduleKind })}>
           {SCHEDULE_KINDS.map(kind => <option key={kind} value={kind}>{t(SCHEDULES[kind].label)}</option>)}</select>
           <span className="convert-help" id={helpId('scheduleKind')}>{t(SCHEDULES[extras.scheduleKind].help)}</span></div>
@@ -171,12 +217,13 @@ export function ConvertStrategyDialog({ bootstrap, projectId, conversion, title,
         <label className="convert-confirm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> {uiText('I confirm these Portfolio facts as my own; they will be recorded as caller-provided.')}</label>
         {problems > 0 && <p className="small sig" role="status">{tr(`${problems} field(s) must be corrected before the preview.`, `还有 ${problems} 处需要修正才能预览。`)}</p>}
       </fieldset>}
-      {preview && <ConversionReview preview={preview} second={second} onSecond={setSecond} />}
+      {preview && (isForkPreview(preview) ? <ForkReview preview={preview} second={second} onSecond={setSecond} /> : <ConversionReview preview={preview} second={second} onSecond={setSecond} />)}
+      {stale && <p role="status" data-stale>{uiText('The Project changed since the preview.')}</p>}
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{uiText('Core refused or failed. Nothing was created unless the job reported success.')} <span translate="no">{error}</span></p>}
     </div>
     <footer className="adialog-foot">
-      <button type="button" className="abtn" disabled={busy} onClick={() => preview ? setPreview(null) : onClose()}>{preview ? uiText('Back') : uiText('Cancel')}</button>
+      <button type="button" className="abtn" disabled={busy} onClick={() => { if (!preview) return onClose(); setPreview(null); setStale(false) }}>{preview ? uiText('Back') : uiText('Cancel')}</button>
       {!preview ? <button type="button" className="abtn abtn--primary" disabled={!ready || busy} onClick={() => void review()}>{uiText('Preview command')}</button>
         : <button type="button" className="abtn abtn--primary" disabled={!second || busy} onClick={() => void create()}>{uiText('Create research desk')}</button>}
     </footer>

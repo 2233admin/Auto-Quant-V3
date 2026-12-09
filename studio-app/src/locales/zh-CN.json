@@ -3840,5 +3840,20 @@
   "Bars per candle": "每根合并 K 线数",
   "{0} bars omitted": "已省略 {0} 根 K 线",
   "Use bucket {0}": "改为每 {0} 根合并",
-  "The server answered without price bars.": "服务器的响应中没有 K 线数据。"
+  "The server answered without price bars.": "服务器的响应中没有 K 线数据。",
+  "Code source": "代码来源",
+  "This strategy's current code": "本策略当前代码",
+  "The source factor's code": "源因子代码",
+  "Parent strategy": "父策略",
+  "Leader Run": "最佳候选运行",
+  "Result hash": "结果哈希",
+  "Lineage hash": "谱系哈希",
+  "Fork fingerprint": "分叉指纹",
+  "Mandate SHA-256": "授权 SHA-256",
+  "The parent desk has an active job": "父研究台有正在运行的任务",
+  "A frozen holdout desk cannot be forked": "已冻结的留出集研究台不能分叉",
+  "The parent desk has no recorded Factor ancestry": "父研究台没有记录的因子来源",
+  "The parent desk's Factor lineage is invalid": "父研究台的因子谱系无效",
+  "The Portfolio Session has no kept candidate": "该组合会话没有保留的候选",
+  "No Portfolio Session with a kept candidate": "没有含保留候选的组合会话"
 }

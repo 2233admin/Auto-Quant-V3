@@ -107,8 +107,10 @@ export type StrategyConversion = {
   assets: string[]; predictionAssets: string[]; datasetPackage: string; observations: number; rlLaneSufficient: boolean
   suggestedProjectId: string; defaults: StrategyMandate; defaultsNotice: string
 }
+/** A forked desk's seed (`strategy.fork`): the parent desk's Portfolio Session leader. Absent on a desk built from a Factor. */
+export type ParentDesk = { projectId: string; studyId: string; sessionId: string; leaderRunId: string; resultHash: string; sourceHash: string; lineageHash: string }
 export type StrategyLineage = {
-  valid: boolean; error?: string; lineageHash?: string; sourceProjectId?: string; sourceRunId?: string
+  valid: boolean; error?: string; lineageHash?: string; parentDesk?: ParentDesk; sourceProjectId?: string; sourceRunId?: string
   sourceQualificationStage?: string | null; sourceSelectionAdjustment?: { status: string; method: string | null; passes: boolean | null }
   sourceRunCount?: number; sourceHash?: string; inheritedSourceTrials?: number; sameMarketData?: boolean; marketIdentity?: string
   observations?: number; rlLaneSufficient?: boolean; rlRequiredObservations?: number; callerProvidedFields?: string[]
