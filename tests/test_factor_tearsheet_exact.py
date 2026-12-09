@@ -115,4 +115,9 @@ class ExactTearSheetTests(unittest.TestCase):
                             self.assertEqual(
                                 json.dumps(new["splits"][split][key]), json.dumps(value)
                             )
+                # The oracle predates the half-life inference; everything
+                # else must stay byte-identical.
+                for split in tear.SPLITS:
+                    self.assertIn("delayHalfLife", new["splits"][split])
+                    new["splits"][split].pop("delayHalfLife")
                 self.assertEqual(json.dumps(new), json.dumps(old))

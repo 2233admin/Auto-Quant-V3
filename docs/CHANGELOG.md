@@ -23,6 +23,8 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: new Factor Runs publish tear sheet version 3 with a per-split signal-delay half-life (block-bootstrap interval, decay shape, half-IC window); Studio shows it beside the signal-delay figure. Version 1 and 2 Runs read unchanged with the half-life null. See [[docs/design/full-factor-tear-sheet]].
+
 Unreleased: a new observed-only (V5/V6) intake whose prediction asset is not
 the first non-context request asset now counts eligible observations on that
 asset's own clock and records `availability.predictionAsset`; its dataset and
