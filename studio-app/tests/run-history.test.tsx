@@ -435,3 +435,22 @@ test('the first object is chosen by default; the kind segment and the name searc
     assert.match(zh, /共 2 个对象|共 3 个对象/)
   } finally { setLanguage('en') }
 })
+
+test('while the history loads no count reads as zero, and a failed load says so and offers Retry', () => {
+  const loading = html(<RunHistoryView history={{ rows: [], loading: true }} go={noop} />)
+  assert.match(loading, /role="status"[^>]*>Loading Runs…</)
+  assert.doesNotMatch(loading, /0 objects|0 of 0 Runs|0 Runs/)
+  assert.doesNotMatch(loading, /data-empty-kind/)
+  let retried = 0
+  const failed = html(<RunHistoryView history={{ rows: [], loading: false, error: 'TypeError: Failed to fetch', retry: () => { retried++ } }} go={noop} />)
+  assert.match(failed, /role="alert"[^>]*>Could not load Run history\. TypeError: Failed to fetch <button type="button" class="abtn abtn--quiet">Retry<\/button>/)
+  assert.equal(retried, 0)
+})
+
+test('a narrow table pane drops the low-priority columns first and never the key ones', async () => {
+  const { droppedForWidth } = await import('../src/library/RunHistory')
+  assert.deepEqual([...droppedForWidth(null)], [])
+  assert.deepEqual([...droppedForWidth(900)], [])
+  assert.deepEqual([...droppedForWidth(640)].sort(), ['curve', 'dataset', 'duration', 'ended', 'run', 'started', 'turnover'])
+  for (const key of ['window', 'return', 'drawdown', 'status', 'metric', 'pick']) assert.ok(!droppedForWidth(300).has(key), key)
+})

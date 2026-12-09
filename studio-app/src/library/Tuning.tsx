@@ -306,7 +306,7 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
     },
     // Listed only when Core publishes hypotheses; older Cores leave the table as it was.
     ...(rows.some((r) => r.hypothesis) ? [{
-      id: 'hypothesis', label: uiText('Hypothesis'), render: (r: SessionTrialRow) => r.hypothesis ? <span className="lib-hyp" title={r.hypothesis}>{hypothesisText(r.hypothesis)}</span> : none,
+      id: 'hypothesis', label: uiText('Hypothesis'), render: (r: SessionTrialRow) => r.hypothesis ? <HypothesisCell text={r.hypothesis} /> : none,
     }] : []),
     { id: 'objective', label: uiText('Objective value'), title: metric ?? undefined, align: 'r', sort: (r) => r.objectiveValue ?? null, render: (r) => numberCell(r.objectiveValue ?? null, 4) },
     { id: 'return', label: uiText('Total return'), align: 'r', sort: (r) => figure(r).totalReturn, render: (r) => percentCell(figure(r).totalReturn, true, spreadNote(r)) },
@@ -469,4 +469,16 @@ function Neighborhood({ project }: { project: ProjectSnapshot }) {
         <a href={routeHref({ view: 'portfolio', id: project.id })}>{uiText("Open the Portfolio page")}</a></p>
     </>
   )
+}
+
+/**
+ * A trial's hypothesis in the parameter table: one line that ends in an ellipsis, and Expand for the whole text. A
+ * paragraph-long hypothesis made every row several lines tall.
+ */
+export function HypothesisCell({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  return <span className={open ? 'lib-hyp tn-hyp is-open' : 'lib-hyp tn-hyp'}>
+    <span className="tn-hyp-text" title={open ? undefined : text}>{hypothesisText(text)}</span>
+    <button type="button" className="tn-hyp-toggle" aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? uiText('Collapse') : uiText('Expand')}</button>
+  </span>
 }

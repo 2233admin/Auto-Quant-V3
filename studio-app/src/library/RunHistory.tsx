@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import type { WorkspaceSummary } from '../api'
 import { routeHref } from '../route'
@@ -109,15 +109,16 @@ export const searchObjects = (objects: RunObject[], query: string) => {
  * The list pane: the kind segment, a name search, the count, then "All objects" and one card per object (name, kind,
  * Runs, last Run time). Choosing one lists its Runs in the table; the selected card is filled.
  */
-export function RunObjectList({ objects, total, selected, onSelect, kind, onKind, query, onQuery }: { objects: RunObject[]; total: number; selected: string; onSelect: (project: string) => void; kind: string; onKind: (kind: RunKind) => void; query: string; onQuery: (query: string) => void }) {
+export function RunObjectList({ objects, total, selected, onSelect, kind, onKind, query, onQuery, loading = false }: { loading?: boolean; objects: RunObject[]; total: number; selected: string; onSelect: (project: string) => void; kind: string; onKind: (kind: RunKind) => void; query: string; onQuery: (query: string) => void }) {
   const language = useLanguage()
   const listed = searchObjects(objects, query)
   return <nav className="run-objects" aria-label={translate(language, 'Objects', '对象')}>
     <RunKindSegment kind={kind} onSelect={onKind} />
     <input className="run-object-search" type="search" aria-label={uiText('Search objects')} placeholder={uiText('Search name')} value={query} onChange={e => onQuery(e.target.value)} />
-    <p className="small muted run-object-count">{uiTemplate('{0} objects', [listed.length])}</p>
+    {/* While the history loads, counts of zero read as "no data": say it is loading instead. */}
+    <p className="small muted run-object-count">{loading ? uiText('Loading…') : uiTemplate('{0} objects', [listed.length])}</p>
     <ul>
-      <li><button type="button" aria-current={selected ? undefined : 'true'} onClick={() => onSelect('')}><span className="run-object-name">{uiText('All objects')}</span><span className="run-object-meta">{uiTemplate('{0} Runs', [total])}</span></button></li>
+      <li><button type="button" aria-current={selected ? undefined : 'true'} onClick={() => onSelect('')}><span className="run-object-name">{uiText('All objects')}</span><span className="run-object-meta">{loading ? '…' : uiTemplate('{0} Runs', [total])}</span></button></li>
       {listed.map(o => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
         <span className="run-object-name" translate="no">{o.name}</span>
         <span className="run-object-meta"><span className="run-object-kind">{uiText(o.kind)}</span> · {uiTemplate('{0} Runs', [o.count])}</span>
@@ -138,7 +139,7 @@ function ColumnChooser({ cols, shown, onChange }: { cols: Col<HistoryRun>[]; sho
   </details>
 }
 
-export type HistoryState = { rows: HistoryRun[]; loading: boolean; error?: string; warnings?: string }
+export type HistoryState = { rows: HistoryRun[]; loading: boolean; error?: string; warnings?: string; retry?: () => void }
 /**
  * Where the page starts: tests render it in a given filter and selection state. `object` is the chosen object (''
  * for every object); without it the first object in the list is chosen. `filters.project` is read as `object`.
@@ -196,7 +197,9 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const ended = rows.some(r => r.endedAt)
   const turnover = publishesTurnover(rows)
   // One object's Runs need no Project column: the window then names the row.
-  const cols = allCols.filter(c => (!optional.includes(c.id) || extra.includes(c.id)) && (c.id !== 'ended' || ended) && (c.id !== 'turnover' || turnover))
+  const panel = useRef<HTMLDivElement>(null)
+  const dropped = droppedForWidth(usePaneWidth(panel))
+  const cols = allCols.filter(c => (!optional.includes(c.id) || extra.includes(c.id)) && (c.id !== 'ended' || ended) && (c.id !== 'turnover' || turnover) && (!dropped.has(c.id) || extra.includes(c.id)))
     .flatMap(c => (selected && c.id === 'project' ? [] : selected && c.id === 'window' ? [{ ...c, rowHeader: true }] : [c]))
   // Clear selection unmounts itself: focus goes to the Run count first, as it does when the last chip is removed.
   const focusCount = () => count.current?.focus()
@@ -206,14 +209,14 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
   const lede = selectedObject ? <><span translate="no">{selectedObject.name}</span> · {uiTemplate('{0} Runs', [selectedObject.count])}</> : undefined
   return <div className="pg run-history">
     <PageHead icon={projectId ? 'versions' : 'runs'} micro={projectId ? 'VERSIONS' : 'RUN HISTORY'} title={uiText(projectId ? 'Strategy versions' : 'Run history')} lede={lede} />
-    {history.loading && <p role="status">{uiText('Loading…')}</p>}
-    {history.error && <p role="alert">{uiText('Could not load Run history.')} {history.error}</p>}
+    {history.loading && <p role="status" className="small muted run-loading">{uiText('Loading Runs…')}</p>}
+    {history.error && <p role="alert" className="run-load-error">{uiText('Could not load Run history.')} {history.error}{history.retry && <> <button type="button" className="abtn abtn--quiet" onClick={history.retry}>{uiText('Retry')}</button></>}</p>}
     <div className={objectList ? 'run-split' : undefined}>
-    {objectList && <RunObjectList objects={objects} total={allObjects} selected={selected} onSelect={setObject} kind={filters.object} onKind={kind => setFilters({ ...filters, object: kind })} query={objectQuery} onQuery={setObjectQuery} />}
-    <div className="run-panel">
+    {objectList && <RunObjectList loading={history.loading} objects={objects} total={allObjects} selected={selected} onSelect={setObject} kind={filters.object} onKind={kind => setFilters({ ...filters, object: kind })} query={objectQuery} onQuery={setObjectQuery} />}
+    <div className="run-panel" ref={panel}>
       <div className="run-bar">
         <button type="button" className="abtn abtn--quiet run-filter-toggle" aria-expanded={filtersOpen} aria-controls="run-filters" onClick={() => setFiltersOpen(!filtersOpen)}>{uiText('Filter')}{active > 0 && <span className="mono run-filter-count">{active}</span>}</button>
-        <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
+        <p className="small muted run-count" ref={count} tabIndex={-1}>{history.loading ? uiText('Loading…') : uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
         {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}
         <ColumnChooser cols={allCols} shown={extra} onChange={setExtra} />
@@ -226,4 +229,31 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
     </div>
     {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics')}</summary><p>{uiValue(history.warnings)}</p></details>}
   </div>
+}
+
+/**
+ * Columns that give way when the table pane is narrow, lowest priority first. The window, return, drawdown, status and
+ * validation metric always stay; a column the reader added through Columns is never dropped. `null` (not measured, as
+ * in a static render) drops nothing.
+ */
+export function droppedForWidth(width: number | null): ReadonlySet<string> {
+  if (width === null) return new Set()
+  const drop: string[] = []
+  if (width < 820) drop.push('run', 'started', 'ended', 'duration')
+  if (width < 760) drop.push('curve')
+  if (width < 700) drop.push('turnover', 'dataset')
+  if (width < 560) drop.push('sharpe')
+  return new Set(drop)
+}
+
+function usePaneWidth(ref: RefObject<HTMLElement | null>) {
+  const [width, setWidth] = useState<number | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
 }

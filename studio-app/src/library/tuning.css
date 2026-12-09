@@ -93,3 +93,10 @@
 .tn-table .tn-live th, .tn-table .tn-live td { color: var(--muted); font-style: italic; }
 .tn-table .tn-live .lib-hyp { display: inline; }
 .tn-live-status { display: inline-block; padding: 0 var(--space-2); border: 1px dashed var(--line-strong); border-radius: 999px; font: var(--type-label); font-style: normal; white-space: nowrap; }
+/* Hypothesis: one truncated line by default, the whole text after Expand. */
+.tn-table td .tn-hyp { display: flex; align-items: baseline; gap: var(--space-2); min-width: 14rem; max-width: 36rem; }
+.tn-table .tn-hyp .tn-hyp-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-table td .tn-hyp.is-open { align-items: flex-start; }
+.tn-table .tn-hyp.is-open .tn-hyp-text { white-space: normal; overflow-wrap: anywhere; }
+.tn-table .tn-hyp-toggle { flex: none; padding: 0; border: 0; background: none; color: var(--muted); font: var(--type-label); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.tn-table .tn-hyp-toggle:hover { color: var(--text); }
