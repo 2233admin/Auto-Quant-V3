@@ -15,7 +15,7 @@ A chart read must not run a Judge. A fork must not substitute the source Factor 
 ## Acceptance and work
 
 - [x] Serve bounded, aligned bars from existing recorded packages with content-stamped reuse and conditional HTTP responses.
-- [ ] Verify the fork's source and trial assumptions against Core; implement both confirmations and dual lineage, or record the specific unsound assumption.
+- [x] Verify the fork's source and trial assumptions against Core; implement both confirmations and dual lineage.
 - [ ] Exercise the HTTP and action boundaries; measure a 30 × 26,000 hourly package. Run the named checks sequentially.
 
 ## Findings and decisions
@@ -28,3 +28,4 @@ Core retains the Portfolio leader's complete editable files under the Run. The f
 
 - 2026-12-09 — Started from the approved brief; no front-end work or research evaluation requested.
 - The 12 HTTP tests passed (58.468 s). The benchmark verified all 2,000 rows of each of six 230,944-byte HTTP 200 responses on a synthetic 30 × 26,000 hourly package. New-server cold: 244.590 ms; warm median: 21.610 ms (21.232–22.648 ms).
+- The five fork tests passed (88.701 s), including child-worker creation, an archived KEEP differing from the original Factor and draft, a later rejected source invalidating preview, refusal with unchanged Workspace inventory and historical cutoff accounting.

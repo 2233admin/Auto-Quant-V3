@@ -104,6 +104,54 @@ construction policy. See
 [[docs/design/studio-information-architecture]] and
 [[docs/design/studio-local-actions]].
 
+### Recorded price bars
+
+`GET /api/v1/dataset-bars` is read-only with or without `--allow-actions`.
+Use exactly one `dataset` (declared id in Workspace staging, not a path) or
+`project` (visible Project id). A Project reads its normalized, content-locked
+window, not today's staging copy. Omit `asset` to select the first declared
+symbol. Each parameter may occur once. `from` and `to` are inclusive UTC
+closes (`YYYY-MM-DDTHH:MM:SSZ`); `bucket` counts base bars (default 1);
+`limit` is 1–5000 (default 2000). Unknown parameters are refused.
+
+For example, a `bucket=2&limit=1` response over six continuous hourly bars
+closing from 01:00 through 06:00 can be:
+
+```json
+{"schemaVersion":1,"kind":"autoquant-studio-dataset-bars",
+ "dataset":{"id":"hourly","interval":"1h","clock":"continuous","assetClass":"crypto","venue":"EXAMPLE"},
+ "asset":"BTC","bucket":2,"from":"2025-01-01T06:00:00Z","to":"2025-01-01T06:00:00Z",
+ "columns":["closeTime","open","high","low","close","volume"],
+ "bars":[ ["2025-01-01T06:00:00Z",104,108,103,107,25] ],
+ "truncated":{"omitted":2,"suggestedBucket":4},"partialTrailingBars":0,"assets":["BTC"]}
+```
+
+Rows ascend by close. Continuous intraday buckets share the package's UTC
+midnight anchor; session buckets restart at the session open. A query selects
+aggregate **closes**: moving `from` does not change a bucket's open. Open and
+close are first/last, high/low are extrema, and volume is the sum or `null`
+when unavailable. `partialTrailingBars` counts base rows in the requested
+range discarded at the end of a segment or at `to`. It is not a truncation
+count. `truncated` is `null` or names the **oldest complete bars** omitted and
+the smallest bucket whose complete bars fit. `from`/`to` are the first/last
+returned closes, both `null` for `bars:[]`. For `clock:"session-date"`,
+midnight represents the recorded date, not an inferred exchange close.
+
+A Project with Runs also returns `"splits":[{"name":"validation","from":"2025-01-01T00:00:00Z","to":"2025-02-01T00:00:00Z"}]`
+(example). Only published boundaries for the bound data are included; an
+unavailable protocol gives `[]`. Staged data and Projects without Runs omit
+`splits`. The response ETag supports `If-None-Match` (304, empty body).
+
+Errors contain only `{"error":{"code":"studio.asset-unknown"}}` (example):
+
+| HTTP | `error.code` | Meaning |
+| --- | --- | --- |
+| 404 | `studio.dataset-unknown` | No visible recorded dataset |
+| 404 | `studio.project-unknown` | No visible Project |
+| 422 | `studio.asset-unknown` | Symbol absent from the declaration |
+| 422 | `studio.bars-query` | Invalid selector count, parameter, instant, order, bucket or limit |
+| 422 | `studio.dataset-invalid` | Ambiguous or unverifiable data |
+
 ### Check the Project's market data
 
 Workspace and Project snapshots put `marketData:{"verification":"recorded-manifest"}`
@@ -1617,7 +1665,27 @@ series consists of correlation contributions. The tear sheet's own
 
 `library.strategy.lineage.mandate` adds `question` from the desk's bound request. Example excerpt: `{"question":"Does the costed long-only book retain the factor's validation signal?","direction":"long"}`; `positionRoles`, `benchmarkPolicy` and `portfolioPolicy` are unchanged. `lineage` remains `null` on a desk with no Factor conversion lineage.
 
-There is **no desk-leader fork endpoint**. On a coordinated desk `{"actionId":"strategy.build","project":"parent","params":{}}` starts the existing admitted Portfolio Study; `newProject` and `mandate` are not accepted on that route (`422 validation.failed`, `schema.unknown-field`). Core `project from-factor` gives `conversion.not-factor-lab` on a desk. It requires the canonical candidate of a standalone Factor Lab to match the latest successful Factor Run. An edited Portfolio leader is neither that canonical source nor necessarily today's worktree. Rebuilding from the original Factor would drop the edit. A safe new planner must verify the frozen parent leader, record both ancestry references, bind exact market data and the mandate to both confirmations, and reconcile both lineages' trial ledgers without double counting. See [[docs/design/factor-to-portfolio-conversion]] for the proposed Core change; it is not an implemented API.
+`strategy.build` is unchanged: `{"actionId":"strategy.build","project":"parent","params":{}}` starts the admitted Portfolio Study on an existing desk. It does not accept `newProject` or `mandate` there. To create a different strategy, preview **`strategy.fork`** on a non-holdout desk with Factor lineage and a kept Portfolio candidate. Supply `actionId`, `project` and `params:{session,newProject,mandate}`; `mandate` is the same complete `autoquant-strategy-mandate` object used by Factor conversion.
+
+The action envelope's `data` has this shape (types shown; `mandate` and
+`request` are the complete Core objects):
+
+```text
+{actionId:"strategy.fork", project, params:{session,newProject,mandate},
+ argv:[string,...], display, commandHash, writes, requiresSecondConfirm:true,
+ timeoutSeconds:300, trial:{inheritedSourceTrials,notice}, mandate, mandateSha256,
+ request, parentDesk:{projectId,studyId,sessionId,leaderRunId,resultHash,sourceHash,lineageHash},
+ fork:{newProject,sourceProjectId,sourceRunId,fingerprint}}
+```
+
+A successful launch returns HTTP 202 with `data:{jobId,status,commandHash,project}`;
+`project` is the **new** desk id. The initial response acknowledges a job, not a
+successful construction. Read that job's terminal result before opening the child.
+
+
+Launch the previewed body with `confirm:true`, its unchanged `commandHash`, and `secondConfirm:true`. The confirmed job creates the target but no Run, Session, gate decision or verdict. A separate `session.start` preview enforces the ordinary trial-family gate. `library.strategy.lineage.sourceProjectId` and `sourceRunId` still identify the original Factor. On a fork only, the additional `parentDesk` object publishes `projectId`, `studyId`, `sessionId`, `leaderRunId`, `resultHash`, `sourceHash`, and `lineageHash`; `lineage.sourceHash` identifies the new seed. No code is read from a draft or inferred from a score.
+
+The action returns `400 studio.confirm-required` or `400 studio.second-confirm-required` for missing confirmations, `409 studio.stale-preview` for a changed command hash, and `409 studio.busy` for a conflicting job. A Core refusal is `409 studio.blocked` with its cause in `error.issues[].code`, e.g. `fork.no-leader`, `fork.parent`, or `conversion.data-mismatch`. A worker whose fingerprint no longer matches refuses with `fork.stale-preview`. See [[docs/design/factor-to-portfolio-conversion]].
 
 ### Single-asset Factor returns
 
