@@ -11,10 +11,10 @@ import jsonschema
 import numpy as np
 import pandas as pd
 
-from autoquant import analogs
-from autoquant.cli import main
-from autoquant.factor_runtime import build_factor_panel, evaluate_factor
-from autoquant.workspace import AutoQuantValidationError
+import autoquant.factor.analogs as analogs
+from autoquant.cli.cli import main
+from autoquant.factor.factor_runtime import build_factor_panel, evaluate_factor
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -206,7 +206,7 @@ class AnalogSearchTests(unittest.TestCase):
         from urllib.parse import urlencode
         from urllib.request import urlopen
 
-        from autoquant.studio import create_studio_server
+        from autoquant.studio.studio import create_studio_server
 
         run = "run-20260802T024637192531Z-c704a397cdb5"
         output = io.StringIO()

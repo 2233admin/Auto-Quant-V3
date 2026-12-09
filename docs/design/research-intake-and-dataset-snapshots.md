@@ -75,18 +75,18 @@ revision; AutoQuant preserves but does not authenticate that caller claim.
 ## Authoritative locations
 
 - Package validation, normalization, snapshot materialization, and intake
-  verification: `autoquant/intake.py`
+  verification: `autoquant/data/intake.py`
 - Completed-bar aggregation, reconciliation, and causal alignment:
-  `autoquant/intervals.py`
-- Transactional Project construction: `autoquant/workspace.py` and
-  `autoquant/templates.py`
-- Public command/schema/capability projection: `autoquant/cli.py` and
-  `autoquant/capabilities.py`
-- Read-only observation: `autoquant/studio.py` and
+  `autoquant/data/intervals.py`
+- Transactional Project construction: `autoquant/core/workspace.py` and
+  `autoquant/core/templates.py`
+- Public command/schema/capability projection: `autoquant/cli/cli.py` and
+  `autoquant/cli/capabilities.py`
+- Read-only observation: `autoquant/studio/studio.py` and
   `autoquant/studio_assets/`
 - Deterministic contract tests: `tests/test_intake.py` and
   `tests/test_cli.py`
-- Request-derived position authority: `autoquant/mandates.py`
+- Request-derived position authority: `autoquant/core/mandates.py`
 
 ## External package
 
@@ -335,7 +335,7 @@ disclosed evidence rather than privileged intake authority.
 
 ### TradingView chart-export adapter
 
-`autoquant/tradingview_csv.py` (`python -m autoquant.tradingview_csv`)
+`autoquant/data/tradingview_csv.py` (`python -m autoquant.data.tradingview_csv`)
 converts TradingView "Export chart data" CSV files into one V3 continuous
 24/7 UTC package that then goes through ordinary strict intake. Every rule
 below is part of the contract:

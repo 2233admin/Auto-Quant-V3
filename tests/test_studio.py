@@ -16,18 +16,18 @@ from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from autoquant.research import run_campaign
-from autoquant.runs import harness_identity
-from autoquant.sessions import evaluate_experiment, start_session
-from autoquant.studies import create_study, hash_json
-from autoquant.studio import (
+from autoquant.desk.research import run_campaign
+from autoquant.core.runs import harness_identity
+from autoquant.core.sessions import evaluate_experiment, start_session
+from autoquant.core.studies import create_study, hash_json
+from autoquant.studio.studio import (
     _RequestActivity,
     build_studio_snapshot,
     create_studio_server,
     resolve_studio_launch,
 )
-from autoquant.version import current_version
-from autoquant.workspace import (
+from autoquant.core.version import current_version
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -825,7 +825,7 @@ class StudioObservationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             workspace, project, _ = self._setup(directory)
             other = project.manifest.id
-            from autoquant.studio import build_project_snapshot
+            from autoquant.studio.studio import build_project_snapshot
 
             ok = build_project_snapshot(workspace.root_dir, other, project_id=other)
             self.assertEqual([item["id"] for item in ok["projects"]], [other])
@@ -1031,7 +1031,7 @@ class StudioObservationTests(unittest.TestCase):
                 )
 
     def test_workspace_summary_carries_host_marker_only_when_managed(self) -> None:
-        from autoquant.studio import (
+        from autoquant.studio.studio import (
             MANAGED_SNAPSHOT_HOST,
             workspace_summary_from_snapshot,
         )
@@ -1084,12 +1084,12 @@ class StudioObservationTests(unittest.TestCase):
         self.assertFalse(explicit.open_browser)
 
     def test_managed_cli_forces_no_browser_and_exact_bind(self) -> None:
-        from autoquant.cli import main
+        from autoquant.cli.cli import main
 
         environment = self._managed_environment(49321)
         with (
             mock.patch.dict(os.environ, environment, clear=True),
-            mock.patch("autoquant.cli.serve_studio") as serve,
+            mock.patch("autoquant.cli.cli.serve_studio") as serve,
         ):
             exit_code = main(["studio", "serve", "."])
 

@@ -9,13 +9,13 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 from urllib.request import urlopen
 
-from autoquant import factor_explorer
-from autoquant.factor_tearsheet_reader import load_tearsheet
-from autoquant.run_history import history_row
-from autoquant.runs import list_runs, load_run
-from autoquant.studio import build_studio_snapshot, create_studio_server
-from autoquant.studio_compare import serve_history
-from autoquant.workspace import load_project
+import autoquant.factor.factor_explorer as factor_explorer
+from autoquant.factor.factor_tearsheet_reader import load_tearsheet
+from autoquant.evidence.run_history import history_row
+from autoquant.core.runs import list_runs, load_run
+from autoquant.studio.studio import build_studio_snapshot, create_studio_server
+from autoquant.studio.studio_compare import serve_history
+from autoquant.core.workspace import load_project
 from tests.test_factor_conversion import SOURCE, build_source
 from tests.test_factor_explorer import rehash_run
 

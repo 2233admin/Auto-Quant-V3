@@ -9,7 +9,7 @@ import jsonschema
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_derived import (
+from autoquant.factor.factor_derived import (
     IC_MAXIMUM_LAG,
     MIN_SAMPLE_BARS,
     autocorrelation,
@@ -18,15 +18,15 @@ from autoquant.factor_derived import (
     histogram,
     ic_distribution,
 )
-from autoquant.factor_explorer import (
+from autoquant.factor.factor_explorer import (
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
     load_factor_diagnostics,
 )
-from autoquant.factor_tearsheet_reader import load_tearsheet
+from autoquant.factor.factor_tearsheet_reader import load_tearsheet
 from autoquant.project_templates.ohlcv_factor_lab.factor_diagnostics import (
     hac_inference,
 )
-from autoquant.runs import load_run
+from autoquant.core.runs import load_run
 from tests.test_factor_explorer import make_lab
 
 ROLES = {"train": "training", "validation": "selection", "test": "visible-audit"}

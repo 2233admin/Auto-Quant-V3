@@ -310,7 +310,7 @@ Project-level lane composition is defined in
 [[docs/design/program-research-dossiers]].
 
 The implementation boundary for Session comparison is
-`autoquant/decision_matrix.py`; CLI and Studio consume that Core read model
+`autoquant/evidence/decision_matrix.py`; CLI and Studio consume that Core read model
 without reimplementing metric choice or verdict semantics.
 
 ## Version and release cadence
@@ -472,36 +472,62 @@ cannot own Workspace, Project, or evidence semantics.
 - A generic plugin marketplace, distributed workflow scheduler, or ML
   platform before concrete Projects require those capabilities.
 
+## Package layout
+
+`autoquant/` groups its modules by domain. A module belongs to the subpackage
+whose question it answers:
+
+| Subpackage | Owns |
+| --- | --- |
+| `cli/` | `aq` parsing, command groups, capability discovery, progress |
+| `core/` | Workspace, Project, template, Study, Run, Session and Check identity; selection, leases, verified reads, version and shared contracts (horizons, mandates, prediction modes) |
+| `data/` | Intake, interval aggregation, OHLCV reading, data quality, provider identity, cross-section tables, position snapshots |
+| `factor/` | Factor runtime, claims, diagnostics, tear sheets, lineage, feature space and analogs |
+| `portfolio/` | Portfolio, allocation, Book Risk, path stress, RL explorers and the strategy report |
+| `events/` | Price-event Studies and their explorer |
+| `evidence/` | Run comparison and history, Reports, Reviews, Dossiers, Holdouts, decision support |
+| `desk/` | Research programs and agendas, local research, trial families and gate, desk forks, briefs, handoff, orientation |
+| `studio/` | Studio server, actions, assistant and every Studio read model |
+
+Vendored trees stay at the package root: `project_templates/`,
+`workspace_skills/`, `shinka_research/`, `studio_app/` and `studio_assets/`.
+Template Judges, Workspace Skill scripts and Projects import 22 modules by
+their pre-layout path (`autoquant.intervals`, `autoquant.factor_runtime`, ...).
+Each such path is a `sys.modules` alias of the moved module, so vendored Judge
+bytes and their `judgeHash` do not change with the layout. New Core code
+imports the subpackage path. `scripts/reorganize_package.py --print` prints
+the full module map.
+
 ## Authoritative locations
 
 - Current Harness package and public command: `autoquant/` and `aq`
-- Workspace/Project implementation: `autoquant/workspace.py`
-- Agent CLI implementation: `autoquant/cli.py`, `autoquant/cli_contract.py`,
-  and `autoquant/capabilities.py`
-- Study identity and source closures: `autoquant/studies.py`
-- Bounded execution and immutable evidence: `autoquant/runs.py`
+- Workspace/Project implementation: `autoquant/core/workspace.py`
+- Agent CLI implementation: `autoquant/cli/cli.py`, `autoquant/cli/cli_contract.py`,
+  and `autoquant/cli/capabilities.py`
+- Study identity and source closures: `autoquant/core/studies.py`
+- Bounded execution and immutable evidence: `autoquant/core/runs.py`
 - Governed Session/Experiment research and promotion:
-  `autoquant/sessions.py`
+  `autoquant/core/sessions.py`
 - Bounded external Researcher orchestration and Campaign evidence:
-  `autoquant/research.py`
-- Delegated request and derived Brief contracts: `autoquant/briefs.py`
+  `autoquant/desk/research.py`
+- Delegated request and derived Brief contracts: `autoquant/desk/briefs.py`
 - Immutable Session- and Run-bound Research Report publication and
   verification, including append-only Review-governed Run Report correction
-  lineage: `autoquant/reports.py` and `autoquant/run_reports.py`
+  lineage: `autoquant/evidence/reports.py` and `autoquant/evidence/run_reports.py`
 - Immutable Project Research Dossier composition and verification:
-  `autoquant/dossiers.py`
+  `autoquant/evidence/dossiers.py`
 - Frozen cross-Project external-period binding and result verification:
-  `autoquant/holdouts.py`
-- Verified Studio snapshot and local HTTP server: `autoquant/studio.py`
+  `autoquant/evidence/holdouts.py`
+- Verified Studio snapshot and local HTTP server: `autoquant/studio/studio.py`
 - Verified Portfolio Run diagnostic projection:
-  `autoquant/portfolio_explorer.py`
+  `autoquant/portfolio/portfolio_explorer.py`
 - Price-event authority and strict immutable projection:
-  `autoquant/event_studies.py` and `autoquant/event_explorer.py`
+  `autoquant/events/event_studies.py` and `autoquant/events/event_explorer.py`
 - Packaged browser presentation: `autoquant/studio_assets/`
-- Project template construction: `autoquant/templates.py` and
+- Project template construction: `autoquant/core/templates.py` and
   `autoquant/project_templates/`
 - Request-driven dataset intake and Project snapshot verification:
-  `autoquant/intake.py`
+  `autoquant/data/intake.py`
 - Canonical Workspace/Project format: [[docs/PROJECT_FORMAT]]
 - Canonical CLI contract: [[docs/CLI]]
 - Workspace/Project design: [[docs/design/workspace-project-boundaries]]

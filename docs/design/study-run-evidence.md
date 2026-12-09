@@ -44,11 +44,11 @@ remains layered above that protocol.
 
 ## Source of truth
 
-- Study schema, loading, closures, and identity: `autoquant/studies.py`
+- Study schema, loading, closures, and identity: `autoquant/core/studies.py`
 - Judge execution, RunResult publication, and immutable verification:
-  `autoquant/runs.py`
-- Human/Agent operations: `autoquant/cli.py`
-- Machine capability descriptors: `autoquant/capabilities.py`
+  `autoquant/core/runs.py`
+- Human/Agent operations: `autoquant/cli/cli.py`
+- Machine capability descriptors: `autoquant/cli/capabilities.py`
 - Canonical formats: [[docs/PROJECT_FORMAT]]
 - Canonical commands and envelopes: [[docs/CLI]]
 - Focused evidence tests: `tests/test_studies.py`, `tests/test_runs.py`, and

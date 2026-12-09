@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant.local_research import LocalResearchPlan, extract_candidates
-from autoquant.research import load_campaign, run_campaign
-from autoquant.sessions import load_session, start_session
-from autoquant.studies import create_study
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.desk.local_research import LocalResearchPlan, extract_candidates
+from autoquant.desk.research import load_campaign, run_campaign
+from autoquant.core.sessions import load_session, start_session
+from autoquant.core.studies import create_study
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import SUCCESS_JUDGE, make_project, study_definition
 
 DIGEST = "1" * 64
@@ -88,7 +88,7 @@ class LocalResearchTests(unittest.TestCase):
                 )
             ), DIGEST
 
-        with patch("autoquant.local_research._model_json", side_effect=respond):
+        with patch("autoquant.desk.local_research._model_json", side_effect=respond):
             campaign = self._run()
         self.assertEqual(campaign.result["status"], "budget_exhausted")
         self.assertEqual(
@@ -119,7 +119,7 @@ class LocalResearchTests(unittest.TestCase):
             dict(preset="up", hypothesis="test", expected_effect="change", score=13)
         )
         with patch(
-            "autoquant.local_research._model_json", return_value=(output, DIGEST)
+            "autoquant.desk.local_research._model_json", return_value=(output, DIGEST)
         ):
             campaign = self._run()
         self.assertEqual(campaign.result["status"], "failed")
@@ -137,7 +137,7 @@ class LocalResearchTests(unittest.TestCase):
         session = load_session(self.project, self.session_id)
         candidate = session.worktree_project.root_dir / TARGET
         write_json(candidate, {"score": 3.0})
-        with patch("autoquant.local_research._model_json") as model:
+        with patch("autoquant.desk.local_research._model_json") as model:
             with self.assertRaisesRegex(
                 AutoQuantValidationError, "unchanged Session leader"
             ):
@@ -168,7 +168,7 @@ class FeatureExtractionTests(unittest.TestCase):
             )
             bad = {**item, "evidenceLine": 3}
             with patch(
-                "autoquant.local_research._model_json",
+                "autoquant.desk.local_research._model_json",
                 return_value=(json.dumps({"items": [bad]}), DIGEST),
             ):
                 with self.assertRaisesRegex(
@@ -177,7 +177,7 @@ class FeatureExtractionTests(unittest.TestCase):
                     extract_candidates(text, MODEL, receipt)
             self.assertFalse(receipt.exists())
             with patch(
-                "autoquant.local_research._model_json",
+                "autoquant.desk.local_research._model_json",
                 return_value=(
                     json.dumps({"items": [item, {**item, "id": "repeat"}]}),
                     DIGEST,

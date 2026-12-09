@@ -8,19 +8,19 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from autoquant.intake import prepare_project_intake
-from autoquant.portfolio_explorer import _parse_daily
-from autoquant.portfolio_performance import _path_projection
-from autoquant.portfolio_explorer import load_portfolio_diagnostics
-from autoquant.run_history import history_row
-from autoquant.runs import execute_study, load_run, run_read_memo
-from autoquant.sessions import start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.studio_compare import serve_history
-from autoquant.studio_library import library_projection
-from autoquant.studio_trials import session_trials
-from autoquant.templates import PORTFOLIO_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace, load_project
+from autoquant.data.intake import prepare_project_intake
+from autoquant.portfolio.portfolio_explorer import _parse_daily
+from autoquant.portfolio.portfolio_performance import _path_projection
+from autoquant.portfolio.portfolio_explorer import load_portfolio_diagnostics
+from autoquant.evidence.run_history import history_row
+from autoquant.core.runs import execute_study, load_run, run_read_memo
+from autoquant.core.sessions import start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.studio.studio_compare import serve_history
+from autoquant.studio.studio_library import library_projection
+from autoquant.studio.studio_trials import session_trials
+from autoquant.core.templates import PORTFOLIO_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import write_intake_inputs
 from tests.test_studio_history_curves import retain_run_artifacts
 

@@ -1,6 +1,6 @@
 """AutoQuant V3 Workspace, Project, research, and evidence primitives."""
 
-from .workspace import (
+from autoquant.core.workspace import (
     PROJECT_MANIFEST,
     WORKSPACE_LOCAL_MANIFEST,
     WORKSPACE_MANIFEST,

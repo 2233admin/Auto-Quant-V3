@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_evidence_tables import coverage_by_asset, quantile_artifact
+from autoquant.factor.factor_evidence_tables import coverage_by_asset, quantile_artifact
 from autoquant.project_templates.ohlcv_factor_lab.factor_diagnostics import (
     causal_regime_labels,
 )

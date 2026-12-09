@@ -13,7 +13,7 @@ when one exists; a direct or baseline Run without an Experiment retains its
 Core execution status. History does not manufacture a scientific verdict or
 borrow the latest object's verdict for an older Run.
 
-`autoquant/run_compare.py` owns the shared protocol check. Both Runs must have
+`autoquant/evidence/run_compare.py` owns the shared protocol check. Both Runs must have
 the same object kind, lane, exact Study id/hash, Judge/program/dependency hashes,
 dataset id and content hash, complete split windows, research horizon, cost
 contract and objective. Candidate source hashes may differ: that is the change
@@ -49,7 +49,7 @@ for both Runs. Neither endpoint executes research or changes evidence.
 
 ## Two to four Runs (issue #60)
 
-`autoquant/run_set_compare.py` owns the set comparison that CLI JSON
+`autoquant/evidence/run_set_compare.py` owns the set comparison that CLI JSON
 (`aq run compare`) and Studio (`GET /api/v1/run-compare?project=P&run=A&run=B…`,
 one `project` per `run` or one shared) read as one payload,
 `autoquant-run-set-comparison`. The set holds two to four Runs; one or five is

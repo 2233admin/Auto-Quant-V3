@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from dataclasses import replace
 
-from autoquant.runs import execute_study
-from autoquant.studies import StudySubject, create_study
-from autoquant.studio import build_workspace_summary
-from autoquant.workspace import create_project
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import StudySubject, create_study
+from autoquant.studio.studio import build_workspace_summary
+from autoquant.core.workspace import create_project
 from tests.study_helpers import make_project, study_definition
 
 

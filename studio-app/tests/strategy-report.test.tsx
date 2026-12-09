@@ -104,7 +104,7 @@ test('unavailable sections show Core’s reason in both languages', () => {
 test('unsupported Deflated Sharpe shows its reason instead of crashing', () => {
   setLanguage('en')
   const report = structuredClone(core)
-  // The shape autoquant/selection.py `_unsupported` publishes: no family, statistics null.
+  // The shape autoquant/core/selection.py `_unsupported` publishes: no family, statistics null.
   report.splits.validation.metrics.deflatedSharpe = { schemaVersion: 1, status: 'unsupported', method: null, reason: 'non-reproducible-research-family', statistics: null } as never
   for (const tab of REPORT_TABS) assert.doesNotThrow(() => render(tab, report), tab)
   const performance = render('performance', report)

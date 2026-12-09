@@ -72,7 +72,7 @@ Related: [[docs/design/studio-observation-surface]], [[docs/STUDIO]],
 
 ### Problem
 
-Studio (`autoquant/studio.py`, stdlib `ThreadingHTTPServer`, loopback) can only
+Studio (`autoquant/studio/studio.py`, stdlib `ThreadingHTTPServer`, loopback) can only
 observe. Every state-changing route answers `405 studio.read-only`
 (`do_POST` and friends in `_handler`). Beside the reference product, whose
 factor page offers new factor, edit code, run analysis, save version, build
@@ -146,11 +146,11 @@ owner's own mistakes. The operator and the OS account are trusted.
 | DNS rebinding: attacker domain resolves to 127.0.0.1 and reads or posts to the server | Every request must carry a `Host` header in an allowlist built at startup: `127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>` for the bound port. Anything else gets `403 studio.host`. This applies to GET too once actions are enabled |
 | CSRF from another origin | Per-process random token (32 bytes, `secrets.token_urlsafe`) generated at server start, never written to disk. It is delivered only in the HTML bootstrap of the shell (a `<meta name="studio-action-token">` or an inline JSON block) and the browser echoes it in the header `X-Studio-Token`. Compared with `hmac.compare_digest`. In addition: POST only for mutation; `Content-Type` must be `application/json` (a cross-site form cannot send it without a preflight); if `Origin` is present it must equal `http://<allowed host>` exactly; if absent, `Sec-Fetch-Site` must be `same-origin` or `none`; no CORS headers are ever sent, and `OPTIONS` stays 405 |
 | Token theft through a cached or framed page | The shell already sets a restrictive CSP and denies framing; the shell with the token is served `Cache-Control: no-store`. The token is not placed in a URL or a cookie |
-| Command injection | Never a shell. The child is started with `subprocess.Popen(argv_list, shell=False)`. The argv comes from a fixed template in the catalog; user values fill only typed slots validated against a schema (pattern, length, enum) and are passed as single argv elements. A value beginning with `-` is rejected unless the slot is a declared flag. The executable is the current interpreter's `aq` entry (`[sys.executable, "-m", "autoquant.cli", ...]`), not a PATH lookup |
+| Command injection | Never a shell. The child is started with `subprocess.Popen(argv_list, shell=False)`. The argv comes from a fixed template in the catalog; user values fill only typed slots validated against a schema (pattern, length, enum) and are passed as single argv elements. A value beginning with `-` is rejected unless the slot is a declared flag. The executable is the current interpreter's `aq` entry (`[sys.executable, "-m", "autoquant.cli.cli", ...]`), not a PATH lookup |
 | Path traversal and escape | Every path slot is resolved and must lie inside the served Workspace (`Path.resolve().relative_to(workspace)`), reuse the same confinement helpers Core uses for Project paths, and symlink and junction escapes are rejected after resolution. Project ids and Session ids are matched against ids that the verified snapshot lists, not free text |
 | Runaway or concurrent work | One active job per Project; a second request returns `409 studio.busy` naming the active job. A hard wall-clock timeout per action (catalog column), then terminate and kill the process tree. Child stdout and stderr are read incrementally into a ring buffer capped at 256 KiB each; excess is dropped and flagged `truncated` |
 | Secret leakage to children and logs | The child environment is built from an allowlist (`PATH`, `SYSTEMROOT`, `TEMP`/`TMP`, `HOME`/`USERPROFILE`, `PYTHONUTF8`, `VIRTUAL_ENV`, `UV_*` cache variables), not inherited wholesale; anything matching `*TOKEN*`, `*KEY*`, `*SECRET*`, `*PASSWORD*` is dropped even if listed. The Studio token is never passed to children and never logged. Output tails are returned only to the page that holds the token |
-| Tampering or denial of the audit trail | Append-only `.autoquant/studio-actions.jsonl` under the Workspace (the `cache` directory in `autoquant/workspace.py`); opened in append mode, one JSON object per line, fsync on finish; the file is created with owner-only permissions where the OS supports it |
+| Tampering or denial of the audit trail | Append-only `.autoquant/studio-actions.jsonl` under the Workspace (the `cache` directory in `autoquant/core/workspace.py`); opened in append mode, one JSON object per line, fsync on finish; the file is created with owner-only permissions where the OS supports it |
 | Owner clicks the wrong thing | The confirm step shows the exact argv as a command line, a command hash, the Project, the trial counter effect (see selection integrity below), and for write actions a plain-language "writes" line. No action runs on first click |
 | Stale confirmation | The create request must echo the `commandHash` the server returned from a preview call; the server recomputes it from the validated parameters and the current Project state fingerprint (the same `SnapshotCache` fingerprint idea) and rejects a mismatch with `409 studio.stale-preview`, so state that changed between preview and confirm cannot be run blind |
 | Bypassing the flag | Without `--allow-actions` the action routes do not exist (`404`), the token is not generated, and the shell does not render action buttons. The snapshot advertises `"actions": {"enabled": false}` so the UI hides them from Core-provided truth, not browser guesswork |
@@ -166,7 +166,7 @@ One line per job, written at creation and again at finish (two lines per job,
 joined by `jobId`; append-only, never rewritten):
 
 ```json
-{"schemaVersion":1,"event":"started","jobId":"job-20261101T101500Z-ab12","actionId":"experiment.evaluate","argv":["python","-m","autoquant.cli","experiment","evaluate","D:/ws","--project","p1","--session","s-0004","--hypothesis","...","--json"],"commandHash":"sha256:...","project":"p1","tokenId":"a1b2c3","startedAt":"..."}
+{"schemaVersion":1,"event":"started","jobId":"job-20261101T101500Z-ab12","actionId":"experiment.evaluate","argv":["python","-m","autoquant.cli.cli","experiment","evaluate","D:/ws","--project","p1","--session","s-0004","--hypothesis","...","--json"],"commandHash":"sha256:...","project":"p1","tokenId":"a1b2c3","startedAt":"..."}
 {"schemaVersion":1,"event":"finished","jobId":"job-...","exitCode":0,"endedAt":"...","status":"succeeded","createdRefs":{"experimentId":"exp-...","runId":"run-..."},"truncated":false}
 ```
 
@@ -177,7 +177,7 @@ verdict, and a missing or edited log cannot change any Core object.
 
 ## Action catalog v1
 
-The catalog is a Python constant in `autoquant/studio_actions.py` (a new module;
+The catalog is a Python constant in `autoquant/studio/studio_actions.py` (a new module;
 `studio.py` only wires it). Each action has an id, an argv template, typed
 parameters, preconditions evaluated from the verified snapshot (never from
 browser state), a timeout, and a classification. `<ws>` is the served
@@ -218,7 +218,7 @@ Two catalog rules follow from the table:
 
 ### Strategy build boundary
 
-`autoquant/studio_strategy.py` reads the strict research-program projection;
+`autoquant/studio/studio_strategy.py` reads the strict research-program projection;
 Studio does not derive admission from a displayed Supported word or metric
 signs. A standalone Factor Lab refuses preview and launch with the conversion
 gap and a research-desk intake CLI path. No existing Run is copied or relabelled,

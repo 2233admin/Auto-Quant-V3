@@ -5,25 +5,25 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.factor_tearsheet_reader import load_tearsheet
-from autoquant.intake import load_project_intake, prepare_project_intake
-from autoquant.runs import list_runs, load_run
-from autoquant.sessions import (
+from autoquant.factor.factor_tearsheet_reader import load_tearsheet
+from autoquant.data.intake import load_project_intake, prepare_project_intake
+from autoquant.core.runs import list_runs, load_run
+from autoquant.core.sessions import (
     evaluate_experiment,
     list_experiments,
     list_sessions,
     load_session,
     start_session,
 )
-from autoquant.studies import load_study
-from autoquant.studio import create_studio_server
-from autoquant.studio_actions import ActionError
-from autoquant.studio_ideas import idea_view
-from autoquant.studio_trials import frozen_parameters
-from autoquant.templates import OHLCV_STUDY_ID as STUDY
-from autoquant.trial_families import family_state
-from autoquant.trial_family_ledger import declare_family
-from autoquant.workspace import create_project, initialize_workspace, load_project
+from autoquant.core.studies import load_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_actions import ActionError
+from autoquant.studio.studio_ideas import idea_view
+from autoquant.studio.studio_trials import frozen_parameters
+from autoquant.core.templates import OHLCV_STUDY_ID as STUDY
+from autoquant.desk.trial_families import family_state
+from autoquant.desk.trial_family_ledger import declare_family
+from autoquant.core.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import (
     write_multi_interval_inputs,
     write_session_interval_inputs,

@@ -20,8 +20,8 @@ from urllib.parse import urlencode
 # Direct script invocation needs the checkout's fixture helpers on the path.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from autoquant.studio import create_studio_server
-from autoquant.workspace import initialize_workspace
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.workspace import initialize_workspace
 from tests.intake_helpers import write_multi_interval_inputs
 
 ASSETS = ("BTC", "ETH", *(f"COIN{i:02d}" for i in range(28)))

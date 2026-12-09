@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_tearsheet import (
+from autoquant.factor.factor_tearsheet import (
     MIN_GROUP_MEMBERS,
     MIN_SAMPLE_BARS,
     SCHEMA_VERSION,

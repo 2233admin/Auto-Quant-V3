@@ -12,14 +12,17 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from autoquant.checks import execute_candidate_check
-from autoquant.holdouts import HOLDOUT_DIRECTORY
-from autoquant.runs import execute_study
-from autoquant.sessions import evaluate_experiment, start_session
-from autoquant.studies import create_study
-from autoquant.studio import create_studio_server
-from autoquant.studio_openalice import OPENALICE_DEFAULT_WEB_PORT, openalice_handoff
-from autoquant.workspace import create_project
+from autoquant.core.checks import execute_candidate_check
+from autoquant.evidence.holdouts import HOLDOUT_DIRECTORY
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import evaluate_experiment, start_session
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_openalice import (
+    OPENALICE_DEFAULT_WEB_PORT,
+    openalice_handoff,
+)
+from autoquant.core.workspace import create_project
 from tests.study_helpers import SUCCESS_JUDGE, make_project, study_definition
 
 

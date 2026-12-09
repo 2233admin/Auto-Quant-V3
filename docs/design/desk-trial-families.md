@@ -20,7 +20,7 @@ route.
 
 ## Question fingerprint
 
-`autoquant/trial_families.py` derives one fingerprint per Project Study
+`autoquant/desk/trial_families.py` derives one fingerprint per Project Study
 (method `question-and-caller-scope-v2`). Exactly these fields define "the
 same hypothesis":
 

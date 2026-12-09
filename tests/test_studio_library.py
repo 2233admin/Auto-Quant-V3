@@ -13,11 +13,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from autoquant.intake import prepare_project_intake
-from autoquant.runs import execute_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.studio_library import library_projection
-from autoquant.workspace import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.studio.studio_library import library_projection
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -119,16 +119,16 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
             run = SimpleNamespace(result={"dataset": dataset or run_dataset()})
             with (
                 mock.patch(
-                    "autoquant.studio_library.load_run",
+                    "autoquant.studio.studio_library.load_run",
                     return_value=run,
                     side_effect=load_error,
                 ),
                 mock.patch(
-                    "autoquant.studio_library.build_research_family",
+                    "autoquant.studio.studio_library.build_research_family",
                     return_value=SimpleNamespace(projection={"totalExecutions": 1}),
                 ),
                 mock.patch(
-                    "autoquant.studio_library.build_selection_adjustment",
+                    "autoquant.studio.studio_library.build_selection_adjustment",
                     return_value={"passes": True},
                 ),
             ):

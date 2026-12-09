@@ -11,11 +11,11 @@ from http.client import HTTPConnection
 from pathlib import Path
 from urllib.parse import urlencode
 
-from autoquant.intake import prepare_project_intake
-from autoquant.runs import execute_study
-from autoquant.studio import create_studio_server
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.intake_helpers import (
     write_intake_inputs,
     write_multi_interval_inputs,

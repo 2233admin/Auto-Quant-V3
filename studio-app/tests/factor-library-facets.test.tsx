@@ -26,7 +26,7 @@ const library = (workspace: WorkspaceSummary, layout: 'list' | 'cards' = 'list')
   <ActionsProvider workspace={workspace} routeKey="factors" go={() => {}} refresh={() => {}}><FactorLibrary workspace={workspace} go={() => undefined} /></ActionsProvider>,
 )))
 
-/** A bound research request shaped like `request_for` in `autoquant/studio_ideas.py`. */
+/** A bound research request shaped like `request_for` in `autoquant/studio/studio_ideas.py`. */
 const request = (assets: [string, string | null][], prediction: string[] | null, extra: Record<string, unknown> = {}) => ({
   title: 'Request title', question: 'q', decisionContext: 'Test whether the authored Factor ranks forward returns; no trading decision.',
   constraints: ['Factor research only. No trading authority.'], hypotheses: ['Short-term reversal in liquid names'],

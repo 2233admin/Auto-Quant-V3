@@ -15,21 +15,21 @@ from unittest import mock
 
 import jsonschema
 
-from autoquant.cli import main
-from autoquant.handoff import HANDOFF_FILE, RESEARCH_HANDOFF_JSON_SCHEMA
-from autoquant.market_data_identity import (
+from autoquant.cli.cli import main
+from autoquant.desk.handoff import HANDOFF_FILE, RESEARCH_HANDOFF_JSON_SCHEMA
+from autoquant.data.market_data_identity import (
     decode_openalice_source_uri,
     encode_openalice_source_uri,
 )
-from autoquant.research_verdict import factor_development_verdict
-from autoquant.trial_families import (
+from autoquant.evidence.research_verdict import factor_development_verdict
+from autoquant.desk.trial_families import (
     family_state,
     load_ledger,
     normalize_question,
     study_fingerprint,
 )
-from autoquant.trial_family_ledger import register_project
-from autoquant.workspace import load_project
+from autoquant.desk.trial_family_ledger import register_project
+from autoquant.core.workspace import load_project
 from tests.test_selection import fake_run
 
 
@@ -210,8 +210,8 @@ class DeskResearchTests(unittest.TestCase):
         self.assertEqual(state["deskTrialCount"], 2)
         ledger = load_ledger(workspace)[state["id"]]
         self.assertEqual(len(ledger["trials"]), 2)
-        from autoquant.runs import load_run
-        from autoquant.selection import build_research_family
+        from autoquant.core.runs import load_run
+        from autoquant.core.selection import build_research_family
 
         projection = build_research_family(
             project_b,
@@ -299,8 +299,8 @@ class DeskResearchTests(unittest.TestCase):
         )
 
     def test_studio_asks_the_declaration_and_records_it_through_core(self) -> None:
-        from autoquant.studio import _resolve_source, _walk_fingerprint
-        from autoquant.studio_actions import ActionError, ActionService
+        from autoquant.studio.studio import _resolve_source, _walk_fingerprint
+        from autoquant.studio.studio_actions import ActionError, ActionService
 
         workspace = self.copy()
         self.intake(
@@ -421,7 +421,9 @@ class DeskResearchTests(unittest.TestCase):
         workspace = self.copy()
         project = load_project(workspace / "projects" / "reversal-a")
         current = family_state(project, STUDY)
-        with mock.patch("autoquant.trial_families.bar_interval", return_value=None):
+        with mock.patch(
+            "autoquant.desk.trial_families.bar_interval", return_value=None
+        ):
             legacy = study_fingerprint(project, STUDY)
         self.assertNotEqual(legacy["familyId"], current["id"])
         directory = workspace / "trial-families"
@@ -490,25 +492,27 @@ class DeskResearchTests(unittest.TestCase):
             "claim": {"claim": "decision-signal", "outcome": "forward-return"},
             "diagnosis": {"stage": "decision-signal-positive"},
         }
-        from autoquant.selection import (
+        from autoquant.core.selection import (
             build_research_family,
             build_selection_adjustment,
         )
-        from autoquant.workspace import ProjectContext
+        from autoquant.core.workspace import ProjectContext
 
         project = ProjectContext(Path("/desk/projects/x"), mock.Mock())
         words = []
         for desk in (None, {"otherProjectTrials": 2, "id": "tf-0000000000000000"}):
             with (
                 mock.patch(
-                    "autoquant.selection.list_runs",
+                    "autoquant.core.selection.list_runs",
                     return_value=[mock.Mock(id="run-a")],
                 ),
-                mock.patch("autoquant.selection.load_run", return_value=leader),
+                mock.patch("autoquant.core.selection.load_run", return_value=leader),
                 mock.patch(
-                    "autoquant.selection.inheritance_projection", return_value=None
+                    "autoquant.core.selection.inheritance_projection", return_value=None
                 ),
-                mock.patch("autoquant.selection.desk_inheritance", return_value=desk),
+                mock.patch(
+                    "autoquant.core.selection.desk_inheritance", return_value=desk
+                ),
             ):
                 family = build_research_family(project, leader)
             adjustment = build_selection_adjustment(leader, family)
@@ -646,7 +650,7 @@ class DeskResearchTests(unittest.TestCase):
         )
 
     def test_studio_actions_use_the_same_core_gate(self) -> None:
-        from autoquant.studio_actions import ActionError, _studio_trial_gate
+        from autoquant.studio.studio_actions import ActionError, _studio_trial_gate
 
         workspace = self.copy()
         (workspace / "autoquant-research-policy.json").write_text(
@@ -666,7 +670,7 @@ class DeskResearchTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "trial-gate.budget-exhausted")
 
     def test_studio_confirmation_flag_only_for_cross_project_repetition(self) -> None:
-        from autoquant.studio_actions import _studio_trial_gate
+        from autoquant.studio.studio_actions import _studio_trial_gate
 
         workspace = self.copy()
         self.assertFalse(

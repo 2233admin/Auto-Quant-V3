@@ -19,7 +19,7 @@ It does not change the Study contract, the Judge, any Run, or any artifact. It
 does not turn a descriptive result into a causal claim or grant authority.
 
 Method referenced from the conditional-frequency statistics of the open-source
-Edge Stats project (MIT). The implementation in `autoquant/event_envelope.py`
+Edge Stats project (MIT). The implementation in `autoquant/events/event_envelope.py`
 is independent Python; no code or product name is carried over.
 
 ## Why
@@ -34,7 +34,7 @@ the counts remain visible and `estimate` and `ci95` are null.
 
 ## Where it lives
 
-`autoquant/event_explorer.py` already re-derives every population, distribution,
+`autoquant/events/event_explorer.py` already re-derives every population, distribution,
 and the conclusion from the verified immutable ledger. The envelope is one more
 read-side projection of that same verified ledger:
 

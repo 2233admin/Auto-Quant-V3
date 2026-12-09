@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_runtime import FactorRuntimeError, evaluate_factor
+from autoquant.factor.factor_runtime import FactorRuntimeError, evaluate_factor
 
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_runtime import FactorRuntimeError, evaluate_factor
+from autoquant.factor.factor_runtime import FactorRuntimeError, evaluate_factor
 
 
 META = {

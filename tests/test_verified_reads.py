@@ -5,9 +5,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from autoquant.market_data_identity import locked_snapshot_bytes
-from autoquant.runs import run_read_memo
-from autoquant.verified_reads import VerifiedReads, tree_signature
+from autoquant.data.market_data_identity import locked_snapshot_bytes
+from autoquant.core.runs import run_read_memo
+from autoquant.core.verified_reads import VerifiedReads, tree_signature
 
 
 class VerifiedReadTests(unittest.TestCase):
@@ -41,7 +41,9 @@ class VerifiedReadTests(unittest.TestCase):
             path.write_bytes(raw)
             digest = hashlib.sha256(raw).hexdigest()
             self.assertEqual(locked_snapshot_bytes(path, digest), raw)
-            with patch("autoquant.market_data_identity.file_stamp", return_value=None):
+            with patch(
+                "autoquant.data.market_data_identity.file_stamp", return_value=None
+            ):
                 self.assertEqual(locked_snapshot_bytes(path, digest), raw)
                 path.write_bytes(b'{"fixture":2}')
                 self.assertIsNone(locked_snapshot_bytes(path, digest))

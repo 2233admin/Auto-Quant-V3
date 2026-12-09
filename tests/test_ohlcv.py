@@ -6,9 +6,9 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from autoquant.intake import _read_source
-from autoquant.ohlcv import OhlcvValidationError, normalize_ohlcv
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.data.intake import _read_source
+from autoquant.data.ohlcv import OhlcvValidationError, normalize_ohlcv
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 def candles(dates: list[str]) -> pd.DataFrame:

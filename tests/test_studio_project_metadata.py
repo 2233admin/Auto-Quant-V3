@@ -7,10 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-from autoquant.studio import build_workspace_summary, create_studio_server
-from autoquant.studio_actions import ActionError
-from autoquant.studio_project_metadata import metadata, metadata_path
-from autoquant.workspace import (
+from autoquant.studio.studio import build_workspace_summary, create_studio_server
+from autoquant.studio.studio_actions import ActionError
+from autoquant.studio.studio_project_metadata import metadata, metadata_path
+from autoquant.core.workspace import (
     PROJECT_MANIFEST,
     AutoQuantValidationError,
     create_project,

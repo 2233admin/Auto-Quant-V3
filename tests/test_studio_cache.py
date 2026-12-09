@@ -10,12 +10,12 @@ from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from autoquant import studio as studio_module
-from autoquant.runs import execute_study
-from autoquant.sessions import evaluate_experiment, start_session
-from autoquant.studies import create_study
-from autoquant.studio import create_studio_server
-from autoquant.workspace import create_project
+import autoquant.studio.studio as studio_module
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import evaluate_experiment, start_session
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.workspace import create_project
 from tests.study_helpers import make_project, study_definition
 
 
@@ -119,9 +119,9 @@ class StudioSnapshotCacheTests(unittest.TestCase):
             before = json.load(page)
         future = datetime.now(timezone.utc) + timedelta(days=31)
         with (
-            mock.patch("autoquant.trial_gate.datetime", wraps=datetime) as clock,
+            mock.patch("autoquant.desk.trial_gate.datetime", wraps=datetime) as clock,
             mock.patch(
-                "autoquant.studio_snapshot_cache.time.time",
+                "autoquant.studio.studio_snapshot_cache.time.time",
                 return_value=future.timestamp(),
             ),
         ):

@@ -7,9 +7,9 @@ from dataclasses import replace
 
 import jsonschema
 
-from autoquant.recorded_datasets import recorded_dataset_reads
-from autoquant.runs import execute_study
-from autoquant.studies import (
+from autoquant.data.recorded_datasets import recorded_dataset_reads
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import (
     StudyResearchRequest,
     STUDY_JSON_SCHEMA,
     StudyUpstreamArtifact,
@@ -19,7 +19,7 @@ from autoquant.studies import (
     list_studies,
     load_study,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import make_project, request_definition, study_definition
 
 

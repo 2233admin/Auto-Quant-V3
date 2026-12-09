@@ -10,7 +10,7 @@ import { frontierAbsent, frontierUnavailableReason, NoiseFrontierChart, NoiseSec
 import * as factorMath from '../src/pages/factorMath'
 import { StrategyTuning } from '../src/pages/strategy/StrategyTuning'
 
-// Payloads written by autoquant/studio_frontier.py; tests/test_studio_frontier.py pins this file to the server output.
+// Payloads written by autoquant/studio/studio_frontier.py; tests/test_studio_frontier.py pins this file to the server output.
 const factor = fixture.factor as FactorNoiseFrontierSeries
 const portfolio = fixture.portfolio as PortfolioNoiseFrontierSeries
 const portfolioUnavailable = fixture.portfolioUnavailable as NoiseFrontierUnavailable

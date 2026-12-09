@@ -6,14 +6,14 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.decision_matrix import (
+from autoquant.evidence.decision_matrix import (
     SESSION_DECISION_MATRIX_JSON_SCHEMA,
     load_session_decision_matrix,
 )
-from autoquant.sessions import evaluate_experiment, load_session, start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import PORTFOLIO_STUDY_ID, RL_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.sessions import evaluate_experiment, load_session, start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import PORTFOLIO_STUDY_ID, RL_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

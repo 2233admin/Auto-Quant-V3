@@ -27,14 +27,14 @@ authority.
 
 ## Authoritative locations
 
-- Immutable Run and artifact verification: `autoquant/runs.py`
+- Immutable Run and artifact verification: `autoquant/core/runs.py`
 - Portfolio diagnostics loader/schema and compatibility imports:
-  `autoquant/portfolio_explorer.py`; performance/viability/path projection:
-  `autoquant/portfolio_performance.py`; shared strict primitives:
-  `autoquant/portfolio_projection.py`
-- CLI/schema/capability projection: `autoquant/cli.py` and
-  `autoquant/capabilities.py`
-- Latest-Run observation and browser presentation: `autoquant/studio.py` and
+  `autoquant/portfolio/portfolio_explorer.py`; performance/viability/path projection:
+  `autoquant/portfolio/portfolio_performance.py`; shared strict primitives:
+  `autoquant/portfolio/portfolio_projection.py`
+- CLI/schema/capability projection: `autoquant/cli/cli.py` and
+  `autoquant/cli/capabilities.py`
+- Latest-Run observation and browser presentation: `autoquant/studio/studio.py` and
   `autoquant/studio_assets/`
 - Contract and integration tests: `tests/test_portfolio_explorer.py`,
   `tests/test_cli.py`, and `tests/test_studio.py`

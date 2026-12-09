@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.intake import load_project_intake
-from autoquant.runs import list_runs
-from autoquant.sessions import list_sessions
-from autoquant.workspace import create_project, initialize_workspace, load_project
+from autoquant.data.intake import load_project_intake
+from autoquant.core.runs import list_runs
+from autoquant.core.sessions import list_sessions
+from autoquant.core.workspace import create_project, initialize_workspace, load_project
 from tests import test_studio_actions as http
 from tests.intake_helpers import (
     write_intake_inputs,

@@ -9,12 +9,12 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from autoquant.run_history import history_row, history_page, audit_visible
-from autoquant.studio_compare import _gated_factor, comparison_payload
-from autoquant.studio import create_studio_server
-from autoquant.studies import create_study
-from autoquant.runs import execute_study, list_runs, load_run
-from autoquant.workspace import load_project
+from autoquant.evidence.run_history import history_row, history_page, audit_visible
+from autoquant.studio.studio_compare import _gated_factor, comparison_payload
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.studies import create_study
+from autoquant.core.runs import execute_study, list_runs, load_run
+from autoquant.core.workspace import load_project
 from tests.study_helpers import make_project, study_definition
 from tests.test_run_compare import example_run
 

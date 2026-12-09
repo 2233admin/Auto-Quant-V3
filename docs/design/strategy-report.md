@@ -23,16 +23,16 @@ fixed Judge.
 
 ## Authoritative locations
 
-- Report projection, reconciliation and summary: `autoquant/strategy_report.py`
-- Pure statistics: `autoquant/strategy_report_metrics.py`
+- Report projection, reconciliation and summary: `autoquant/portfolio/strategy_report.py`
+- Pure statistics: `autoquant/portfolio/strategy_report_metrics.py`
 - Campaign feedback hook: `campaign_report_summary` in
-  `autoquant/local_research.py`, called from `autoquant/research.py`
-- CLI: `aq run report` in `autoquant/cli.py`; listed by `aq capabilities` as
+  `autoquant/desk/local_research.py`, called from `autoquant/desk/research.py`
+- CLI: `aq run report` in `autoquant/cli/cli.py`; listed by `aq capabilities` as
   `run.report`
-- JSON Schema: `STRATEGY_REPORT_JSON_SCHEMA` in `autoquant/strategy_report.py`,
+- JSON Schema: `STRATEGY_REPORT_JSON_SCHEMA` in `autoquant/portfolio/strategy_report.py`,
   emitted by `aq schema strategy-report`
 - Studio routes: `GET /api/v1/run-report` and
-  `GET /api/v1/run-report/episodes.csv` in `autoquant/studio_charts.py`
+  `GET /api/v1/run-report/episodes.csv` in `autoquant/studio/studio_charts.py`
   (episode CSV bytes from `episode_csv_bytes`, the same writer as
   `--episodes-csv`)
 - Studio view: `studio-app/src/pages/report/` (`?view=report`)

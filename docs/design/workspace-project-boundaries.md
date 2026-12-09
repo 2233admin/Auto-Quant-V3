@@ -55,8 +55,8 @@ own Study, Run, evaluation, research-loop, dataset-format, or Studio semantics.
 ## Source of truth
 
 - Core schemas, creation, loading, resolution, and inspection:
-  `autoquant/workspace.py`
-- CLI projection: `autoquant/cli.py`
+  `autoquant/core/workspace.py`
+- CLI projection: `autoquant/cli/cli.py`
 - Canonical public file format: [[docs/PROJECT_FORMAT]]
 - Confinement and isolation tests: `tests/test_workspace.py`
 - End-to-end CLI tests: `tests/test_cli.py`

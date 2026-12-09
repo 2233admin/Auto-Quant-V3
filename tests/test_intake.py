@@ -9,54 +9,54 @@ from pathlib import Path
 import jsonschema
 import pandas as pd
 
-from autoquant.briefs import load_research_request
-from autoquant.checks import execute_candidate_check
-from autoquant.factor_explorer import (
+from autoquant.desk.briefs import load_research_request
+from autoquant.core.checks import execute_candidate_check
+from autoquant.factor.factor_explorer import (
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
     load_factor_diagnostics,
 )
-from autoquant.factor_claims import FACTOR_CLAIM, load_factor_claim
-from autoquant.horizons import (
+from autoquant.factor.factor_claims import FACTOR_CLAIM, load_factor_claim
+from autoquant.core.horizons import (
     RESEARCH_HORIZON,
     load_research_horizon,
 )
-from autoquant.intake import (
+from autoquant.data.intake import (
     OHLCV_DATASET_PACKAGE_JSON_SCHEMA,
     load_project_intake,
     materialize_intake_dataset,
     prepare_project_intake,
     prepare_study_dataset_intake,
 )
-from autoquant.mandates import (
+from autoquant.core.mandates import (
     PORTFOLIO_MANDATE,
     load_portfolio_mandate,
 )
-from autoquant.intervals import load_multi_interval_asset
-from autoquant.portfolio_explorer import (
+from autoquant.data.intervals import load_multi_interval_asset
+from autoquant.portfolio.portfolio_explorer import (
     PORTFOLIO_DIAGNOSTICS_JSON_SCHEMA,
     load_portfolio_diagnostics,
 )
-from autoquant.prediction_modes import (
+from autoquant.core.prediction_modes import (
     FACTOR_POPULATION,
     load_factor_population,
 )
-from autoquant.orientation import build_agent_work_brief
-from autoquant.rl_explorer import (
+from autoquant.desk.orientation import build_agent_work_brief
+from autoquant.portfolio.rl_explorer import (
     RL_DIAGNOSTICS_JSON_SCHEMA,
     load_rl_diagnostics,
 )
-from autoquant.reports import publish_report
-from autoquant.run_reports import publish_run_report
-from autoquant.runs import RUN_RESULT_JSON_SCHEMA, execute_study
-from autoquant.sessions import start_session
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import hash_file, load_study
-from autoquant.templates import (
+from autoquant.evidence.reports import publish_report
+from autoquant.evidence.run_reports import publish_run_report
+from autoquant.core.runs import RUN_RESULT_JSON_SCHEMA, execute_study
+from autoquant.core.sessions import start_session
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import hash_file, load_study
+from autoquant.core.templates import (
     OHLCV_STUDY_ID,
     PORTFOLIO_STUDY_ID,
     RL_STUDY_ID,
 )
-from autoquant.workspace import (
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_or_intake_project,
     create_project,
