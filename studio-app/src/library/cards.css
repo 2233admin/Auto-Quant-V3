@@ -235,7 +235,8 @@
 .factors-library .factor-card-trend .library-spark { max-height: 32px; }
 .factors-library .factor-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: auto; }
 .factors-library .factor-card-status:empty { display: block; }
-.factors-library .factor-card > footer { margin-top: 0; }
+/* Only a card with a status row hands the free height to it; a research reference card keeps its footer at margin-top: auto. */
+.factors-library .factor-card > .factor-card-status + footer { margin-top: 0; }
 /* Strategy library: the source-factor picker and Build strategy lead the toolbar on one line; a refusal or command the
    action shows wraps under them inside the toolbar. */
 .library-toolbar .strategy-build--toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
