@@ -42,10 +42,12 @@ export const strategyMetricLine = (s: StrategySummary) => s.net
   : uiText("No Portfolio Run metrics yet")
 export const factorPoints = (s: FactorSummary) => s.points.filter(p => p.split !== 'test' || testVisible(s.protocol, { testAudit: s.testAudit }))
 
-export function LibraryTitle({ strategy = false, count }: { strategy?: boolean; count?: number }) {
+/** Page header: the name and live facts about the library (how many, last update), never a description of the page. */
+export function LibraryTitle({ strategy = false, count, updated }: { strategy?: boolean; count?: number; updated?: string | null }) {
   const language = useLanguage()
+  const facts = [count === undefined ? null : strategy ? translate(language, `${count} strategies`, `${count} 个策略`) : translate(language, `${count} factors`, `${count} 个因子`), updated ? `${uiText('Last updated')} · ${when(updated)}` : null].filter(Boolean).join(' · ')
   const micro = `${strategy ? 'STRATEGY LIBRARY' : 'FACTOR LIBRARY'}${count === undefined ? '' : ` / ${String(count).padStart(2, '0')}`}`
-  return <header className="library-title sec-bar" data-measure="title"><Icon name={strategy ? 'strategies' : 'factors'} /><h1>{strategy ? translate(language, 'Strategies', '策略') : translate(language, 'Factors', '因子')}</h1><p>{strategy ? uiText('Build and backtest portfolios') : uiText('Manage factors and run analyses')}</p><PageMark kind="barcode" micro={micro} /></header>
+  return <header className="library-title sec-bar" data-measure="title"><Icon name={strategy ? 'strategies' : 'factors'} /><h1>{strategy ? translate(language, 'Strategies', '策略') : translate(language, 'Factors', '因子')}</h1>{facts && <p className="library-title-facts mono" title={updated ?? undefined}>{facts}</p>}<PageMark kind="barcode" micro={micro} /></header>
 }
 
 /**
