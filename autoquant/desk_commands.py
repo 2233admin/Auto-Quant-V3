@@ -15,7 +15,7 @@ from .workspace import load_project, load_workspace
 
 DESK_COMMANDS = frozenset({"family.list", "family.show", "family.declare", "handoff"})
 CREATION_COMMANDS = frozenset(
-    {"project.create", "project.intake", "project.from-factor"}
+    {"project.create", "project.intake", "project.from-factor", "project.fork-desk"}
 )
 
 

@@ -696,6 +696,24 @@ CLI_COMMANDS = [
         ],
     ),
     descriptor(
+        "project.fork-desk",
+        "aq project fork-desk <workspace-dir> <parent-project> <project-id> "
+        "--session ID --mandate FILE --expected-fingerprint HASH [--json]",
+        "Create a research desk from the selected Portfolio Session's verified "
+        "leader and caller-confirmed mandate. Recheck the preview fingerprint "
+        "before creation. Records both ancestries; starts no Session or Run.",
+        "creates-artifact",
+        [
+            argument("workspace-dir", "positional", "string", True, "Existing Workspace directory."),
+            argument("parent-project", "positional", "string", True, "Parent research-desk Project id."),
+            argument("project-id", "positional", "string", True, "New research-desk Project id."),
+            argument("session", "option", "string", True, "Parent Portfolio Session id."),
+            argument("mandate", "option", "string", True, "Caller-confirmed strategy mandate JSON file."),
+            argument("expected-fingerprint", "option", "string", True, "Exact Core fingerprint from strategy.fork preview."),
+            JSON_ARGUMENT,
+        ],
+    ),
+    descriptor(
         "project.list",
         "aq project list <workspace-dir> [--json]",
         "List immediate self-contained Workspace Projects.",

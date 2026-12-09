@@ -692,6 +692,18 @@ def build_parser() -> RaisingArgumentParser:
     project_from_factor.set_defaults(command_id="project.from-factor")
     _json_argument(project_from_factor)
 
+    project_fork = project_actions.add_parser(
+        "fork-desk", help="create a research desk from a verified Portfolio Session leader"
+    )
+    project_fork.add_argument("workspace")
+    project_fork.add_argument("parent_project")
+    project_fork.add_argument("project_id")
+    project_fork.add_argument("--session", required=True, help="parent Portfolio Session id")
+    project_fork.add_argument("--mandate", required=True, help="caller-confirmed strategy mandate JSON")
+    project_fork.add_argument("--expected-fingerprint", required=True, help="exact fingerprint from the fork preview")
+    project_fork.set_defaults(command_id="project.fork-desk")
+    _json_argument(project_fork)
+
     project_list = project_actions.add_parser("list", help="list Workspace Projects")
     project_list.add_argument("workspace")
     project_list.set_defaults(command_id="project.list")
@@ -2291,6 +2303,39 @@ def _project_from_factor(args: argparse.Namespace) -> CommandResult:
                 ],
                 "creates-artifact",
             ),
+        ],
+    )
+
+
+def _project_fork_desk(args: argparse.Namespace) -> CommandResult:
+    from .desk_fork import fork_desk
+    from .factor_lineage import FACTOR_LINEAGE
+
+    project, lineage = fork_desk(
+        args.workspace,
+        args.parent_project,
+        args.project_id,
+        args.session,
+        args.mandate,
+        args.expected_fingerprint,
+    )
+    parent = lineage["parentDesk"]
+    return CommandResult(
+        "project.fork-desk",
+        {
+            "projectId": project.manifest.id,
+            "projectDir": str(project.root_dir),
+            "sourceProjectId": lineage["source"]["projectId"],
+            "parentProjectId": parent["projectId"],
+            "leaderRunId": parent["leaderRunId"],
+            "inheritedSourceTrials": lineage["trials"]["inheritedSourceTrials"],
+        },
+        f"Created research desk '{project.manifest.id}' from Portfolio leader "
+        f"{parent['leaderRunId']} in '{parent['projectId']}'. No trial was run.\n",
+        project_context(project),
+        [
+            artifact("project", project.manifest.id, project.root_dir / PROJECT_MANIFEST, immutable=False),
+            artifact("factor-lineage", lineage["source"]["projectId"], project.root_dir / FACTOR_LINEAGE, immutable=False),
         ],
     )
 
@@ -6813,6 +6858,7 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
             "project.create": _project_create,
             "project.intake": _project_intake,
             "project.from-factor": _project_from_factor,
+            "project.fork-desk": _project_fork_desk,
         }[args.command_id]
         return with_family_summary(args, handler(args))
     if args.command_id == "workspace.init":
