@@ -472,6 +472,32 @@ cannot own Workspace, Project, or evidence semantics.
 - A generic plugin marketplace, distributed workflow scheduler, or ML
   platform before concrete Projects require those capabilities.
 
+## Package layout
+
+`autoquant/` groups its modules by domain. A module belongs to the subpackage
+whose question it answers:
+
+| Subpackage | Owns |
+| --- | --- |
+| `cli/` | `aq` parsing, command groups, capability discovery, progress |
+| `core/` | Workspace, Project, template, Study, Run, Session and Check identity; selection, leases, verified reads, version and shared contracts (horizons, mandates, prediction modes) |
+| `data/` | Intake, interval aggregation, OHLCV reading, data quality, provider identity, cross-section tables, position snapshots |
+| `factor/` | Factor runtime, claims, diagnostics, tear sheets, lineage, feature space and analogs |
+| `portfolio/` | Portfolio, allocation, Book Risk, path stress, RL explorers and the strategy report |
+| `events/` | Price-event Studies and their explorer |
+| `evidence/` | Run comparison and history, Reports, Reviews, Dossiers, Holdouts, decision support |
+| `desk/` | Research programs and agendas, local research, trial families and gate, desk forks, briefs, handoff, orientation |
+| `studio/` | Studio server, actions, assistant and every Studio read model |
+
+Vendored trees stay at the package root: `project_templates/`,
+`workspace_skills/`, `shinka_research/`, `studio_app/` and `studio_assets/`.
+Template Judges, Workspace Skill scripts and Projects import 22 modules by
+their pre-layout path (`autoquant.intervals`, `autoquant.factor_runtime`, ...).
+Each such path is a `sys.modules` alias of the moved module, so vendored Judge
+bytes and their `judgeHash` do not change with the layout. New Core code
+imports the subpackage path. `scripts/reorganize_package.py --print` prints
+the full module map.
+
 ## Authoritative locations
 
 - Current Harness package and public command: `autoquant/` and `aq`
