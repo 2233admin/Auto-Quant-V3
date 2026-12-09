@@ -758,7 +758,9 @@ class JobRunner:
             return
         job.result = envelope
         data = envelope.get("data")
-        if isinstance(data, dict) and job.action_id == BUILD_ID and "lineage" in data:
+        if isinstance(data, dict) and (
+            job.action_id == FORK_ID or (job.action_id == BUILD_ID and "lineage" in data)
+        ):
             if isinstance(data.get("projectId"), str):
                 job.created_refs = {"projectId": data["projectId"]}
             return
@@ -856,6 +858,7 @@ NON_FACTOR_JUDGES = ("judges/ohlcv_portfolio.py", "judges/ohlcv_rl_factor.py")
 CHECK_ID = "session.check"
 SAVE_ID = "candidate.save"
 BUILD_ID = "strategy.build"
+FORK_ID = "strategy.fork"
 DECLARE_ID = "family.declare"
 DECLARE_TIMEOUT_SECONDS = 2 * 60
 DECLARE_WRITES = (
@@ -1882,6 +1885,10 @@ class ActionService:
     def preview(self, body: Any) -> dict[str, Any]:
         from . import studio_project_metadata as project_metadata
 
+        if isinstance(body, dict) and body.get("actionId") == FORK_ID:
+            from .studio_desk_fork import prepare
+
+            return prepare(self, body)[0]
         if isinstance(body, dict) and body.get("actionId") == "factor.variant":
             from .studio_variant import prepare
 
@@ -1938,6 +1945,11 @@ class ActionService:
     def create(self, body: Any) -> dict[str, Any]:
         from . import studio_project_metadata as project_metadata
 
+        if isinstance(body, dict) and body.get("actionId") == FORK_ID:
+            from .studio_desk_fork import launch
+
+            with self._idea_launch_lock:
+                return launch(self, body)
         if isinstance(body, dict) and body.get("actionId") == "factor.variant":
             from .studio_variant import launch
 
