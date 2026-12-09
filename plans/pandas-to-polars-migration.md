@@ -1,6 +1,6 @@
 # Replace pandas with Polars across Core, Judges and the candidate contract
 
-- Status: `proposed`
+- Status: `active`
 - Updated: `2026-12-09`
 - Tracker: issue 125
 - Related design: [[docs/design/panel-native-factor-api]],
@@ -46,7 +46,7 @@ Footprint on `main` at `eebb435a`:
   pandas objects.
 - Polars `2.2.0` publishes Python 3.15 wheels.
 
-## Decisions required before implementation
+## Decisions (settled 2026-12-09)
 
 1. **Existing Projects.** Every Project vendors its Judges, and each Run's
    `judgeHash` and `sourceHashes` bind those pandas files. With pandas
@@ -120,7 +120,8 @@ Footprint on `main` at `eebb435a`:
 
 Each phase is one PR and keeps `main` green.
 
-- [ ] P0: settle decisions 1–3; write the equivalence harness that runs a
+- [x] P0a: settle decisions 1–3 (2026-12-09).
+- [ ] P0b: write the equivalence harness that runs a
       Judge on a fixture and dumps every published metric.
 - [ ] P1: intake, snapshot normalization, `intervals.py` (fixing #104), and
       the market-clock replacement. These have no Judge change.
@@ -141,6 +142,17 @@ Each phase is one PR and keeps `main` green.
 
 - 2026-12-09 — The owner chose a full cut to Polars over a pandas plus Polars
   hybrid.
+- 2026-12-09 — The owner accepted all three recommendations:
+  1. Pre-migration Projects become historical and read-only. Their evidence
+     stays readable, and a re-execution request is refused with a stable
+     code. Continuing work upgrades the Project to the new Judges as a new
+     Study, and the family's trial count is inherited.
+  2. Venue session calendars are generated once from `exchange-calendars`
+     4.13.3 into checked-in tables, with the source version and hash
+     recorded. Runtime then has no calendar library.
+  3. Equivalence: `1e-12` relative for summary statistics; exact equality for
+     ranks, group membership and position decisions. Any other difference is
+     a defect until explained.
 
 ## Verification
 
@@ -149,6 +161,7 @@ Each phase is one PR and keeps `main` green.
 ## Progress log
 
 - 2026-12-09 — Plan created; three decisions are open before P1.
+- 2026-12-09 — Decisions settled; P0b equivalence harness next.
 
 ## Completion
 
