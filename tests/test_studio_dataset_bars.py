@@ -148,7 +148,9 @@ class StudioDatasetBarsTests(unittest.TestCase):
                 self.assertEqual(other["asset"], "GC=F")
                 self.assertEqual(other["bars"], [[hour(2), 101, 109, 97, 105, 0]])
                 self.assertEqual((other["from"], other["to"]), (hour(2), hour(2)))
-                self.assertEqual(other["truncated"], {"omitted": 1, "suggestedBucket": 2})
+                self.assertEqual(
+                    other["truncated"], {"omitted": 1, "suggestedBucket": 2}
+                )
 
     def test_full_clock_buckets_are_selected_by_close_not_reanchored_at_from(self):
         self.hourly()
@@ -170,7 +172,8 @@ class StudioDatasetBarsTests(unittest.TestCase):
         self.assertIsNone(page["truncated"])
         empty = self.page(port, dataset=HOURLY, **{"from": hour(8)})
         self.assertEqual(empty["bars"], [])
-        self.assertEqual((empty["from"], empty["to"], empty["truncated"]), (None,) * 3)
+        self.assertEqual((empty["from"], empty["to"]), (None, None))
+        self.assertIsNone(empty["truncated"])
 
     def test_limit_counts_omitted_aggregates_not_base_rows(self):
         self.hourly()
@@ -187,6 +190,18 @@ class StudioDatasetBarsTests(unittest.TestCase):
         self.assertEqual([r[0] for r in fitted["bars"]], [hour(3), hour(6)])
         self.assertIsNone(fitted["truncated"])
 
+    def test_suggested_bucket_counts_complete_bars_including_partial_tail(self):
+        write_multi_interval_inputs(self.staging, observations=8, assets=("BTC",))
+        port = self.serve()
+        query = {"dataset": HOURLY, "limit": 2}
+        first = self.page(port, **query)
+        self.assertEqual(first["truncated"], {"omitted": 6, "suggestedBucket": 3})
+        # 2h -> four complete bars; 3h -> two complete + two unaggregated rows.
+        fitted = self.page(port, **query, bucket=3)
+        self.assertEqual([r[0] for r in fitted["bars"]], [hour(3), hour(6)])
+        self.assertIsNone(fitted["truncated"])
+        self.assertEqual(fitted["partialTrailingBars"], 2)
+
     def test_default_limit_returns_latest_2000_max_limit_returns_whole_range(self):
         write_multi_interval_inputs(self.staging, observations=2001, assets=("BTC",))
         port = self.serve()
@@ -201,7 +216,9 @@ class StudioDatasetBarsTests(unittest.TestCase):
                     [hour(i) for i in range(first_hour, 2002)],
                 )
                 self.assertEqual(page["truncated"], truncation)
-                self.assertEqual((page["from"], page["to"]), (hour(first_hour), hour(2001)))
+                self.assertEqual(
+                    (page["from"], page["to"]), (hour(first_hour), hour(2001))
+                )
 
     def test_daily_session_dates_and_absent_volume_are_not_invented(self):
         _, package = write_intake_inputs(self.staging, assets=("SPY",), observations=4)
@@ -230,9 +247,18 @@ class StudioDatasetBarsTests(unittest.TestCase):
         )
         self.assertEqual(page["columns"], COLUMNS)
         self.assertEqual(
-            page["bars"], [[friday, 12, 16, 8, 10, None], [monday, 14, 18, 13, 17, None]]
+            page["bars"],
+            [[friday, 12, 16, 8, 10, None], [monday, 14, 18, 13, 17, None]],
         )
         self.assertEqual((page["from"], page["to"]), (friday, monday))
+        grouped = self.page(port, dataset=DAILY, bucket=2)
+        self.assertEqual(
+            grouped["bars"],
+            [
+                [friday, 10, 16, 8, 10, None],
+                ["2024-03-12T00:00:00Z", 14, 19, 13, 18, None],
+            ],
+        )
 
     def test_xnys_early_close_tail_never_joins_the_next_session(self):
         # Black Friday has four recorded closes (including the short last bar);
@@ -257,3 +283,161 @@ class StudioDatasetBarsTests(unittest.TestCase):
             ],
         )
         self.assertEqual(page["partialTrailingBars"], 2)
+
+    def assert_error(self, port, query, status, code, *, etag=None):
+        actual, _, body = self.request(port, query, etag=etag)
+        self.assertEqual(actual, status, body)
+        # The wire response must not disclose paths, symbols, or bad query values.
+        self.assertEqual(json.loads(body), {"error": {"code": code}})
+
+    def test_unknown_resources_and_malformed_queries_do_not_echo_input(self):
+        self.hourly()
+        port = self.serve()
+        self.assert_error(
+            port, {"dataset": "private-dataset"}, 404, "studio.dataset-unknown"
+        )
+        self.assert_error(
+            port, {"project": "private-project"}, 404, "studio.project-unknown"
+        )
+        self.assert_error(
+            port,
+            {"dataset": HOURLY, "asset": "PRIVATE-UNLISTED"},
+            422,
+            "studio.asset-unknown",
+        )
+        invalid = [
+            {},
+            {"dataset": HOURLY, "project": "private-project"},
+            {"dataset": [HOURLY, HOURLY]},
+            {"project": ["one", "two"]},
+            {"dataset": ""},
+            {"dataset": HOURLY, "from": hour(2), "to": hour(1)},
+        ]
+        for key, values in {
+            "from": ["", "2026-01-01", "2026-02-30T01:00:00Z", [hour(1), hour(2)]],
+            "to": ["invalid-date", "2026-01-01T00:00:00", "2026-01-01T24:00:00Z"],
+            "bucket": ["", "0", "-1", "1.5", ["1", "2"]],
+            "limit": ["", "0", "-1", "4.0", "5001", ["1", "2"]],
+            "asset": [["ZED", "GC=F"]],
+            "unsupported": ["private-value"],
+        }.items():
+            invalid.extend({"dataset": HOURLY, key: value} for value in values)
+        for query in invalid:
+            with self.subTest(query=query):
+                self.assert_error(port, query, 422, "studio.bars-query")
+
+    def test_etag_revalidates_query_and_package_after_real_file_edits(self):
+        package = self.hourly()
+        asset = package.parent / "ZED.csv"
+        port = self.serve()
+        query = {"dataset": HOURLY, "from": hour(7), "to": hour(7)}
+        status, tag, body = self.request(port, query)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["bars"], [[hour(7), 70, 78, 64, 76, 17]])
+        self.assertTrue(tag)
+        self.assertEqual(self.request(port, query, etag=tag), (304, tag, b""))
+
+        other = {**query, "asset": "GC=F"}
+        status, other_tag, body = self.request(port, other, etag=tag)
+        self.assertEqual(status, 200, body)
+        self.assertNotEqual(other_tag, tag)
+        self.assertEqual(json.loads(body)["bars"], [[hour(7), 101, 109, 97, 105, 0]])
+
+        edit_file(asset, b",76,17\n", b",75,18\n")
+        status, changed_tag, body = self.request(port, query, etag=tag)
+        self.assertEqual(status, 200, body)
+        self.assertNotEqual(changed_tag, tag)
+        self.assertEqual(json.loads(body)["bars"], [[hour(7), 70, 78, 64, 75, 18]])
+        self.assertEqual(
+            self.request(port, query, etag=changed_tag), (304, changed_tag, b"")
+        )
+        edit_file(asset, b",75,18\n", b",xx,18\n")
+        self.assert_error(port, query, 422, "studio.dataset-invalid", etag=changed_tag)
+        edit_file(asset, b",xx,18\n", b",74,18\n")
+        edit_file(package, HOURLY.encode(), b"renamed-crypto-hourly")
+        self.assert_error(port, query, 404, "studio.dataset-unknown", etag=changed_tag)
+        new = self.page(port, **{**query, "dataset": "renamed-crypto-hourly"})
+        self.assertEqual(new["dataset"]["id"], "renamed-crypto-hourly")
+        self.assertEqual(new["bars"], [[hour(7), 70, 78, 64, 74, 18]])
+
+    def bound_project(self, inputs, **window):
+        prepared = prepare_project_intake(*inputs, "ohlcv-factor-lab", **window)
+        return create_project(
+            self.root, "factor", template=prepared.template, template_intake=prepared
+        )
+
+    def test_project_reads_normalized_base_interval_not_staged_or_feature_bars(self):
+        inputs = write_multi_interval_inputs(self.staging)
+        project = self.bound_project(inputs)
+        # A bound Project remains usable when the original provider package moves.
+        inputs[1].parent.rename(self.temp / "removed-from-staging")
+        normalized = project.root_dir / "data" / "ohlcv" / "1h" / "ETH.csv"
+        with normalized.open(encoding="utf-8", newline="") as file:
+            first = next(csv.DictReader(file))
+        expected = [hour(1), *(float(first[k]) for k in PRICES)]
+        query = {"project": "factor", "asset": "ETH", "to": hour(1)}
+        original = normalized.read_bytes()
+        for allow_actions in (False, True):
+            with self.subTest(allow_actions=allow_actions):
+                port = self.serve(allow_actions=allow_actions)
+                status, tag, body = self.request(port, query)
+                self.assertEqual(status, 200, body)
+                page = json.loads(body)
+                self.assertEqual(page["dataset"]["id"], HOURLY)
+                self.assertEqual(page["dataset"]["interval"], "1h")
+                self.assertEqual(page["asset"], "ETH")
+                self.assertEqual(page["bars"], [expected])
+                self.assertFalse(page.get("splits"))
+                self.assertEqual(normalized.read_bytes(), original)
+                self.assertEqual(list((project.root_dir / "runs").glob("run-*")), [])
+
+        # A syntactically valid, same-size change still invalidates recorded evidence.
+        volume = first["volume"].encode()
+        changed = (b"1" if volume[:1] != b"1" else b"2") + volume[1:]
+        edit_file(normalized, b"," + volume + b"\n", b"," + changed + b"\n")
+        self.assert_error(port, query, 422, "studio.dataset-invalid", etag=tag)
+
+    def test_project_splits_appear_after_run_without_publishing_judge_figures(self):
+        inputs = write_intake_inputs(
+            self.staging, request_assets=("AAPL", "MSFT", "NVDA", "QQQ", "SPY")
+        )
+        # Skip January so the bound Study and the staged source have different windows.
+        project = self.bound_project(inputs, start="2024-02-05")
+        port = self.serve()
+        january = {"asset": "SPY", "to": "2024-01-31T00:00:00Z", "limit": 1}
+        self.assertEqual(self.page(port, project="factor", **january)["bars"], [])
+        january_bars = self.page(port, dataset=DAILY, **january)["bars"]
+        self.assertEqual([r[0] for r in january_bars], [january["to"]])
+        query = {"project": "factor", "asset": "SPY", "limit": 1}
+        status, old_tag, body = self.request(port, query)
+        self.assertEqual(status, 200, body)
+        before = json.loads(body)
+        self.assertFalse(before.get("splits"))
+        self.assertTrue(old_tag)
+        run = execute_study(project, OHLCV_STUDY_ID)
+        self.assertEqual(run.result["status"], "succeeded", run.result["errors"])
+        declared = run.result["metrics"]["split_protocol"]["splits"]
+        expected = [
+            {
+                "name": name,
+                "from": declared[name]["start"] + "T00:00:00Z",
+                "to": declared[name]["end"] + "T00:00:00Z",
+            }
+            for name in ("train", "validation", "test")
+        ]
+        status, new_tag, body = self.request(port, query, etag=old_tag)
+        self.assertEqual(status, 200, body)
+        self.assertNotEqual(old_tag, new_tag)
+        # Even at limit=1 all declared boundaries are visible; no counts, metrics,
+        # test diagnostics or other Run content may be added anywhere to this view.
+        self.assertEqual(json.loads(body), {**before, "splits": expected})
+        staged = self.page(port, dataset=DAILY, asset="SPY", limit=1)
+        self.assertFalse(staged.get("splits"))
+
+    def test_a_real_project_cannot_be_read_outside_server_selection(self):
+        project = self.bound_project(write_intake_inputs(self.staging))
+        create_project(self.root, "other")
+        port = self.serve(project_id="other")
+        self.assert_error(
+            port, {"project": project.manifest.id}, 404, "studio.project-unknown"
+        )
