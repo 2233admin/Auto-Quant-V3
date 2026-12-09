@@ -18,6 +18,7 @@ const LIBRARY_NAV = [
   { view: 'tuning', get label() { return uiText("Tuning") }, icon: 'tuning' },
   { view: 'research', get label() { return uiText("Research") }, icon: 'doc' },
   { view: 'knowledge', get label() { return uiText("Knowledge") }, icon: 'folder' },
+  { view: 'risk-budget', get label() { return uiText("Risk budget") }, icon: 'params' },
 ] as const
 
 type RailProps = { route: Route; data: ShellData; narrow: boolean; onSearch: () => void }
@@ -91,8 +92,8 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
         {LIBRARY_NAV.filter((item) => item.view !== 'assistant').map((item, index) => (
           <a key={item.view} className={route.view === item.view ? 'nav is-on' : 'nav'} href={routeHref({ view: item.view })} aria-current={route.view === item.view ? 'page' : undefined}>
             <Icon name={item.icon} />
-            <span className="nav-label">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库' } as Record<string, string>)[item.view] ?? item.label)}</span>
-            <span className="nav-short">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行', tuning: '调优', research: '课题', knowledge: '资料' } as Record<string, string>)[item.view] ?? item.label)}</span>
+            <span className="nav-label">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库', 'risk-budget': '风险预算' } as Record<string, string>)[item.view] ?? item.label)}</span>
+            <span className="nav-short">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行', tuning: '调优', research: '课题', knowledge: '资料', 'risk-budget': '风险' } as Record<string, string>)[item.view] ?? item.label)}</span>
             <span className="nav-idx mk" aria-hidden="true">{String(index + (hosted ? 1 : 2)).padStart(2, '0')}</span>
           </a>
         ))}

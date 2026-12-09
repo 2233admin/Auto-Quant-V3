@@ -611,6 +611,10 @@ Read the relevant linked document before changing a subsystem:
   non-overlapping matches, distance seam, forward-path median/IQR/hit rate,
   and descriptive-only authority:
   [[docs/design/similar-pattern-analogs]]
+- Risk-constrained Kelly budget (lambda and loss-probability bounds) and the
+  long-only Kelly/RCK solver over caller scenarios, with its three stated
+  limits and no Run, trial or trading authority:
+  [[docs/design/risk-constrained-kelly-budget]]
 - Verified baseline/candidate/leader comparison, metric preferences,
   validation-only non-dominance, and Studio decision matrix:
   [[docs/design/session-decision-matrix]]
