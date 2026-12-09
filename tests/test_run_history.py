@@ -44,7 +44,12 @@ class RunHistoryTests(unittest.TestCase):
         other = dict(row, id="run-other", project={"id": "q", "name": "q"})
         both = snapshot([row])
         both["projects"].append(
-            {"id": "q", "diagnostics": [{"message": "q only"}], "sessions": [], "runs": [{"id": "run-other", "history": other}]}
+            {
+                "id": "q",
+                "diagnostics": [{"message": "q only"}],
+                "sessions": [],
+                "runs": [{"id": "run-other", "history": other}],
+            }
         )
         everything = history_page(both)
         self.assertEqual(everything["total"], 2)
@@ -251,7 +256,9 @@ class RunHistoryTests(unittest.TestCase):
                 self.assertEqual(payload["rows"][0]["id"], run.result["id"])
                 self.assertEqual(payload["rows"][0]["assetClass"], "equity")
                 self.assertIsNone(payload["rows"][0]["baseInterval"])
-                with urlopen(base + f"/api/v1/runs?project={project.manifest.id}") as response:
+                with urlopen(
+                    base + f"/api/v1/runs?project={project.manifest.id}"
+                ) as response:
                     self.assertEqual(json.load(response)["total"], 1)
                 with urlopen(base + "/api/v1/runs?project=elsewhere") as response:
                     self.assertEqual(json.load(response)["rows"], [])
