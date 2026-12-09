@@ -138,8 +138,11 @@ function FactorCard({ project, assetClass, blocked, onArchive }: { project: Proj
       <FactorMetricLine project={project} />
       {validation && <FactorSpark kind={factor.curveKind} points={points} partition={factor} />}
     </div>
-    <LatestAttempt project={project} />
-    <ManifestCheck projectId={project.id} marketData={project.marketData} />
+    {/* Latest attempt and the manifest check share one row, pushed with the footer to the card's bottom edge. */}
+    <div className="factor-card-status">
+      <LatestAttempt project={project} />
+      <ManifestCheck projectId={project.id} marketData={project.marketData} />
+    </div>
     <footer>
       <span className="factor-card-state" data-state={factor.verdict}>{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
       <RunRoleTag project={project} />

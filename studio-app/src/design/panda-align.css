@@ -186,5 +186,6 @@
 #root .idea-workbench .cf, #root .idea-workbench .cf-area, #root .sp--compact .sp-row dd { border-radius: var(--radius-control); }
 #root .run-objects { border-color: var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
 /* Recent factors in the rail: two lines before truncating, so a long name is readable; the title keeps the whole name. */
-#root .floating-shell .raildirs .railitem { height: auto; min-height: 28px; padding-block: var(--space-1); }
-#root .floating-shell .raildirs .railitem .trunc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; line-height: 16px; }
+/* One fixed two-line height for loaded rows and their loading placeholders alike, so the navigation below never moves. */
+#root .floating-shell .raildirs .railitem { height: 40px; min-height: 40px; padding-block: var(--space-1); }
+#root .floating-shell .raildirs .railitem .trunc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 16px; }

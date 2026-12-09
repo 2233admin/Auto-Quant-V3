@@ -84,18 +84,21 @@ export function useRead<T>(url: string | undefined) {
 /**
  * Each response is capped at 200 rows; load every page, never silently truncate history.
  *
- * The first load starts before the Workspace summary names a revision (''). When that revision arrives the history is
- * the same one, so an in-flight first load is kept: restarting it aborted the request and began a cold build again.
- * A later revision change reloads. A failed load stays failed until `retry`.
+ * The first load starts before the Workspace summary names a revision (''). An in-flight first load is kept when that
+ * revision arrives: restarting it aborted the request and began a cold build again. The revision is not dropped: once
+ * the first load settles it reloads, since a Run may have finished while that load ran. A later revision change
+ * reloads. A failed load stays failed until `retry`.
  */
 export function useHistory(revision: string) {
   const [state, setState] = useState<{ rows: HistoryRun[]; error?: string; warnings?: string; loading: boolean }>({ rows: [], loading: true })
   const [key, setKey] = useState(revision)
   const [attempt, setAttempt] = useState(0)
   const inFlight = useRef(false)
+  // Bumped when a load settles, so a revision held back during the first load is applied then.
+  const [settled, setSettled] = useState(0)
   useEffect(() => {
     if (revision !== key && !(key === '' && inFlight.current)) setKey(revision)
-  }, [revision, key])
+  }, [revision, key, settled])
   useEffect(() => {
     const controller = new AbortController()
     inFlight.current = true
@@ -113,7 +116,7 @@ export function useHistory(revision: string) {
       }
       if (!controller.signal.aborted) setState({ rows, loading: false, warnings: [...warnings].join('; ') })
     })().catch((e: unknown) => { if (!controller.signal.aborted) setState({ rows: [], loading: false, error: String(e) }) })
-      .finally(() => { if (!controller.signal.aborted) inFlight.current = false })
+      .finally(() => { if (!controller.signal.aborted) { inFlight.current = false; setSettled(n => n + 1) } })
     return () => controller.abort()
   }, [key, attempt])
   const retry = useCallback(() => setAttempt(n => n + 1), [])

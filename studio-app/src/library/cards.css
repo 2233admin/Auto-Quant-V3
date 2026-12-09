@@ -211,36 +211,34 @@
    hairline footer. */
 .factors-library[data-layout='cards'] .factor-results { border: 0; background: transparent; }
 .factors-library .factor-card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-2); }
-.factors-library .factor-card { flex-flow: row wrap; align-content: flex-start; gap: var(--space-2); }
-.factors-library .factor-card > * { flex: 1 0 100%; min-width: 0; }
+.factors-library .factor-card { flex-flow: column nowrap; gap: var(--space-2); }
+.factors-library .factor-card > * { flex: none; min-width: 0; }
 .factors-library .factor-card-description { min-height: 0; -webkit-line-clamp: 1; }
 .factors-library .factor-card-trend { min-height: 30px; }
-.factors-library .factor-card-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.factors-library .factor-card > .factor-card-latest { flex: 0 1 auto; margin: 0; align-self: center; white-space: nowrap; }
-.factors-library .factor-card > .data-check { flex: 1 1 auto; justify-content: flex-end; margin: 0; }
+.factors-library .factor-card-status > .factor-card-latest { flex: 0 1 auto; margin: 0; align-self: center; white-space: nowrap; }
+.factors-library .factor-card-status > .data-check { flex: 1 1 auto; justify-content: flex-end; margin: 0; }
 .factors-library .factor-card > footer { margin-top: auto; padding-top: var(--space-2); border-top: 1px solid var(--line); }
 .factors-library .factor-card footer > span:last-child { margin-inline-start: auto; white-space: nowrap; }
 /* Footer and status row at the label step (Panda's 11px footer), so verdict, role and time share one line. */
-.factors-library .factor-card footer, .factors-library .factor-card > .factor-card-latest, .factors-library .factor-card > .data-check { font: var(--type-label); }
-.factors-library .factor-card > .data-check .data-check-run { min-height: 24px; }
+.factors-library .factor-card footer, .factors-library .factor-card-status > .factor-card-latest, .factors-library .factor-card-status > .data-check { font: var(--type-label); }
+.factors-library .factor-card-status > .data-check .data-check-run { min-height: 24px; }
 /* The name keeps two lines at most; the asset tags sit beside it and drop under it only when a long name needs the row. */
 .factors-library .factor-card h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .factors-library .factor-card-tags { margin-inline-start: auto; }
 .factors-library .factor-card > footer { column-gap: var(--space-1); }
 #root .factors-library .factor-card { padding: var(--space-3); }
-/* Every card the same height: rows share one height, and the metric-and-curve row is a fixed two-line band, so a
-   card with a curve or a longer metric line no longer stretches its row. The status row (latest attempt, manifest
-   check) and the footer sit at the bottom of the card. */
+/* Every card the same height: rows share one height, and the card is a column whose status row (latest attempt,
+   manifest check) takes the free height above it, so the status row and footer sit on the bottom edge of every card
+   whatever its header or metric line. Nothing here clips, so a metric definition panel opens over the card. */
 .factors-library .factor-card-grid { grid-auto-rows: 1fr; }
-.factors-library .factor-card-trend { height: 40px; min-height: 40px; overflow: hidden; }
+.factors-library .factor-card-trend { min-height: 40px; }
 .factors-library .factor-card-trend .library-spark { max-height: 32px; }
-/* The free height sits under the curve, so the status row and footer stay on the card's bottom edge with or without a
-   latest attempt. */
-.factors-library .factor-card > .factor-card-trend { margin-bottom: auto; }
+.factors-library .factor-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: auto; }
+.factors-library .factor-card-status:empty { display: block; }
 .factors-library .factor-card > footer { margin-top: 0; }
 /* Strategy library: the source-factor picker and Build strategy lead the toolbar on one line; a refusal or command the
    action shows wraps under them inside the toolbar. */
 .library-toolbar .strategy-build--toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
-.library-toolbar .strategy-build--toolbar label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; color: var(--muted); font: var(--type-small); }
-.library-toolbar .strategy-build--toolbar select { width: clamp(140px, 14vw, 200px); }
+.library-toolbar .strategy-build--toolbar > label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; color: var(--muted); font: var(--type-small); }
+.library-toolbar .strategy-build--toolbar > label > select { width: clamp(140px, 14vw, 200px); }
 .library-toolbar .strategy-build--toolbar > :is(p, .cmd, .strategy-reason) { flex-basis: 100%; }

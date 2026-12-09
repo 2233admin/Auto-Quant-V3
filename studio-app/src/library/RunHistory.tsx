@@ -224,7 +224,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
       <div id="run-filters" className="run-filters" hidden={!filtersOpen}><RunFilters rows={rows} value={filters} onChange={setFilters} objectList={objectList} /></div>
       <SelectedRuns runs={chosenRows} onRemove={toggle} onEmptied={focusCount} sameBasis={sameBasis} onSameBasis={setSameBasis} />
       {!history.loading && !history.error && !shown.length && <Empty kind="message">{empty}</Empty>}
-      {shown.length > 0 && <DataTable rows={shown} cols={cols} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : selected ? 'Runs of the selected object' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
+      {shown.length > 0 && <DataTable rows={shown} cols={cols} sortCols={allCols} rowKey={runKey} href={href} go={go} className="lib-tbl--runs" edge={runEdge} dayOf={r => dayOf(r.startedAt)} initial={{ id: 'started', dir: -1 }} caption={uiText(projectId ? 'Portfolio Runs in this Project' : selected ? 'Runs of the selected object' : 'Runs across all Projects')} selected={r => keys.includes(runKey(r))} />}
     </div>
     </div>
     {history.warnings && <details className="small muted"><summary>{uiText('Workspace diagnostics')}</summary><p>{uiValue(history.warnings)}</p></details>}

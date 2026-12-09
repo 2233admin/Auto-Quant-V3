@@ -464,3 +464,15 @@ test('the Columns chooser offers every column the pane width hid, and only ones 
   assert.ok(!narrow.includes('turnover') && !narrow.includes('ended'))
   assert.equal(new Set(narrow).size, narrow.length)
 })
+
+test('a sort on a column the table hides still orders the rows', async () => {
+  const { DataTable } = await import('../src/library/DataTable')
+  type Row = { id: string; at: number }
+  const rows: Row[] = [{ id: 'b', at: 1 }, { id: 'c', at: 3 }, { id: 'a', at: 2 }]
+  const name = { id: 'name', label: 'Name', render: (r: Row) => r.id }
+  const at = { id: 'at', label: 'At', sort: (r: Row) => r.at, render: (r: Row) => String(r.at) }
+  const order = (html: string) => [...html.matchAll(/<td>([abc])<\/td>/g)].map(m => m[1]).join('')
+  const hidden = renderToStaticMarkup(<DataTable rows={rows} cols={[name]} sortCols={[name, at]} rowKey={r => r.id} initial={{ id: 'at', dir: -1 }} caption="t" />)
+  assert.equal(order(hidden), 'cab')
+  assert.doesNotMatch(hidden, />At</)
+})
