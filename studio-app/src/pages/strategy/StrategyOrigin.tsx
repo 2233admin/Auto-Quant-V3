@@ -28,6 +28,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
   return <section className="strategy-origin" aria-label={uiText('Strategy origin')}>
     <SectionBar as="h2" icon="factors" micro="PROVENANCE">{uiText('Built from a standalone Factor')}</SectionBar>
     <dl className="convert-facts">
+      {lineage.parentDesk && <><dt>{uiText('Parent strategy')}</dt><dd><a href={routeHref({ view: 'strategy', id: lineage.parentDesk.projectId })} translate="no">{lineage.parentDesk.projectId}</a> · <span className="mono" translate="no">{lineage.parentDesk.leaderRunId}</span></dd></>}
       <dt>{uiText('Source Factor Project')}</dt><dd><a href={routeHref({ view: 'factor', id: lineage.sourceProjectId ?? '' })} translate="no">{lineage.sourceProjectId}</a></dd>
       <dt>{uiText('Source Factor Run')}</dt><dd className="mono" translate="no">{lineage.sourceRunId}</dd>
       <dt>{uiText('Candidate source hash')}</dt><dd className="mono" translate="no">{lineage.sourceHash?.slice(0, 16)}</dd>

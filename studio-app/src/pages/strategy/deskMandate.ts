@@ -1,5 +1,5 @@
 import type { StrategyConversion, StrategyLineage, StrategyMandate } from '../../api'
-import { directionFor, ROLES, type Role } from '../../actions/strategyMandate'
+import { directionFor, ROLES, type MandateSeed, type Role } from '../../actions/strategyMandate'
 
 type DeskMandate = NonNullable<StrategyLineage['mandate']>
 type Policy = StrategyMandate['portfolioPolicy']
@@ -49,6 +49,27 @@ export function deskConversion(source: StrategyConversion, desk: DeskMandate | n
     benchmarkPolicy: benchmarkOf(desk?.benchmarkPolicy ?? undefined) ?? d.benchmarkPolicy, portfolioPolicy: policy, callerConfirmed: false,
   }
   return { ...source, defaults, suggestedProjectId: newProject }
+}
+
+/**
+ * `strategy.fork` keeps this desk's request, so its form starts from this desk's own published mandate alone. Null when a
+ * role, the benchmark or a portfolio-policy fact is missing or malformed; a missing question stays blank for the owner.
+ */
+export function forkSeed(desk: DeskMandate | null | undefined, newProject: string): MandateSeed | null {
+  const entries = Object.entries(desk?.positionRoles ?? {})
+  if (!desk || !entries.length || !entries.every(([, role]) => isRole(role))) return null
+  const roles = Object.fromEntries(entries) as Record<string, Role>
+  const p = desk.portfolioPolicy
+  const benchmark = benchmarkOf(desk.benchmarkPolicy ?? undefined)
+  const schedule = scheduleOf(p?.decisionSchedule)
+  const direction = directionFor(roles)
+  if (!p || !benchmark || !schedule || !direction || !SCALARS.every(key => finite(p[key])) || !numbers(p.assetMaxAbsWeights)) return null
+  const policy = { ...Object.fromEntries(SCALARS.map(key => [key, p[key]])), assetMaxAbsWeights: { ...p.assetMaxAbsWeights }, decisionSchedule: schedule } as Policy
+  const question = typeof desk.question === 'string' ? desk.question : ''
+  return {
+    assets: entries.map(([symbol]) => symbol), suggestedProjectId: newProject,
+    defaults: { schemaVersion: 1, kind: 'autoquant-strategy-mandate', question, direction, positionRoles: roles, benchmarkPolicy: benchmark, portfolioPolicy: policy, callerConfirmed: false },
+  }
 }
 
 /** A fresh desk id next to this one: `desk-2`, `desk-3`… (a trailing number counts on), never one already `taken`. */

@@ -88,6 +88,18 @@ def safe_path(service, relative):
     return path
 
 
+def package_files(service, path, data):
+    """Yield only the confined, declared files that contribute to package_info."""
+    for asset in data["assets"]:
+        raw = Path(asset["path"])
+        if raw.is_absolute() or ".." in raw.parts:
+            raise ValueError("asset paths must stay inside the package directory")
+        file = safe_path(service, str(path.parent / raw))
+        if not file.is_relative_to(path.parent) or not file.is_file():
+            raise ValueError("missing or escaped asset file")
+        yield asset, file
+
+
 def package_info(service, relative):
     path = safe_path(service, relative)
     staging = safe_path(service, "staging")
@@ -108,13 +120,7 @@ def package_info(service, relative):
         ):
             raise ValueError("not a dataset package")
         digest = hashlib.sha256(manifest_bytes)
-        for asset in data["assets"]:
-            raw = Path(asset["path"])
-            if raw.is_absolute() or ".." in raw.parts:
-                raise ValueError("asset paths must stay inside the package directory")
-            file = safe_path(service, str(path.parent / raw))
-            if not file.is_relative_to(path.parent) or not file.is_file():
-                raise ValueError("missing or escaped asset file")
+        for asset, file in package_files(service, path, data):
             digest.update(asset["path"].encode())
             with file.open("rb") as handle:
                 for block in iter(lambda: handle.read(1024 * 1024), b""):
@@ -128,58 +134,61 @@ def package_info(service, relative):
         raise ActionError(422, "studio.dataset", str(error)) from error
 
 
+def staged_manifests(service):
+    """Discover package candidates, without hashing unrelated market-data files."""
+    staging = safe_path(service, "staging")
+    for directory, dirs, files in os.walk(staging, followlinks=False):
+        # Prune Windows junctions as well as symlinks.
+        dirs[:] = [d for d in dirs if not _is_link(Path(directory) / d)]
+        for name in files:
+            if not name.endswith(".json"):
+                continue
+            file = Path(directory) / name
+            try:
+                if (
+                    _is_link(file)
+                    or not file.is_file()
+                    or file.stat().st_size > 1_000_000
+                ):
+                    continue
+                raw = json.loads(file.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                continue
+            if isinstance(raw, dict) and raw.get("kind") == intake.DATASET_PACKAGE_KIND:
+                yield file.relative_to(service.root).as_posix(), raw
+
+
 def datasets(service):
     staging = safe_path(service, "staging")
     items, rejected = [], []
-    if staging.exists():
-        # os.walk never follows directory links; explicit reparse checks also cover Windows junctions.
-        for directory, dirs, files in os.walk(staging, followlinks=False):
-            dirs[:] = [d for d in dirs if not _is_link(Path(directory) / d)]
-            for name in files:
-                if not name.endswith(".json"):
-                    continue
-                file = Path(directory) / name
-                if _is_link(file) or file.stat().st_size > 1_000_000:
-                    continue
-                try:
-                    raw = json.loads(file.read_text(encoding="utf-8"))
-                    if (
-                        not isinstance(raw, dict)
-                        or raw.get("kind") != "autoquant-ohlcv-dataset-package"
-                    ):
-                        continue
-                    relative = file.relative_to(service.root).as_posix()
-                    data, digest = package_info(service, relative)
-                    venues = {a.get("venue") for a in data["assets"]}
-                    items.append(
-                        {
-                            "path": relative,
-                            "sha256": digest,
-                            "id": data["id"],
-                            "assets": [a["symbol"] for a in data["assets"]],
-                            "assetClass": data.get("assetClass"),
-                            "venue": next(iter(venues)) if len(venues) == 1 else None,
-                            "market": data.get("market"),
-                            "provider": ", ".join(
-                                s["provider"]["name"] for s in data["sources"]
-                            )
-                            if "sources" in data
-                            else data["provider"]["name"],
-                            "adjustment": data["priceAdjustment"],
-                            "frequency": base_interval(data),
-                            "schemaVersion": data["schemaVersion"],
-                            "parameterSupport": parameter_support(data),
-                        }
+    for relative, _ in staged_manifests(service):
+        try:
+            data, digest = package_info(service, relative)
+            venues = {a.get("venue") for a in data["assets"]}
+            items.append(
+                {
+                    "path": relative,
+                    "sha256": digest,
+                    "id": data["id"],
+                    "assets": [a["symbol"] for a in data["assets"]],
+                    "assetClass": data.get("assetClass"),
+                    "venue": next(iter(venues)) if len(venues) == 1 else None,
+                    "market": data.get("market"),
+                    "provider": ", ".join(
+                        s["provider"]["name"] for s in data["sources"]
                     )
-                except ActionError as error:
-                    rejected.append(
-                        {
-                            "path": str(file.relative_to(service.root)),
-                            "reason": error.message,
-                        }
-                    )
-                except (ValueError, KeyError, TypeError, OSError):
-                    continue
+                    if "sources" in data
+                    else data["provider"]["name"],
+                    "adjustment": data["priceAdjustment"],
+                    "frequency": base_interval(data),
+                    "schemaVersion": data["schemaVersion"],
+                    "parameterSupport": parameter_support(data),
+                }
+            )
+        except ActionError as error:
+            rejected.append({"path": str(Path(relative)), "reason": error.message})
+        except (ValueError, KeyError, TypeError, OSError):
+            continue
     return {
         "datasets": items,
         "unavailable": rejected,

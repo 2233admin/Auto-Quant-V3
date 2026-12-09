@@ -492,10 +492,14 @@ def _valid_hash(value: Any) -> bool:
     )
 
 
-def _read_source(path: Path) -> pd.DataFrame:
+def _read_source(path: Path, *, round_trip: bool = False) -> pd.DataFrame:
     suffix = path.suffix.lower()
     if suffix == ".csv":
-        return pd.read_csv(path)
+        return (
+            pd.read_csv(path, float_precision="round_trip")
+            if round_trip
+            else pd.read_csv(path)
+        )
     try:
         if suffix == ".parquet":
             return pd.read_parquet(path)
@@ -530,8 +534,14 @@ def _canonical_frame(
     market_clock: str,
     allow_zero_volume: bool = False,
 ) -> pd.DataFrame:
+    return _canonical_daily_rows(
+        _read_source(path), path, market_clock, allow_zero_volume
+    )
+
+
+def _canonical_daily_rows(raw, path, market_clock, allow_zero_volume):
     try:
-        frame = normalize_ohlcv(_read_source(path), source=str(path))
+        frame = normalize_ohlcv(raw, source=str(path))
     except (ValueError, TypeError) as error:
         raise AutoQuantValidationError(
             [_issue(path, "dataset.ohlcv", str(error))]

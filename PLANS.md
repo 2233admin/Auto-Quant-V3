@@ -75,6 +75,7 @@ None.
 
 | Plan | Outcome | Updated |
 | --- | --- | --- |
+| [[plans/recorded-dataset-bars-and-desk-fork]] | Serve recorded bars and fork a desk from its verified Portfolio leader without changing historical evidence. | 2026-12-09 |
 | [[plans/studio-function-gaps]] | Bind new Factor windows on timestamped bars, repair failed first candidates, and hand verified evidence identifiers to the host. | 2026-12-08 |
 | [[plans/studio-factor-package-parity]] | Bind strict Factor packages in Studio, advertise editable parameters, and expose compact Strategy and frozen candidate evidence. | 2026-12-08 |
 <<<<<<< HEAD

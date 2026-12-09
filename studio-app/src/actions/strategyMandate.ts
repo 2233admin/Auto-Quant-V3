@@ -1,5 +1,8 @@
-import type { StrategyMandate } from '../api'
+import type { StrategyConversion, StrategyMandate } from '../api'
 import BOUNDS from './strategyMandateBounds.json'
+
+/** The mandate form's starting point: the assets in order, a complete mandate and the suggested new desk id. */
+export type MandateSeed = Pick<StrategyConversion, 'assets' | 'defaults' | 'suggestedProjectId'>
 
 /**
  * The caller-owned strategy mandate as a form: every field Core's `aq project from-factor` accepts,

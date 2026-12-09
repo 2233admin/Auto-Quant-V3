@@ -28,11 +28,17 @@ const directionWords = (direction: string, tr: Tr) =>
 const testWords = (role: string, tr: Tr) =>
   ({ 'visible-diagnostic': tr('test is a visible diagnostic', '测试集为可见诊断'), sealed: tr('test is sealed', '测试集封存') })[role] ?? tr(`test: ${role}`, `测试集：${role}`)
 
+/** "3, 5 or 10": the group counts the new-idea form offers, joined with the language's "or". */
+const choiceList = (choices: readonly number[], or: string, comma: string) =>
+  choices.length > 1 ? `${choices.slice(0, -1).join(comma)}${or}${choices[choices.length - 1]}` : String(choices[0] ?? '—')
+
 /**
  * One row per analysis parameter the Study froze, read from published values only. Nothing here is editable: a
- * different value means a new Study. The test split's dates follow the same gate as its numbers.
+ * different value means a new Study. The test split's dates follow the same gate as its numbers. `groupChoices` is the
+ * server's `groupsSupported.choices`; without it the help names the older fixed list.
  */
-export function studyParamRows(study: ParamStudy | null, request: ParamRequest | null, tr: Tr, intake?: BoundFactorIntake): ParamRow[] {
+export function studyParamRows(study: ParamStudy | null, request: ParamRequest | null, tr: Tr, intake?: BoundFactorIntake, groupChoices?: readonly number[] | null): ParamRow[] {
+  const offered = [...(groupChoices?.length ? groupChoices : QUANTILE_CHOICES)].sort((a, b) => a - b)
   const pending = tr('Published with a successful Run', '成功运行后发布')
   const unpublished = tr('Not published by this Run', '本次运行未发布')
   const frozen = tr('Frozen by the Study. A different value means creating a new Study; it cannot be edited here.', '由研究冻结。换一个值就要新建研究，不能在此修改。')
@@ -116,8 +122,8 @@ export function studyParamRows(study: ParamStudy | null, request: ParamRequest |
       mono: sheet?.status === 'available' && !!sheet.quantiles,
       help: tr('Factor-sorted groups of the tear sheet, lowest to highest factor value.', '因子报告中按因子值从低到高排序的分组。'),
       frozen: tr(
-        `Frozen by the Study. The count is chosen when a Study is created (${QUANTILE_CHOICES.slice(0, -1).join(', ')} or ${QUANTILE_CHOICES[QUANTILE_CHOICES.length - 1]} in the new-idea form); another count means a new Study.`,
-        `由研究冻结。分组数在新建研究时选择（新想法表单中可选 ${QUANTILE_CHOICES.slice(0, -1).join('、')} 或 ${QUANTILE_CHOICES[QUANTILE_CHOICES.length - 1]}）；换一个分组数就要新建研究。`,
+        `Frozen by the Study. The count is chosen when a Study is created (${choiceList(offered, ' or ', ', ')} in the new-idea form); another count means a new Study.`,
+        `由研究冻结。分组数在新建研究时选择（新想法表单中可选 ${choiceList(offered, ' 或 ', '、')}）；换一个分组数就要新建研究。`,
       ),
     },
     {
@@ -182,13 +188,13 @@ const PRIMARY_PARAMS = ['window', 'horizon', 'groups', 'direction', 'universe']
  * `editor` (compact only) replaces the five primary rows with the factor page's draft controls for a new Study; this
  * panel itself stays read-only, and the frozen-value lock and its "why frozen" note then apply to the folded rows only.
  */
-export function StudyParams({ study, request = null, intake, aside, footer, compact = false, editor }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode; compact?: boolean; editor?: ReactNode }) {
+export function StudyParams({ study, request = null, intake, aside, footer, compact = false, editor, groupChoices }: { study: ParamStudy | null; request?: ParamRequest | null; intake?: BoundFactorIntake; aside?: ReactNode; footer?: ReactNode; compact?: boolean; editor?: ReactNode; groupChoices?: readonly number[] | null }) {
   const language = useLanguage()
   const tr: Tr = (en, zh) => translate(language, en, zh)
   const [open, setOpen] = useState(true)
   const heading = useId()
   const body = useId()
-  const rows = studyParamRows(study, request, tr, intake)
+  const rows = studyParamRows(study, request, tr, intake, groupChoices)
   const bound = study ? undefined : intake?.study.factorParameters
   const studyId = study?.run.studyId ?? (bound ? intake?.study.id : undefined)
   const rowOf = (row: ParamRow) => (

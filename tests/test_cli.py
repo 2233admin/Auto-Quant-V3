@@ -1190,6 +1190,7 @@ class AgentCliTests(unittest.TestCase):
                 "project.create",
                 "project.intake",
                 "project.from-factor",
+                "project.fork-desk",
                 "project.list",
                 "project.default",
                 "project.program",

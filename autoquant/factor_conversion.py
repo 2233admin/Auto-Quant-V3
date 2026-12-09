@@ -551,6 +551,39 @@ def _brief(
 # --- command -----------------------------------------------------------------
 
 
+def prepare_desk_intake(
+    workspace_root, source, source_request, snapshot, mandate, dataset=None
+):
+    """Strict desk materialization over the original market files and window."""
+    validate_strategy_mandate(mandate, source_request)
+    package = (
+        Path(dataset).expanduser().absolute()
+        if dataset is not None
+        else discover_dataset_package(workspace_root, snapshot)
+    )
+    if package is None:
+        raise refusal("conversion.data-not-reusable")
+    request = compose_request(source, source_request, mandate)
+    with tempfile.TemporaryDirectory(prefix="autoquant-from-factor-") as directory:
+        request_path = Path(directory) / "request.json"
+        request_path.write_text(
+            json.dumps(request, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        prepared = prepare_project_intake(
+            request_path,
+            package,
+            TARGET_TEMPLATE,
+            minimum_observations_override=PORTFOLIO_LANE_FLOOR,
+        )
+    verify_same_market_data(prepared, snapshot)
+    if snapshot.get("timeRange") != {"start": prepared.start, "end": prepared.end}:
+        raise refusal(
+            "conversion.data-mismatch",
+            "Desk intake would change the tested Factor window.",
+        )
+    return prepared
+
+
 def plan_conversion(
     workspace_directory: str | Path,
     source_id: str,
@@ -568,36 +601,11 @@ def plan_conversion(
     if target.exists() or target.is_symlink():
         raise refusal("conversion.target-exists", str(target))
     evidence = source_factor_evidence(source)
-    validate_strategy_mandate(mandate, evidence["request"])
     snapshot = _source_snapshot(source, evidence["intake"])
-    package = (
-        Path(dataset).expanduser().absolute()
-        if dataset is not None
-        else discover_dataset_package(workspace.root_dir, snapshot)
+    prepared = prepare_desk_intake(
+        workspace.root_dir, source, evidence["request"], snapshot, mandate, dataset
     )
-    if package is None:
-        raise refusal("conversion.data-not-reusable")
-    request = compose_request(source, evidence["request"], mandate)
-    with tempfile.TemporaryDirectory(prefix="autoquant-from-factor-") as directory:
-        request_path = Path(directory) / "request.json"
-        request_path.write_text(
-            json.dumps(request, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
-        # Same lane-scoped floor rule as the frozen holdout desk: the required
-        # Factor and Portfolio lanes need 180 rows; optional RL keeps its own
-        # 240-row Judge floor and is disclosed below when the data is shorter.
-        prepared = prepare_project_intake(
-            request_path,
-            package,
-            TARGET_TEMPLATE,
-            minimum_observations_override=PORTFOLIO_LANE_FLOOR,
-        )
-    verify_same_market_data(prepared, snapshot)
-    if snapshot.get("timeRange") != {"start": prepared.start, "end": prepared.end}:
-        raise refusal(
-            "conversion.data-mismatch",
-            "Desk intake would change the tested Factor window.",
-        )
+    package = prepared.package_path
     study = evidence["study"]
     files = {
         relative: (source.root_dir / relative).read_bytes()

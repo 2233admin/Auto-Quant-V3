@@ -156,6 +156,15 @@ A Project GET resolves its id under the effective Projects
 directory and builds one observation. Desk-wide family and peer evidence may
 still reference other Projects; their detail snapshots are not built.
 
+The separate `dataset-bars` read serves one declared asset's recorded base
+series: a confined staged package by id, or the Project's normalized snapshot
+even if staging has gone away. It never reads a candidate to produce prices.
+The server counts complete clock-aligned buckets, preserves session gaps and
+returns only the newest requested number. Date-only packages use UTC midnight
+as a chart coordinate, not as evidence of an exchange close. A split overlay
+copies only the public protocol's named boundaries for the bound data, never
+Judge figures. See [[docs/STUDIO]] for the query, response and refusal codes.
+
 ## Mutable Researcher progress
 
 Terminal Runs, Experiments, Campaigns, and Research Reports are immutable

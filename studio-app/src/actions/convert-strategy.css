@@ -13,3 +13,5 @@
 .convert-mandate { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
 .convert-mandate dt { color: var(--muted); }
 .convert-mandate dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.convert-source { display: grid; gap: var(--space-1); min-width: 0; margin: 0 0 var(--space-3); padding: 0; border: 0; }
+.convert-source p { margin: 0 0 0 var(--space-6); }

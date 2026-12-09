@@ -758,7 +758,10 @@ class JobRunner:
             return
         job.result = envelope
         data = envelope.get("data")
-        if isinstance(data, dict) and job.action_id == BUILD_ID and "lineage" in data:
+        if isinstance(data, dict) and (
+            job.action_id == FORK_ID
+            or (job.action_id == BUILD_ID and "lineage" in data)
+        ):
             if isinstance(data.get("projectId"), str):
                 job.created_refs = {"projectId": data["projectId"]}
             return
@@ -856,6 +859,7 @@ NON_FACTOR_JUDGES = ("judges/ohlcv_portfolio.py", "judges/ohlcv_rl_factor.py")
 CHECK_ID = "session.check"
 SAVE_ID = "candidate.save"
 BUILD_ID = "strategy.build"
+FORK_ID = "strategy.fork"
 DECLARE_ID = "family.declare"
 DECLARE_TIMEOUT_SECONDS = 2 * 60
 DECLARE_WRITES = (
@@ -1525,6 +1529,12 @@ class ActionService:
             ).projection
             family_id = projection["id"]
             count = family_trial_count(projection)
+        elif inheritance and "ledger" in inheritance:
+            from .selection import other_desk_trials
+
+            desk = other_desk_trials(project, study_id, inheritance)
+            if desk:
+                count += desk["otherProjectTrials"]
         trial = {
             "studyId": study_id,
             "familyId": family_id,
@@ -1545,12 +1555,15 @@ class ActionService:
             return self._catalog(project_id)
 
     def _catalog(self, project_id: str | None) -> dict[str, Any]:
+        from . import studio_desk_fork
+
         projects = self._load_projects()
         if project_id is not None and project_id not in projects:
             raise _validation(
                 "project", "project.unknown", f"Unknown Project: {project_id}"
             )
         targets: dict[str, list[dict[str, Any]]] = {key: [] for key in ACTION_ORDER}
+        fork_targets = []
         for pid, project in projects.items():
             if project_id is not None and pid != project_id:
                 continue
@@ -1558,7 +1571,14 @@ class ActionService:
             evaluate: list[dict[str, Any]] = []
             check: list[dict[str, Any]] = []
             save: list[dict[str, Any]] = []
-            for summary in list_sessions(project):
+            summaries = list_sessions(project)
+            if self.scope == "workspace":
+                fork_target = studio_desk_fork.catalog_target(
+                    project, summaries, active
+                )
+                if fork_target is not None:
+                    fork_targets.append(fork_target)
+            for summary in summaries:
                 if summary.status != "active":
                     continue
                 entries = {
@@ -1685,6 +1705,8 @@ class ActionService:
                 },
             )
         )
+        if fork_targets:
+            actions.append(studio_desk_fork.catalog_entry(fork_targets))
         if self.scope == "workspace" and project_id is None:
             actions.extend(
                 [
@@ -1882,6 +1904,10 @@ class ActionService:
     def preview(self, body: Any) -> dict[str, Any]:
         from . import studio_project_metadata as project_metadata
 
+        if isinstance(body, dict) and body.get("actionId") == FORK_ID:
+            from .studio_desk_fork import prepare
+
+            return prepare(self, body)[0]
         if isinstance(body, dict) and body.get("actionId") == "factor.variant":
             from .studio_variant import prepare
 
@@ -1938,6 +1964,11 @@ class ActionService:
     def create(self, body: Any) -> dict[str, Any]:
         from . import studio_project_metadata as project_metadata
 
+        if isinstance(body, dict) and body.get("actionId") == FORK_ID:
+            from .studio_desk_fork import launch
+
+            with self._idea_launch_lock:
+                return launch(self, body)
         if isinstance(body, dict) and body.get("actionId") == "factor.variant":
             from .studio_variant import launch
 

@@ -517,6 +517,23 @@ def catalog_entry(service, projects):
 # --- desk projection ------------------------------------------------------------
 
 
+def public_parent_desk(lineage):
+    """Only public seed identities, never the Session or Judge audit payload."""
+    parent = lineage["parentDesk"]
+    return {
+        key: parent[key]
+        for key in (
+            "projectId",
+            "studyId",
+            "sessionId",
+            "leaderRunId",
+            "resultHash",
+            "sourceHash",
+            "lineageHash",
+        )
+    }
+
+
 def lineage_summary(project, snapshot):
     """Compact verified lineage for the Strategy workbench, or None."""
 
@@ -536,6 +553,11 @@ def lineage_summary(project, snapshot):
     return {
         "valid": True,
         "lineageHash": digest,
+        **(
+            {"parentDesk": public_parent_desk(lineage)}
+            if lineage["schemaVersion"] == 2
+            else {}
+        ),
         "sourceProjectId": lineage["source"]["projectId"],
         "sourceRunId": lineage["source"]["anchorRun"]["id"],
         "sourceQualificationStage": lineage["source"]["anchorRun"][
