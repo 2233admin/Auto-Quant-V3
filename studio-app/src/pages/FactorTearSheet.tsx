@@ -8,6 +8,7 @@ import { gatedSplits, studyTestVisible, TEST_HIDDEN_NOTE } from './testGate'
 import { TearSheetPlot } from './TearSheetPlot'
 import { TearGroupStats } from './TearGroupStats'
 import { TearCrossSection } from './TearCrossSection'
+import { TearDelayHalfLife } from './TearDelayHalfLife'
 
 const pct = (v: number | null | undefined) => v == null ? '—' : `${(v * 100).toFixed(3)}%`
 const value = (v: number | null | undefined) => v == null ? '—' : v.toFixed(4)
@@ -67,6 +68,12 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
     `Rank IC with the signal ${first.delay} / ${last.delay} bars late: ${value(first.value)} (${first.observations} bars) / ${value(last.value)} (${last.observations} bars).`,
     `信号延迟 ${first.delay} / ${last.delay} 根 K 线时的秩 IC：${value(first.value)}（${first.observations} 根 K 线）/ ${value(last.value)}（${last.observations} 根 K 线）。`) : null
   const count = (v: number | null | undefined) => v == null ? '—' : String(v)
+  // Bootstrap interval per delay, listed in the data table only when Core published a half-life record.
+  const intervals = data.delayHalfLife?.status === 'estimated' || data.delayHalfLife?.status === 'no-half-life' ? data.delayHalfLife.intervals : null
+  const delayIntervals: Column[] = intervals && delays ? [
+    { name: tr('Interval low', '区间下限'), values: delays.map(p => intervals.find(i => i.delay === p.delay)?.lower ?? null) },
+    { name: tr('Interval high', '区间上限'), values: delays.map(p => intervals.find(i => i.delay === p.delay)?.upper ?? null) },
+  ] : []
   const pearson = pearsonByHorizon(study, split)
   const warning = data.shortSample || data.icDecay.some(p => p.shortSample) || data.autocorrelation.some(p => p.shortSample) || data.meanTurnover.some(p => p.shortSample) || derivedShort || !!delays?.some(p => p.shortSample)
   return <section className="tear-sheet" aria-label={title}>
@@ -91,8 +98,9 @@ export function FactorTearSheet({ study }: { study: FactorDiagnostics }) {
       {size => <TearSheetPlot {...size} labels={pearson.labels} series={[{ name: tr('Pearson IC', 'Pearson IC'), values: pearson.values }]} bars={false} percent={false} baseline={0} />}
     </FigureCard>}
     {delays && delayCaption
-      ? figure('tearSignalDelay', delayTitle, delayCaption, delays.map(p => String(p.delay)), [{ name: tr('Rank IC', '秩 IC'), values: delays.map(p => p.value) }], false, false, 0, [{ name: tr('Bars observed', '观测 K 线数'), values: delays.map(p => p.observations), format: count }])
+      ? figure('tearSignalDelay', delayTitle, delayCaption, delays.map(p => String(p.delay)), [{ name: tr('Rank IC', '秩 IC'), values: delays.map(p => p.value) }], false, false, 0, [{ name: tr('Bars observed', '观测 K 线数'), values: delays.map(p => p.observations), format: count }, ...delayIntervals])
       : <div className="tear-derived tear-unpublished" data-figure="tearSignalDelay"><h3 className="h-small">{delayTitle} <MetricInfo id="tearSignalDelay" /></h3><p className="muted">{tr("Not published by this Run's Judge.", '本次运行的 Judge 未发布此证据。')}</p></div>}
+    {delays && <TearDelayHalfLife record={data.delayHalfLife} maximumLag={sheet.maximumLag ?? delays.length - 1} />}
     {figure('tearAutocorrelation', tr('Rank autocorrelation', '因子秩自相关'), `${tr('Persistence at lag 1 / H:', '滞后 1 / H 的持续性：')} ${value(data.autocorrelation[0]?.value)} / ${value(data.autocorrelation.at(-1)?.value)}.`, data.autocorrelation.map(p => String(p.lag)), [{ name: tr('Rank autocorrelation', '秩自相关'), values: data.autocorrelation.map(p => p.value) }])}
     <TearCrossSection cross={sheet.latestCrossSection} />
   </section>

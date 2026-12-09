@@ -99,3 +99,8 @@
 .wb-pane .redundancy-evidence, .wb-pane .tear-sheet { margin-top: var(--space-8); }
 .wb-pane .redundancy-evidence:first-child { margin-top: var(--space-4); }
 .redundancy-evidence > h2.sec-bar, .tear-sheet > h2.sec-bar { margin: 0 0 var(--space-3); padding: 0 84px 0 var(--space-3); border-bottom: 0; }
+
+.tear-half-life-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); margin: 0; }
+.tear-half-life-grid > div { min-width: 0; padding: var(--space-2); border: 1px solid var(--line, currentColor); border-radius: 4px; }
+.tear-half-life-grid dt { font-size: .75rem; opacity: .7; }
+.tear-half-life-grid dd { margin: 0; overflow-wrap: anywhere; }

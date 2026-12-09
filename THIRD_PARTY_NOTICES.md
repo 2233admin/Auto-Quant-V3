@@ -14,6 +14,17 @@ retains its ordinal bins, split purging, unannualized units, raw forward outcome
 HAC inference and descriptive multi-bar compounding. Exact differences and
 cost assumptions are documented in `docs/design/full-factor-tear-sheet.md`.
 
+## Signal-delay half-life method reference
+
+`autoquant/factor_half_life.py` follows the method described in the
+documentation of [QuantSkills skill-factor-decay](https://github.com/quantskills/skill-factor-decay)
+(GPL-3.0): an exponential fit to an IC decay curve, a bootstrap interval for the
+half-life, and separate handling of sign reversal and noise. Only the method
+notes were read; no source, documentation text or data was copied, and the
+skill is not a dependency. AutoQuant fits the decay over signal delay (the
+tear sheet's `signalDelay`) rather than over cumulative forward horizons, and
+resamples whole bars in blocks of the primary horizon.
+
 ## animate-ui
 
 Studio's motion kit (`studio-app/src/components/motion/`) is adapted from the behaviour of
