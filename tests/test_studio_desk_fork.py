@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.desk_fork import fork_desk
+from autoquant.desk_fork import fork_desk, plan_desk_fork
 from autoquant.factor_conversion import convert_factor_project
 from autoquant.factor_lineage import load_factor_lineage
 from autoquant.runs import execute_study, list_runs, load_run
@@ -283,4 +283,78 @@ class StudioDeskForkTests(unittest.TestCase):
         with self.assertRaises(ActionError) as refused:
             self.actions.create(confirmation(start, next_trial))
         self.assertEqual(refused.exception.code, "trial-gate.budget-exhausted")
+        self.assertEqual(inventory(self.workspace), before)
+
+    def assert_no_leader(self, session_id):
+        before = inventory(self.workspace)
+        body = self.body(session_id)
+        # Neither the read-only preview nor a direct, doubly confirmed POST may
+        # fall back to the latest Run, start a Session, or stage a mandate.
+        for command, payload in (
+            (self.actions.preview, body),
+            (self.actions.create, confirmation(body, {"commandHash": "not-previewed"})),
+        ):
+            with self.subTest(command=command.__name__):
+                with self.assertRaises(ActionError) as refused:
+                    command(payload)
+                self.assertEqual(refused.exception.status, 409)
+                self.assertEqual(refused.exception.code, "studio.blocked")
+                self.assertIn(
+                    "fork.no-leader", [i.code for i in refused.exception.issues]
+                )
+                self.assertEqual(self.actions.runner.recent(), [])
+                self.assertEqual(inventory(self.workspace), before)
+
+    def test_desk_with_portfolio_run_but_no_session_cannot_fork(self):
+        run = execute_study(self.parent, PORTFOLIO)
+        self.assertEqual(run.result["status"], "succeeded")
+        self.assertEqual(list_sessions(self.parent), [])
+        self.assert_no_leader("session-20260101T000000000000Z-000000000000")
+
+    def test_session_baseline_and_an_untested_draft_are_not_a_leader_candidate(self):
+        session = start_session(self.parent, PORTFOLIO)
+        self.assertEqual(session.manifest["leader"], session.manifest["baseline"])
+        (session.worktree_project.root_dir / "factors/candidate.py").write_bytes(
+            CANDIDATE.format(n=8).encode()
+        )
+        self.assert_no_leader(session.manifest["id"])
+
+    def test_rejected_attempt_stales_both_launch_and_core_worker(self):
+        session, leader = self.kept_leader()
+        sid = session.manifest["id"]
+        body = self.body(sid)
+        preview = self.actions.preview(body)
+        caller_mandate = body["params"]["mandate"]
+        raw = json.dumps(caller_mandate).encode()
+        self.mandate_path.write_bytes(raw)
+        _, fingerprint = plan_desk_fork(
+            self.workspace,
+            PARENT,
+            CHILD,
+            sid,
+            caller_mandate,
+            hashlib.sha256(raw).hexdigest(),
+        )
+        # Unchanged leader, mandate, market data and target. Only the parent
+        # trial cutoff changed: accepting the old preview would undercount it.
+        self.attempt(session, b"0.25\n", "REVERT")
+        refreshed = self.actions.preview(body)
+        self.assertEqual(refreshed["parentDesk"]["leaderRunId"], leader.result["id"])
+        self.assertEqual(
+            refreshed["trial"]["inheritedSourceTrials"],
+            preview["trial"]["inheritedSourceTrials"] + 1,
+        )
+        self.assertNotEqual(preview["commandHash"], refreshed["commandHash"])
+        before = inventory(self.workspace)
+        with self.assertRaises(ActionError) as refused:
+            self.actions.create(confirmation(body, preview))
+        self.assertEqual(
+            (refused.exception.status, refused.exception.code),
+            (409, "studio.stale-preview"),
+        )
+        self.assertEqual(self.actions.runner.recent(), [])
+        self.assertEqual(inventory(self.workspace), before)
+        with self.assertRaises(AutoQuantValidationError) as stale:
+            fork_desk(self.workspace, PARENT, CHILD, sid, self.mandate_path, fingerprint)
+        self.assertIn("fork.stale-preview", [i.code for i in stale.exception.issues])
         self.assertEqual(inventory(self.workspace), before)
