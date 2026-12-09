@@ -10,7 +10,6 @@ import json
 import sys
 from contextlib import closing
 from http.client import HTTPConnection
-from math import isclose
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -35,7 +34,9 @@ COLUMNS = ["closeTime", "open", "high", "low", "close", "volume"]
 def prepare_fixture(root: Path):
     staging = root / "staging"
     staging.mkdir()
-    _, package = write_multi_interval_inputs(staging, observations=CLOSES, assets=ASSETS)
+    _, package = write_multi_interval_inputs(
+        staging, observations=CLOSES, assets=ASSETS
+    )
     manifest = json.loads(package.read_bytes())
     assets = manifest["assets"]
     if [asset["symbol"] for asset in assets] != list(ASSETS):
@@ -44,7 +45,9 @@ def prepare_fixture(root: Path):
         with (package.parent / asset["path"]).open("rb") as source:
             count = sum(1 for _ in source) - 1  # these CSVs have one header line
         if count != CLOSES:
-            raise ValueError(f"{asset['symbol']}: expected {CLOSES} closes, got {count}")
+            raise ValueError(
+                f"{asset['symbol']}: expected {CLOSES} closes, got {count}"
+            )
 
     expected = []
     with (package.parent / assets[0]["path"]).open(encoding="utf-8", newline="") as f:
@@ -84,7 +87,9 @@ def verify(body: bytes, dataset_id: str, expected: list) -> None:
     }
     for field, value in metadata.items():
         if data.get(field) != value:
-            raise ValueError(f"Unexpected {field}: {data.get(field)!r} (want {value!r})")
+            raise ValueError(
+                f"Unexpected {field}: {data.get(field)!r} (want {value!r})"
+            )
     if data["dataset"]["id"] != dataset_id or data["dataset"]["interval"] != "1h":
         raise ValueError(f"Unexpected dataset: {data['dataset']!r}")
     truncated = data["truncated"]
@@ -97,14 +102,7 @@ def verify(body: bytes, dataset_id: str, expected: list) -> None:
     if len(bars) != DEFAULT_LIMIT:
         raise ValueError(f"Expected {DEFAULT_LIMIT} bars, got {len(bars)}")
     for actual, want in zip(bars, expected, strict=True):
-        # Allow only floating-point parser noise between CSV and JSON numbers.
-        if (
-            len(actual) != len(COLUMNS)
-            or actual[0] != want[0]
-            or not all(
-                isclose(a, b, rel_tol=1e-15) for a, b in zip(actual[1:], want[1:])
-            )
-        ):
+        if actual != want:
             raise ValueError(f"Expected bar {want!r}, got {actual!r}")
 
 

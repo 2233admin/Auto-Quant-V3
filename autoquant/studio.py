@@ -2376,6 +2376,10 @@ def _handler(
     *,
     managed: bool = False,
 ) -> type[BaseHTTPRequestHandler]:
+    from .studio_bar_sources import BarSources
+    from .studio_dataset_bars import dataset_bars
+
+    bar_sources = BarSources()
     cache = SnapshotCache(directory)
     host = dict(MANAGED_SNAPSHOT_HOST) if managed else None
     activity = _RequestActivity()
@@ -2721,6 +2725,23 @@ def _handler(
             if self._candidate_get(path, head_only):
                 return
             try:
+                if path == "/api/v1/dataset-bars":
+                    try:
+                        payload = dataset_bars(
+                            bar_sources,
+                            directory,
+                            project_id,
+                            urlsplit(self.path).query,
+                        )
+                    except ActionError as error:
+                        self._json(
+                            error.status,
+                            {"error": {"code": error.code}},
+                            head_only=head_only,
+                        )
+                    else:
+                        self._send_verified(_CachedPayload(payload, ""), head_only)
+                    return
                 from .studio_compare import serve_history
 
                 if serve_history(

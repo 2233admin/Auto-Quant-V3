@@ -11,19 +11,19 @@ from . import intake
 from .data_sources import no_links
 from .intake_windows import UTC_CLOSE
 from .intervals import (
-    configurable_interval_surface,
-    validate_base_ohlcv,
-    validate_continuous_hourly_ohlcv,
+    _check_continuous_grid,
+    _check_xnys_grid,
     validate_observed_ohlcv,
 )
 from .recorded_datasets import recorded_dataset_reads
 from .run_chart import DATE_ONLY, SPLITS
 from .run_compare import protocol_of
 from .runs import list_runs, load_run, run_read_memo
+from .file_stamps import file_stamp
 from .studies import hash_file
 from .studio_actions import ActionError, _is_link
 from .studio_charts import resolve_studio_project
-from .studio_ideas import package_info, safe_path, staged_manifests
+from .studio_ideas import package_files, package_info, safe_path, staged_manifests
 from .studio_snapshot_cache import RevisionCache
 from .verified_reads import tree_signature
 from .workspace import (
@@ -70,29 +70,43 @@ def _selection(data, asset):
 def _read_base(path, data, record):
     """Use the intake clock of this one asset, not a calendar inferred from rows."""
     version = data["schemaVersion"]
+    raw = intake._read_source(path, round_trip=True)
+    raw.columns = [str(c).strip().lower() for c in raw.columns]
+    # Prices are observable even when activity wasn't reported. Use zero
+    # only inside the existing OHLC/clock checks; restore missing cells by
+    # timestamp (the daily normalizer may sort rows).
+    if "volume" not in raw:
+        raw["volume"] = float("nan")
+    raw["volume"] = pd.to_numeric(raw["volume"], errors="raise")
+    missing = raw["volume"].isna()
+    if record.get("volumeSemantics") == "unavailable-zero":
+        if not (missing | raw["volume"].eq(0)).all():
+            raise _invalid()
+        missing = pd.Series(True, index=raw.index)
+    raw["volume"] = raw["volume"].fillna(0)
     if version in (1, 4):
-        # Zero is a legal reported daily volume (e.g. event-study intake).
-        frame = intake._canonical_frame(
-            path, market_clock=data["market"]["clock"], allow_zero_volume=True
-        )
-    else:
-        raw = intake._read_source(path)
-        label = record["symbol"]
-        if version == 2:
-            frame = validate_continuous_hourly_ohlcv(raw, label=label)
-        elif version == 3:
-            surface = data.get("intervalSurface") or configurable_interval_surface(
-                data["baseInterval"], data["featureIntervals"], data["market"]
-            ).to_dict()
-            frame = validate_base_ohlcv(raw, surface, label=label)
-        else:
-            frame = validate_observed_ohlcv(
-                raw.rename(columns={"date": "timestamp"}), label=label
+        if missing.any():
+            from .ohlcv import coerce_ohlcv
+
+            missing_dates = coerce_ohlcv(raw.loc[missing])["date"].dt.strftime(
+                "%Y-%m-%d"
             )
-            if record["volumeSemantics"] == "unavailable-zero":
-                if not frame["volume"].eq(0).all():
-                    raise _invalid()
-                frame["volume"] = float("nan")
+        frame = intake._canonical_daily_rows(raw, path, data["market"]["clock"], True)
+        if missing.any():
+            frame.loc[frame["timestamp"].isin(missing_dates), "volume"] = float("nan")
+    else:
+        label = record["symbol"]
+        frame = validate_observed_ohlcv(
+            raw.rename(columns={"date": "timestamp"}), label=label
+        )
+        if version in (2, 3):
+            interval = (data.get("intervalSurface") or data)["baseInterval"]
+            if data["market"]["clock"] == "continuous":
+                _check_continuous_grid(frame, interval, label)
+            else:
+                _check_xnys_grid(frame, interval, label)
+        if missing.any():
+            frame.loc[missing.to_numpy(), "volume"] = float("nan")
     frame.index = pd.DatetimeIndex(pd.to_datetime(frame.pop("timestamp"), utc=True))
     return frame
 
@@ -177,6 +191,7 @@ class BarSources:
 
     def __init__(self):
         self._frames = RevisionCache(32)
+        self._packages = RevisionCache(16)
 
     def _staged(self, root, dataset_ref, asset):
         service = SimpleNamespace(root=root)
@@ -191,7 +206,24 @@ class BarSources:
             raise _invalid()
         relative, raw = matches[0]
         path = safe_path(service, relative)
-        data, digest = package_info(service, relative)
+
+        def revision():
+            stamps = tuple(
+                file_stamp(file) for _, file in package_files(service, path, raw)
+            )
+            if None in stamps:
+                raise _invalid()
+            return hash_file(path), stamps
+
+        stamp = revision()
+
+        def verify():
+            checked = package_info(service, relative)
+            if revision() != stamp:
+                raise _invalid()
+            return checked
+
+        data, digest = self._packages.get(path, stamp, {}, verify)
         if data["id"] != dataset_ref:
             raise _invalid()
         # Intake strips text fields. Never parse a different path from the
@@ -207,7 +239,7 @@ class BarSources:
         def parse():
             frame = _read_base(source, data, record)
             # Do not cache a frame under the old revision if intake raced an edit.
-            if package_info(service, relative)[1] != digest:
+            if revision() != stamp:
                 raise _invalid()
             return frame
 

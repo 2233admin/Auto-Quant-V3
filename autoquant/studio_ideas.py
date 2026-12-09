@@ -88,6 +88,18 @@ def safe_path(service, relative):
     return path
 
 
+def package_files(service, path, data):
+    """Yield only the confined, declared files that contribute to package_info."""
+    for asset in data["assets"]:
+        raw = Path(asset["path"])
+        if raw.is_absolute() or ".." in raw.parts:
+            raise ValueError("asset paths must stay inside the package directory")
+        file = safe_path(service, str(path.parent / raw))
+        if not file.is_relative_to(path.parent) or not file.is_file():
+            raise ValueError("missing or escaped asset file")
+        yield asset, file
+
+
 def package_info(service, relative):
     path = safe_path(service, relative)
     staging = safe_path(service, "staging")
@@ -108,13 +120,7 @@ def package_info(service, relative):
         ):
             raise ValueError("not a dataset package")
         digest = hashlib.sha256(manifest_bytes)
-        for asset in data["assets"]:
-            raw = Path(asset["path"])
-            if raw.is_absolute() or ".." in raw.parts:
-                raise ValueError("asset paths must stay inside the package directory")
-            file = safe_path(service, str(path.parent / raw))
-            if not file.is_relative_to(path.parent) or not file.is_file():
-                raise ValueError("missing or escaped asset file")
+        for asset, file in package_files(service, path, data):
             digest.update(asset["path"].encode())
             with file.open("rb") as handle:
                 for block in iter(lambda: handle.read(1024 * 1024), b""):
@@ -139,7 +145,11 @@ def staged_manifests(service):
                 continue
             file = Path(directory) / name
             try:
-                if _is_link(file) or not file.is_file() or file.stat().st_size > 1_000_000:
+                if (
+                    _is_link(file)
+                    or not file.is_file()
+                    or file.stat().st_size > 1_000_000
+                ):
                     continue
                 raw = json.loads(file.read_text(encoding="utf-8"))
             except (ValueError, OSError):
@@ -164,7 +174,9 @@ def datasets(service):
                     "assetClass": data.get("assetClass"),
                     "venue": next(iter(venues)) if len(venues) == 1 else None,
                     "market": data.get("market"),
-                    "provider": ", ".join(s["provider"]["name"] for s in data["sources"])
+                    "provider": ", ".join(
+                        s["provider"]["name"] for s in data["sources"]
+                    )
                     if "sources" in data
                     else data["provider"]["name"],
                     "adjustment": data["priceAdjustment"],
