@@ -2291,8 +2291,17 @@ CLI_COMMANDS = [
                 "CSV with one column per asset of simple period returns and an optional probability column; cash is added with zero return.",
             ),
             *RCK_BUDGET_ARGUMENTS,
-            argument("periods", "option", "integer", False, "Periods per simulated path.", default=100),
-            argument("paths", "option", "integer", False, "Simulated paths.", default=10000),
+            argument(
+                "periods",
+                "option",
+                "integer",
+                False,
+                "Periods per simulated path.",
+                default=100,
+            ),
+            argument(
+                "paths", "option", "integer", False, "Simulated paths.", default=10000
+            ),
             argument("seed", "option", "integer", False, "Simulation seed.", default=0),
             JSON_ARGUMENT,
         ],

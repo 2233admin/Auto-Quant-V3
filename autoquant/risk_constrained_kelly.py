@@ -109,7 +109,8 @@ def _losses(losses: Any) -> list[float]:
     if len(values) > MAX_LOSSES:
         raise _fail("losses", "rck.losses", f"At most {MAX_LOSSES} loss thresholds")
     normalized = [
-        _open_unit(value, f"losses/{index}", "loss") for index, value in enumerate(values)
+        _open_unit(value, f"losses/{index}", "loss")
+        for index, value in enumerate(values)
     ]
     return sorted(set(normalized))
 
@@ -167,23 +168,35 @@ def read_scenarios(path: str | Path) -> tuple[list[str], np.ndarray, np.ndarray]
     header = [cell.strip() for cell in rows[0]]
     body = rows[1:]
     if len(set(header)) != len(header) or any(not name for name in header):
-        raise _fail(str(path), "rck.scenarios-header", "Column names must be unique and non-empty")
+        raise _fail(
+            str(path),
+            "rck.scenarios-header",
+            "Column names must be unique and non-empty",
+        )
     if any(name.lower() == CASH for name in header):
         raise _fail(
             str(path),
             "rck.scenarios-cash",
             "Cash is added automatically with zero return; remove the cash column",
         )
-    probability_index = header.index(PROBABILITY_COLUMN) if PROBABILITY_COLUMN in header else None
+    probability_index = (
+        header.index(PROBABILITY_COLUMN) if PROBABILITY_COLUMN in header else None
+    )
     assets = [name for index, name in enumerate(header) if index != probability_index]
     matrix: list[list[float]] = []
     for number, row in enumerate(body, start=2):
         if len(row) != len(header):
-            raise _fail(f"{path}:{number}", "rck.scenarios-row", "Row width differs from header")
+            raise _fail(
+                f"{path}:{number}", "rck.scenarios-row", "Row width differs from header"
+            )
         try:
             matrix.append([float(cell) for cell in row])
         except ValueError as error:
-            raise _fail(f"{path}:{number}", "rck.scenarios-number", "Every cell must be a number") from error
+            raise _fail(
+                f"{path}:{number}",
+                "rck.scenarios-number",
+                "Every cell must be a number",
+            ) from error
     table = np.asarray(matrix, dtype=float)
     if probability_index is None:
         probabilities = None
@@ -199,11 +212,15 @@ def _validated(
 ) -> tuple[list[str], np.ndarray, np.ndarray]:
     matrix = np.asarray(returns, dtype=float)
     if matrix.ndim != 2 or matrix.shape[1] != len(assets) or not assets:
-        raise _fail("scenarios", "rck.scenarios-shape", "Returns must be scenarios x assets")
+        raise _fail(
+            "scenarios", "rck.scenarios-shape", "Returns must be scenarios x assets"
+        )
     if len(assets) > MAX_ASSETS:
         raise _fail("scenarios", "rck.scenarios-size", f"At most {MAX_ASSETS} assets")
     if not 1 <= matrix.shape[0] <= MAX_SCENARIOS:
-        raise _fail("scenarios", "rck.scenarios-size", f"1 to {MAX_SCENARIOS} scenarios")
+        raise _fail(
+            "scenarios", "rck.scenarios-size", f"1 to {MAX_SCENARIOS} scenarios"
+        )
     if not np.isfinite(matrix).all() or (matrix < -1.0).any():
         raise _fail(
             "scenarios",
@@ -225,8 +242,11 @@ def _validated(
                 "rck.scenarios-probability",
                 "Probabilities must be non-negative and sum to one",
             )
-    gross = np.column_stack([1.0 + matrix, np.ones(matrix.shape[0])])
-    return [*assets, CASH], gross, weights
+    # A zero-probability scenario never happens; keeping it would put
+    # 0 * log(0) or 0 * inf into the expectations once cash is removed.
+    keep = weights > 0
+    gross = np.column_stack([1.0 + matrix[keep], np.ones(int(keep.sum()))])
+    return [*assets, CASH], gross, weights[keep]
 
 
 # --- solver ----------------------------------------------------------------
@@ -287,8 +307,10 @@ def _barrier_solve(
                 h = float(p @ np.power(x, -lam))
                 slack = 1.0 - h
                 grad_h = -lam * (gross.T @ (p * np.power(x, -lam - 1.0)))
-                hess_h = lam * (lam + 1.0) * (
-                    (gross.T * (p * np.power(x, -lam - 2.0))) @ gross
+                hess_h = (
+                    lam
+                    * (lam + 1.0)
+                    * ((gross.T * (p * np.power(x, -lam - 2.0))) @ gross)
                 )
                 grad = grad + grad_h / slack
                 hess = hess + hess_h / slack + np.outer(grad_h, grad_h) / slack**2
@@ -329,16 +351,23 @@ def _clean(b: np.ndarray) -> np.ndarray:
 def _strict_start(
     gross: np.ndarray, p: np.ndarray, kelly: np.ndarray, lam: float
 ) -> np.ndarray | None:
-    """Find a strictly feasible interior point between cash and Kelly."""
+    """Find a strictly feasible interior point between cash and Kelly.
+
+    ``kelly`` is the barrier iterate, so every weight is positive. When Kelly
+    is not cash, Jensen gives ``E[r'b_kelly] > 1``, so the risk value falls
+    below one on the segment just off cash in the Kelly direction. Mixing in
+    the uniform book is tried only afterwards, because a losing asset can make
+    every uniform mixture's expected return negative.
+    """
 
     n = gross.shape[1]
     cash = np.zeros(n)
     cash[-1] = 1.0
     uniform = np.full(n, 1.0 / n)
-    for mix in (0.5, 1e-3):
+    for mix in (0.0, 0.5):
         direction = (1.0 - mix) * kelly + mix * uniform
         scale = 1.0
-        while scale > 1e-12:
+        while scale > 1e-15:
             point = (1.0 - scale) * cash + scale * direction
             if (point > 0).all() and _risk_value(gross, p, point, lam) < 1.0:
                 return point
@@ -346,7 +375,13 @@ def _strict_start(
     return None
 
 
-def _portfolio(assets: list[str], gross: np.ndarray, p: np.ndarray, b: np.ndarray, lam: float | None) -> dict[str, Any]:
+def _portfolio(
+    assets: list[str],
+    gross: np.ndarray,
+    p: np.ndarray,
+    b: np.ndarray,
+    lam: float | None,
+) -> dict[str, Any]:
     result = {
         "weights": {asset: float(weight) for asset, weight in zip(assets, b)},
         "expectedLogGrowth": _growth(gross, p, b),
@@ -357,7 +392,9 @@ def _portfolio(assets: list[str], gross: np.ndarray, p: np.ndarray, b: np.ndarra
     return result
 
 
-def solve_kelly(assets: list[str], returns: Any, probabilities: Any = None) -> dict[str, Any]:
+def solve_kelly(
+    assets: list[str], returns: Any, probabilities: Any = None
+) -> dict[str, Any]:
     """Long-only Kelly (maximum expected log growth) over stated scenarios."""
 
     names, gross, p = _validated(assets, returns, probabilities)
@@ -555,7 +592,9 @@ def solution_summary_text(payload: dict[str, Any]) -> str:
     for key, label in (("kelly", "Kelly"), ("riskConstrainedKelly", "RCK")):
         item = payload[key]
         weights = ", ".join(
-            f"{name}={weight:.4f}" for name, weight in item["weights"].items() if weight > 0
+            f"{name}={weight:.4f}"
+            for name, weight in item["weights"].items()
+            if weight > 0
         )
         frequencies = ", ".join(
             f"{row['loss'] * 100:g}%: {row['frequency'] * 100:.2f}%"

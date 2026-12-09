@@ -56,7 +56,9 @@ class RiskBudgetTests(unittest.TestCase):
         bounds = [round(row["probabilityBound"] * 100, 3) for row in payload["bounds"]]
         self.assertEqual(bounds, [24.305, 11.283, 5.0, 0.833, 0.009])
         # At the budget's own loss the bound equals beta exactly.
-        self.assertAlmostEqual(payload["bounds"][2]["probabilityBound"], 0.05, places=12)
+        self.assertAlmostEqual(
+            payload["bounds"][2]["probabilityBound"], 0.05, places=12
+        )
         self.assertEqual(payload["tradingAuthority"], "none")
         self.assertFalse(payload["trialCounted"])
         self.assertEqual(payload["lossDefinition"], "1 - min_t W_t / W_0")
@@ -129,6 +131,30 @@ class RiskConstrainedKellySolverTests(unittest.TestCase):
             solution["riskConstrainedKelly"]["weights"]["cash"], 1.0, places=6
         )
 
+    def test_small_edge_beside_a_losing_asset_is_not_forced_to_cash(self) -> None:
+        # Every uniform mixture here loses money in expectation, but a small
+        # Kelly-direction position is strictly feasible and grows.
+        solution = solve_risk_constrained_kelly(
+            ["edge", "loser"], [[0.1, -0.5], [-0.099, -0.5]], None, alpha=0.8, beta=0.05
+        )
+        self.assertAlmostEqual(solution["kelly"]["weights"]["edge"], 0.050505, places=5)
+        rck = solution["riskConstrainedKelly"]
+        self.assertEqual(solution["status"], "constraint-active")
+        self.assertGreater(rck["weights"]["edge"], 0.0)
+        self.assertGreater(rck["expectedLogGrowth"], 0.0)
+        self.assertLessEqual(rck["riskConstraintValue"], 1.0 + 1e-9)
+
+    def test_zero_probability_scenarios_are_ignored(self) -> None:
+        solution = solve_risk_constrained_kelly(
+            ["bet"], [[1.0], [-1.0]], [1.0, 0.0], alpha=0.8, beta=0.05
+        )
+        rck = solution["riskConstrainedKelly"]
+        self.assertEqual(solution["status"], "constraint-inactive")
+        self.assertAlmostEqual(rck["weights"]["bet"], 1.0, places=6)
+        self.assertAlmostEqual(rck["expectedLogGrowth"], math.log(2.0), places=6)
+        self.assertTrue(math.isfinite(rck["riskConstraintValue"]))
+        self.assertLess(rck["riskConstraintValue"], 1.0)
+
     def test_table_one_shape_rck_meets_budget_where_kelly_does_not(self) -> None:
         returns = table_one_like(seed=0)
         payload = solve_report(
@@ -160,7 +186,9 @@ class RiskConstrainedKellySolverTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             good = root / "good.csv"
-            good.write_text("A,B,probability\n0.1,-0.05,0.5\n-0.08,0.04,0.5\n", encoding="utf-8")
+            good.write_text(
+                "A,B,probability\n0.1,-0.05,0.5\n-0.08,0.04,0.5\n", encoding="utf-8"
+            )
             assets, returns, probabilities = read_scenarios(good)
             self.assertEqual(assets, ["A", "B"])
             self.assertEqual(returns.shape, (2, 2))
@@ -173,19 +201,32 @@ class RiskConstrainedKellySolverTests(unittest.TestCase):
             below.write_text("A\n-1.5\n", encoding="utf-8")
             assets, returns, probabilities = read_scenarios(below)
             with self.assertRaises(AutoQuantValidationError):
-                solve_risk_constrained_kelly(assets, returns, probabilities, alpha=0.8, beta=0.05)
+                solve_risk_constrained_kelly(
+                    assets, returns, probabilities, alpha=0.8, beta=0.05
+                )
             weights = root / "weights.csv"
             weights.write_text("A,probability\n0.1,0.7\n-0.1,0.7\n", encoding="utf-8")
             assets, returns, probabilities = read_scenarios(weights)
             with self.assertRaises(AutoQuantValidationError):
-                solve_risk_constrained_kelly(assets, returns, probabilities, alpha=0.8, beta=0.05)
+                solve_risk_constrained_kelly(
+                    assets, returns, probabilities, alpha=0.8, beta=0.05
+                )
 
 
 class RiskConstrainedKellySurfaceTests(unittest.TestCase):
     def test_cli_budget_and_solve_envelopes(self) -> None:
         result = run_cli(
-            "rck", "budget", "--alpha", "0.8", "--beta", "0.05",
-            "--loss", "0.1", "--loss", "0.3", "--json",
+            "rck",
+            "budget",
+            "--alpha",
+            "0.8",
+            "--beta",
+            "0.05",
+            "--loss",
+            "0.1",
+            "--loss",
+            "0.3",
+            "--json",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         envelope = json.loads(result.stdout)
@@ -199,10 +240,21 @@ class RiskConstrainedKellySurfaceTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             scenarios = Path(directory) / "scenarios.csv"
-            scenarios.write_text("bet,probability\n1.0,0.6\n-1.0,0.4\n", encoding="utf-8")
+            scenarios.write_text(
+                "bet,probability\n1.0,0.6\n-1.0,0.4\n", encoding="utf-8"
+            )
             result = run_cli(
-                "rck", "solve", "--scenarios", str(scenarios),
-                "--alpha", "0.7", "--beta", "0.1", "--paths", "200", "--json",
+                "rck",
+                "solve",
+                "--scenarios",
+                str(scenarios),
+                "--alpha",
+                "0.7",
+                "--beta",
+                "0.1",
+                "--paths",
+                "200",
+                "--json",
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             data = json.loads(result.stdout)["data"]
@@ -210,8 +262,16 @@ class RiskConstrainedKellySurfaceTests(unittest.TestCase):
             self.assertAlmostEqual(data["kelly"]["weights"]["bet"], 0.2, places=6)
             self.assertEqual(data["tradingAuthority"], "none")
             human = run_cli(
-                "rck", "solve", "--scenarios", str(scenarios),
-                "--alpha", "0.7", "--beta", "0.1", "--paths", "200",
+                "rck",
+                "solve",
+                "--scenarios",
+                str(scenarios),
+                "--alpha",
+                "0.7",
+                "--beta",
+                "0.1",
+                "--paths",
+                "200",
             )
             self.assertEqual(human.returncode, 0, human.stderr)
             self.assertIn("Trading authority: none", human.stdout)
@@ -227,10 +287,14 @@ class RiskConstrainedKellySurfaceTests(unittest.TestCase):
             thread.start()
             base = f"http://127.0.0.1:{server.server_port}/api/v1/rck-budget"
             try:
-                with urlopen(f"{base}?alpha=0.8&beta=0.05&loss=0.2", timeout=5) as response:
+                with urlopen(
+                    f"{base}?alpha=0.8&beta=0.05&loss=0.2", timeout=5
+                ) as response:
                     payload = json.loads(response.read())
                 self.assertEqual(payload, risk_budget(0.8, 0.05, [0.2]))
-                self.assertTrue(math.isclose(payload["bounds"][0]["probabilityBound"], 0.05))
+                self.assertTrue(
+                    math.isclose(payload["bounds"][0]["probabilityBound"], 0.05)
+                )
                 with self.assertRaises(HTTPError) as refused:
                     urlopen(f"{base}?alpha=2&beta=0.05", timeout=5)
                 self.assertEqual(refused.exception.code, 422)
