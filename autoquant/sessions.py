@@ -2942,7 +2942,11 @@ def load_experiment(
     )
     if result["verdict"] != manifest["verdict"]:
         raise AutoQuantValidationError(
-            [_issue(root, "experiment.verdict", "Verdict differs from terminal manifest")]
+            [
+                _issue(
+                    root, "experiment.verdict", "Verdict differs from terminal manifest"
+                )
+            ]
         )
     changes_value = json.loads((root / EXPERIMENT_CHANGES).read_text(encoding="utf-8"))
     if (
@@ -2977,7 +2981,11 @@ def list_experiments(
     root = confined_path(session.root_dir, "experiments", "session/experiments")
     if not root.is_dir():
         raise AutoQuantValidationError(
-            [_issue(root, "experiment.missing", "Missing Session experiments directory")]
+            [
+                _issue(
+                    root, "experiment.missing", "Missing Session experiments directory"
+                )
+            ]
         )
     summaries: list[ExperimentSummary] = []
     for entry in sorted(root.iterdir(), key=lambda item: item.name):

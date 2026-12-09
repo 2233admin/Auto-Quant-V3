@@ -526,6 +526,7 @@ def family_state(
     *,
     cutoff: str | None = None,
     exclude_projects: frozenset[str] = frozenset(),
+    exclude_trials: frozenset[tuple[str, str, str]] = frozenset(),
 ) -> dict[str, Any] | None:
     """Desk-wide family projection for one Project Study, or ``None`` outside a Workspace.
 
@@ -545,6 +546,7 @@ def family_state(
         fingerprint,
         cutoff=cutoff,
         exclude_projects=exclude_projects,
+        exclude_trials=exclude_trials,
     )
 
 
@@ -556,6 +558,7 @@ def family_for_fingerprint(
     *,
     cutoff=None,
     exclude_projects=frozenset(),
+    exclude_trials=frozenset(),
 ):
     """Resolve a question against the desk's declarations, ledger and live trials."""
     ledger = load_ledger(root)
@@ -590,7 +593,11 @@ def family_for_fingerprint(
         ):
             first_seen[key] = trial["completedAt"]
     other = sorted(
-        k for k in first_seen if k[0] != project_id and k[0] not in exclude_projects
+        k
+        for k in first_seen
+        if k[0] != project_id
+        and k[0] not in exclude_projects
+        and k not in exclude_trials
     )
     return {
         "schemaVersion": SCHEMA_VERSION,
@@ -622,11 +629,16 @@ def desk_inheritance(
     *,
     cutoff: str | None,
     exclude_projects: frozenset[str],
+    exclude_trials: frozenset[tuple[str, str, str]] = frozenset(),
 ) -> dict[str, Any] | None:
     """Compact block merged into a research-family projection when other Projects tried this question."""
 
     state = family_state(
-        project, study_id, cutoff=cutoff, exclude_projects=exclude_projects
+        project,
+        study_id,
+        cutoff=cutoff,
+        exclude_projects=exclude_projects,
+        exclude_trials=exclude_trials,
     )
     if state is None or state["otherProjectTrials"] == 0:
         return None

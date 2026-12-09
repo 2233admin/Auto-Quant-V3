@@ -759,7 +759,8 @@ class JobRunner:
         job.result = envelope
         data = envelope.get("data")
         if isinstance(data, dict) and (
-            job.action_id == FORK_ID or (job.action_id == BUILD_ID and "lineage" in data)
+            job.action_id == FORK_ID
+            or (job.action_id == BUILD_ID and "lineage" in data)
         ):
             if isinstance(data.get("projectId"), str):
                 job.created_refs = {"projectId": data["projectId"]}
@@ -1528,6 +1529,12 @@ class ActionService:
             ).projection
             family_id = projection["id"]
             count = family_trial_count(projection)
+        elif inheritance and "ledger" in inheritance:
+            from .selection import other_desk_trials
+
+            desk = other_desk_trials(project, study_id, inheritance)
+            if desk:
+                count += desk["otherProjectTrials"]
         trial = {
             "studyId": study_id,
             "familyId": family_id,
@@ -1566,7 +1573,9 @@ class ActionService:
             save: list[dict[str, Any]] = []
             summaries = list_sessions(project)
             if self.scope == "workspace":
-                fork_target = studio_desk_fork.catalog_target(project, summaries, active)
+                fork_target = studio_desk_fork.catalog_target(
+                    project, summaries, active
+                )
                 if fork_target is not None:
                     fork_targets.append(fork_target)
             for summary in summaries:

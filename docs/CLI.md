@@ -88,6 +88,8 @@ aq project intake <workspace-dir> <project-id> \
   [--template ohlcv-factor-lab|ohlcv-portfolio-lab|ohlcv-rl-factor-lab|ohlcv-book-risk-lab|ohlcv-event-study-lab|ohlcv-allocation-lab|ohlcv-research-desk] \
   [--name NAME] [--quantiles 3|5|10] [--periods-per-year P] [--json]
 aq project from-factor <workspace-dir> <source-project> <project-id>   --mandate strategy-mandate.json [--dataset ohlcv-dataset-package.json]   [--name NAME] [--json]
+aq project fork-desk <workspace-dir> <parent-desk> <project-id> \
+  --session SESSION --mandate strategy-mandate.json (--preview | --expected-fingerprint HASH) [--json]
 aq project list <workspace-dir> [--json]
 aq project default <workspace-dir> <project-id> [--json]
 aq project program <project-or-workspace-dir> [--project ID] [--json]
@@ -109,6 +111,13 @@ source Project is only read, and `data.sourceUnchanged` reports its tree digest
 before and after. Refusals use stable `conversion.*` issue codes. Next actions
 are the program view and the first governed Portfolio `session start`. See
 [[docs/design/factor-to-portfolio-conversion]].
+
+`project fork-desk` creates a new desk from a Portfolio Session's verified
+leader Run rather than a mutable file. `--preview` reads the supplied mandate
+and returns its plan fingerprint without writing. Supply that fingerprint to
+create the target, or use the exact argv from a Studio `strategy.fork`
+preview. The worker refuses changed inputs before creation; the child has no
+Run or Session until a separate governed evaluation.
 
 `workspace init` requires an absent or empty target by default. If caller or
 host inputs are already staged inside the intended desk,

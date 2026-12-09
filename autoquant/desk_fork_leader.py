@@ -40,7 +40,9 @@ def _portfolio_authority(session: SessionEvidence) -> None:
     for key, value in fixed.items():
         if value != locks.get(key):
             raise _error(
-                session.manifest_path, "session.lock-stale", f"Leader differs from {key}"
+                session.manifest_path,
+                "session.lock-stale",
+                f"Leader differs from {key}",
             )
     if locks["harness"] != session.baseline_run.result["harness"]:
         raise _error(
@@ -126,7 +128,9 @@ def _source_files(run: RunContext) -> dict[str, bytes]:
             )
         path = confined_path(root, "/".join(parts[1:]), relative)
         if not path.is_file():
-            raise _error(path, "run.source-missing", "Archived factor source is missing")
+            raise _error(
+                path, "run.source-missing", "Archived factor source is missing"
+            )
         content = path.read_bytes()
         if hash_bytes(content) != digest:
             raise _error(path, "run.tampered", "Source differs from the Run manifest")
@@ -142,7 +146,9 @@ def _source_files(run: RunContext) -> dict[str, bytes]:
         or identity.get("sourceHash") != subject["sourceHash"]
     ):
         raise _error(
-            identity_path, "run.source-hash", "Sources differ from frozen input identity"
+            identity_path,
+            "run.source-hash",
+            "Sources differ from frozen input identity",
         )
     return files
 
@@ -171,7 +177,11 @@ def read_fork_leader(
             )
         _portfolio_authority(session)
         return session, leader, _source_files(leader)
-    except AutoQuantValidationError:
+    except AutoQuantValidationError as error:
+        if any(i.code == "session.missing" for i in error.issues):
+            raise _error(
+                "session", "fork.no-leader", "No verified Portfolio Session leader"
+            ) from error
         raise
     except OSError as error:
         raise _error(

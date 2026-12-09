@@ -553,7 +553,11 @@ def lineage_summary(project, snapshot):
     return {
         "valid": True,
         "lineageHash": digest,
-        **({"parentDesk": public_parent_desk(lineage)} if lineage["schemaVersion"] == 2 else {}),
+        **(
+            {"parentDesk": public_parent_desk(lineage)}
+            if lineage["schemaVersion"] == 2
+            else {}
+        ),
         "sourceProjectId": lineage["source"]["projectId"],
         "sourceRunId": lineage["source"]["anchorRun"]["id"],
         "sourceQualificationStage": lineage["source"]["anchorRun"][

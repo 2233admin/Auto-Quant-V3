@@ -109,7 +109,9 @@ class StudioDeskForkTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(score)
         attempt = evaluate_experiment(
-            self.parent, session.manifest["id"], "Evaluate a synthetic parameter change."
+            self.parent,
+            session.manifest["id"],
+            "Evaluate a synthetic parameter change.",
         )
         self.assertEqual(attempt.result["verdict"], expected_verdict, attempt.result)
         return load_run(self.parent, attempt.result["candidate"]["runId"])
@@ -237,10 +239,12 @@ class StudioDeskForkTests(unittest.TestCase):
         )
         self.assertEqual(lineage["authority"], "evidence-by-reference")
         self.assertEqual(lineage["tradingAuthority"], "none")
-        written = Path(argv[argv.index("--mandate") + 1]).read_bytes()
-        self.assertEqual(json.loads(written), body["params"]["mandate"])
+        self.assertFalse(Path(argv[argv.index("--mandate") + 1]).exists())
+        mandate_bytes = (
+            json.dumps(body["params"]["mandate"], sort_keys=True, indent=2) + "\n"
+        ).encode()
         self.assertEqual(
-            lineage["mandate"]["sha256"], hashlib.sha256(written).hexdigest()
+            lineage["mandate"]["sha256"], hashlib.sha256(mandate_bytes).hexdigest()
         )
 
         (page,) = build_studio_snapshot(self.workspace, project_id=CHILD)["projects"]
@@ -355,7 +359,9 @@ class StudioDeskForkTests(unittest.TestCase):
         self.assertEqual(self.actions.runner.recent(), [])
         self.assertEqual(inventory(self.workspace), before)
         with self.assertRaises(AutoQuantValidationError) as stale:
-            fork_desk(self.workspace, PARENT, CHILD, sid, self.mandate_path, fingerprint)
+            fork_desk(
+                self.workspace, PARENT, CHILD, sid, self.mandate_path, fingerprint
+            )
         self.assertIn("fork.stale-preview", [i.code for i in stale.exception.issues])
         self.assertEqual(inventory(self.workspace), before)
 

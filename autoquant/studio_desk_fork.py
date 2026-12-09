@@ -57,14 +57,18 @@ def catalog_target(project, sessions, active):
             blocked = reason
             if session.leader_run_id == session.baseline_run_id:
                 blocked = blocked or "The Portfolio Session has no kept candidate"
-            entries.append({"session": session.id, "available": not blocked, "blockedBy": blocked})
+            entries.append(
+                {"session": session.id, "available": not blocked, "blockedBy": blocked}
+            )
     available = any(entry["available"] for entry in entries)
     return {
         "project": project.manifest.id,
         "activeJob": active,
         "sessions": entries,
         "available": available,
-        "blockedBy": None if available else (reason or "No Portfolio Session with a kept candidate"),
+        "blockedBy": None
+        if available
+        else (reason or "No Portfolio Session with a kept candidate"),
     }
 
 
@@ -181,9 +185,13 @@ def launch(service, body):
     if body.get("confirm") is not True:
         raise ActionError(400, "studio.confirm-required", "confirm must be true")
     if body.get("commandHash") != preview["commandHash"]:
-        raise ActionError(409, "studio.stale-preview", "Fork inputs changed; preview again")
+        raise ActionError(
+            409, "studio.stale-preview", "Fork inputs changed; preview again"
+        )
     if body.get("secondConfirm") is not True:
-        raise ActionError(400, "studio.second-confirm-required", "Confirm creating the child desk")
+        raise ActionError(
+            400, "studio.second-confirm-required", "Confirm creating the child desk"
+        )
     new_id = preview["fork"]["newProject"]
     job = service.runner.create(
         action_id=FORK_ID,
