@@ -172,17 +172,24 @@ def _splits(project, bound):
         ):
             continue
         windows = protocol_of(run)["splitWindows"] or {}
-        return [
-            {
-                "name": name,
-                "from": _split_instant(windows[name]["start"]),
-                "to": _split_instant(windows[name]["end"]),
-            }
-            for name in SPLITS
-            if name in windows
-            and windows[name].get("start") is not None
-            and windows[name].get("end") is not None
-        ]
+        try:
+            splits = [
+                {
+                    "name": name,
+                    "from": _split_instant(windows[name]["start"]),
+                    "to": _split_instant(windows[name]["end"]),
+                }
+                for name in SPLITS
+                if name in windows
+                and windows[name].get("start") is not None
+                and windows[name].get("end") is not None
+            ]
+        except (_BarError, AttributeError, TypeError):
+            continue  # An unreadable boundary never fails the bars themselves.
+        if (
+            splits
+        ):  # A failed or window-less Run does not hide an earlier Run's windows.
+            return splits
     return []
 
 
