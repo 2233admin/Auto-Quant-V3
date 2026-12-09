@@ -1,4 +1,4 @@
-import { equityPositions, extent, finite, formatTime, indexAtOrBefore, lineEnvelope, minMaxColumns, stateRuns, timeTicks, type RunChart, type View } from './chartModel'
+import { equityPositions, extent, finite, formatTime, indexAtOrBefore, lineEnvelope, minMaxColumns, stateRuns, timeTicks, volumeColumns, type RunChart, type View } from './chartModel'
 
 /** Colours resolved from Studio tokens (canvas cannot read CSS variables itself). */
 export type Palette = { text: string; muted: string; faint: string; grid: string; line: string; positive: string; negative: string; bg: string; font: string; accent: string }
@@ -13,8 +13,10 @@ export function readPalette(element: Element): Palette {
   }
 }
 
-export type Pane = { kind: 'price' | 'signal' | 'equity'; top: number; height: number; lo: number; hi: number }
+export type Pane = { kind: 'price' | 'volume' | 'signal' | 'equity'; top: number; height: number; lo: number; hi: number }
 export type Layout = { left: number; right: number; width: number; height: number; panes: Pane[]; axis: number }
+/** `volume` adds a volume pane under the price pane when any bar publishes volume. */
+export type DrawOptions = { volume?: boolean }
 
 export const MARGIN = { left: 8, right: 64, top: 36, bottom: 24, gap: 16 }
 
@@ -31,11 +33,12 @@ function padded([lo, hi]: [number, number], pad = 0.06): [number, number] {
 }
 
 /** Panes and their visible value ranges. Only published layers get a pane. */
-export function layoutChart(chart: RunChart, view: View, width: number, height: number, equity: (number | null)[]): Layout {
+export function layoutChart(chart: RunChart, view: View, width: number, height: number, equity: (number | null)[], options: DrawOptions = {}): Layout {
+  const hasVolume = !!options.volume && chart.bars.volume.some(finite)
   const hasSignal = !!chart.signal.factor || chart.components.series.length > 0
   const hasEquity = chart.equity.status === 'published' && chart.equity.value.length > 0
-  const weights = [3, ...(hasSignal ? [1] : []), ...(hasEquity ? [1.1] : [])]
-  const kinds: Pane['kind'][] = ['price', ...(hasSignal ? (['signal'] as const) : []), ...(hasEquity ? (['equity'] as const) : [])]
+  const weights = [3, ...(hasVolume ? [0.8] : []), ...(hasSignal ? [1] : []), ...(hasEquity ? [1.1] : [])]
+  const kinds: Pane['kind'][] = ['price', ...(hasVolume ? (['volume'] as const) : []), ...(hasSignal ? (['signal'] as const) : []), ...(hasEquity ? (['equity'] as const) : [])]
   const usable = height - MARGIN.top - MARGIN.bottom - MARGIN.gap * (kinds.length - 1)
   const total = weights.reduce((a, b) => a + b, 0)
   let top = MARGIN.top
@@ -44,6 +47,9 @@ export function layoutChart(chart: RunChart, view: View, width: number, height: 
     let lo = 0, hi = 1
     if (kind === 'price') {
       ;[lo, hi] = padded(extent(chart.bars.high, view, extent(chart.bars.low, view)))
+    } else if (kind === 'volume') {
+      const top = extent(chart.bars.volume, view)[1]
+      ;[lo, hi] = [0, Number.isFinite(top) && top > 0 ? top * 1.08 : 1]
     } else if (kind === 'signal') {
       ;[lo, hi] = chart.signal.factor ? padded(extent(chart.signal.factor, view), 0.1) : [0, 1]
     } else {
@@ -96,8 +102,8 @@ function drawLine(ctx: CanvasRenderingContext2D, layout: Layout, view: View, pan
 }
 
 /** Draws every published layer for the view. Pure function of its inputs; returns the layout used. */
-export function drawPrice(ctx: CanvasRenderingContext2D, chart: RunChart, view: View, width: number, height: number, p: Palette, equity = equityPositions(chart), splitLabel: (name: string) => string = (name) => name.toUpperCase()): Layout {
-  const layout = layoutChart(chart, view, width, height, equity)
+export function drawPrice(ctx: CanvasRenderingContext2D, chart: RunChart, view: View, width: number, height: number, p: Palette, equity = equityPositions(chart), splitLabel: (name: string) => string = (name) => name.toUpperCase(), options: DrawOptions = {}): Layout {
+  const layout = layoutChart(chart, view, width, height, equity, options)
   const plot = layout.right - layout.left
   ctx.clearRect(0, 0, width, height)
   ctx.font = `10px ${p.font}`
@@ -143,6 +149,19 @@ export function drawPrice(ctx: CanvasRenderingContext2D, chart: RunChart, view: 
     if (c.i0 === c.i1 && barPx >= 3) {
       const yo = yOf(price, c.open), yc = yOf(price, c.close)
       ctx.fillRect(Math.round(x - body / 2 + 0.5), Math.min(yo, yc), Math.max(1, Math.round(body)), Math.max(1, Math.abs(yc - yo)))
+    }
+  }
+
+  // Volume: the tallest published bar per pixel column, coloured by its own candle.
+  const volume = layout.panes.find((pane) => pane.kind === 'volume')
+  if (volume) {
+    const base = volume.top + volume.height
+    for (const c of volumeColumns(chart.bars, view, plot)) {
+      const o = chart.bars.open[c.i], cl = chart.bars.close[c.i]
+      ctx.fillStyle = alpha(finite(o) && finite(cl) && cl < o ? p.negative : p.positive, 0.55)
+      const y = yOf(volume, c.volume)
+      const w = barPx >= 3 ? Math.max(1, Math.round(body)) : 1
+      ctx.fillRect(barPx >= 3 ? Math.round(layout.left + c.px - body / 2 + 0.5) : layout.left + c.px, y, w, Math.max(1, base - y))
     }
   }
 
@@ -202,7 +221,7 @@ export function drawPrice(ctx: CanvasRenderingContext2D, chart: RunChart, view: 
 
   // Axes outside the clip.
   for (const pane of layout.panes) {
-    axisLabels(ctx, layout, pane, p, pane.kind === 'equity' ? 2 : undefined)
+    axisLabels(ctx, layout, pane, p, pane.kind === 'equity' ? 2 : pane.kind === 'volume' ? 0 : undefined)
     ctx.strokeStyle = p.line
     ctx.strokeRect(layout.left + 0.5, Math.round(pane.top) + 0.5, plot - 1, Math.round(pane.height))
   }

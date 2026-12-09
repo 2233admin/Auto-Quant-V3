@@ -36,6 +36,8 @@ import { FactorVersions } from './FactorVersions'
 import { FactorAnalysisHistory } from './FactorAnalysisHistory'
 import { AuditWithheld } from './AuditWithheld'
 import { pageHandoff, useHandoff } from './assistant/openaliceLink'
+import { DatasetBarsPanel } from './chart/DatasetBarsPanel'
+import { barsTabShown, useDatasetBarsProbe } from './chart/datasetBars'
 
 type Check = { id: string; group: string; state: 'pass' | 'fail' | 'info'; label: string; detail: ReactNode }
 
@@ -230,7 +232,7 @@ function RunSelector({ project, shown, loading, go }: { project: ProjectSnapshot
   )
 }
 
-type TabId = 'evidence' | 'checks' | 'stability' | 'provenance' | 'versions' | 'analyses'
+type TabId = 'evidence' | 'bars' | 'checks' | 'stability' | 'provenance' | 'versions' | 'analyses'
 /** Old section anchors (`#sec-ledger` ...) now live inside a tab. */
 const ANCHOR_TAB: Record<string, TabId> = {
   'sec-ic': 'evidence',
@@ -251,7 +253,7 @@ const ANCHOR_TAB: Record<string, TabId> = {
   'sec-versions': 'versions',
   'sec-analyses': 'analyses',
 }
-const TAB_IDS = ['evidence', 'checks', 'stability', 'provenance', 'versions', 'analyses'] as const
+const TAB_IDS = ['evidence', 'bars', 'checks', 'stability', 'provenance', 'versions', 'analyses'] as const
 
 type Loop = { outcome: LoopOutcome | null; onFinished: (o: LoopOutcome) => void; dismiss: () => void }
 
@@ -285,12 +287,16 @@ export function FactorEvidenceSections({ study, project, selectRef }: { study: F
   const failures = checks.filter((c) => c.state === 'fail').length
   const runIc = study.summary.validation?.meanRankIc ?? null
   const failing = !!runRow && ((runRow.errors ?? []).length > 0 || runRow.status !== 'succeeded')
-  const [tab, selectTab, anchor] = useHashTab<TabId>(TAB_IDS, 'evidence', ANCHOR_TAB)
+  const [hashTab, selectTab, anchor] = useHashTab<TabId>(TAB_IDS, 'evidence', ANCHOR_TAB)
+  // The bars tab is offered once the server answers the bound dataset's bars with anything but 404.
+  const bars = barsTabShown(useDatasetBarsProbe(project.id))
+  const tab = hashTab === 'bars' && !bars ? 'evidence' : hashTab
   useEffect(() => {
     if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' }))
   }, [anchor, tab])
   const tabs: TabDef<TabId>[] = [
     { id: 'evidence', label: uiText("Evidence") },
+    ...(bars ? [{ id: 'bars' as const, label: uiText('Price bars') }] : []),
     { id: 'checks', label: uiText("Checks"), badge: failures > 0 ? `${failures} failing` : undefined },
     { id: 'stability', label: uiText("Stability") },
     { id: 'provenance', label: uiText("Provenance"), badge: failing ? 'run error' : undefined },
@@ -328,6 +334,7 @@ export function FactorEvidenceSections({ study, project, selectRef }: { study: F
                   </Section>
                 </>
               ),
+              bars: <DatasetBarsPanel key={project.id} projectId={project.id} />,
               checks: (
                 <>
                   <Section title={tr('Why this verdict', '判决原因')} id="sec-reasons" icon={<Icon name="attention" />} micro="REASONS">

@@ -1,6 +1,11 @@
 /* Run price and signal chart. Tokens only; candle and shading colours are the sign-positive / sign-negative pair. */
 .pc-page .pc-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; margin-top: var(--space-3); }
 .pc-page .pc-controls label { font: var(--type-small); color: var(--muted); }
+/* Dataset price bars (Factor and Strategy tabs): asset, UTC range and bucket, then the chart. */
+.db-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: end; margin-top: var(--space-2); }
+.db-controls label { display: grid; gap: 2px; font: var(--type-small); color: var(--muted); min-width: 0; }
+.db-controls input, .db-controls select { font: var(--type-small-mono); min-width: 0; max-width: 100%; }
+.db-truncated { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; }
 .pc-figure { margin: var(--space-4) 0 var(--space-2); }
 .pc-caption { font: var(--type-small); margin-bottom: var(--space-2); }
 .pc { position: relative; width: 100%; border: var(--rule) solid var(--line); background: var(--raised); touch-action: none; }

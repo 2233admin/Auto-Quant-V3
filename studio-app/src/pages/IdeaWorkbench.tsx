@@ -274,7 +274,8 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
   // The primary parameters become a draft for a new Study when Core can create one from this Project.
   const paramStudy = evidenceRun === shownRun?.id ? evidence : null
   const variantStudy = project.intake?.study.id ?? null
-  const rows = studyParamRows(paramStudy, null, tr)
+  const groupChoices = idea?.parameterSupport?.groupsSupported?.choices
+  const rows = studyParamRows(paramStudy, null, tr, undefined, groupChoices)
   const frozenValues = useMemo(() => (paramStudy ? frozenParams(paramStudy) : null), [paramStudy])
   const canEditParams = !!b && !!idea?.bound && !!variantStudy && !!paramStudy && !!frozenValues
   const values = edited ?? frozenValues
@@ -412,7 +413,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
           {packages?.unavailable.map(d => <p className="small" key={d.path}>{d.path}: {uiValue(d.reason)}</p>)}
         </fieldset> : <>
           <StudyParams compact study={paramStudy} intake={!latest && project.intake?.study.id === STUDY ? project.intake : undefined}
-            request={{ horizon: idea?.request?.horizonPolicy?.primaryForwardBars, assets: idea?.request?.factorPolicy?.predictionAssets }} editor={paramEditor}
+            request={{ horizon: idea?.request?.horizonPolicy?.primaryForwardBars, assets: idea?.request?.factorPolicy?.predictionAssets }} editor={paramEditor} groupChoices={groupChoices}
             aside={modified ? <><span className="sp-modified" role="status">{uiText('Modified')}</span><button type="button" className="wb-link" onClick={() => setEdited(null)}>{uiText('Reset')}</button></> : undefined} />
           {recoveryReason && <SessionRecovery reason={recoveryReason} actions={!!b} command={enableCommand} onRestart={() => void restart()} busy={!!busyReason} carriesDraft={stale && dirty}
             fresh={!sessionId} blocked={b ? startBlocked(catalog, STUDY) : null} />}

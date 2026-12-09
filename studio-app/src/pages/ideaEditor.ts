@@ -25,6 +25,12 @@ export const QUANTILE_CHOICES = [3, 5, 10] as const
 export const DEFAULT_QUANTILES = 3
 
 export type AnalysisWindow = { start: string; end: string }
+/** Core's UTC close bound (autoquant/intake_windows.py UTC_CLOSE). */
+export const UTC_CLOSE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/
+/** A UTC close as the `datetime-local` control shows it, to the minute. */
+export const closeInput = (value: string) => value.slice(0, 16)
+/** The control's value back as a UTC close Core accepts: seconds and `Z` added. */
+export const inputClose = (value: string) => (value ? `${value.length === 16 ? `${value}:00` : value.slice(0, 19)}Z` : '')
 export type Exclusion = NonNullable<CrossSectionDeclaration['exclude']>[number]
 export type SectionPreview = {
   coverage: AnalysisWindow; matchedAssets: string[]; changesInWindow: number; observedCellsRemoved: number

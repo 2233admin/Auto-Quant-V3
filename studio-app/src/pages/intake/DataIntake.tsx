@@ -2,17 +2,36 @@ import { useEffect, useState } from 'react'
 import { uiTemplate, uiText, useLanguage } from '../../i18n'
 import type { WorkspaceSummary } from '../../api'
 import { useActions } from '../../actions/ActionsContext'
-import { jobError, waitJob } from '../../actions/ideaApi'
+import { getDatasets, jobError, waitJob, type ParameterSupport } from '../../actions/ideaApi'
 import { ActionRow, PaneCard, TitleCard } from '../../components/workbench'
 import { Empty, Loading } from '../../components/States'
 import { STATE_COPY } from '../../components/stateCopy'
 import { Info } from '../../components/Info'
 import { routeHref } from '../../route'
-import { checkData, confirmIntake, inspectSource, listSources, previewIntake, type IntakePreview, type QualityReport, type SourcePreview } from './intakeApi'
+import { checkData, confirmIntake, inspectSource, listSources, previewIntake, type IntakePreview, type Package, type QualityReport, type SourcePreview } from './intakeApi'
 import { QualityTable } from './QualityTable'
 import './intake.css'
 import { AnalysisParameters, analysisError, PreviewWindow, useAnalysisForm } from '../AnalysisParameters'
+import { capabilityReason } from '../FactorParamEditor'
 import { PredictionAssetCheckbox } from '../PredictionAssetCheckbox'
+
+/** Daily date-label packages (and raw CSV, which packages as daily V1) keep the date window. */
+const dailyPackage = (pkg: Pick<Package, 'schemaVersion'> | null | undefined) => !pkg || [1, 4].includes(pkg.schemaVersion)
+
+/**
+ * The analysis window of a timestamped package, from the server's `windowSupported` for that staged package
+ * (`undefined` while it loads, `null` when the server publishes none). Bars shorter than a day take UTC date and time;
+ * a timestamped daily package keeps dates, which Studio's server expands to whole UTC days. Daily packages: undefined.
+ */
+export function intakeWindow(pkg: Pick<Package, 'schemaVersion' | 'baseInterval' | 'frequency'> | null | undefined, support: ParameterSupport | null | undefined): { utc: boolean; reason: string | null } | undefined {
+  if (dailyPackage(pkg)) return undefined
+  const utc = (pkg?.baseInterval ?? pkg?.frequency) !== '1d'
+  if (support === undefined) return { utc, reason: STATE_COPY.loading }
+  const flag = support?.windowSupported
+  // A server that publishes no flag predates timestamped windows and refuses them.
+  if (!flag) return { utc, reason: uiText('Only daily V1 or V4 Factor Lab packages support this setting.') }
+  return { utc, reason: capabilityReason(flag)?.text ?? null }
+}
 
 const STEPS = ['Choose staged data', 'Map columns', 'Review quality', 'Bind to Project']
 const COLUMNS = ['timestamp', 'open', 'high', 'low', 'close', 'volume', 'asset']
@@ -42,6 +61,17 @@ export function DataIntake({ workspace }: { workspace: WorkspaceSummary | null }
     listSources(bootstrap).then(value => { if (current) setCandidates(value.sources) }).catch(e => { if (current) setError(String(e)) })
     return () => { current = false }
   }, [bootstrap])
+  // A timestamped package's window capability, as the staged-package listing publishes it for that path.
+  const timestamped = packaged && !dailyPackage(inspection?.package)
+  const [support, setSupport] = useState<{ source: string; support: ParameterSupport | null } | null>(null)
+  useEffect(() => {
+    if (!bootstrap || !timestamped) return
+    let current = true
+    getDatasets(bootstrap).then(list => { if (current) setSupport({ source, support: list.datasets.find(d => d.path === source)?.parameterSupport ?? null }) })
+      .catch(() => { if (current) setSupport({ source, support: null }) })
+    return () => { current = false }
+  }, [bootstrap, timestamped, source])
+  const windowField = intakeWindow(inspection?.package, support?.source === source ? support.support : undefined)
   const options = () => ({ mapping, frequency, calendar, timezone: zone, clock: 'session', jumpThreshold: threshold / 100, longGapBars: gap, universeStatus: coverage,
     priceAdjustment: adjustment, venue, currency, assetClass, provider: { name: provider, terms, retrievedAt: null, sourceUri: null } })
   const changed = () => { setPreview(null); setAcknowledged(false); setError('') }
@@ -115,7 +145,7 @@ export function DataIntake({ workspace }: { workspace: WorkspaceSummary | null }
         {!existing && <div className="intake-fields">{field('Project id', id, setId, 64)}{field('Factor name', name, setName)}{field('Original question', question, setQuestion, 500)}</div>}
         {!!existing && <p translate="no">{projects.find(p => p.id === existing)?.description}</p>}
         <div className="intake-population"><p>{uiText('Prediction assets (explicit caller selection)')}</p>{report.assets.map(({ asset }) => <PredictionAssetCheckbox key={asset} asset={asset} checked={population.includes(asset)} onChange={selected => { setPopulation(selected ? [...population, asset] : population.filter(v => v !== asset)); changed() }} />)}</div>
-        <AnalysisParameters {...analysis} daily={!inspection?.package || [1, 4].includes(inspection.package.schemaVersion)} inspectReason={inspectReason} onInspect={() => void perform(true)} onChange={v => { analysis.change(v); changed() }} />
+        <AnalysisParameters {...analysis} daily={dailyPackage(inspection?.package)} windowField={windowField} inspectReason={inspectReason} onInspect={() => void perform(true)} onChange={v => { analysis.change(v); changed() }} />
         {!packaged && <div className="intake-fields"><label className="intake-field">{uiText('Price adjustment')}<select className="fe-input" value={adjustment} onChange={e => { setAdjustment(e.target.value); changed() }}><option value="">{uiText('Choose adjustment claim')}</option>{['raw', 'split-adjusted', 'split-and-dividend-adjusted', 'provider-adjusted'].map(v => <option key={v} value={v}>{uiText(v)}</option>)}</select></label>{field('Venue', venue, setVenue)}{field('Currency', currency, setCurrency)}{field('Asset class', assetClass, setAssetClass)}{field('Provider name', provider, setProvider)}{field('Source terms', terms, setTerms, 500)}</div>}
         {preview && <section className="intake-preview"><h2>{uiText('Confirm dataset')}</h2><PreviewWindow result={preview} /><pre className="cmd mono">{preview.display}</pre><p>{uiText('Creates a staging package and a normalized Project snapshot through Core intake. No trial or Run.')}</p><details><summary>{uiText('Request and dataset package')}</summary><pre className="cmd small">{JSON.stringify({ request: preview.request, package: preview.package }, null, 2)}</pre></details><p className="mono small">{preview.commandHash}</p><label className="asecond"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />{uiText('I confirm the displayed command, source declarations, prediction population and Project snapshot write.')}</label></section>}
       </fieldset>}

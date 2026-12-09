@@ -327,6 +327,8 @@ export type ProjectResponse = { harness: Harness; projects: ProjectSnapshot[] }
 
 export class ApiError extends Error {
   status?: number
+  /** The server's `error.code`, when the body carried one. */
+  code?: string
 }
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
@@ -336,6 +338,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
     const message = body?.error?.message ?? `${response.status} ${response.statusText}`
     const error = new ApiError(message)
     error.status = response.status
+    if (typeof body?.error?.code === 'string') error.code = body.error.code
     throw error
   }
   return body as T
