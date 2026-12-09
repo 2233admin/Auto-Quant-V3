@@ -700,7 +700,9 @@ def build_parser() -> RaisingArgumentParser:
     project_fork.add_argument("project_id")
     project_fork.add_argument("--session", required=True, help="parent Portfolio Session id")
     project_fork.add_argument("--mandate", required=True, help="caller-confirmed strategy mandate JSON")
-    project_fork.add_argument("--expected-fingerprint", required=True, help="exact fingerprint from the fork preview")
+    fork_mode = project_fork.add_mutually_exclusive_group(required=True)
+    fork_mode.add_argument("--preview", action="store_true", help="show the exact fork fingerprint without creating anything")
+    fork_mode.add_argument("--expected-fingerprint", help="create only if the fork still matches this preview fingerprint")
     project_fork.set_defaults(command_id="project.fork-desk")
     _json_argument(project_fork)
 
@@ -2304,6 +2306,31 @@ def _project_from_factor(args: argparse.Namespace) -> CommandResult:
                 "creates-artifact",
             ),
         ],
+    )
+
+
+def _preview_project_fork_desk(args: argparse.Namespace) -> CommandResult:
+    from .desk_fork import plan_desk_fork_file
+
+    prepared, fingerprint = plan_desk_fork_file(
+        args.workspace, args.parent_project, args.project_id, args.session, args.mandate
+    )
+    lineage = prepared.factor_seed.lineage
+    return CommandResult(
+        "project.fork-desk",
+        {
+            "preview": True,
+            "projectId": args.project_id,
+            "fingerprint": fingerprint,
+            "mandateSha256": lineage["mandate"]["sha256"],
+            "sourceProjectId": lineage["source"]["projectId"],
+            "parentProjectId": lineage["parentDesk"]["projectId"],
+            "leaderRunId": lineage["parentDesk"]["leaderRunId"],
+            "inheritedSourceTrials": lineage["trials"]["inheritedSourceTrials"],
+        },
+        f"Fork preview for '{args.project_id}'. Nothing created.\n"
+        f"Fingerprint: {fingerprint}\n",
+        workspace_context(load_workspace(args.workspace)),
     )
 
 
@@ -6853,6 +6880,9 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         from .analog_commands import run_analog_command
 
         return run_analog_command(args, _selected_project, CommandResult)
+    if args.command_id == "project.fork-desk" and args.preview:
+        # Read-only: do not register a Project or modify its family ledger.
+        return _preview_project_fork_desk(args)
     if args.command_id in CREATION_COMMANDS:
         handler = {
             "project.create": _project_create,

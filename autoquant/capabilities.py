@@ -698,10 +698,10 @@ CLI_COMMANDS = [
     descriptor(
         "project.fork-desk",
         "aq project fork-desk <workspace-dir> <parent-project> <project-id> "
-        "--session ID --mandate FILE --expected-fingerprint HASH [--json]",
+        "--session ID --mandate FILE (--preview | --expected-fingerprint HASH) [--json]",
         "Create a research desk from the selected Portfolio Session's verified "
-        "leader and caller-confirmed mandate. Recheck the preview fingerprint "
-        "before creation. Records both ancestries; starts no Session or Run.",
+        "leader and caller-confirmed mandate. Preview without writing; for "
+        "creation, recheck the fingerprint. Records both ancestries; starts no Session or Run.",
         "creates-artifact",
         [
             argument("workspace-dir", "positional", "string", True, "Existing Workspace directory."),
@@ -709,7 +709,8 @@ CLI_COMMANDS = [
             argument("project-id", "positional", "string", True, "New research-desk Project id."),
             argument("session", "option", "string", True, "Parent Portfolio Session id."),
             argument("mandate", "option", "string", True, "Caller-confirmed strategy mandate JSON file."),
-            argument("expected-fingerprint", "option", "string", True, "Exact Core fingerprint from strategy.fork preview."),
+            argument("preview", "option", "boolean", False, "Read-only: return the fingerprint instead of creating a desk."),
+            argument("expected-fingerprint", "option", "string", False, "Required for creation: exact Core fingerprint from the preview."),
             JSON_ARGUMENT,
         ],
     ),
