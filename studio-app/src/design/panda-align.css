@@ -157,6 +157,10 @@
 /* The narrow rail stacks icon over its short label, so an item grows to fit both instead of the 36px row. */
 #root .floating-shell .rail.is-narrow .nav { height: auto; min-height: 36px; font-size: var(--size-label); line-height: 14px; }
 #root .floating-shell .rail.is-narrow .nav .count.is-alert { position: absolute; top: 2px; right: 4px; margin: 0; }
+/* Rail groups (research objects, execution, support): a label in the full rail, a hairline between groups when narrow. */
+#root .floating-shell .railbottom .railhead { margin: var(--space-2) var(--space-2) 0; }
+#root .floating-shell .railgroup .railhead { margin-top: var(--space-2); }
+#root .floating-shell .rail.is-narrow .railgroup + .railgroup { margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--line); }
 #root .floating-shell .nav.is-on { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
 #root .floating-shell .nav.is-on .icon { color: inherit; }
 #root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
