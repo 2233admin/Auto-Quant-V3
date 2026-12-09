@@ -73,6 +73,36 @@ Footprint on `main` at `eebb435a`:
    - any difference in rank ties, rolling `min_periods`, null-versus-NaN or
      resampling bucket edges is a defect until explained.
 
+## Why now
+
+- The design cost is low: the Core boundary is already explicit (snapshot,
+  candidate, Judge, evidence), so the engine can change behind it.
+- pandas has no practical GPU route. Polars has a GPU engine for lazy queries
+  (`cudf-polars`, NVIDIA). Writing Core and Judge computations as lazy Polars
+  queries keeps that route open for long-history and wide-universe Studies.
+  GPU execution itself is not an acceptance item of this plan. It needs its own
+  equivalence proof on GPU hardware.
+
+## Relock cost (accepted, not a reason to stop)
+
+Every Judge phase (P2–P4) changes Judge source bytes, so:
+
+- every template Judge gets a new `judgeHash`, and Projects created before the
+  migration become historical under decision 1;
+- for each relocked Judge, per the repository change loop: prove that an
+  unchanged candidate keeps its verdict, and that a known-improvement
+  candidate is still accepted, in addition to the equivalence report;
+- `projects/sample-research-desk` is regenerated as a post-migration Project.
+  Its old Runs stay in Git history, and the regeneration is recorded in this
+  plan;
+- caller desks outside the repository, such as the owner's local Workspace
+  redirected by `autoquant-workspace.local.json`, keep their evidence
+  readable. Continuing a Study there needs the upgrade route (new Study,
+  inherited trial count), which P6 must ship before pandas leaves
+  `pyproject.toml`;
+- the candidate contract changes, so the version bump is a breaking one under
+  [[docs/design/versioning-and-release]].
+
 ## Scope
 
 ### In scope
@@ -121,10 +151,15 @@ Footprint on `main` at `eebb435a`:
 Each phase is one PR and keeps `main` green.
 
 - [x] P0a: settle decisions 1–3 (2026-12-09).
-- [ ] P0b: write the equivalence harness that runs a
+- [x] P0b: write the equivalence harness that runs a
       Judge on a fixture and dumps every published metric.
-- [ ] P1: intake, snapshot normalization, `intervals.py` (fixing #104), and
-      the market-clock replacement. These have no Judge change.
+- [ ] P1a: `intervals.py` (validation, completed-bar aggregation and causal
+      as-of alignment; fixes the per-bucket loop of #104) computes on Polars
+      and converts to pandas only at its public boundary until P2. No Judge
+      change; the harness must report `equivalent`.
+- [ ] P1b: intake and snapshot normalization on Polars.
+- [ ] P1c: checked-in venue session tables replace runtime
+      `exchange-calendars` calls.
 - [ ] P2: shared factor runtime and the new Polars candidate contract; migrate
       the Factor Judge, diagnostics and preflight; relock.
 - [ ] P3: Portfolio core and Judge, the Portfolio explorer and strategy
@@ -156,12 +191,21 @@ Each phase is one PR and keeps `main` green.
 
 ## Verification
 
-- Pending.
+- 2026-12-09 — P0b `scripts/judge_equivalence.py`:
+  - `record` runs all seven template Studies on their bundled fixtures under
+    Python 3.11 and pandas 2.3.3; all seven succeed.
+  - Two independent records `compare` as `equivalent`, so the harness itself
+    is deterministic.
+  - The 19 MB baseline is kept outside Git, at
+    `D:	mp\polars-eqaseline-pandas-2.3.3-py311.json`. Each phase records
+    its own run and compares it against this baseline.
+  - `tests/test_judge_equivalence.py` covers the tolerance rules (5 tests).
 
 ## Progress log
 
 - 2026-12-09 — Plan created; three decisions are open before P1.
 - 2026-12-09 — Decisions settled; P0b equivalence harness next.
+- 2026-12-09 — Owner: migrate directly, not only evaluate; GPU (`cudf-polars`) is a stated motive. First batch is P1a, `intervals.py`.
 
 ## Completion
 
