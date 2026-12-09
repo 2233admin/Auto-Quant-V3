@@ -1548,12 +1548,15 @@ class ActionService:
             return self._catalog(project_id)
 
     def _catalog(self, project_id: str | None) -> dict[str, Any]:
+        from . import studio_desk_fork
+
         projects = self._load_projects()
         if project_id is not None and project_id not in projects:
             raise _validation(
                 "project", "project.unknown", f"Unknown Project: {project_id}"
             )
         targets: dict[str, list[dict[str, Any]]] = {key: [] for key in ACTION_ORDER}
+        fork_targets = []
         for pid, project in projects.items():
             if project_id is not None and pid != project_id:
                 continue
@@ -1561,7 +1564,12 @@ class ActionService:
             evaluate: list[dict[str, Any]] = []
             check: list[dict[str, Any]] = []
             save: list[dict[str, Any]] = []
-            for summary in list_sessions(project):
+            summaries = list_sessions(project)
+            if self.scope == "workspace":
+                fork_target = studio_desk_fork.catalog_target(project, summaries, active)
+                if fork_target is not None:
+                    fork_targets.append(fork_target)
+            for summary in summaries:
                 if summary.status != "active":
                     continue
                 entries = {
@@ -1688,6 +1696,8 @@ class ActionService:
                 },
             )
         )
+        if fork_targets:
+            actions.append(studio_desk_fork.catalog_entry(fork_targets))
         if self.scope == "workspace" and project_id is None:
             actions.extend(
                 [

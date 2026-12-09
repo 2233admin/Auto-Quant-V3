@@ -8,7 +8,16 @@ import json
 from shlex import join
 import sys
 
-from .studio_actions import ActionError, FORK_ID, _params_object, validate_session_param
+from .factor_lineage import load_factor_lineage
+from .holdouts import has_holdout_binding
+from .research_program import RESEARCH_PROGRAM_MANIFEST
+from .studio_actions import (
+    FORK_ID,
+    SESSION_ID,
+    ActionError,
+    _params_object,
+    validate_session_param,
+)
 from .studio_ideas import safe_path
 from .studio_strategy import (
     CONVERT_STAGES,
@@ -17,6 +26,7 @@ from .studio_strategy import (
     NEW_ID,
     public_parent_desk,
 )
+from .templates import PORTFOLIO_STUDY_ID
 from .workspace import AutoQuantValidationError
 
 WRITES = (
@@ -24,6 +34,56 @@ WRITES = (
     "Factor ancestry and the caller's mandate. Creates no Session or Run. The "
     "first baseline is a separate, family-gated action."
 )
+
+
+def catalog_target(project, sessions, active):
+    """Discover candidate Sessions; only action preview verifies the complete plan."""
+    if not (project.root_dir / RESEARCH_PROGRAM_MANIFEST).is_file():
+        return None
+    reason = None
+    if active:
+        reason = "The parent desk has an active job"
+    elif has_holdout_binding(project):
+        reason = "A frozen holdout desk cannot be forked"
+    else:
+        try:
+            if load_factor_lineage(project) is None:
+                reason = "The parent desk has no recorded Factor ancestry"
+        except AutoQuantValidationError:
+            reason = "The parent desk's Factor lineage is invalid"
+    entries = []
+    for session in sessions:
+        if session.study_id == PORTFOLIO_STUDY_ID:
+            blocked = reason
+            if session.leader_run_id == session.baseline_run_id:
+                blocked = blocked or "The Portfolio Session has no kept candidate"
+            entries.append({"session": session.id, "available": not blocked, "blockedBy": blocked})
+    available = any(entry["available"] for entry in entries)
+    return {
+        "project": project.manifest.id,
+        "activeJob": active,
+        "sessions": entries,
+        "available": available,
+        "blockedBy": None if available else (reason or "No Portfolio Session with a kept candidate"),
+    }
+
+
+def catalog_entry(targets):
+    return {
+        "id": FORK_ID,
+        "label": "Fork strategy from Portfolio leader",
+        "command": "aq project fork-desk",
+        "classification": "writes-working-file",
+        "writes": WRITES,
+        "requiresSecondConfirm": True,
+        "timeoutSeconds": CONVERT_TIMEOUT_SECONDS,
+        "params": {
+            "session": {"type": "string", "pattern": SESSION_ID.pattern},
+            "newProject": {"type": "string", "pattern": NEW_ID.pattern},
+            "mandate": {"type": "object", "kind": "autoquant-strategy-mandate"},
+        },
+        "targets": targets,
+    }
 
 
 def prepare(service, body):
