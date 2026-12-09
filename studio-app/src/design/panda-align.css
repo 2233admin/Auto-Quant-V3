@@ -154,6 +154,9 @@
 #root .floating-shell { padding: var(--space-2); gap: var(--space-2); }
 #root .floating-shell .rail { top: var(--space-2); height: calc(100dvh - 2 * var(--space-2)); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
 #root .floating-shell .nav { height: 36px; border-radius: var(--radius-control); }
+/* The narrow rail stacks icon over its short label, so an item grows to fit both instead of the 36px row. */
+#root .floating-shell .rail.is-narrow .nav { height: auto; min-height: 36px; font-size: var(--size-label); line-height: 14px; }
+#root .floating-shell .rail.is-narrow .nav .count.is-alert { position: absolute; top: 2px; right: 4px; margin: 0; }
 #root .floating-shell .nav.is-on { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
 #root .floating-shell .nav.is-on .icon { color: inherit; }
 #root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }

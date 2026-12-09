@@ -20,11 +20,11 @@
 /* Compact: the five parameters a researcher sets first as a two-column grid of field-like values; the rest folded. */
 .sp--compact { border-block: 0; padding: 0; gap: var(--space-2); }
 .sp--compact .sp-study { display: none; }
-.sp--compact .sp-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+.sp--compact .sp-rows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: var(--space-2) var(--space-3); }
 .sp--compact .sp-row { grid-template-columns: max-content minmax(0, 1fr); align-items: center; border-bottom: 0; }
 .sp--compact .sp-row[data-param='window'] { grid-column: 1 / -1; }
-.sp--compact .sp-row dd { height: 28px; padding: 0 var(--space-2); border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control); background: var(--pa-control, var(--raised)); }
-.sp--compact .sp-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
+.sp--compact .sp-row dd { min-height: 28px; padding: 3px var(--space-2); border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control); background: var(--pa-control, var(--raised)); }
+.sp--compact .sp-value { white-space: normal; overflow-wrap: anywhere; }
 .sp-more > summary { cursor: pointer; font: var(--type-small); color: var(--muted); list-style-position: inside; }
 .sp-more[open] > summary { margin-bottom: var(--space-2); }
 .sp--compact .sp-more .sp-rows { grid-template-columns: minmax(0, 1fr); gap: 0; }

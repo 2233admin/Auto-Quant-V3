@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
  * The width of an element, kept current as the layout changes. It is read before the first paint, so
@@ -32,4 +32,23 @@ export function useSize<T extends HTMLElement>() {
     return () => observer.disconnect()
   }, [])
   return [ref, size] as const
+}
+
+/**
+ * Whether the viewport is narrower than `px`. A media query measures the window itself, so the answer does not change
+ * when a page gains or loses its vertical scrollbar (an element's clientWidth does).
+ */
+export function useViewportBelow(px: number) {
+  const query = `(max-width: ${px - 0.02}px)`
+  const read = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+  const [below, setBelow] = useState(read)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const list = window.matchMedia(query)
+    const update = () => setBelow(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [query])
+  return below
 }

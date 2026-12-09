@@ -78,6 +78,9 @@
 .library-list--strategy th:nth-child(5) { width: 112px; }
 .library-list--strategy th:nth-child(6) { width: 130px; }
 .library-list--strategy th:nth-child(7) { width: 136px; }
+/* The last column had no width, so when the fixed columns filled the table it collapsed to zero and its dates were
+   cut off; with a width of its own the table grows and the list scrolls sideways instead. */
+.library-list--strategy th:nth-child(8) { width: 120px; }
 
 .library-end { margin: var(--space-3) 0 0; text-align: right; color: var(--muted); font: var(--type-small); }
 .library-unavailable { margin-top: var(--space-8); padding-top: var(--space-3); border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; color: var(--muted); font: var(--type-small); display: grid; gap: var(--space-2); justify-items: start; }
@@ -174,9 +177,11 @@
 .factor-card footer { padding-top: var(--space-2); border-top: 1px solid var(--line); }
 
 /* Header right: one kind tag ("Equity · 1h · Expression") and the quiet archive icon; the verdict is a footer tag. */
-.factor-card header { flex-wrap: nowrap; align-items: center; }
-.factor-card h3 { flex: 1 1 auto; }
-.factor-card-tags { flex: none; align-items: center; }
+/* The name keeps at least a readable width; when the card is too narrow for both, the tags move under it rather
+   than squeezing the name into a one-word column. */
+.factor-card header { flex-wrap: wrap; align-items: center; }
+.factor-card h3 { flex: 1 1 12em; }
+.factor-card-tags { flex: none; align-items: center; margin-inline-start: auto; }
 .factor-card-archive { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--faint); cursor: pointer; }
 .factor-card-archive:hover { color: var(--text); background: var(--hover); }
 .factor-card-archive[aria-disabled='true'] { cursor: not-allowed; opacity: .45; }
