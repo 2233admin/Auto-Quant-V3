@@ -358,3 +358,36 @@ class StudioDeskForkTests(unittest.TestCase):
             fork_desk(self.workspace, PARENT, CHILD, sid, self.mandate_path, fingerprint)
         self.assertIn("fork.stale-preview", [i.code for i in stale.exception.issues])
         self.assertEqual(inventory(self.workspace), before)
+
+    def test_family_projection_counts_only_new_parent_sources_after_the_fork(self):
+        session, _ = self.kept_leader()
+        register_project(self.parent)
+        body = self.body(session.manifest["id"])
+        child = self.launch(body, self.actions.preview(body))
+        frozen = load_factor_lineage(child)
+        # Factor anchor + parent baseline + parent KEEP. Two Projects can test
+        # the same source bytes: their (Project, Study, source) keys differ.
+        self.assertEqual(frozen[0]["trials"]["inheritedSourceTrials"], 3)
+        (child.root_dir / "judges/ohlcv_portfolio.py").write_text(
+            SCORE_JUDGE, encoding="utf-8"
+        )
+        own = execute_study(child, PORTFOLIO)
+        self.assertEqual(own.result["status"], "succeeded")
+        cutoff = own.result["completedAt"]
+
+        def family(cutoff=None):
+            return build_research_family(child, own, cutoff=cutoff).projection
+
+        historical = family(cutoff)
+        self.assertEqual(historical["effectiveSourceTrials"], 4)
+        self.assertEqual(family()["effectiveSourceTrials"], 4)
+
+        self.attempt(session, b"-0.5\n", "REVERT")
+        register_project(self.parent)
+        current = family()
+        self.assertEqual(current["uniqueSourceTrials"], 1)
+        self.assertEqual(current["inheritedSourceTrials"], 3)
+        self.assertEqual(current["deskInheritedTrials"], 1)
+        self.assertEqual(current["effectiveSourceTrials"], 5)
+        self.assertEqual(family(cutoff), historical)
+        self.assertEqual(load_factor_lineage(child), frozen)
