@@ -3,7 +3,7 @@ name = "auto-quant"
 version = "3.0.0"
 description = "Agent-native workbench that turns quantitative research into versioned, testable engineering workflows."
 readme = "README.md"
-requires-python = ">=3.11,<3.13"
+requires-python = ">=3.15,<3.16"
 dependencies = [
     "pandas>=2.2",
     "numpy>=1.26",

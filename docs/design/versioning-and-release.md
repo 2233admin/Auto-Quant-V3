@@ -119,7 +119,7 @@ uv run python -m unittest discover -s tests -v
 uv build
 ```
 
-Then install the built wheel into a fresh Python 3.11 environment and verify:
+Then install the built wheel into a fresh Python 3.15 environment and verify:
 
 - `aq --version`, `aq version --json`, and `aq-python` resolve to the installed
   candidate; exact version/commit/dirty/source-hash identity agrees across

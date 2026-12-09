@@ -15,7 +15,7 @@ shape. Auto-Quant Classic files were retired from the current tree; Git history
 is their archive and current code must not load or reinterpret them under V3
 semantics.
 
-Use Python 3.11 and `uv` for repository code and scripts. Keep projects
+Use Python 3.15 and `uv` for repository code and scripts. Keep projects
 self-contained: a Workspace owns project discovery and a standardized Harness,
 while each Project owns its research question, source inputs, strategies or
 models, Runs, and durable artifacts.

@@ -69,7 +69,7 @@ doing instead of printing only at the end:
 - Slow tests: a test that takes `--slow SECONDS` (default 30) or more is marked
   with a `[slow 41.2s] test_x (...)` line after its result. The summary after the
   verdict lists up to 15 of them, slowest first; rerun entries carry a `(rerun)`
-  suffix. unittest's own `--durations` needs Python 3.12 and CI runs 3.11, so the
+  suffix. It does not rely on unittest's own `--durations`; instead the
   wrapper measures from `startTest` to `stopTest` (test body, `setUp` and
   `tearDown`; class and module fixtures are not counted). A log parsed with `--log` lists
   only the markers it already contains.
