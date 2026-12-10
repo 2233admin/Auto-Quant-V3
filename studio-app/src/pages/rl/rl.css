@@ -23,4 +23,4 @@
 .rl .tbl th[scope='row'] { white-space: nowrap; }
 .rl .hm-grid .mt-value { overflow-wrap: anywhere; }
 .rl .hm-grid.rl-wide { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-.rl .rl-wide .mt-value { font-size: var(--size-section); line-height: 22px; }
+.rl .rl-wide .mt-value { font-size: var(--size-section); line-height: var(--leading-body); }

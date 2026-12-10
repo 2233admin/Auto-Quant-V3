@@ -129,12 +129,14 @@ test('on paper only a page that renders PrintHeader loses its controls; every ot
   for (const name of ['.wb-link', '.linklike', "button:not([role='tab'])", 'select']) assert.ok(scoped.some((s) => s.includes(name)), `${name} hidden only under the scope`)
 })
 
-test('outside the paper token block the print stylesheet uses colour tokens, not literals', () => {
+test('paper is black on white from the print block of tokens.css; the print stylesheet uses colour tokens, not literals', () => {
   const css = printCss().replace(/\/\*[\s\S]*?\*\//g, '')
-  const tokens = /:root, :root\[data-theme\] \{[^}]*\}/.exec(css)
-  assert.ok(tokens, 'one token block')
-  const rest = css.replace(tokens[0], '')
-  assert.deepEqual(rest.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'redefine a token in the block once and use var(--…) elsewhere')
+  assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], 'print.css uses var(--…) only; a paper colour goes in the @media print block of src/design/tokens.css')
+  const tokens = readFileSync(join(pkg, 'src/design/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const paper = /@media print \{\s*:root,\s*:root\[data-theme\] \{([^}]*)\}/.exec(tokens)
+  assert.ok(paper, 'tokens.css holds one paper token block that wins over either theme')
+  assert.match(paper[1], /--bg: #ffffff;/)
+  assert.match(paper[1], /--text: #000000;/)
 })
 
 test('a count-up printed mid-count shows the value it counts to, never a frame or the previous value', () => {

@@ -57,7 +57,7 @@
 .assistant-message > div { white-space: pre-wrap; font: var(--type-body); }
 .assistant-message--user > div { color: var(--muted); }
 .assistant-compose { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-6) var(--space-4); border-top: 1px solid var(--line); }
-.assistant-compose textarea { width: 100%; min-height: 88px; max-height: 240px; resize: vertical; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--bg); color: var(--text); line-height: 1.6; }
+.assistant-compose textarea { width: 100%; min-height: 88px; max-height: 240px; resize: vertical; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--bg); color: var(--text); line-height: var(--leading-prose); }
 .assistant-compose > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .assistant-compose > div span { color: var(--faint); font: var(--type-label); }
 .assistant-inspector { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-4) var(--space-4); min-width: 0; border-left: 1px solid var(--line); }
@@ -106,7 +106,7 @@
 .assistant-ask { position: fixed; right: 26px; bottom: 22px; z-index: 25; border: 1px solid var(--line-strong); box-shadow: none; background: var(--raised); }
 .assistant-drawer { position: fixed; inset: 0 0 0 auto; width: min(1100px, calc(100vw - 20px)); height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line-strong); background: var(--raised); color: var(--text); }
 .assistant-drawer[open] { display: flex; flex-direction: column; }
-.assistant-drawer::backdrop { background: #0008; }
+.assistant-drawer::backdrop { background: var(--scrim); }
 .assistant-drawer-head { display: flex; align-items: center; justify-content: space-between; flex: none; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--line); }
 .assistant-drawer-head h2 { margin: 0; font: var(--type-section); }
 .assistant--drawer { flex: 1; min-height: 0; overflow: hidden; }

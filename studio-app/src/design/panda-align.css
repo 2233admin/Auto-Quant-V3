@@ -3,38 +3,12 @@
    Only the look is aligned: no Panda feature, page structure or flow is copied. Loaded after direction-h.css and
    the batch-2 layers, so it overrides their decoration (section bars with hatch, uppercase micro-labels, oblique
    headings). Owner decisions 2026-12-01: corners stay square with the 8px chamfer of direction H (only sizes,
-   borders, type and density follow Panda); headings are upright Noto Sans SC 600. */
-
-:root,
-[data-theme='dark'] {
-  /* Panda surfaces: card one step above the ground, control fill white 4.5%, container border white 10%,
-     control border white 15%, segmented/selected fill oklch(0.269). Neutral greys only, as before. */
-  --pa-card: #141414;
-  --pa-control: rgb(255 255 255 / 0.045);
-  --pa-border: rgb(255 255 255 / 0.10);
-  --pa-border-control: rgb(255 255 255 / 0.15);
-  --pa-seg-on: #e5e5e5;
-  --pa-seg-on-text: #141414;
-}
-
-[data-theme='light'] {
-  --pa-card: #ffffff;
-  --pa-control: rgb(0 0 0 / 0.035);
-  --pa-border: rgb(0 0 0 / 0.10);
-  --pa-border-control: rgb(0 0 0 / 0.16);
-  --pa-seg-on: #171717;
-  --pa-seg-on-text: #f4f4f4;
-}
+   borders, type and density follow Panda); headings are upright Noto Sans SC 600. Every value this layer uses (Panda
+   surfaces --pa-*, the type scale, the card padding) lives in tokens.css; this file only references tokens. */
 
 /* ---- Type: upright headings ----
    Smiley Sans is an oblique-only face, so every Chinese heading and every Latin Project name in a heading leaned.
    Panda sets titles upright at 600 (page 18/600, card 14/600). CJK takes no tracking. */
-:root {
-  --font-heading: var(--font-sans);
-  --type-section: 600 14px/20px var(--font-sans);
-  --type-page-title: 600 18px/26px var(--font-sans);
-  --type-verdict: 600 24px/32px var(--font-sans);
-}
 #root .crumbs .is-here { font-family: var(--font-sans); font-weight: 600; }
 #root .wb-title-copy h1 { letter-spacing: 0; }
 #root .wb-title-type, #root .library-end { letter-spacing: 0; }
@@ -45,7 +19,7 @@
 #root .floating-shell .nav-idx { display: none; }
 #root .library-list--factor .library-name > a::before, #root .library-list--strategy .library-name > a::before { content: none; }
 /* Rail tagline: sentence case and light tracking so "AutoQuant V3 Research Desk" fits the 232px rail. */
-#root .brand-text small { font: 400 11px/16px var(--font-sans); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .brand-text small { font: var(--type-caption); color: var(--faint); text-transform: none; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Section header: Panda card title (14/600, no fill, no hatch), one hairline under it ---- */
 #root .sec-bar { background: transparent; color: var(--text); padding: 0; min-height: 32px; border-bottom: 1px solid var(--pa-border); }
@@ -72,17 +46,17 @@
   border-color: var(--pa-border-control); background: var(--pa-control); }
 #root input[type='checkbox'], #root input[type='radio'] { accent-color: var(--text); }
 
-/* ---- Segmented controls: one bordered group, 2px inset, active item light fill with dark text ---- */
-#root .seg, #root .library-filter, #root .library-density { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--pa-border-control); background: var(--pa-control); height: auto; }
-#root .seg button, #root .library-filter button, #root .factor-facets .library-filter button, #root .library-density button { height: 26px; padding: 0 var(--space-3); border: 0; background: transparent; color: var(--muted); font: var(--type-small); font-weight: 500; }
+/* ---- Segmented controls: one bordered group 32 tall, a hairline inset, active item light fill with dark text ---- */
+#root .seg, #root .library-filter, #root .library-density { display: inline-flex; gap: 1px; padding: 1px; border: 1px solid var(--pa-border-control); background: var(--pa-control); height: auto; }
+#root .seg button, #root .library-filter button, #root .factor-facets .library-filter button, #root .library-density button { height: 28px; padding: 0 var(--space-3); border: 0; background: transparent; color: var(--muted); font: var(--type-small); font-weight: 500; }
 #root .seg button[aria-pressed='true'], #root .seg button.is-on, #root .library-filter button[aria-pressed='true'], #root .factor-facets .library-filter button[aria-pressed='true'], #root .library-density button[aria-pressed='true'] { background: var(--pa-seg-on); color: var(--pa-seg-on-text); font-weight: 500; }
 #root .library-filter button span { font: var(--type-small); letter-spacing: 0; }
 #root .library-filter button[aria-pressed='true'] span { color: inherit; opacity: 0.7; }
-#root .library-density button { min-height: 26px; border-right: 0; }
+#root .library-density button { min-height: 28px; border-right: 0; }
 #root .library-filter.mo-hl--tabs::before, #root .library-filter.mo-hl::after { display: none; }
 
 /* ---- Section nav on long pages: Panda segmented pill strip ---- */
-#root .secnav ul { gap: 2px; padding: 2px; border-color: var(--pa-border-control); background: var(--pa-control); }
+#root .secnav ul { gap: 1px; padding: 1px; border-color: var(--pa-border-control); background: var(--pa-control); }
 #root .secnav a[aria-current='location'] { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
 
 /* ---- Dialogs, popovers: card fill, container border ---- */
@@ -109,21 +83,8 @@
 
 /* ---- Density (owner feedback 2026-12-01: "排版还是太挤，再对齐一下 Panda 的密度") ----
    Measured on the live PandaAI pages (1440x900): panes pad 12 with 12 between children; result cards pad 12 and
-   sit 12 apart; list cards pad 16; prose 14/20, secondary 12/16-18, labels 12 (10 on metric tiles).
-   Chinese needs more leading than Panda's Latin-tuned 1.43, so body is 14/22 (1.57) and small 12/20 (1.67);
-   labels move from 11/16 to 12/18 because 11px CJK is the main source of the cramped look. */
-:root {
-  --type-body: 400 14px/22px var(--font-sans);
-  --type-nav: 400 14px/22px var(--font-sans);
-  --type-small: 400 12px/20px var(--font-sans);
-  --type-label: 400 12px/18px var(--font-sans);
-  --type-label-mono: 400 12px/18px var(--font-mono);
-  --size-body: 14px;
-  --size-label: 12px;
-  --pa-pane-pad: var(--space-3);
-  --pa-card-pad: var(--space-3) var(--space-4);
-  --pa-card-gap: var(--space-3);
-}
+   sit 12 apart; list cards pad 16; prose 14/20, secondary 12/16-18, labels 12 (10 on metric tiles). The type scale
+   and card spacing that follow from it are tokens (tokens.css). */
 /* Result sections become cards, like Panda's result cards: container border, card fill, 12 apart. */
 #root .wb-tabpanel > section, #root .pg > section.sec, #root .cols > section.sec {
   margin-top: var(--pa-card-gap); padding: var(--pa-card-pad); border: 1px solid var(--pa-border); background: var(--pa-card); }
@@ -148,14 +109,14 @@
 #root .updated-label { justify-self: end; }
 /* Studio is desktop-only (2026-12-02): no rule in this layer targets a phone width; tests/desktop-only.test.tsx checks it. */
 
-/* ---- Reference look (owner decision 2026-12-07): every page takes the reference's rounded cards, floating rail
-   and pill controls, replacing the square chamfer of direction H (global on purpose). Our fonts and mark stay. ---- */
-:root { --radius-control: 10px; --radius-float: 16px; --chamfer: 0px; --pa-radius-card: 16px; }
+/* ---- Reference look (owner decision 2026-12-07): floating rail and card surfaces on every page. Our fonts and mark
+   stay. Corners are square again with the 8px chamfer (owner decision 2026-12-10, "按 DESIGN.md 直角"), so the
+   reference's rounded cards and pill controls are gone. ---- */
 #root .floating-shell { padding: var(--space-2); gap: var(--space-2); }
-#root .floating-shell .rail { top: var(--space-2); height: calc(100dvh - 2 * var(--space-2)); border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .floating-shell .rail { top: var(--space-2); height: calc(100dvh - 2 * var(--space-2)); border: 1px solid var(--pa-border); background: var(--pa-card); }
 #root .floating-shell .nav { height: 36px; border-radius: var(--radius-control); }
 /* The narrow rail stacks icon over its short label, so an item grows to fit both instead of the 36px row. */
-#root .floating-shell .rail.is-narrow .nav { height: auto; min-height: 36px; font-size: var(--size-label); line-height: 14px; }
+#root .floating-shell .rail.is-narrow .nav { height: auto; min-height: 36px; font-size: var(--size-label); line-height: var(--leading-stacked); }
 #root .floating-shell .rail.is-narrow .nav .count.is-alert { position: absolute; top: 2px; right: 4px; margin: 0; }
 /* Rail groups (research objects, execution, support): a label in the full rail, a hairline between groups when narrow. */
 #root .floating-shell .railbottom .railhead { margin: var(--space-2) var(--space-2) 0; }
@@ -163,16 +124,14 @@
 #root .floating-shell .rail.is-narrow .railgroup + .railgroup { margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--line); }
 #root .floating-shell .nav.is-on { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
 #root .floating-shell .nav.is-on .icon { color: inherit; }
-#root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); background: var(--pa-card); }
 #root .wb-title-card { margin-bottom: var(--space-2); }
-#root .factor-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); padding: var(--space-4); }
+#root .factor-card { border: 1px solid var(--pa-border); background: var(--pa-card); padding: var(--space-4); }
 #root .factor-card:hover, #root .factor-card:focus-within { border-color: var(--pa-border-control); background: color-mix(in srgb, var(--pa-card) 92%, var(--text)); }
-#root .factor-card-kind, #root .factor-card-state { padding: 1px var(--space-2); border: 0; border-radius: 999px; background: var(--pa-control); font: var(--type-label); }
+#root .factor-card-kind, #root .factor-card-state { padding: 1px var(--space-2); border: 0; background: var(--pa-control); font: var(--type-label); }
 #root .factor-card-results { padding: var(--space-2) 0 0; }
 #root .factor-card-grid { gap: var(--space-2); }
 #root .library-toolbar { border-bottom: 0; }
-#root .library-toolbar .abtn, #root .library-toolbar input, #root .library-toolbar select, #root .wb-actions .abtn, #root .idea-action-chips .abtn { border-radius: 999px; }
-#root .abtn--primary { clip-path: none; border-radius: 999px; }
-#root .idea-workbench .wb-pane { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .idea-workbench .wb-pane { border: 1px solid var(--pa-border); background: var(--pa-card); }
 #root .idea-workbench .cf, #root .idea-workbench .cf-area, #root .sp--compact .sp-row dd { border-radius: var(--radius-control); }
-#root .run-objects { border-color: var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+#root .run-objects { border-color: var(--pa-border); background: var(--pa-card); }
