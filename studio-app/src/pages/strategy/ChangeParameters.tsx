@@ -94,7 +94,7 @@ export function ChangeParameters({ projectId, lineage }: { projectId: string; li
         ? <ConvertStrategyDialog key="build" bootstrap={bootstrap} projectId={source} conversion={load.build.conversion} choice={choice} title={title} onClose={close} onDone={done} />
         : null
   return <div className="strategy-build">
-    <div><button type="button" className="abtn" disabled={!!reason} onClick={() => void start()}>{uiText('Change parameters')}</button></div>
+    <div><button type="button" className="abtn" data-surface="change-parameters" disabled={!!reason} onClick={() => void start()}>{uiText('Change parameters')}</button></div>
     {reason && <p className="small muted strategy-reason" role="status">{reason}</p>}
     <Modal open={open} onClose={close} label={title} className="adialog">
       {body ?? <div className="adialog-body"><header className="adialog-head"><h2>{title}</h2></header>

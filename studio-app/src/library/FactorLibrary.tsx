@@ -255,11 +255,11 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
     <LibraryTitle count={rows.length + references.length} />
     <div className="library-toolbar" data-measure="toolbar">
       <div className="factor-controls">
-        <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
+        <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true), surface: 'library-new-factor' }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
         {classTabs && <LibraryFilter label={uiText('Asset class')} options={index.classOptions} counts={selection.classCounts} selected={selection.assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} onReset={filtered ? reset : undefined} />}
         <input data-measure="search" aria-label={t('Search factors', '搜索因子')} type="search" placeholder={searchCopy.placeholder} title={searchCopy.title} value={query} onChange={e => setQuery(e.target.value)} />
-        {showFormal && <button type="button" className="abtn abtn--quiet factor-more" aria-expanded={more} aria-controls="factor-facets" onClick={() => setMore(!more)}>{t('Filter and sort', '筛选与排序')}{refined > 0 && <span className="factor-more-count mono">{refined}</span>}</button>}
-        {archived.length > 0 && <button type="button" className="abtn abtn--quiet factor-archived-toggle" aria-expanded={showArchived} aria-controls="factor-archived" onClick={() => setShowArchived(!showArchived)}>{uiTemplate('Archived ({0})', [archived.length])}</button>}
+        {showFormal && <button type="button" className="abtn abtn--quiet factor-more" data-surface="factor-filter" aria-expanded={more} aria-controls="factor-facets" onClick={() => setMore(!more)}>{t('Filter and sort', '筛选与排序')}{refined > 0 && <span className="factor-more-count mono">{refined}</span>}</button>}
+        {archived.length > 0 && <button type="button" className="abtn abtn--quiet factor-archived-toggle" data-surface="factor-archived" aria-expanded={showArchived} aria-controls="factor-archived" onClick={() => setShowArchived(!showArchived)}>{uiTemplate('Archived ({0})', [archived.length])}</button>}
       </div>
       {catalog.state === 'error' && <p className="small factor-catalog-error" role="alert">{catalog.copy.title} <span className="mono">{catalog.copy.detail}</span></p>}
       {showFormal && <div className="factor-facets" id="factor-facets" hidden={!more}>

@@ -406,7 +406,7 @@ const withCatalog = (workspace: WorkspaceSummary, archived: string[], showArchiv
 
 test('Import data and the Archived (N) toggle stay in the toolbar after the last active factor is archived', () => {
   setLanguage('en')
-  const toggle = /<button type="button" class="abtn abtn--quiet factor-archived-toggle" aria-expanded="(true|false)" aria-controls="factor-archived">Archived \((\d+)\)<\/button>/
+  const toggle = /<button type="button" class="abtn abtn--quiet factor-archived-toggle" data-surface="factor-archived" aria-expanded="(true|false)" aria-controls="factor-archived">Archived \((\d+)\)<\/button>/
   // The toolbar row: everything before the folded facets panel, or before the toolbar ends when there is none.
   const controls = (html: string) => html.slice(html.indexOf('<div class="factor-controls">'), Math.max(html.indexOf('<div class="factor-facets"'), 0) || undefined)
   // No factor left at all: an empty grid with the facets folded, but Import data and two archived Projects with Restore.
@@ -418,7 +418,7 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   assert.match(closed, /<section class="factor-archived" id="factor-archived" aria-label="Archived" hidden="">/, 'the list opens on demand')
   const open = withCatalog(empty, ['momentum', 'reversal'], true)
   assert.deepEqual(toggle.exec(open)?.slice(1), ['true', '2'])
-  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
+  assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
   // Only research references left (the formal grid and its facets panel are hidden): still reachable.
   const reference: FactorReference = { id: 'gap-ref', name: 'Gap reference', formula: 'rank(open / delay(close, 1))', direction: 'higher', source: 'https://example.test/ref', evidence: 'No verified history.' }
   const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [reference], invalid: false } } }
@@ -437,7 +437,7 @@ test('the card archive icon is a named button that previews project.archive and 
   const rows = declaredFactors()
   const cards = library(syntheticWorkspace(rows), 'cards')
   // Actions off: the button stays focusable and names its reason.
-  const button = /<button type="button" class="factor-card-archive" aria-label="Archive momentum-001" title="([^"]+)" aria-disabled="true" aria-describedby="([^"]+)">/.exec(cardNamed(cards, rows[0].name))
+  const button = /<button type="button" class="factor-card-archive" data-surface="archive-factor" aria-label="Archive momentum-001" title="([^"]+)" aria-disabled="true" aria-describedby="([^"]+)">/.exec(cardNamed(cards, rows[0].name))
   assert.ok(button, cardNamed(cards, rows[0].name))
   assert.equal(button[1], 'Read-only session: actions are off.')
   assert.ok(cardNamed(cards, rows[0].name).includes(`<span id="${button[2]}" class="sr-only">Read-only session: actions are off.</span>`))

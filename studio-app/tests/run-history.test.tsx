@@ -103,7 +103,7 @@ test('the workspace page: the kind segment heads the object list, the filters fo
   const pane = /<nav class="run-objects" aria-label="Objects">([\s\S]*?)<\/nav>/.exec(out)?.[1] ?? ''
   assert.ok(pane.indexOf('role="radiogroup" aria-label="Object kind"') >= 0 && pane.indexOf('role="radiogroup"') < pane.indexOf('aria-label="Search objects"') && pane.indexOf('aria-label="Search objects"') < pane.indexOf('<ul>'), pane)
   // One Filter button with the folded filters (asset class, outcome, dates) beside the always visible Compare.
-  assert.match(out, /<button type="button" class="abtn abtn--quiet run-filter-toggle" aria-expanded="false" aria-controls="run-filters">Filter<\/button>/)
+  assert.match(out, /<button type="button" class="abtn abtn--quiet run-filter-toggle" data-surface="run-filter" aria-expanded="false" aria-controls="run-filters">Filter<\/button>/)
   assert.match(out, /<div id="run-filters" class="run-filters" hidden=""><div class="lib-filters">/)
   assert.ok(out.indexOf('run-filter-toggle') < out.indexOf('Select two to four Runs to compare.'))
   assert.match(out, /aria-label="Lane"/)
@@ -161,10 +161,10 @@ test('history columns follow the reference order with published figures, a dash 
   const page = html(<RunHistoryView history={{ rows: [spread, temporal, net], loading: false }} go={noop} />)
   const header = /<thead>([\s\S]*?)<\/thead>/.exec(page)?.[1] ?? ''
   assert.deepEqual([...header.matchAll(/<th scope="col"[^>]*>(?:<button[^>]*>)?([^<]+)/g)].map(m => m[1]), ['Select', 'Window', 'Total return', 'Sharpe', 'Max drawdown', 'Status', 'Validation metric', 'Curve', 'Started (UTC)'])
-  assert.match(page, /<summary>Columns<\/summary><div class="lib-more-panel" role="group" aria-label="Columns"><label class="small"><input type="checkbox"\/> Object kind<\/label><label class="small"><input type="checkbox"\/> Dataset<\/label><label class="small"><input type="checkbox"\/> Duration<\/label><label class="small"><input type="checkbox"\/> Run id<\/label>/)
+  assert.match(page, /<summary data-surface="run-columns">Columns<\/summary><div class="lib-more-panel" role="group" aria-label="Columns"><label class="small"><input type="checkbox"\/> Object kind<\/label><label class="small"><input type="checkbox"\/> Dataset<\/label><label class="small"><input type="checkbox"\/> Duration<\/label><label class="small"><input type="checkbox"\/> Run id<\/label>/)
   const chosen = html(<RunHistoryView history={{ rows: [spread], loading: false }} go={noop} initial={{ columns: ['run', 'dataset'] }} />)
   assert.match(chosen, /class="lib-sort">Dataset<span[\s\S]*class="lib-sort">Run id<span/)
-  assert.match(chosen, /<summary>Columns<span class="mono"> 2<\/span><\/summary>/)
+  assert.match(chosen, /<summary data-surface="run-columns">Columns<span class="mono"> 2<\/span><\/summary>/)
 })
 
 test('empty states say whether nothing exists yet (naming the lane or kind) or the filters hide everything, in both languages', () => {
@@ -214,7 +214,7 @@ test('the pick column letters the selection, marks a Run off A\'s baseline with 
     const expected = `${language === 'en' ? 'Not on A’s evaluation baseline: ' : '与 A 的评估基线不一致或缺失：'}${fieldLabel('datasetHash')} (${reasonLabel('different')}), ${fieldLabel('horizon')} (${reasonLabel('missing')})`
     const marked = html(<>{pick.render(other)}</>)
     // A button (Tab, Enter) named by the note, opening the same note as visible text; not a hover-only title.
-    assert.match(marked, /<span class="run-basis"><span class="info"><button type="button" class="info-btn" aria-expanded="false" aria-controls="[^"]+" aria-label="([^"]+)"><span aria-hidden="true">≠<\/span><\/button>/)
+    assert.match(marked, /<span class="run-basis"><span class="info"><button type="button" class="info-btn" data-surface="help" data-surface-kind="help" aria-expanded="false" aria-controls="[^"]+" aria-label="([^"]+)"><span aria-hidden="true">≠<\/span><\/button>/)
     assert.equal(/aria-label="([^"]+)"><span aria-hidden="true">≠/.exec(marked)?.[1], expected)
     assert.ok(marked.includes(`<p>${expected}</p>`), marked)
     assert.doesNotMatch(marked, /title=/)

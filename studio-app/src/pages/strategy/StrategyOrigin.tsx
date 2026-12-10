@@ -43,7 +43,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
     {!lineage.rlLaneSufficient && <p className="small muted">{uiTemplate('Governed RL needs {0} daily bars; this data has {1}, so the RL lane cannot run here.', [lineage.rlRequiredObservations ?? 240, lineage.observations ?? 0])}</p>}
     <ChangeParameters projectId={project.id} lineage={lineage} />
     {firstRun && <div className="strategy-build">
-      <button type="button" className="abtn abtn--primary" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
+      <button type="button" className="abtn abtn--primary" data-surface="strategy-first-run" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
       {!bootstrap && <p className="small muted">{uiText('Read-only session: actions are off.')}</p>}
     </div>}
     <Modal open={open} onClose={() => setOpen(false)} label={uiText('Confirm Start session')} className="adialog">

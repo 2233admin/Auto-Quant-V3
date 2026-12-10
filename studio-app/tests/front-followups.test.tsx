@@ -56,7 +56,7 @@ test('1: the Archived list names each archived Project with its kind and archive
   // The catalog's restore targets are not the list when the Workspace publishes one.
   const page = library(workspace, { catalog: ready(['timing', 'ignored']), showArchived: true })
   assert.match(page, />Archived \(2\)<\/button>/)
-  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="timing">BTC timing<\/span><span class="factor-card-kind">factor<\/span><time class="factor-archived-at mono" dateTime="2026-12-08T02:00:00Z">2026-12-08 02:00<\/time><button type="button" class="abtn abtn--quiet" aria-label="Restore BTC timing">Restore<\/button><\/li>/)
+  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="timing">BTC timing<\/span><span class="factor-card-kind">factor<\/span><time class="factor-archived-at mono" dateTime="2026-12-08T02:00:00Z">2026-12-08 02:00<\/time><button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore BTC timing">Restore<\/button><\/li>/)
   // A legacy archive has no recorded time: no time element, never a guessed one.
   assert.match(page, /title="legacy">Legacy reversal<\/span><span class="factor-card-kind">factor<\/span><button[^>]*aria-label="Restore Legacy reversal"/)
   assert.doesNotMatch(page, /ignored/)
@@ -78,7 +78,7 @@ test('1: without archivedProjects the list falls back to the catalog restore tar
   assert.deepEqual(archivedEntries(undefined, { state: 'loading' }, new Map()), [])
   // Rendered from ids alone: the id is the name, with no kind or time.
   const page = library(syntheticWorkspace([]), { catalog: ready(['carry']), showArchived: true })
-  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="carry">carry<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore carry">Restore<\/button><\/li>/)
+  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="carry">carry<\/span><button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore carry">Restore<\/button><\/li>/)
 })
 
 test('1: collapsed, the Archived toggle still controls an element in the page; a failed catalog read shows one line', () => {

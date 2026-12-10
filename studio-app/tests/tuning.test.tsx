@@ -243,7 +243,7 @@ test('Apply on a Factor row opens the variant dialog with that trial reference a
   assert.match(html, /<dialog class="adialog" aria-label="Save as new study and run">[\s\S]*<h2>Save as new study and run<\/h2>/)
   assert.match(html, /<dt>Trial<\/dt><dd><span class="mono" translate="no" data-trial-session="session-a">run-3<\/span><\/dd>/)
   assert.match(html, /value="proj-variant"/)
-  assert.equal(count(html, /<button type="button" class="abtn tn-apply" title="Creates a new Project from this trial: preview, then confirm\.">Apply these parameters<\/button>/g), 6)
+  assert.equal(count(html, /<button type="button" class="abtn tn-apply" data-surface="tuning-apply" title="Creates a new Project from this trial: preview, then confirm\.">Apply these parameters<\/button>/g), 6)
   // The preview carries the exact trial reference, no changes and no working Session.
   assert.deepEqual(variantParams('ohlcv-factor-quality', 'proj-variant', undefined, 'session-a', rows[3].trial), { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' } })
   const sent: unknown[] = []
@@ -270,11 +270,11 @@ test('Portfolio rows have no Apply and show net figures with Sortino', () => {
 test('read-only: Apply and Restart are disabled with the reason as their title; with actions on Restart opens session.start', (t) => {
   withWindow(t)
   const html = renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)
-  assert.match(html, /<button type="button" class="abtn tn-restart" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
-  assert.equal(count(html, /<button type="button" class="abtn tn-apply" disabled="" title="Read-only session: actions are off\.">Apply these parameters<\/button>/g), 6)
+  assert.match(html, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
+  assert.equal(count(html, /<button type="button" class="abtn tn-apply" data-surface="tuning-apply" disabled="" title="Read-only session: actions are off\.">Apply these parameters<\/button>/g), 6)
   assert.doesNotMatch(html, /<dialog[^>]*>[^<]/)
   const on = actionsOn(<ProjectTuning project={project(session())} go={() => {}} initial={{ restart: true, trials: { data: trials() } }} />)
-  assert.match(on, /<button type="button" class="abtn tn-restart" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
+  assert.match(on, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
   assert.match(on, /<dialog class="adialog" aria-label="Confirm Start session"><form class="adialog-body"[\s\S]*<h2[^>]*>Start session<\/h2>[\s\S]*ohlcv-factor-quality/)
   assert.match(inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)), /title="只读会话：操作已关闭。">重新发起<\/button>[\s\S]*>应用此参数<\/button>/)
 })

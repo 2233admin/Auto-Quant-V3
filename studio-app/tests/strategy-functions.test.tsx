@@ -229,23 +229,23 @@ test('Tuning shows the Portfolio Study Session attempts with Restart and keeps t
   assert.match(off, /<h2 class="type-section" id="strategy-attempts">Session attempts<\/h2>/)
   assert.match(off, new RegExp(`<option value="${S1}" selected="">`))
   assert.doesNotMatch(off, /session-factor/)
-  assert.match(off, /<button type="button" class="abtn tn-restart" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
+  assert.match(off, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
   // The context blocks stay; no raw neighborhood table or test value reaches the page.
   assert.match(off, /9 predeclared configurations; base base\./)
   assert.match(off, /Selection-adjusted evidence/)
   assert.doesNotMatch(off, /raw-best|tn-neighborhood/)
   assert.doesNotMatch(off, HIDDEN)
   const on = html(ON, <StrategyTuning project={desk()} />)
-  assert.match(on, /<button type="button" class="abtn tn-restart" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
+  assert.match(on, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
   assert.match(inChinese(() => html(OFF, <StrategyTuning project={desk()} />)), />会话尝试<\/h2>/)
 })
 
 test('a Portfolio Study without a Session offers Start session; its trials list parameters, hypotheses and figures but no Apply', () => {
   setLanguage('en')
   const none = html(OFF, <StrategyTuning project={desk([factorSession])} />)
-  assert.match(none, /<button type="button" class="abtn tn-restart" disabled=""[^>]*>Start session<\/button><span class="small muted">Read-only session: actions are off\.<\/span>/)
+  assert.match(none, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" disabled=""[^>]*>Start session<\/button><span class="small muted">Read-only session: actions are off\.<\/span>/)
   assert.match(none, /No Session on this Study yet\./)
-  assert.match(html(ON, <StrategyTuning project={desk([factorSession])} />), /<button type="button" class="abtn tn-restart" title="[^"]*">Start session<\/button>/)
+  assert.match(html(ON, <StrategyTuning project={desk([factorSession])} />), /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" title="[^"]*">Start session<\/button>/)
   const rows = [0, 1, 2].map(portfolioRow)
   const trials = html(ON, <ProjectTuning project={desk()} go={() => {}} study={STUDY} neighborhood={false}
     initial={{ trials: { data: { kind: 'autoquant-session-trials', projectId: 'desk', studyId: STUDY, sessionId: S1, trials: rows } } }} />)
@@ -279,10 +279,10 @@ test('Change parameters is on the Strategy origin, needs actions and a published
   setLanguage('en')
   const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage } } } as unknown as ProjectSnapshot
   const origin = html(ON, <StrategyOrigin project={project} />)
-  assert.match(origin, /<button type="button" class="abtn">Change parameters<\/button>/)
+  assert.match(origin, /<button type="button" class="abtn" data-surface="change-parameters">Change parameters<\/button>/)
   assert.match(origin, /<dialog class="adialog" aria-label="Change parameters: new strategy">/)
   const off = html(OFF, <ChangeParameters projectId="desk" lineage={lineage} />)
-  assert.match(off, /<button type="button" class="abtn" disabled="">Change parameters<\/button>/)
+  assert.match(off, /<button type="button" class="abtn" data-surface="change-parameters" disabled="">Change parameters<\/button>/)
   assert.match(off, /Read-only session: actions are off\./)
   for (const missing of [{ ...lineage, mandate: null }, { ...lineage, sourceProjectId: null }, { ...lineage, mandate: { ...deskMandate, portfolioPolicy: undefined } }] as unknown as StrategyLineage[]) {
     const blocked = html(ON, <ChangeParameters projectId="desk" lineage={missing} />)

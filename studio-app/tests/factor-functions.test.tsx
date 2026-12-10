@@ -431,7 +431,7 @@ test('the factor list layout archives a row the same way as its card; Restore st
   const actions = [...list.matchAll(/<td class="library-row-action">([\s\S]*?)<\/td>/g)].map(m => m[1])
   assert.equal(actions.length, 2)
   const free = actions.find(a => a.includes(`Archive ${rows[0].name}`))!
-  assert.match(free, /<button type="button" class="factor-card-archive" aria-label="Archive [^"]+" title="Archive">/)
+  assert.match(free, /<button type="button" class="factor-card-archive" data-surface="archive-factor" aria-label="Archive [^"]+" title="Archive">/)
   const busy = actions.find(a => a.includes(`Archive ${rows[1].name}`))!
   assert.match(busy, /aria-disabled="true" aria-describedby="([^"]+)"[\s\S]*<span id="\1" class="sr-only">This Project has a running job\.<\/span>/)
   assert.match(list, /aria-label="Restore BTC timing"/)
@@ -467,7 +467,7 @@ test('without a Session the recovery line offers Start session, gated by the cat
 
   const reason = 'Canonical candidate is read-only after retained Runs; start a Session to edit.'
   const open = renderToStaticMarkup(<SessionRecovery reason={reason} actions command="aq" onRestart={() => {}} fresh />)
-  assert.match(open, /<button type="button" class="abtn[^"]*">Start session<\/button>/)
+  assert.match(open, /<button type="button" class="abtn[^"]*" data-surface="restart-session">Start session<\/button>/)
   assert.doesNotMatch(open, /Restart session|CLI/)
   const blocked = renderToStaticMarkup(<SessionRecovery reason={reason} actions command="aq" onRestart={() => {}} fresh blocked="Blocked: the server does not offer Start session for this Study." />)
   assert.match(blocked, /aria-disabled="true"[^>]*>Start session</)

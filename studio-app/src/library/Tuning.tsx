@@ -201,7 +201,7 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds, 
         {session && <select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid} onChange={(e) => { const next = e.target.value; state.update((h) => ({ ...h, session: { ...h.session, [project.id]: next } })) }}>
           {sessions.map((s) => <option key={sessionOf(s).id} value={sessionOf(s).id}>{taskLabel(s)}</option>)}
         </select>}
-        <button type="button" className="abtn tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</button>
+        <button type="button" className="abtn tn-restart" data-surface="tuning-start-session" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</button>
         {!!restartReason && !session && <span className="small muted">{restartReason}</span>}
       </div>
       {failure && <pre className="cmd small" role="alert">{failure}</pre>}
@@ -317,7 +317,7 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
   if (rows.some((r) => isFactorTrial(r, family))) {
     cols.push({
       id: 'apply', label: uiText('Action'), render: (r) => isFactorTrial(r, family)
-        ? <button type="button" className="abtn tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</button>
+        ? <button type="button" className="abtn tn-apply" data-surface="tuning-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</button>
         : null,
     })
   }

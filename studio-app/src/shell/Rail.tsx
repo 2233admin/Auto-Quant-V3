@@ -65,7 +65,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
         </span>
       </a>
       <nav aria-label={uiText("Sections")}>
-        <button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></button>
+        <button type="button" className="rail-new" data-surface="new-factor" data-surface-scope="shell" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></button>
         {recentRows > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
         {(
           <ul className="raildirs" aria-label={uiText("Open recent")}>
@@ -120,7 +120,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           <span className="nav-short">{t('Settings', '设置')}</span>
         </a>
       </nav>
-      <button type="button" className="search" onClick={onSearch} aria-keyshortcuts="Control+K" aria-label={uiText("Search")}>
+      <button type="button" className="search" data-surface="palette" data-surface-scope="shell" onClick={onSearch} aria-keyshortcuts="Control+K" aria-label={uiText("Search")}>
         <Icon name="search" /><span>{t('Search', '搜索')}</span><kbd>{uiText("Ctrl K")}</kbd>
       </button>
       <button type="button" className="search" onClick={() => setLanguage(language === 'en' ? 'zh' : 'en')} aria-label="Switch language / 切换语言"><Icon name="globe" /><span translate="no">{language === 'en' ? 'English' : '中文'}</span><em className="lang" translate="no">{language === 'en' ? '中文' : 'English'}</em></button>

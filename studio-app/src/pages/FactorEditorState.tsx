@@ -13,6 +13,6 @@ export function SessionRecovery({ reason, actions, command, onRestart, busy = fa
   const stale = /stale/i.test(reason)
   const label = uiText(fresh ? 'Start session' : 'Restart session')
   return <div className="idea-session-recovery" role="note"><p title={uiValue(reason)}>{stale ? (cause ? uiTemplate('Stale session: {0}', [uiValue(cause)]) : STATE_COPY.stale) : uiValue(reason)}</p>{stale && <button className="wb-link" onClick={() => window.location.reload()}>{STATE_COPY.refresh}</button>}{actions
-    ? <ActionRow secondary={[busy ? { label, disabled: true, disabledReason: uiText("Wait for the current action to finish.") } : blocked ? { label, disabled: true, disabledReason: uiValue(blocked) } : { label, onClick: onRestart, title: carriesDraft ? uiText('Carries your unsaved source to the new Session.') : undefined }]} />
+    ? <ActionRow secondary={[busy ? { label, disabled: true, disabledReason: uiText("Wait for the current action to finish.") } : blocked ? { label, disabled: true, disabledReason: uiValue(blocked) } : { label, onClick: onRestart, title: carriesDraft ? uiText('Carries your unsaved source to the new Session.') : undefined, surface: 'restart-session' }]} />
     : <div className="idea-enable"><code>{command}</code><CopyButton text={command} label={uiText("Copy enable command")} /></div>}</div>
 }

@@ -221,7 +221,7 @@ export default function App() {
           </main>
       </FloatingShell>
       <TabBar route={route} data={data} />
-      {assistantContext && <button className="abtn assistant-ask" type="button" onClick={() => setAskAssistant(true)}>{uiText("Ask Assistant")}</button>}
+      {assistantContext && <button className="abtn assistant-ask" type="button" data-surface="assistant" onClick={() => setAskAssistant(true)}>{uiText("Ask Assistant")}</button>}
       {askAssistant && assistantContext && <AssistantDrawer key={JSON.stringify(assistantContext)} workspace={data.workspace} context={assistantContext} onClose={() => setAskAssistant(false)} />}
       <Palette open={palette} onClose={() => setPalette(false)} projects={data.workspace?.projects ?? []} go={go} />
     </div>

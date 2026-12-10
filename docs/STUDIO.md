@@ -1212,6 +1212,48 @@ Shared page building blocks (two-pane workbench shell, tabs, action row, chart c
 metric grid) and the `?view=kit` gallery are described in
 [[docs/design/studio-workbench-kit]].
 
+## Surface gallery for a UI review
+
+A Studio UI review covers secondary surfaces (menus, filter panels, column
+choosers, dialogs, drawers, popovers, the command palette), not only pages.
+The surface gallery opens every route and every secondary surface on it at the
+review widths and writes one browsable page of screenshots:
+
+```
+pnpm --dir studio-app gallery                                  # serves this checkout's Workspace itself
+pnpm --dir studio-app gallery --workspace D:\path\to\workspace # another Workspace, with this checkout's code
+pnpm --dir studio-app gallery --routes factors,tuning          # re-check a few routes, views or Projects
+```
+
+Without `--url` the gallery starts `aq studio serve --allow-actions` from this
+checkout (built bundle included, so run `pnpm build` first), and dialogs show
+their real action previews; it clicks only openers, never a confirm button.
+`--url <origin>` must be such a Studio too: through a Vite dev proxy Studio
+refuses action previews (another origin), and the gallery reports each refused
+preview as a failure.
+
+Defaults: desktop widths `1440,1280,900,800` at height 900, `--lang zh-CN`,
+`--theme dark`, output in `D:\tmp\studio-gallery\<timestamp>` on Windows (else
+the system temp folder). `--projects a,b` keeps the Workspace pages and those
+Projects' pages; `--routes` limits the run to routes, views or Projects;
+`--include-help` also opens
+every "?" help popover; `--concurrency` sets how many widths run at once
+(default 2). Page shots are full-page (the window grows until neither the page
+nor a pane scrolls, 6000 px at most); surface shots are the window. Nothing is
+pictured while it still says "Loading…": that is a failure, and a Studio
+timeout gets one more try first. Open the printed `index.html`: routes and
+their surfaces on the left, one row of widths per surface, click to enlarge.
+
+An element that opens a secondary surface carries `data-surface="<id>"`
+(kebab-case; buttons that open the same surface share it and only the first
+visible one is opened). Help popovers add `data-surface-kind="help"`; shell
+surfaces that look the same everywhere (palette, Display, New factor) add
+`data-surface-scope="shell"` and are captured once per width. Any dialog, menu,
+listbox, popover or drawer that never became visible on a route is listed as an
+unreached surface: an opener without `data-surface`, a disabled opener, or a
+dialog that only opens later in a flow. The command exits 1 when a surface is
+unreached or failed, and prints the gallery path either way.
+
 ## Assistant (in development)
 
 The assistant is OpenAlice. The Assistant page and the current-object drawer
