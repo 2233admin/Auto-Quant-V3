@@ -8,6 +8,7 @@ import { Projects } from './pages/Projects'
 import { DataIntake } from './pages/intake/DataIntake'
 import { AttentionPage } from './pages/Attention'
 import { SettingsPage } from './pages/Settings'
+import { RiskBudgetPage } from './pages/RiskBudget'
 import { AssistantPage, AssistantDrawer } from './pages/Assistant'
 import { EventStudyPage } from './pages/EventStudy'
 import { FactorPage } from './pages/Factor'
@@ -128,8 +129,10 @@ export default function App() {
               ? [{ label: uiText("Attention") }]
               : route.view === 'settings'
                 ? [{ label: uiText("Settings") }]
+              : route.view === 'risk-budget'
+                ? [{ label: uiText("Risk budget") }]
                 : [{ label: uiText("Factors") }]
-  const routeTitles: Record<string, string> = { assistant: 'Assistant', projects: 'Projects', factors: 'Factor library', strategies: 'Strategy library', runs: 'Run history', tuning: 'Tuning tasks', research: 'Research directions', knowledge: 'Knowledge library', attention: 'Attention', settings: 'Settings', 'event-study': 'Price event study', factor: 'Factor evidence', portfolio: 'Portfolio', bookrisk: 'Book Risk', bookstress: 'Reported-book path stress', allocation: 'Strategic allocation', rl: 'Governed RL policy', run: 'Run', compare: 'Compare Runs', project: 'Project', chart: 'Price and signal', features: 'Feature space', report: 'Strategy report' }
+  const routeTitles: Record<string, string> = { assistant: 'Assistant', projects: 'Projects', factors: 'Factor library', strategies: 'Strategy library', runs: 'Run history', tuning: 'Tuning tasks', research: 'Research directions', knowledge: 'Knowledge library', 'risk-budget': 'Risk budget', attention: 'Attention', settings: 'Settings', 'event-study': 'Price event study', factor: 'Factor evidence', portfolio: 'Portfolio', bookrisk: 'Book Risk', bookstress: 'Reported-book path stress', allocation: 'Strategic allocation', rl: 'Governed RL policy', run: 'Run', compare: 'Compare Runs', project: 'Project', chart: 'Price and signal', features: 'Feature space', report: 'Strategy report' }
   routeTitles['strategy'] = 'Strategy workbench'
   routeTitles['portfolio'] = 'Strategy workbench'
   routeTitles['data-intake'] = 'Import data'
@@ -154,6 +157,8 @@ export default function App() {
     page = <LibraryPage route={route} workspace={data.workspace} go={go} tick={data.updated} />
   } else if (route.view === 'attention') {
     page = <AttentionPage workspace={data.workspace} />
+  } else if (route.view === 'risk-budget') {
+    page = <RiskBudgetPage />
   } else if (route.view === 'settings') {
     page = <SettingsPage workspace={data.workspace} />
   } else if (route.view === 'projects') {

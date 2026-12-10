@@ -1252,6 +1252,8 @@ class AgentCliTests(unittest.TestCase):
                 "family.declare",
                 "handoff",
                 "analogs",
+                "rck.budget",
+                "rck.solve",
             ],
         )
         self.assertEqual(envelope["data"]["harness"]["version"], current_version())

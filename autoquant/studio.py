@@ -2762,6 +2762,10 @@ def _handler(
                     runner=actions.runner if actions is not None else None,
                 ):
                     return
+                from .studio_rck import serve_rck
+
+                if serve_rck(self, path, head_only):
+                    return
                 from .studio_charts import serve_charts
 
                 if serve_charts(self, path, directory, project_id, head_only):
