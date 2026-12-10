@@ -175,7 +175,8 @@
 .factor-card-latest { align-self: flex-start; color: var(--muted); font: var(--type-small); }
 .factor-card-latest:hover, .factor-card-role:hover { color: var(--text); }
 .factor-card-trend { flex-wrap: nowrap; justify-content: space-between; min-height: 36px; }
-.factor-card-line { margin: 0; min-width: 0; font: var(--type-small); color: var(--muted); }
+/* keep-all: CJK labels break only at spaces and punctuation, so "年化" or "HAC t 值" never splits across two lines. */
+.factor-card-line { margin: 0; min-width: 0; font: var(--type-small); color: var(--muted); word-break: keep-all; overflow-wrap: break-word; }
 .factor-card-line .mono { font: var(--type-small-mono); color: var(--text); }
 .factor-card-line .signed-value.type-value-focal { font: var(--type-small-mono); font-weight: 600; }
 .factor-card footer { padding-top: var(--space-2); border-top: 1px solid var(--line); }
