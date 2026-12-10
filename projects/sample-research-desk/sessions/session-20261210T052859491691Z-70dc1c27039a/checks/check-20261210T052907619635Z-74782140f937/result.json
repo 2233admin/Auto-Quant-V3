@@ -1,0 +1,65 @@
+{
+  "authority": {
+    "promotionAuthority": "none",
+    "selectionAuthority": "none",
+    "tradingAuthority": "none"
+  },
+  "candidate": {
+    "leaderSourceHash": "d6dfb8b951e8816a396f346ffc073188d02142ecbaa097815817083dc3a1266d",
+    "sourceHash": "70462b1500216d9965f7047216e9094523acf686dbb6831205d986d4fe6835bd"
+  },
+  "checks": [
+    {
+      "id": "policy-contract",
+      "message": "API, immutability, alignment, finite bounds, and determinism checks passed",
+      "status": "passed"
+    }
+  ],
+  "completedAt": "2026-12-10T05:29:07.737131+00:00",
+  "durationMs": 110,
+  "errors": [],
+  "execution": {
+    "command": [
+      "E:\\projects\\.worktrees\\aqv3-sample-data\\.venv\\Scripts\\python.exe",
+      "judges/preflight_rl.py"
+    ],
+    "durationMs": 110,
+    "exitCode": 0,
+    "kind": "python",
+    "timedOut": false,
+    "timeoutSeconds": 8
+  },
+  "harness": {
+    "buildProvenance": "source-checkout",
+    "commit": "59a5f75fc7e6fdafee27772de9072d49df231927",
+    "dirty": true,
+    "id": "autoquant.python-judge",
+    "python": "3.11.15",
+    "sourceHash": "27fbebe6562388b4ae727f276f527bec7135d1251f3edde46c24564cf7f6c6dd",
+    "version": "3.0.0"
+  },
+  "id": "check-20261210T052907619635Z-74782140f937",
+  "inputHash": "e8c33cc6144c1279bd257a5a37b4563ead7cdc78aae0dfea576ee5abc76487c2",
+  "kind": "autoquant-candidate-check",
+  "preflight": {
+    "hash": "47f6ee54e3eb50baf069296897bb047f8bd657d1e77ca4ca719d2fa9117c3b12",
+    "sourceHashes": {
+      "judges/preflight_rl.py": "a67a5cb9a1a7a1d274a2e788fd8921c956af8106b1c7db0de67989805b8b961c"
+    }
+  },
+  "project": {
+    "id": "sample-research-desk"
+  },
+  "schemaVersion": 1,
+  "session": {
+    "id": "session-20261210T052859491691Z-70dc1c27039a"
+  },
+  "startedAt": "2026-12-10T05:29:07.619635+00:00",
+  "status": "passed",
+  "study": {
+    "datasetHash": "0d740a8f0f285f69eae626fc1e76e9d60d57b42acd03842708ed3675570e97f7",
+    "id": "ohlcv-rl-factor-policy",
+    "inputHash": "742b5b1c223c8666d1d8ea99ec7af46bf51457021236b7af0abdb6aac059d437"
+  },
+  "summary": "Candidate satisfies the bounded RL encoder contract"
+}

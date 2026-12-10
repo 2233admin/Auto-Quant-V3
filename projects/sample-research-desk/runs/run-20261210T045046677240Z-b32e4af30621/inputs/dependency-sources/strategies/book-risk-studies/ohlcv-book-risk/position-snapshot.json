@@ -1,0 +1,45 @@
+{
+  "asOf": "2025-08-11T00:00:00Z",
+  "authority": {
+    "positionTruth": "external-reported-not-authenticated",
+    "tradingAuthority": "none"
+  },
+  "baseCurrency": "USD",
+  "cashWeight": 0.15,
+  "id": "position-1374dbcc311cefb1",
+  "kind": "autoquant-position-snapshot",
+  "scenarios": [
+    {
+      "asOf": "2025-08-11T00:00:00Z",
+      "authority": {
+        "positionTruth": "caller-hypothetical-not-authenticated",
+        "tradingAuthority": "none"
+      },
+      "baseCurrency": "USD",
+      "cashWeight": 0.15,
+      "id": "rotate-alpha-into-delta",
+      "name": "Rotate 10% of ALPHA into DELTA",
+      "snapshotKind": "hypothetical-weights",
+      "weights": {
+        "ALPHA": 0.3,
+        "BRAVO": 0.25,
+        "CHARLIE": 0.2,
+        "DELTA": 0.1
+      }
+    }
+  ],
+  "schemaVersion": 1,
+  "sizingPolicy": null,
+  "snapshotKind": "hypothetical-weights",
+  "source": {
+    "requestArtifactPath": null,
+    "requestArtifactRevision": null,
+    "requestHash": "1374dbcc311cefb153cd20555ddf39583cc866e4eec9944fbed15168573200ff",
+    "requestSystem": "local"
+  },
+  "weights": {
+    "ALPHA": 0.4,
+    "BRAVO": 0.25,
+    "CHARLIE": 0.2
+  }
+}

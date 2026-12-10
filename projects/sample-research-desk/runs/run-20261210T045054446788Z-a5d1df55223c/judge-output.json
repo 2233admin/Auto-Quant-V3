@@ -1,0 +1,375 @@
+{
+  "artifacts": [
+    {
+      "description": "Fixed contract, splits, comparison, solver, risk, and latest decision evidence",
+      "kind": "allocation-report",
+      "path": "allocation-report.json"
+    },
+    {
+      "description": "Same-clock candidate and reference return, cost, turnover, and risk path",
+      "kind": "allocation-daily",
+      "path": "allocation-daily.csv"
+    },
+    {
+      "description": "Exact scheduled causal ERC targets",
+      "kind": "allocation-targets",
+      "path": "allocation-target-weights.csv"
+    },
+    {
+      "description": "Post-drift, no-trade, cap, and risk-compliant candidate weights",
+      "kind": "allocation-weights",
+      "path": "allocation-executed-weights.csv"
+    },
+    {
+      "description": "Same-clock drifted and costed fixed-weight reference path",
+      "kind": "allocation-reference-weights",
+      "path": "allocation-reference-weights.csv"
+    },
+    {
+      "description": "Scheduled solver, parity, target, executed, trade, and reference evidence",
+      "kind": "allocation-decisions",
+      "path": "allocation-decisions.csv"
+    }
+  ],
+  "errors": [],
+  "metrics": {
+    "conclusion": {
+      "scope": "relative-performance-only",
+      "selectionBasis": "validation-net-sharpe-advantage",
+      "statement": "The fixed ERC construction outperformed the fixed weighted reference on validation net Sharpe.",
+      "status": "supported",
+      "testUsedForSelection": false,
+      "tradingAuthority": "none",
+      "validationNetSharpeAdvantage": 8.689882757270246
+    },
+    "construction_fidelity": {
+      "bySplit": {
+        "test": {
+          "capInducedParityGapDecisions": 0,
+          "eligibleDecisions": 4,
+          "latestEligibleDecision": {
+            "asOf": "2025-07-31",
+            "capBindingAssets": [],
+            "maximumContributionError": 6.661338147750939e-16,
+            "solverConverged": true,
+            "status": "within-tolerance",
+            "withinTolerance": true
+          },
+          "maximumContributionError": 7.771561172376096e-16,
+          "scheduledDecisions": 4,
+          "withinToleranceDecisions": 4,
+          "withinToleranceRate": 1.0
+        },
+        "train": {
+          "capInducedParityGapDecisions": 0,
+          "eligibleDecisions": 11,
+          "latestEligibleDecision": {
+            "asOf": "2024-11-29",
+            "capBindingAssets": [],
+            "maximumContributionError": 8.881784197001252e-16,
+            "solverConverged": true,
+            "status": "within-tolerance",
+            "withinTolerance": true
+          },
+          "maximumContributionError": 2.1649348980190553e-15,
+          "scheduledDecisions": 11,
+          "withinToleranceDecisions": 11,
+          "withinToleranceRate": 1.0
+        },
+        "validation": {
+          "capInducedParityGapDecisions": 0,
+          "eligibleDecisions": 4,
+          "latestEligibleDecision": {
+            "asOf": "2025-03-31",
+            "capBindingAssets": [],
+            "maximumContributionError": 1.0269562977782698e-15,
+            "solverConverged": true,
+            "status": "within-tolerance",
+            "withinTolerance": true
+          },
+          "maximumContributionError": 1.1934897514720433e-15,
+          "scheduledDecisions": 4,
+          "withinToleranceDecisions": 4,
+          "withinToleranceRate": 1.0
+        }
+      },
+      "kind": "erc-contribution-tolerance-by-split",
+      "performanceConclusionIndependent": true,
+      "selectionSplit": "validation",
+      "testRole": "visible-audit-only",
+      "tolerance": 0.05
+    },
+    "current_state": {
+      "asOf": "2025-08-11",
+      "candidateExecutedWeights": {
+        "ALPHA": 0.14645649171577083,
+        "BRAVO": 0.17218525450921182,
+        "CHARLIE": 0.1524876483266557,
+        "DELTA": 0.18540994227505722,
+        "ECHO": 0.17654234494960727,
+        "FOXTROT": 0.16691831822369738
+      },
+      "candidateExecutionReason": "decision_schedule_hold",
+      "candidateForecastAnnualizedVolatility": 0.018316605707885583,
+      "candidatePretradeWeights": {
+        "ALPHA": 0.14645649171577083,
+        "BRAVO": 0.17218525450921182,
+        "CHARLIE": 0.1524876483266557,
+        "DELTA": 0.18540994227505722,
+        "ECHO": 0.17654234494960727,
+        "FOXTROT": 0.16691831822369738
+      },
+      "mechanicalResearchStateOnly": true,
+      "ordinaryRebalanceDue": false,
+      "referenceExecutedWeights": {
+        "ALPHA": 0.5885004162917088,
+        "BRAVO": 0.4114995837082915,
+        "CHARLIE": 0.0,
+        "DELTA": 0.0,
+        "ECHO": 0.0,
+        "FOXTROT": 0.0
+      },
+      "referenceExecutionReason": "decision_schedule_hold",
+      "referencePretradeWeights": {
+        "ALPHA": 0.5885004162917088,
+        "BRAVO": 0.4114995837082915,
+        "CHARLIE": 0.0,
+        "DELTA": 0.0,
+        "ECHO": 0.0,
+        "FOXTROT": 0.0
+      },
+      "scheduledTargetWeights": null,
+      "tradingAuthority": "none"
+    },
+    "implementation": {
+      "test": {
+        "candidateAnnualizedOneWayTurnover": 0.25887255788491864,
+        "candidateMaximumForecastVolatility": 0.020671632477972348,
+        "candidateRiskBreaches": 0,
+        "candidateRiskLimit": 0.15,
+        "candidateTotalCost": 8.62908526283062e-05,
+        "referenceAnnualizedOneWayTurnover": 0.3209798813083364,
+        "referenceTotalCost": 0.00010699329376944547
+      },
+      "train": {
+        "candidateAnnualizedOneWayTurnover": 0.868333318996809,
+        "candidateMaximumForecastVolatility": 0.02122465410722315,
+        "candidateRiskBreaches": 0,
+        "candidateRiskLimit": 0.15,
+        "candidateTotalCost": 0.0008648875518579328,
+        "referenceAnnualizedOneWayTurnover": 0.6588200654281021,
+        "referenceTotalCost": 0.0006562057000891017
+      },
+      "validation": {
+        "candidateAnnualizedOneWayTurnover": 0.4015384598584484,
+        "candidateMaximumForecastVolatility": 0.021922025373032557,
+        "candidateRiskBreaches": 0,
+        "candidateRiskLimit": 0.15,
+        "candidateTotalCost": 0.00013384615328614947,
+        "referenceAnnualizedOneWayTurnover": 0.1159933003804062,
+        "referenceTotalCost": 3.86644334601354e-05
+      }
+    },
+    "latest_decision": {
+      "asOf": "2025-07-31",
+      "executedWeights": {
+        "ALPHA": 0.14629710310398908,
+        "BRAVO": 0.16398690598590104,
+        "CHARLIE": 0.15140982830679192,
+        "DELTA": 0.18439984355513886,
+        "ECHO": 0.18172122651759584,
+        "FOXTROT": 0.17218509253058345
+      },
+      "forecastAnnualizedVolatility": 0.01917075808211979,
+      "maximumContributionError": 6.661338147750939e-16,
+      "mechanicalResearchTargetOnly": true,
+      "referenceWeights": {
+        "ALPHA": 0.6,
+        "BRAVO": 0.4,
+        "CHARLIE": 0.0,
+        "DELTA": 0.0,
+        "ECHO": 0.0,
+        "FOXTROT": 0.0
+      },
+      "solverConverged": true,
+      "status": "within-tolerance",
+      "targetRiskContributionShares": {
+        "ALPHA": 0.16666666666666644,
+        "BRAVO": 0.166666666666666,
+        "CHARLIE": 0.16666666666666663,
+        "DELTA": 0.16666666666666693,
+        "ECHO": 0.16666666666666674,
+        "FOXTROT": 0.16666666666666718
+      },
+      "targetWeights": {
+        "ALPHA": 0.14629710310398908,
+        "BRAVO": 0.16398690598590104,
+        "CHARLIE": 0.15140982830679192,
+        "DELTA": 0.18439984355513886,
+        "ECHO": 0.18172122651759584,
+        "FOXTROT": 0.17218509253058345
+      },
+      "tradingAuthority": "none"
+    },
+    "solver": {
+      "capInducedParityGapDecisions": 0,
+      "eligibleDecisions": 19,
+      "maximumContributionError": 2.1649348980190553e-15,
+      "scheduledDecisions": 19,
+      "withinToleranceDecisions": 19
+    },
+    "splits": {
+      "test": {
+        "candidate": {
+          "active_annual_return": 0.29811192586350865,
+          "annual_return": -0.12398690255217981,
+          "annual_volatility": 0.02238226611529161,
+          "annualization_periods": 252,
+          "benchmark_beta": 0.035418898107709616,
+          "calmar": -2.091829575979573,
+          "expected_shortfall_95": 0.0033577847117356556,
+          "information_ratio": 2.4887829471150478,
+          "maximum_drawdown": -0.05927199040300335,
+          "observations": 84,
+          "period_sharpe": -0.3717592783902034,
+          "positive_rate": 0.35714285714285715,
+          "return_kurtosis": 2.8614389041674437,
+          "return_skewness": -0.06558988302469401,
+          "sharpe": -5.9014955892078405,
+          "sortino": -6.297805585607042,
+          "total_return": -0.04316541085570902,
+          "tracking_error": 0.11978221170675997
+        },
+        "comparison": {
+          "annualReturnAdvantage": 0.2307117724547334,
+          "annualVolatilityDifference": -0.09969340950798866,
+          "informationRatio": 2.4887829471150478,
+          "maximumDrawdownDifference": 0.09432794977056336,
+          "netSharpeAdvantage": -2.377445704389203
+        },
+        "reference": {
+          "active_annual_return": -0.4302007706193781,
+          "annual_return": -0.3546986750069132,
+          "annual_volatility": 0.12207567562328027,
+          "annualization_periods": 252,
+          "benchmark_beta": 0.0,
+          "calmar": -2.309237064845901,
+          "expected_shortfall_95": 0.01590341546828137,
+          "information_ratio": -3.5240498848186372,
+          "maximum_drawdown": -0.1535999401735667,
+          "observations": 84,
+          "period_sharpe": -0.22199427626228402,
+          "positive_rate": 0.36904761904761907,
+          "return_kurtosis": 2.835396944768185,
+          "return_skewness": 0.20481227436234256,
+          "sharpe": -3.5240498848186372,
+          "sortino": -4.2929721495989375,
+          "total_return": -0.13585321415320273,
+          "tracking_error": 0.12207567562328027
+        }
+      },
+      "train": {
+        "candidate": {
+          "active_annual_return": -0.048727470602409215,
+          "annual_return": 0.04080282754565112,
+          "annual_volatility": 0.021756077183146323,
+          "annualization_periods": 252,
+          "benchmark_beta": 0.0470851855649924,
+          "calmar": 0.5029121482575268,
+          "expected_shortfall_95": 0.002671992244769843,
+          "information_ratio": -0.44156474344182306,
+          "maximum_drawdown": -0.08113311179104221,
+          "observations": 251,
+          "period_sharpe": 0.11649093133357705,
+          "positive_rate": 0.46613545816733065,
+          "return_kurtosis": 3.290338776012534,
+          "return_skewness": 0.18107235384031398,
+          "sharpe": 1.8492362058176801,
+          "sortino": 2.968867267999093,
+          "total_return": 0.04063766538777247,
+          "tracking_error": 0.11035181437403223
+        },
+        "comparison": {
+          "annualReturnAdvantage": -0.045177531328824294,
+          "annualVolatilityDifference": -0.09191436063616365,
+          "informationRatio": -0.44156474344182306,
+          "maximumDrawdownDifference": 0.10494048076749252,
+          "netSharpeAdvantage": 1.0666264267697882
+        },
+        "reference": {
+          "active_annual_return": 0.0889595962260473,
+          "annual_return": 0.08598035887447542,
+          "annual_volatility": 0.11367043781930997,
+          "annualization_periods": 252,
+          "benchmark_beta": 0.0,
+          "calmar": 0.46207716899660467,
+          "expected_shortfall_95": 0.014963784800534093,
+          "information_ratio": 0.7826097790478919,
+          "maximum_drawdown": -0.18607359255853473,
+          "observations": 251,
+          "period_sharpe": 0.049299782118284036,
+          "positive_rate": 0.4900398406374502,
+          "return_kurtosis": 3.827788251806839,
+          "return_skewness": -0.13635583505482243,
+          "sharpe": 0.7826097790478919,
+          "sortino": 1.136354287370789,
+          "total_return": 0.0856249604331718,
+          "tracking_error": 0.11367043781930997
+        }
+      },
+      "validation": {
+        "candidate": {
+          "active_annual_return": -0.11673167255356298,
+          "annual_return": 0.31175648347841634,
+          "annual_volatility": 0.022522161062643306,
+          "annualization_periods": 252,
+          "benchmark_beta": 0.005245256522539495,
+          "calmar": 193.27947984039724,
+          "expected_shortfall_95": 0.0014318992856573473,
+          "information_ratio": -1.000776857931951,
+          "maximum_drawdown": -0.0016129828357146492,
+          "observations": 84,
+          "period_sharpe": 0.7601261504470136,
+          "positive_rate": 0.7738095238095238,
+          "return_kurtosis": 2.1772671870118665,
+          "return_skewness": 0.12202920845148901,
+          "sharpe": 12.066628554718,
+          "sortino": 39.80890356192693,
+          "total_return": 0.09467300021603142,
+          "tracking_error": 0.11664105902167085
+        },
+        "comparison": {
+          "annualReturnAdvantage": -0.15287756357945992,
+          "annualVolatilityDifference": -0.09252891107895857,
+          "informationRatio": -1.000776857931951,
+          "maximumDrawdownDifference": 0.04296098617046218,
+          "netSharpeAdvantage": 8.689882757270246
+        },
+        "reference": {
+          "active_annual_return": 0.3884982243460125,
+          "annual_return": 0.46463404705787625,
+          "annual_volatility": 0.11505107214160187,
+          "annualization_periods": 252,
+          "benchmark_beta": 0.0,
+          "calmar": 10.423887695383144,
+          "expected_shortfall_95": 0.012399682020488875,
+          "information_ratio": 3.376745797447754,
+          "maximum_drawdown": -0.04457396900617683,
+          "observations": 84,
+          "period_sharpe": 0.21271499096974386,
+          "positive_rate": 0.5833333333333334,
+          "return_kurtosis": 2.8655460424306938,
+          "return_skewness": 0.15260390748469851,
+          "sharpe": 3.376745797447754,
+          "sortino": 5.860745590679995,
+          "total_return": 0.1356461733688592,
+          "tracking_error": 0.11505107214160187
+        }
+      }
+    },
+    "validation_net_sharpe_advantage": 8.689882757270246
+  },
+  "schema_version": 1,
+  "status": "succeeded",
+  "summary": "Fixed ERC allocation evaluated against the same-clock fixed-weight reference; validation net Sharpe advantage=8.689883; validation ERC within-tolerance=4/4 (1.000); performance conclusion is relative-performance-only"
+}

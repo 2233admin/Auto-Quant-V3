@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "files": {
+    "raw-output.json": "a889cdaea28c5e409d931d6d6534f3112cb4202fdf29d14ccce930a93d7630f5",
+    "result.json": "9aec35781d589ba2a33dfa62b0d31f35c536836c87c05dde8febc9752207a2b6",
+    "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "id": "check-20261210T052907619635Z-74782140f937",
+  "resultHash": "9aec35781d589ba2a33dfa62b0d31f35c536836c87c05dde8febc9752207a2b6",
+  "schemaVersion": 1,
+  "sessionId": "session-20261210T052859491691Z-70dc1c27039a",
+  "status": "passed"
+}

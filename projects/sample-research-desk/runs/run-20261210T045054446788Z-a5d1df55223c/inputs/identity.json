@@ -1,0 +1,39 @@
+{
+  "datasetHash": "0d740a8f0f285f69eae626fc1e76e9d60d57b42acd03842708ed3675570e97f7",
+  "datasetSourceHashes": {
+    "ohlcv/ALPHA.csv": "18724414024a549eff1f8fa509c922827d8d9e6d1e4c6bd322e99935801bfdb3",
+    "ohlcv/BRAVO.csv": "e7ff2864b8270b40c4327b3e83379b3225c2216d732aa4c256547ff85c395ee7",
+    "ohlcv/CHARLIE.csv": "6b58dae61e306554633409f6779f052550700e224ae124ed509d81342bafb737",
+    "ohlcv/DELTA.csv": "977fe9b9e2441fa4511e14f65f6ed5851bfa50451e31e38c13386f24375f84bf",
+    "ohlcv/ECHO.csv": "fb4efdfcd1533816ce67fdc58f6d924ffd750944126a8d64e0c57255a8b5e22a",
+    "ohlcv/FOXTROT.csv": "72f715db8f40793ffd1327def2d92c40adc6f9ca48b501b92a32cf744c7a23ec",
+    "ohlcv/README.md": "8911f42951ab7a291ebd3e8ad6193bdbc52e79418f00dbe4b2cda8b3d3a00277"
+  },
+  "dependencyHash": "4e1f197fcb97cf564410a108dad8272da054f1898fa106217c703016a0f5e327",
+  "dependencyHashes": {
+    "strategies/allocation-policy.json": "e5643bcf45139d73743d4d9dc9f40f4d73ae5be2d1ea712e40e172917002d018",
+    "strategies/allocation-request.json": "48085114bb64a5a4cb72be694e314066346ad9a0c8176691a0445110bc799d2e"
+  },
+  "evaluationRole": "research-selection",
+  "harness": {
+    "buildProvenance": "source-checkout",
+    "commit": "f123e722c028e710f0970a1a9c1ce5446ef85736",
+    "dirty": false,
+    "id": "autoquant.python-judge",
+    "python": "3.11.15",
+    "sourceHash": "dd2f5280aefb2facb67523fa7657024ced55de566216d6d16227e2f7938530c8",
+    "version": "3.0.0"
+  },
+  "inputHash": "657b1b144902d1b90be5a850f549a73b15f2b7835b94c7c2537293493fad2655",
+  "judgeHash": "42eb5ccb43ed7a521d29615f295052a12d055216ec237d4041c2dfb9bcc11eeb",
+  "judgeHashes": {
+    "judges/allocation_core.py": "e4419ae4166e8527f261d347951cf442f0218087fa37ce917321bae0b8b81f9d",
+    "judges/ohlcv_allocation.py": "62214fd8e07c4c73ced0bbb6b497eb6214a2c45dd62b43d63bc310b6bfbc9e9f",
+    "judges/portfolio_core.py": "17ddff2421921cf940811f2f531ab81222eeb879d876764f6301ee70e2001406"
+  },
+  "programHash": "a7f3d641fc05599ad01af9be2694d5a280893c70635130bbfbb0d2cc06341a39",
+  "sourceHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "sourceHashes": {},
+  "studyHash": "1804286ad8155818afda03308199c7c68591cfb726f424c557db4f831ccf2c3b",
+  "studyInputHash": "c49d987c7b277e369419182c25574510afb5886592717ed66a34057259e87cee"
+}

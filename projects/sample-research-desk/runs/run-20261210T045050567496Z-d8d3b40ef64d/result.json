@@ -1,0 +1,149 @@
+{
+  "artifacts": [
+    {
+      "description": "Fixed authority, book, dataset, selected episodes, and bounded conclusion",
+      "immutable": true,
+      "kind": "book-path-stress-report",
+      "path": "artifacts/book-path-stress-report.json"
+    },
+    {
+      "description": "Every eligible complete window and selected rank",
+      "immutable": true,
+      "kind": "book-path-stress-windows",
+      "path": "artifacts/book-path-stress-windows.csv"
+    },
+    {
+      "description": "Worst non-overlapping terminal-loss episodes",
+      "immutable": true,
+      "kind": "book-path-stress-episodes",
+      "path": "artifacts/book-path-stress-episodes.csv"
+    },
+    {
+      "description": "Exact terminal holding and cash contributions",
+      "immutable": true,
+      "kind": "book-path-stress-contributions",
+      "path": "artifacts/book-path-stress-contributions.csv"
+    },
+    {
+      "description": "Selected episode paths and point-in-time contributions",
+      "immutable": true,
+      "kind": "book-path-stress-paths",
+      "path": "artifacts/book-path-stress-paths.csv"
+    }
+  ],
+  "completedAt": "2026-12-10T04:50:51.608481+00:00",
+  "dataset": {
+    "asset_class": "synthetic-multi-asset",
+    "hash": "0d740a8f0f285f69eae626fc1e76e9d60d57b42acd03842708ed3675570e97f7",
+    "id": "synthetic-ohlcv-research-desk-fixture",
+    "paths": [
+      "ohlcv/**"
+    ],
+    "sourceHashes": {
+      "ohlcv/ALPHA.csv": "18724414024a549eff1f8fa509c922827d8d9e6d1e4c6bd322e99935801bfdb3",
+      "ohlcv/BRAVO.csv": "e7ff2864b8270b40c4327b3e83379b3225c2216d732aa4c256547ff85c395ee7",
+      "ohlcv/CHARLIE.csv": "6b58dae61e306554633409f6779f052550700e224ae124ed509d81342bafb737",
+      "ohlcv/DELTA.csv": "977fe9b9e2441fa4511e14f65f6ed5851bfa50451e31e38c13386f24375f84bf",
+      "ohlcv/ECHO.csv": "fb4efdfcd1533816ce67fdc58f6d924ffd750944126a8d64e0c57255a8b5e22a",
+      "ohlcv/FOXTROT.csv": "72f715db8f40793ffd1327def2d92c40adc6f9ca48b501b92a32cf744c7a23ec",
+      "ohlcv/README.md": "8911f42951ab7a291ebd3e8ad6193bdbc52e79418f00dbe4b2cda8b3d3a00277"
+    },
+    "time_range": {
+      "end": "2025-08-11",
+      "start": "2024-01-02"
+    },
+    "universe": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE",
+      "DELTA",
+      "ECHO",
+      "FOXTROT"
+    ],
+    "version": "v1"
+  },
+  "dependencies": {
+    "hash": "0007b803977c41d9fc1a1de785dd33e24ca85102e01d654e7234536c64668ce0",
+    "paths": [
+      "strategies/book-path-stress-request.json",
+      "strategies/position-snapshot.json",
+      "strategies/book-path-stress.json"
+    ],
+    "sourceHashes": {
+      "strategies/book-path-stress-request.json": "ca37e11224f8f2d9f00e4919ad949d961630475b343792ba9ff7e24c5fadbea0",
+      "strategies/book-path-stress.json": "0ed617d28e547e8f3675947690ec78fd2ac83e85f0e7a15a211262e79e29c9d0",
+      "strategies/position-snapshot.json": "85f77e19190f9496742ad814884a7749f2bb6edeaa85c45fb67988518039b687"
+    }
+  },
+  "durationMs": 1031,
+  "errors": [],
+  "execution": {
+    "command": [
+      "E:\\projects\\.worktrees\\aqv3-sample-data\\.venv\\Scripts\\python.exe",
+      "judges/ohlcv_book_path_stress.py"
+    ],
+    "durationMs": 1031,
+    "evaluationRole": "research-selection",
+    "exitCode": 0,
+    "kind": "python",
+    "timedOut": false,
+    "timeoutSeconds": 30
+  },
+  "harness": {
+    "buildProvenance": "source-checkout",
+    "commit": "f123e722c028e710f0970a1a9c1ce5446ef85736",
+    "dirty": false,
+    "id": "autoquant.python-judge",
+    "python": "3.11.15",
+    "sourceHash": "dd2f5280aefb2facb67523fa7657024ced55de566216d6d16227e2f7938530c8",
+    "version": "3.0.0"
+  },
+  "id": "run-20261210T045050567496Z-d8d3b40ef64d",
+  "inputHash": "a4f64d78f765d2e81547c61385b0476bf60800e527f0700790f2aefedb96a1ba",
+  "judge": {
+    "entrypoint": "judges/ohlcv_book_path_stress.py",
+    "hash": "a19d08c3cae79c2d644e45816cc4a0c47c10a3040fae9d819c239526ab22022d",
+    "kind": "python",
+    "sourceHashes": {
+      "judges/ohlcv_book_path_stress.py": "8d6f7c7411d113d71c8b229fdc6a2ad3533d1a4fe84773e6699caf1220bcf638"
+    }
+  },
+  "metrics": {
+    "eligible_window_count": 400,
+    "selected_episode_count": 5,
+    "worst_terminal_book_return": -0.08676485128382998
+  },
+  "objective": {
+    "direction": "minimize",
+    "metric": "worst_terminal_book_return",
+    "minimumImprovement": 0.01
+  },
+  "project": {
+    "id": "sample-research-desk",
+    "name": "Sample Research Desk"
+  },
+  "researchRequest": {
+    "path": "strategies/book-path-stress-request.json",
+    "positionSnapshotPath": "strategies/position-snapshot.json",
+    "positionSnapshotSha256": "85f77e19190f9496742ad814884a7749f2bb6edeaa85c45fb67988518039b687",
+    "sha256": "ca37e11224f8f2d9f00e4919ad949d961630475b343792ba9ff7e24c5fadbea0"
+  },
+  "schemaVersion": 1,
+  "startedAt": "2026-12-10T04:50:50.567496+00:00",
+  "status": "succeeded",
+  "study": {
+    "hash": "a18edff847c596bd9fe1063e49a724a5d47bd2c7c40658972dbf6b1891d1044d",
+    "id": "ohlcv-book-path-stress",
+    "name": "OHLCV Reported Book Historical Path Stress",
+    "programHash": "23ece8ff78dd542f6d203880aa5662e3bd5ee60e063b4903a3913ab4b23fe0ef"
+  },
+  "studyInputHash": "27e7dabb75b85ff6696d02ce7bea7a1e894b0903bcdeb142f07c0e96373c415e",
+  "subject": {
+    "kind": "research",
+    "name": "reported-book-path-stress",
+    "sourceHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "sourcePaths": [],
+    "version": "fixed"
+  },
+  "summary": "Selected 5 of 400 complete windows; worst terminal return=-0.08676485128382998"
+}
