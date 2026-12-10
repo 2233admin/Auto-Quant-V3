@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "design-pipeline": {
+      "source": {
+        "source": "github",
+        "repo": "XartLab/design-pipeline"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "design-pipeline@design-pipeline": true
+  }
+}

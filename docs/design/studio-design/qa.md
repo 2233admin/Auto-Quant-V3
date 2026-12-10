@@ -91,3 +91,11 @@ This critique is not Visual Acceptance and not Component Conformance. Acceptance
 - F17: the column and filter are named Session decision; the library keeps Verdict for the Factor's own verdict.
 - F18: Run id column 200 px to 88 px, dataset id 28ch to 13ch beside the list.
 - Open: F6, F9, F12, F13, F16 (needs published curve points on history rows), the compare page, phone width, light theme.
+
+## Owner reviews
+
+Live reviews of Studio UI changes, newest last. An entry is written after the
+owner has looked at the served pages; the `Owner:` line is their own words, never
+an Agent's judgment. `scripts/check_ui_owner_review.py` requires one for every
+pull request that changes `studio-app/src/` or `studio-app/index.html`
+(AGENTS.md, "Studio UI changes").
