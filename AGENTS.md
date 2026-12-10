@@ -412,16 +412,32 @@ Project note and record the version and research retry outcome. See
 
 ## Studio UI changes
 
-Work on `studio-app/` with hot reload: start `studio-api` (the Studio server on
-port 8765) and `studio-dev` (`pnpm dev` on port 5180, proxying `/api` to 8765)
-from `.claude/launch.json`, and keep the owner looking at the dev page in the
-browser while you change it. Show the owner the live pages before opening the
-pull request, including every secondary surface the change can reach: menus,
-filter panels, column choosers, dialogs, drawers, popovers and the command
-palette, open, at the widths the owner uses. Headless screenshots and passing
-UI tests do not replace this.
-Build the bundle (`pnpm build`) once, at the end. Design rules:
-[[docs/design/studio-design/DESIGN]].
+Design rules: [[docs/design/studio-design/DESIGN]]. Before building or changing
+UI, read it.
+
+- **Inner dev loop is HMR.** Work on `studio-app/` with hot module replacement:
+  start `studio-api` (Studio server on 8765) and `studio-dev` (`pnpm dev` on
+  5180, proxying `/api`) from `.claude/launch.json`, keep the owner looking at
+  the dev page while you change it, and run `pnpm build` once, at the end.
+  Why: build, restart, cold start and headless screenshots cost minutes per
+  iteration. <!-- 2026-12-10: owner approved "先做这两条" -->
+- **Design sign-off on a live build, never on screenshots.** Before opening a
+  pull request that changes `studio-app/`, serve that checkout and show the
+  owner the live pages. Headless screenshots and passing UI tests do not count.
+  Why: they miss narrow-width layout failures (#134 squeezed a strategy name to
+  one letter per line at 800 px). <!-- 2026-12-10: "为什么前端不能拉起来我们看看" -->
+- **State coverage includes every transient surface.** The sign-off covers each
+  menu, filter panel, column chooser, dialog, drawer, popover and the command
+  palette the change can reach, open, at 1440, 1280, 900 and 800. Every opener
+  carries `data-surface="<id>"`; `pnpm gallery` (screenshot matrix) fails on an
+  unreached surface. Why: an unseen surface ships broken.
+  <!-- 2026-12-10: "我们实际上二次菜单什么的都得审核的 这不坏了" -->
+- **Content-first review on realistic seed data.** Review UI against a Workspace
+  in which every analysis page has evidence produced by `aq` commands (the
+  committed sample desk); an empty state is not a reviewed layout, and
+  hand-written result files are never used. Stress text-heavy components with
+  worst-case content (`/break-ui`). Why: empty pages hide layout failures and
+  read as a broken product. <!-- 2026-12-10: "为什么组件都没内容呢" / "我看内容不对" -->
 
 ## Plan workflow
 
