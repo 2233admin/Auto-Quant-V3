@@ -416,7 +416,10 @@ Work on `studio-app/` with hot reload: start `studio-api` (the Studio server on
 port 8765) and `studio-dev` (`pnpm dev` on port 5180, proxying `/api` to 8765)
 from `.claude/launch.json`, and keep the owner looking at the dev page in the
 browser while you change it. Show the owner the live pages before opening the
-pull request; headless screenshots and passing UI tests do not replace this.
+pull request, including every secondary surface the change can reach: menus,
+filter panels, column choosers, dialogs, drawers, popovers and the command
+palette, open, at the widths the owner uses. Headless screenshots and passing
+UI tests do not replace this.
 Build the bundle (`pnpm build`) once, at the end. Design rules:
 [[docs/design/studio-design/DESIGN]].
 
