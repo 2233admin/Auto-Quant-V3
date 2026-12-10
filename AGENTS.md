@@ -412,31 +412,10 @@ Project note and record the version and research retry outcome. See
 
 ## Studio UI changes
 
-Any change under `studio-app/src/` or `studio-app/index.html` follows the
-design-pipeline workflow (`design-pipeline` plugin, enabled in
-`.claude/settings.json`; changes to an existing screen use its
-`references/refine-intents.md`). Before editing, read
-[[docs/design/studio-design/DESIGN]] and capture the current render.
-
-Before opening the pull request, serve the changed Studio with
-`aq studio serve` from the change's own checkout, show the owner the live
-pages at the widths they use (at least 1440, 1280, 900, 800 and 390), and
-record the review in [[docs/design/studio-design/qa]] under
-`## Owner reviews`:
-
-```markdown
-### 2026-12-10 · short title of the change
-- Served: `aq studio serve <workspace> --port <port>` at `<commit>`
-- Widths: 1440, 1280, 900, 800, 390
-- Owner: "the owner's own words accepting or rejecting it"
-```
-
-Headless screenshots, passing UI tests and `designer-pipeline verify
-interaction` show the page works; none of them is visual acceptance, and an
-Agent never writes the `Owner:` line from its own judgment. CI enforces the
-record with `scripts/check_ui_owner_review.py`; a change with no visible
-effect (types, tests, pure data plumbing) carries the `ui-review:not-visual`
-pull request label instead.
+After changing anything under `studio-app/`, serve the changed Studio from that
+checkout (`aq studio serve`) and show the owner the live pages in the browser
+before opening the pull request. Headless screenshots and passing UI tests do
+not replace this. Design rules: [[docs/design/studio-design/DESIGN]].
 
 ## Plan workflow
 
