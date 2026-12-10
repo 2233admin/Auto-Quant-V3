@@ -299,7 +299,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
     ? { label: <><Icon name="export" />{uiText("Export JSON")}</>, onClick: () => downloadJson(`${run?.id ?? 'portfolio'}-portfolio-evidence.json`, pf), title: uiText("Download the Portfolio evidence snapshot of this Run as JSON") }
     : { label: <><Icon name="export" />{uiText("Export JSON")}</>, disabled: true, disabledReason: uiText("No test audit is published for this Run: the raw snapshot is exported only when every number in it may be shown.") }
   const resultActions: ActionButton[] = [
-    { label: <><Icon name="params" />{uiText("Parameters")}</>, onClick: () => setParamsOpen(true), title: uiText("Show the parameters of the Study and the Run") },
+    { label: <><Icon name="params" />{uiText("Parameters")}</>, onClick: () => setParamsOpen(true), title: uiText("Show the parameters of the Study and the Run"), surface: 'strategy-parameters' },
     ...(handoff.available ? [{ label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, run?.studyId, runRow ?? (run?.id ? { id: run.id } : null), 'optimise')) }] : []),
     ...(handoff.available && runRow?.status === 'failed' ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, run?.studyId, runRow, 'fix')) }] : []),
     { label: <><Icon name="folder" />{uiText("Open Project")}</>, href: routeHref({ view: 'project', id: project.id }) },

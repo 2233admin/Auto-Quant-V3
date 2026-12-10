@@ -78,7 +78,8 @@ export type FactorSummary = SpreadPartition & {
   latestVerdict?: string | null
   redundancy?: FactorRedundancy | null
   buildStrategy?: StrategyRoute
-  studyId: string; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
+  /** The Factor Study this card is: a Project lists one card per Factor Study. */
+  studyId: string; studyName?: string | null; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
   question: string; expression: string; bound: boolean
   /** The Project's request file as written; one made by `aq project intake` carries neither policy, so both are optional. */
   request: { horizonPolicy?: { primaryForwardBars?: number }; factorPolicy?: { predictionAssets?: string[] } } | null
@@ -120,10 +121,11 @@ export type StrategyLineage = {
 }
 export type StrategySummary = {
   state: 'Backtested' | 'Defined' | 'Tuned'; updatedAt: string | null; points: LibraryPoint[]
-  studyId?: string | null; lineage?: StrategyLineage | null
+  /** The Portfolio Study this card is: a Project lists one card per Portfolio Study. */
+  studyId: string; studyName?: string | null; lineage?: StrategyLineage | null
   evidence?: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: StrategyAdjustment; noiseFrontier?: PortfolioNoiseFrontier } | null
   net: { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null } | null
-  /** The desk's bound Research Request (same shape as `library.factor.request`); null without verified intake, absent on older servers. */
+  /** The desk's bound Research Request (same shape as a factor card's `request`); null without verified intake, absent on older servers. */
   request?: unknown
   /** Completed validation position episodes of the card's Run; the key is omitted when unpublished. */
   trades?: number | null
@@ -149,8 +151,12 @@ export type FactorReference = {
     daily: { day: string; first: string; second: string; cash: boolean; momentum: number; kit: number; control: number }[]
   }
 }
+/**
+ * A Project's research lines as library cards (`autoquant/studio_library.py`): one factor card per Factor Study and one
+ * strategy card per Portfolio Study, in the Project's Study order. A Project with both lanes is in both libraries.
+ */
 export type LibrarySummary = {
-  factor: FactorSummary | null; strategy: StrategySummary | null
+  factors: FactorSummary[]; strategies: StrategySummary[]
   factorReferences?: { factors: FactorReference[]; invalid: boolean }
 }
 
@@ -177,6 +183,8 @@ export type ProjectSummary = {
   valid: boolean
   marketData?: MarketDataVerification | null
   diagnostics: number
+  /** Active Sessions that need a new Session (`SessionSnapshot.stale`); they leave the Project valid. Older Cores omit it. */
+  staleSessions?: StaleSession[]
   counts: Record<string, number | Record<string, number>>
   studies: { id: string; name: string; subjectKind: string }[]
   runCount: number
@@ -768,8 +776,13 @@ export type CampaignProgressRow = {
   updatedAt: string
 }
 
+/** An active Session Core marks stale (`summary.staleSessions`): it can no longer act and needs a new Session. */
+export type StaleSession = { id: string; studyId: string; reason: string }
+
 export type SessionSnapshot = {
   authority?: { valid: boolean; issues?: { code?: string; message: string }[] }
+  /** A Session-level state, not a Project error: the Harness changed since the Session started, so it needs a new Session. */
+  stale?: { code: string; reason: string } | null
   session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; baseline?: { runId?: string }; leader?: { runId?: string; sourceHash?: string } }
   /** The Session worktree's candidate as Core hashed it when the snapshot was built (`sessions.session_snapshot`); null when unreadable. */
   candidate?: { sourceHash?: string; sourceHashes?: Record<string, string>; differsFromLeader?: boolean } | null

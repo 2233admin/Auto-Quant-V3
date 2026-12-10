@@ -61,8 +61,9 @@ instead of a chart. A Q5−Q1 ranking diagnostic is labelled separately.
 
 ## Strategy workbench
 
-Open a Strategy library card or `?view=strategy&id=<project>`; the historical
-`?view=portfolio&id=<project>` address is an alias. Backtest retains the verified
+Open a Strategy library card or `?view=strategy&id=<project>&study=<study>`;
+without `study` the page shows the Project's first Portfolio Study. The
+historical `?view=portfolio&id=<project>` address is an alias. Backtest retains the verified
 Portfolio verdict, net headline row, growth/drawdown FigureCard and metric
 catalogue. Versions scopes the shared Run history and comparison to the
 Project's Portfolio Runs. Tuning shows the published neighborhood scope and
@@ -75,8 +76,8 @@ Defined, Backtested and Tuned are published-data lifecycle states, never
 scientific verdicts. A neighborhood makes the object Tuned even when its base
 return is negative; it does not establish a successful optimization.
 
-`library.strategy.request` is the desk's bound Research Request, in the same
-shape as `library.factor.request`, or JSON `null` without verified intake.
+`library.strategies[].request` is the desk's bound Research Request, in the
+same shape as `library.factors[].request`, or JSON `null` without verified intake.
 Use `request.assets[].assetClass`, not the instrument name or a guessed market.
 `trades` counts **completed validation position episodes** for the card's exact
 successful Run (`positionLifecycle.validation.completeEpisodes`). A published
@@ -199,7 +200,7 @@ Run objects (`projects[].runs[]`) and history rows (`runs[].history` and
 Library `updatedAt` refers to the completion time of the represented Run, not
 the file write time. An absent recorded time is `null`.
 
-Portfolio rows and `library.strategy` publish `sharpe` separately: validation
+Portfolio rows and `library.strategies[]` publish `sharpe` separately: validation
 net Sharpe, or `null` when unavailable. When their Run publishes a growth path,
 they also return `curveKind:"portfolio-net-growth"` and compact points such as
 `{"timestamp":"2025-01-02","split":"validation","value":1.013}`. These are the
@@ -634,15 +635,21 @@ time. A dash marks an unavailable metric.
 
 **Ideas** shows a one-row status strip (ideas, need attention, immutable Runs,
 last Run) above a table with one row per Project: verdict, headline metric,
-latest Run, trials counted and the next step from the Project brief. Projects
-that need attention come first, then the most recent Run. **New idea** opens a
+latest Run, trials counted and the next step from the Project brief. The verdict
+cell lists each Factor Study's development verdict and each Portfolio Study's
+state, as the libraries show them. Projects that need attention come first,
+then the most recent Run. **New idea** opens a
 dialog that explains what it would create; its Create button stays disabled
 until a `project.create` action exists, and the dialog gives the
 `aq project create` command to copy.
 
-**Attention** (`?view=attention`) lists Projects that do not verify and any
-Workspace diagnostics, with the reason; with none it says nothing needs
-attention. **Settings** (`?view=settings`) is read-only: whether actions are on
+**Attention** (`?view=attention`) lists Projects that do not verify, active
+Sessions that are stale, and any Workspace diagnostics, with the reason; with
+none it says nothing needs attention. A stale Session (the installed Harness
+differs from the one it recorded) is a Session state, not a Project error: its
+Project stays valid, the Session record carries `stale: {code, reason}`, the
+summary lists it under `staleSessions`, and Tuning shows it as needing a new
+Session. Every command still refuses the stale Session itself. **Settings** (`?view=settings`) is read-only: whether actions are on
 and how to enable them (`aq studio serve --allow-actions`), the action catalog,
 the token state (the token itself is never shown) and the audit log location;
 the Workspace path and Harness identity; the fixed research rules; and a link
@@ -1212,6 +1219,48 @@ Shared page building blocks (two-pane workbench shell, tabs, action row, chart c
 metric grid) and the `?view=kit` gallery are described in
 [[docs/design/studio-workbench-kit]].
 
+## Surface gallery for a UI review
+
+A Studio UI review covers secondary surfaces (menus, filter panels, column
+choosers, dialogs, drawers, popovers, the command palette), not only pages.
+The surface gallery opens every route and every secondary surface on it at the
+review widths and writes one browsable page of screenshots:
+
+```
+pnpm --dir studio-app gallery                                  # serves this checkout's Workspace itself
+pnpm --dir studio-app gallery --workspace D:\path\to\workspace # another Workspace, with this checkout's code
+pnpm --dir studio-app gallery --routes factors,tuning          # re-check a few routes, views or Projects
+```
+
+Without `--url` the gallery starts `aq studio serve --allow-actions` from this
+checkout (built bundle included, so run `pnpm build` first), and dialogs show
+their real action previews; it clicks only openers, never a confirm button.
+`--url <origin>` must be such a Studio too: through a Vite dev proxy Studio
+refuses action previews (another origin), and the gallery reports each refused
+preview as a failure.
+
+Defaults: desktop widths `1440,1280,900,800` at height 900, `--lang zh-CN`,
+`--theme dark`, output in `D:\tmp\studio-gallery\<timestamp>` on Windows (else
+the system temp folder). `--projects a,b` keeps the Workspace pages and those
+Projects' pages; `--routes` limits the run to routes, views or Projects;
+`--include-help` also opens
+every "?" help popover; `--concurrency` sets how many widths run at once
+(default 2). Page shots are full-page (the window grows until neither the page
+nor a pane scrolls, 6000 px at most); surface shots are the window. Nothing is
+pictured while it still says "Loading…": that is a failure, and a Studio
+timeout gets one more try first. Open the printed `index.html`: routes and
+their surfaces on the left, one row of widths per surface, click to enlarge.
+
+An element that opens a secondary surface carries `data-surface="<id>"`
+(kebab-case; buttons that open the same surface share it and only the first
+visible one is opened). Help popovers add `data-surface-kind="help"`; shell
+surfaces that look the same everywhere (palette, Display, New factor) add
+`data-surface-scope="shell"` and are captured once per width. Any dialog, menu,
+listbox, popover or drawer that never became visible on a route is listed as an
+unreached surface: an opener without `data-surface`, a disabled opener, or a
+dialog that only opens later in a flow. The command exits 1 when a surface is
+unreached or failed, and prints the gallery path either way.
+
 ## Assistant (in development)
 
 The assistant is OpenAlice. The Assistant page and the current-object drawer
@@ -1301,7 +1350,7 @@ have no Studio stage timings. See [[docs/design/studio-local-actions]].
 
 ## Factor chart points on compact read surfaces
 
-`GET /api/v1/runs` rows, `/api/v1/workspace` `projects[].library.factor`
+`GET /api/v1/runs` rows, `/api/v1/workspace` `projects[].library.factors[]`
 and `/api/v1/run-compare` `factors[]` carry the exact Run's `curveKind` and
 `points`, when available. Branch on `curveKind` **before** choosing axes:
 
@@ -1377,11 +1426,24 @@ without a frozen basis the annualized fields are null and the status is
 `not-return-outcome`. History omits `validationSpread` without a spread;
 the library field is null.
 
+### Library cards are research lines
+
+`/api/v1/workspace` and the Project snapshot publish
+`projects[].library = {factors:[...], strategies:[...], factorReferences?}`.
+`factors[]` has one card per Factor Study (`validation_mean_ic`) and
+`strategies[]` one card per Portfolio Study (`validation_net_sharpe`), in the
+Project's Study declaration order; each card names its `studyId` and
+`studyName`. The Factor library and the Strategy library list these cards
+across every Project, so a desk with both lanes appears in both. RL Studies
+are in neither. A Study that is a research-program lane without a current Run
+shows no other Run's evidence. The Ideas page reports each lane of a Project
+separately.
+
 ### Which Run a Factor card describes
 
-`library.factor.runId` identifies the Run for its verdict, validation figures,
-curve and completion time. For the latest Factor Study with Runs, the card
-uses the leader of its last verified Session in Core's Session list order.
+`library.factors[].runId` identifies the Run for its verdict, validation
+figures, curve and completion time. The card uses the leader of its Study's
+last verified Session in Core's Session list order.
 The source is the same `session.leader.runId` that supplies
 `decisionMatrix.session.leaderRunId`. A retained baseline has `role:"baseline"`;
 another leader has `role:"leader"`. Without a Session the card uses the latest
@@ -1663,7 +1725,7 @@ series consists of correlation contributions. The tear sheet's own
 
 ### Strategy mandate and desk-leader fork boundary
 
-`library.strategy.lineage.mandate` adds `question` from the desk's bound request. Example excerpt: `{"question":"Does the costed long-only book retain the factor's validation signal?","direction":"long"}`; `positionRoles`, `benchmarkPolicy` and `portfolioPolicy` are unchanged. `lineage` remains `null` on a desk with no Factor conversion lineage.
+`library.strategies[].lineage.mandate` adds `question` from the desk's bound request. Example excerpt: `{"question":"Does the costed long-only book retain the factor's validation signal?","direction":"long"}`; `positionRoles`, `benchmarkPolicy` and `portfolioPolicy` are unchanged. `lineage` remains `null` on a desk with no Factor conversion lineage.
 
 `strategy.build` is unchanged: `{"actionId":"strategy.build","project":"parent","params":{}}` starts the admitted Portfolio Study on an existing desk. It does not accept `newProject` or `mandate` there. To create a different strategy, preview **`strategy.fork`** on a non-holdout desk with Factor lineage and a kept Portfolio candidate. Supply `actionId`, `project` and `params:{session,newProject,mandate}`; `mandate` is the same complete `autoquant-strategy-mandate` object used by Factor conversion.
 
@@ -1683,7 +1745,7 @@ A successful launch returns HTTP 202 with `data:{jobId,status,commandHash,projec
 successful construction. Read that job's terminal result before opening the child.
 
 
-Launch the previewed body with `confirm:true`, its unchanged `commandHash`, and `secondConfirm:true`. The confirmed job creates the target but no Run, Session, gate decision or verdict. A separate `session.start` preview enforces the ordinary trial-family gate. `library.strategy.lineage.sourceProjectId` and `sourceRunId` still identify the original Factor. On a fork only, the additional `parentDesk` object publishes `projectId`, `studyId`, `sessionId`, `leaderRunId`, `resultHash`, `sourceHash`, and `lineageHash`; `lineage.sourceHash` identifies the new seed. No code is read from a draft or inferred from a score.
+Launch the previewed body with `confirm:true`, its unchanged `commandHash`, and `secondConfirm:true`. The confirmed job creates the target but no Run, Session, gate decision or verdict. A separate `session.start` preview enforces the ordinary trial-family gate. `library.strategies[].lineage.sourceProjectId` and `sourceRunId` still identify the original Factor. On a fork only, the additional `parentDesk` object publishes `projectId`, `studyId`, `sessionId`, `leaderRunId`, `resultHash`, `sourceHash`, and `lineageHash`; `lineage.sourceHash` identifies the new seed. No code is read from a draft or inferred from a score.
 
 The action returns `400 studio.confirm-required` or `400 studio.second-confirm-required` for missing confirmations, `409 studio.stale-preview` for a changed command hash, and `409 studio.busy` for a conflicting job. A Core refusal is `409 studio.blocked` with its cause in `error.issues[].code`, e.g. `fork.no-leader`, `fork.parent`, or `conversion.data-mismatch`. A worker whose fingerprint no longer matches refuses with `fork.stale-preview`. See [[docs/design/factor-to-portfolio-conversion]].
 

@@ -75,7 +75,7 @@ class StudioStrategyTests(unittest.TestCase):
     def test_sample_uses_boolean_current_run_contract_and_exact_run_adjustment(self):
         root = Path(__file__).resolve().parents[1] / "projects/sample-research-desk"
         snapshot = build_studio_snapshot(root)["projects"][0]
-        route = snapshot["library"]["factor"]["buildStrategy"]
+        route = snapshot["library"]["factors"][0]["buildStrategy"]
         program = snapshot["researchProgramStatus"]
         portfolio = next(l for l in program["lanes"] if l["id"] == "portfolio")
         factor = next(l for l in program["lanes"] if l["id"] == "factor")
@@ -91,7 +91,7 @@ class StudioStrategyTests(unittest.TestCase):
         self.assertEqual(route["mode"], "open")
         self.assertEqual(route["runId"], portfolio["latestRun"]["id"])
         self.assertEqual(route["factorRunId"], factor["latestRun"]["id"])
-        summary = snapshot["library"]["strategy"]
+        summary = snapshot["library"]["strategies"][0]
         run_id = portfolio["latestRun"]["id"]
         selected = next(r for r in snapshot["runs"] if r["id"] == run_id)
         recorded = json.loads((root / "runs" / run_id / "result.json").read_bytes())
@@ -112,8 +112,8 @@ class StudioStrategyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             workspace, project = make_project(directory)
             state = lambda snap: library_projection(project, snap, workspace.root_dir)[
-                "strategy"
-            ]["state"]
+                "strategies"
+            ][0]["state"]
             snapshot = {
                 "studies": [
                     {"id": "portfolio", "primaryMetric": "validation_net_sharpe"}

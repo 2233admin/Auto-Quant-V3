@@ -26,8 +26,8 @@ import { ActionsProvider } from '../src/actions/ActionsContext'
 import type { WorkspaceSummary } from '../src/api'
 
 const libraryWorkspace = { projects: [
-  { id: 'f', name: 'F', library: { factor: { verdict: 'Supported', trials: 2, points: [], updatedAt: null, validation: { meanRankIc: 0.1, hacTStatistic: 2 }, redundancy: null, protocol: {}, testAudit: false, question: '', expression: '', studyId: 's' }, strategy: null } },
-  { id: 's', name: 'S', library: { factor: null, strategy: { state: 'Backtested', net: { totalReturn: 0.05, sharpe: 1, maximumDrawdown: -0.01 }, points: [], updatedAt: null } } },
+  { id: 'f', name: 'F', library: { factors: [{ verdict: 'Supported', trials: 2, points: [], updatedAt: null, validation: { meanRankIc: 0.1, hacTStatistic: 2 }, redundancy: null, protocol: {}, testAudit: false, question: '', expression: '', studyId: 's' }], strategies: [] } },
+  { id: 's', name: 'S', library: { factors: [], strategies: [{ state: 'Backtested', net: { totalReturn: 0.05, sharpe: 1, maximumDrawdown: -0.01 }, points: [], updatedAt: null }] } },
 ] } as unknown as WorkspaceSummary
 
 /** The library pages read window.location through the action provider; give the server render a minimal window. */
@@ -147,7 +147,7 @@ const pages = () => {
       <MetricGrid groups={portfolioMetricGroups(portfolio, 'validation') ?? []} />
       <MetricDetail pf={portfolio} split="validation" />
     </>),
-    'Strategy tuning': renderToStaticMarkup(<StrategyTuning project={{ ...project, library: { strategy: { evidence: { runId: 'run-base', selectionAdjustment: { status: 'available', interpretation: 'Core adjustment.', statistics: { deflatedSharpeProbability: .9, minimumTrackRecordObservations: 123 } } } } } } as unknown as ProjectSnapshot} />),
+    'Strategy tuning': renderToStaticMarkup(<StrategyTuning project={{ ...project, library: { factors: [], strategies: [{ evidence: { runId: 'run-base', selectionAdjustment: { status: 'available', interpretation: 'Core adjustment.', statistics: { deflatedSharpeProbability: .9, minimumTrackRecordObservations: 123 } } } }] } } as unknown as ProjectSnapshot} />),
     'Library lists': withWindow(() => renderToStaticMarkup(<>
       <ActionsProvider workspace={libraryWorkspace} routeKey="factors" go={() => {}} refresh={() => {}}><FactorLibrary workspace={libraryWorkspace} go={() => {}} /></ActionsProvider>
       <ActionsProvider workspace={libraryWorkspace} routeKey="strategies" go={() => {}} refresh={() => {}}><StrategyLibrary workspace={libraryWorkspace} go={() => {}} /></ActionsProvider>

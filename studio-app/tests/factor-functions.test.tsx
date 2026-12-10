@@ -8,6 +8,7 @@ import { ActionsProvider } from '../src/actions/ActionsContext'
 import { FactorLibrary } from '../src/library/FactorLibrary'
 import { publishesTrades, selectStrategies, strategyColumns, StrategyLibrary, tradesText } from '../src/library/StrategyLibrary'
 import { syntheticFactors, syntheticStrategies, syntheticWorkspace } from './libraryFixture'
+import { strategyEntries } from '../src/library/lanes'
 import { launchPreviewed } from '../src/actions/candidateApi'
 import type { ActionsBootstrap, CatalogSession, Preview } from '../src/actions/types'
 import type { CatalogLoad } from '../src/actions/useCatalog'
@@ -386,19 +387,19 @@ const request = (assetClass: string) => ({ assets: [{ symbol: 'X', assetClass, v
 test('the strategy library facets by the bound request’s asset class with counts and shows published trades', () => {
   setLanguage('en')
   const rows = syntheticStrategies(4)
-  const s = (i: number) => rows[i].library!.strategy!
+  const s = (i: number) => rows[i].library!.strategies[0]
   s(0).request = request('crypto'); s(0).trades = 61
   s(1).request = request('crypto'); s(1).trades = 0
   s(2).request = request('equity')
   s(3).request = null
-  const all = selectStrategies(rows, { query: '', status: 'All', assetClass: 'All' })
+  const all = selectStrategies(strategyEntries(rows), { query: '', status: 'All', assetClass: 'All' })
   assert.deepEqual(all.classOptions, ['All', 'equity', 'crypto', ':undeclared'])
   assert.deepEqual(all.classCounts, { All: 4, equity: 1, crypto: 2, ':undeclared': 1 })
-  const crypto = selectStrategies(rows, { query: '', status: 'All', assetClass: 'crypto' })
-  assert.deepEqual(crypto.shown.map(p => p.id), [rows[0].id, rows[1].id])
+  const crypto = selectStrategies(strategyEntries(rows), { query: '', status: 'All', assetClass: 'crypto' })
+  assert.deepEqual(crypto.shown.map(e => e.project.id), [rows[0].id, rows[1].id])
   assert.equal(crypto.statusCounts.All, 2, 'status counts follow the selected class')
-  assert.equal(selectStrategies(rows, { query: '', status: 'All', assetClass: 'forex' }).assetClass, 'All', 'a class that is no tab does not filter')
-  assert.deepEqual(rows.map(tradesText), ['61', '0', '—', '—'])
+  assert.equal(selectStrategies(strategyEntries(rows), { query: '', status: 'All', assetClass: 'forex' }).assetClass, 'All', 'a class that is no tab does not filter')
+  assert.deepEqual(strategyEntries(rows).map(tradesText), ['61', '0', '—', '—'])
   assert.deepEqual(strategyColumns(true).map(c => c.label), ['Name', 'Status', 'Net return', 'Net Sharpe', 'Max drawdown', 'Validation trades', 'Growth curve', 'Last updated'])
   const workspace = syntheticWorkspace(rows)
   const html = renderLibrary(workspace, <StrategyLibrary workspace={workspace} go={() => {}} />)
@@ -413,8 +414,8 @@ test('the strategy library facets by the bound request’s asset class with coun
 test('without published requests or trades the strategy library is unchanged: no class tabs, no trades column', () => {
   setLanguage('en')
   const rows = syntheticStrategies(3)
-  assert.equal(publishesTrades(rows), false)
-  assert.deepEqual(selectStrategies(rows, { query: '', status: 'All', assetClass: 'All' }).classOptions, [])
+  assert.equal(publishesTrades(strategyEntries(rows)), false)
+  assert.deepEqual(selectStrategies(strategyEntries(rows), { query: '', status: 'All', assetClass: 'All' }).classOptions, [])
   const workspace = syntheticWorkspace(rows)
   const html = renderLibrary(workspace, <StrategyLibrary workspace={workspace} go={() => {}} />)
   assert.doesNotMatch(html, /Asset class filter|Validation trades/)
@@ -431,7 +432,7 @@ test('the factor list layout archives a row the same way as its card; Restore st
   const actions = [...list.matchAll(/<td class="library-row-action">([\s\S]*?)<\/td>/g)].map(m => m[1])
   assert.equal(actions.length, 2)
   const free = actions.find(a => a.includes(`Archive ${rows[0].name}`))!
-  assert.match(free, /<button type="button" class="factor-card-archive" aria-label="Archive [^"]+" title="Archive">/)
+  assert.match(free, /<button type="button" class="factor-card-archive" data-surface="archive-factor" aria-label="Archive [^"]+" title="Archive">/)
   const busy = actions.find(a => a.includes(`Archive ${rows[1].name}`))!
   assert.match(busy, /aria-disabled="true" aria-describedby="([^"]+)"[\s\S]*<span id="\1" class="sr-only">This Project has a running job\.<\/span>/)
   assert.match(list, /aria-label="Restore BTC timing"/)
@@ -467,7 +468,7 @@ test('without a Session the recovery line offers Start session, gated by the cat
 
   const reason = 'Canonical candidate is read-only after retained Runs; start a Session to edit.'
   const open = renderToStaticMarkup(<SessionRecovery reason={reason} actions command="aq" onRestart={() => {}} fresh />)
-  assert.match(open, /<button type="button" class="abtn[^"]*">Start session<\/button>/)
+  assert.match(open, /<button type="button" class="abtn[^"]*" data-surface="restart-session">Start session<\/button>/)
   assert.doesNotMatch(open, /Restart session|CLI/)
   const blocked = renderToStaticMarkup(<SessionRecovery reason={reason} actions command="aq" onRestart={() => {}} fresh blocked="Blocked: the server does not offer Start session for this Study." />)
   assert.match(blocked, /aria-disabled="true"[^>]*>Start session</)

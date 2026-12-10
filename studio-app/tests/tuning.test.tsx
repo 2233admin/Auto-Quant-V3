@@ -97,8 +97,10 @@ const actionsOn = (node: ReactElement) => renderToStaticMarkup(<ActionsProvider 
 
 // ------------------------------------------------------------------- list pane and task dropdown
 
+/** A Project whose Sessions' Studies are cards of the `kind` library (none for null). */
 const loaded = (id: string, name: string, kind: 'factor' | 'strategy' | null, sessions: SessionSnapshot[]): Loaded => {
-  const library = kind ? { [kind]: {} } : undefined
+  const cards = [...new Set(sessions.map((s) => s.session?.studyId ?? 'ohlcv-factor-quality'))].map((studyId) => ({ studyId }))
+  const library = kind ? { factors: kind === 'factor' ? cards : [], strategies: kind === 'strategy' ? cards : [] } : undefined
   return { summary: { id, name, library, latestRunAt: null } as never, state: 'ready', project: { ...project(...sessions), id, name, library } as ProjectSnapshot }
 }
 const dated = (id: string, updatedAt: string, metric = 'validation_mean_ic') => session({ session: { id, status: 'active', studyId: 'ohlcv-factor-quality', leader: { runId: 'run-3' }, updatedAt }, decisionMatrix: { ...session().decisionMatrix, objective: { direction: 'maximize', metric } } as SessionSnapshot['decisionMatrix'] })
@@ -110,9 +112,9 @@ const workspace = () => [
 const page = (initial?: TuningInitial, all = workspace()) => renderToStaticMarkup(<TuningView all={all} go={() => {}} initial={initial} />)
 
 test('the list holds Projects with a Session, newest update first, and the first card is selected', () => {
-  assert.deepEqual(tuningObjects(workspace()).map((o) => [o.id, o.kind, o.count, o.latestAt]), [
-    ['desk', 'strategy', 2, '2026-11-05T09:30:00Z'],
-    ['momentum', 'factor', 1, '2026-11-02T08:00:00Z'],
+  assert.deepEqual(tuningObjects(workspace()).map((o) => [o.id, o.kinds, o.count, o.latestAt]), [
+    ['desk', ['strategy'], 2, '2026-11-05T09:30:00Z'],
+    ['momentum', ['factor'], 1, '2026-11-02T08:00:00Z'],
   ])
   const html = page({ trials: { data: trials() } })
   assert.match(html, /<nav class="run-objects tn-objects" aria-label="Projects"><input class="run-object-search" type="search"/)
@@ -134,6 +136,17 @@ test('the list holds Projects with a Session, newest update first, and the first
   assert.match(missing, /aria-current="true" title="Rotation desk"/)
   assert.match(page(undefined, [loaded('idle', 'Idle', 'factor', [])]), /No Session in this Workspace\./)
   assert.match(inChinese(() => page()), /<span class="run-object-kind">策略<\/span> · 2 个调优任务/)
+})
+
+test('a desk tuning a Factor Study and a Portfolio Study is listed under both kinds; a governed RL Session adds neither', () => {
+  const both = { ...loaded('desk', 'Rotation desk', null, []), summary: { id: 'desk', name: 'Rotation desk', latestRunAt: null, library: { factors: [{ studyId: 'f' }], strategies: [{ studyId: 'p' }] } } as never }
+  both.project = { ...project(dated('s-f', '2026-11-02T00:00:00Z'), dated('s-rl', '2026-11-04T00:00:00Z')), id: 'desk', name: 'Rotation desk', library: both.summary.library } as ProjectSnapshot
+  both.project.sessions[0].session!.studyId = 'f'
+  both.project.sessions[1].session!.studyId = 'rl'
+  assert.deepEqual(tuningObjects([both]).map((o) => o.kinds), [['factor']])
+  both.project.sessions[1].session!.studyId = 'p'
+  assert.deepEqual(tuningObjects([both]).map((o) => o.kinds), [['factor', 'strategy']])
+  for (const kind of ['factor', 'strategy'] as const) assert.match(page({ kind }, [both]), /aria-current="true" title="Rotation desk"><span class="run-object-name" translate="no">Rotation desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · <span class="run-object-kind">strategy<\/span> · 2 tuning tasks/)
 })
 
 test('the task dropdown lists Sessions newest first and the chosen Session drives the page', () => {
@@ -175,6 +188,23 @@ test('the status card states the Session, counts finished and failed attempts an
   assert.match(inChinese(() => view(session())), /<strong>调优未结束<\/strong>[\s\S]*6\/6 次尝试已结束 · 1 次失败/)
   // The attempt matrix and trial spend fold inside the card.
   assert.match(html, /<details class="tn-details"><summary>Attempt details<\/summary>[\s\S]*class="tn-spend"[\s\S]*class="tn-matrix"[\s\S]*<\/details><\/section>/)
+})
+
+test('a Session Core marks stale shows as stale on the Tuning page and needs a new Session; other damage still stops it', (t) => {
+  withWindow(t)
+  const harness = { code: 'session.harness-stale', message: 'Installed Harness differs from the Session baseline' }
+  const stale = session({ authority: { valid: false, issues: [harness] }, stale: { code: harness.code, reason: harness.message } })
+  assert.deepEqual([sessionProgress(stale, attemptsOf(stale)).state, sessionProgress(stale, attemptsOf(stale)).reason], ['stale', harness.message])
+  const html = renderToStaticMarkup(<ProjectTuning project={project(stale)} go={() => {}} initial={{ trials: { data: trials() } }} />)
+  assert.match(html, /<section class="tn-card tn-status" data-state="stale" aria-label="Session stale">/)
+  assert.match(html, /<strong title="Installed Harness differs from the Session baseline">Session stale<\/strong>/)
+  assert.match(html, /<div class="tn-status-stale" role="status"><p class="small">Installed Harness differs from the Session baseline<\/p><p class="small muted">Needs a new Session: Restart starts one for this Study\.<\/p><\/div>/)
+  assert.match(inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(stale)} go={() => {}} initial={{ trials: { data: trials() } }} />)), /<strong[^>]*>会话已过期<\/strong>[\s\S]*已安装的 Harness 与会话基线不一致[\s\S]*需要新会话/)
+  // A completed Session stays finished; tampering beside the stale mark is not a stale Session but a stopped one.
+  assert.equal(sessionProgress(session({ ...stale, session: { id: 's', status: 'completed' } }), []).state, 'finished')
+  const tampered = session({ authority: { valid: false, issues: [harness, { code: 'session.fixed-modified', message: 'Session worktree files outside the editable closure changed' }] }, stale: stale.stale })
+  assert.equal(sessionProgress(tampered, attemptsOf(tampered)).state, 'stopped')
+  assert.doesNotMatch(renderToStaticMarkup(<StatusCard progress={sessionProgress(session(), attemptsOf(session()))} />), /tn-status-stale/)
 })
 
 // ------------------------------------------------------------------- parameter table
@@ -243,7 +273,7 @@ test('Apply on a Factor row opens the variant dialog with that trial reference a
   assert.match(html, /<dialog class="adialog" aria-label="Save as new study and run">[\s\S]*<h2>Save as new study and run<\/h2>/)
   assert.match(html, /<dt>Trial<\/dt><dd><span class="mono" translate="no" data-trial-session="session-a">run-3<\/span><\/dd>/)
   assert.match(html, /value="proj-variant"/)
-  assert.equal(count(html, /<button type="button" class="abtn tn-apply" title="Creates a new Project from this trial: preview, then confirm\.">Apply these parameters<\/button>/g), 6)
+  assert.equal(count(html, /<button type="button" class="abtn tn-apply" data-surface="tuning-apply" title="Creates a new Project from this trial: preview, then confirm\.">Apply these parameters<\/button>/g), 6)
   // The preview carries the exact trial reference, no changes and no working Session.
   assert.deepEqual(variantParams('ohlcv-factor-quality', 'proj-variant', undefined, 'session-a', rows[3].trial), { study: 'ohlcv-factor-quality', newProject: 'proj-variant', trial: { session: 'session-a', run: 'run-3' } })
   const sent: unknown[] = []
@@ -270,11 +300,11 @@ test('Portfolio rows have no Apply and show net figures with Sortino', () => {
 test('read-only: Apply and Restart are disabled with the reason as their title; with actions on Restart opens session.start', (t) => {
   withWindow(t)
   const html = renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)
-  assert.match(html, /<button type="button" class="abtn tn-restart" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
-  assert.equal(count(html, /<button type="button" class="abtn tn-apply" disabled="" title="Read-only session: actions are off\.">Apply these parameters<\/button>/g), 6)
+  assert.match(html, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
+  assert.equal(count(html, /<button type="button" class="abtn tn-apply" data-surface="tuning-apply" disabled="" title="Read-only session: actions are off\.">Apply these parameters<\/button>/g), 6)
   assert.doesNotMatch(html, /<dialog[^>]*>[^<]/)
   const on = actionsOn(<ProjectTuning project={project(session())} go={() => {}} initial={{ restart: true, trials: { data: trials() } }} />)
-  assert.match(on, /<button type="button" class="abtn tn-restart" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
+  assert.match(on, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
   assert.match(on, /<dialog class="adialog" aria-label="Confirm Start session"><form class="adialog-body"[\s\S]*<h2[^>]*>Start session<\/h2>[\s\S]*ohlcv-factor-quality/)
   assert.match(inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(session())} go={() => {}} initial={{ trials: { data: trials() } }} />)), /title="只读会话：操作已关闭。">重新发起<\/button>[\s\S]*>应用此参数<\/button>/)
 })

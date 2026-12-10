@@ -40,8 +40,8 @@ const library = (workspace: WorkspaceSummary, initial: FactorLibraryInitial) => 
 const ready = (restorable: [string, boolean][]): ArchiveCatalog => ({ state: 'ready', archivable: new Map(), restorable: new Map(restorable) })
 const archivedWorkspace = { ...syntheticWorkspace([]), archivedProjects: [{ id: 'timing', name: 'BTC timing', kind: 'factor', archivedAt: null }] }
 const restoreRow = (catalog: ArchiveCatalog) => /<li><span class="factor-archived-name"[\s\S]*?<\/li>/.exec(library(archivedWorkspace, { catalog, showArchived: true }))?.[0] ?? ''
-const blockedRestore = (reason: string) => new RegExp(`<button type="button" class="abtn abtn--quiet" aria-label="Restore BTC timing" title="${reason.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" aria-disabled="true" aria-describedby="([^"]+)">Restore</button><span id="\\1" class="sr-only">${reason.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</span></li>`)
-const OPEN_RESTORE = '<button type="button" class="abtn abtn--quiet" aria-label="Restore BTC timing">Restore</button></li>'
+const blockedRestore = (reason: string) => new RegExp(`<button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore BTC timing" title="${reason.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" aria-disabled="true" aria-describedby="([^"]+)">Restore</button><span id="\\1" class="sr-only">${reason.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</span></li>`)
+const OPEN_RESTORE = '<button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore BTC timing">Restore</button></li>'
 
 test('1: Restore of a listed archive is blocked with its reason while actions are off or loading, and open when Core offers it', () => {
   assert.match(restoreRow({ state: 'off' }), blockedRestore('Read-only session: actions are off.'))
@@ -92,7 +92,7 @@ test('2: an archivedProjects value that is not a list is ignored: the catalog re
   }
   const page = library({ ...syntheticWorkspace([]), archivedProjects: { timing: { name: 'BTC timing' } } as never }, { catalog: ready([['carry', true]]), showArchived: true })
   assert.match(page, />Archived \(1\)<\/button>/)
-  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="carry">carry<\/span><button type="button" class="abtn abtn--quiet" aria-label="Restore carry">Restore<\/button><\/li>/)
+  assert.match(page, /<li><span class="factor-archived-name" translate="no" title="carry">carry<\/span><button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore carry">Restore<\/button><\/li>/)
   assert.doesNotMatch(library({ ...syntheticWorkspace([]), archivedProjects: 'timing' as never }, { catalog: { state: 'off' } }), /factor-archived/)
 })
 

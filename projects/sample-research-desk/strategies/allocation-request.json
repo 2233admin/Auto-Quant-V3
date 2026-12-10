@@ -1,0 +1,89 @@
+{
+  "allocationPolicy": {
+    "contributionTolerance": 0.05,
+    "covarianceWindow": 60,
+    "kind": "equal-risk-contribution",
+    "minimumObservations": 20,
+    "scaleUp": false
+  },
+  "assets": [
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "ALPHA",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "BRAVO",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "CHARLIE",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "DELTA",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "ECHO",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "FOXTROT",
+      "venue": null
+    }
+  ],
+  "benchmarkPolicy": {
+    "kind": "fixed-weights",
+    "weights": {
+      "ALPHA": 0.6,
+      "BRAVO": 0.4
+    }
+  },
+  "constraints": [
+    "No prediction, Order, or trading authority."
+  ],
+  "decisionContext": "Sample Research Desk fixture.",
+  "deliverables": [
+    "Costed comparison and current research target."
+  ],
+  "direction": "long",
+  "horizon": "Monthly allocation over the fixed fixture.",
+  "hypotheses": [
+    "ERC may improve validation net Sharpe."
+  ],
+  "kind": "autoquant-research-request",
+  "portfolioPolicy": {
+    "annualizedVolatilityCeiling": 0.15,
+    "assetMaxAbsWeights": {},
+    "baseCostBps": 5.0,
+    "decisionSchedule": {
+      "kind": "calendar-month-end"
+    },
+    "grossLimit": 1.0,
+    "maxAbsWeight": 0.35,
+    "noTradeOneWay": 0.02,
+    "referenceNav": 250000.0
+  },
+  "question": "Does fixed ERC improve on a fixed 60/40 reference?",
+  "schemaVersion": 1,
+  "source": {
+    "artifactPath": null,
+    "artifactRevision": null,
+    "sessionId": null,
+    "system": "local",
+    "workspaceId": null
+  },
+  "title": "Sample desk equal-risk-contribution allocation"
+}

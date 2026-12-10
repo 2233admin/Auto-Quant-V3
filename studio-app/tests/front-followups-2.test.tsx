@@ -41,8 +41,8 @@ const GROWTH = [
 /** One tested Factor Project whose card describes `extra`'s Run; every other field is the synthetic fixture's. */
 function factorProject(name: string, extra: Partial<FactorSummary> = {}, project: Partial<ProjectSummary> = {}): ProjectSummary {
   const [base] = syntheticFactors(1)
-  const factor: FactorSummary = { ...base.library!.factor!, verdict: 'Supported', validation: { meanRankIc: 0.04, hacTStatistic: 2.1 }, curveKind: 'long-short-growth', points: GROWTH, ...extra }
-  return { ...base, id: name, name, ...project, library: { factor, strategy: null } }
+  const factor: FactorSummary = { ...base.library!.factors[0], verdict: 'Supported', validation: { meanRankIc: 0.04, hacTStatistic: 2.1 }, curveKind: 'long-short-growth', points: GROWTH, ...extra }
+  return { ...base, id: name, name, ...project, library: { factors: [factor], strategies: [] } }
 }
 const library = (layout: 'cards' | 'list', projects: ProjectSummary[]) => {
   const workspace = syntheticWorkspace(projects)

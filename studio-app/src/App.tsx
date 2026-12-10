@@ -177,7 +177,7 @@ export default function App() {
       ) : route.view === 'compare' ? (
         <ComparePage project={project.project} a={route.a} b={route.b} projectB={route.projectB} c={route.c} projectC={route.projectC} d={route.d} projectD={route.projectD} go={go} />
       ) : route.view === 'portfolio' || route.view === 'strategy' ? (
-        <StrategyPage key={project.project.id} project={project.project} go={go} />
+        <StrategyPage key={`${project.project.id}/${route.study ?? ''}`} project={project.project} study={route.study} go={go} />
       ) : route.view === 'bookrisk' ? (
         <BookRiskPage project={project.project} />
       ) : route.view === 'bookstress' ? (
@@ -188,7 +188,7 @@ export default function App() {
         <RlPage project={project.project} />
       ) : route.view === 'factor' ? (
         new URLSearchParams(window.location.search).get('idea') === '1' || project.project.runs.length === 0
-          ? <IdeaWorkbench key={project.project.id} project={project.project} projectIds={data.workspace?.projects.map((p) => p.id)} />
+          ? <IdeaWorkbench key={`${project.project.id}/${route.study ?? ''}`} project={project.project} study={route.study} projectIds={data.workspace?.projects.map((p) => p.id)} />
           : <FactorPage project={project.project} study={route.study} run={route.run} go={go} />
       ) : (
         <ProjectPage project={project.project} />
@@ -221,7 +221,7 @@ export default function App() {
           </main>
       </FloatingShell>
       <TabBar route={route} data={data} />
-      {assistantContext && <button className="abtn assistant-ask" type="button" onClick={() => setAskAssistant(true)}>{uiText("Ask Assistant")}</button>}
+      {assistantContext && <button className="abtn assistant-ask" type="button" data-surface="assistant" onClick={() => setAskAssistant(true)}>{uiText("Ask Assistant")}</button>}
       {askAssistant && assistantContext && <AssistantDrawer key={JSON.stringify(assistantContext)} workspace={data.workspace} context={assistantContext} onClose={() => setAskAssistant(false)} />}
       <Palette open={palette} onClose={() => setPalette(false)} projects={data.workspace?.projects ?? []} go={go} />
     </div>

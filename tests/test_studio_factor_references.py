@@ -55,7 +55,7 @@ class StudioFactorReferencesTests(unittest.TestCase):
                 own["library"]["factorReferences"],
                 {"factors": [REFERENCE], "invalid": False},
             )
-            self.assertIsNone(own["library"]["factor"])
+            self.assertEqual(own["library"]["factors"], [])
             self.assertNotIn("factorReferences", other["library"])
             path.write_text(
                 json.dumps(

@@ -1,0 +1,8 @@
+[
+  {
+    "afterHash": "a13280ae9ca735cbc5892d694e4136a094b9b3f7937311d1c9adf85aff16dba6",
+    "beforeHash": "c96095b7e9ff1a45cd1b32c88565654722cc98b3d0ceb7fde0b5a18d2d3369a4",
+    "kind": "modified",
+    "path": "models/candidate.py"
+  }
+]

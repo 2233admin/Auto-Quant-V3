@@ -58,7 +58,7 @@ class StudioAfterWriteTests(unittest.TestCase):
         return {p["id"]: p for p in payload["projects"]}
 
     def assert_peers(self, project, run_id, expected):
-        factor = project["library"]["factor"]
+        factor = project["library"]["factors"][0]
         self.assertEqual(factor["runId"], run_id)
         overlap = factor["redundancy"]
         self.assertEqual(overlap["status"], "available", overlap)
@@ -147,7 +147,7 @@ class StudioAfterWriteTests(unittest.TestCase):
         before, etag = self.get(TARGET)
         (project,) = before["projects"]
         self.assertTrue(project["valid"], project["diagnostics"])
-        self.assertEqual(project["library"]["factor"]["runId"], run.result["id"])
+        self.assertEqual(project["library"]["factors"][0]["runId"], run.result["id"])
         self.assertTrue(etag)
         self.assertEqual(self.get(TARGET, etag=etag, status=304), (None, etag))
 

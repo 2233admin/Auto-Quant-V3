@@ -1,0 +1,60 @@
+{
+  "dataset": {
+    "asset_class": "synthetic-multi-asset",
+    "id": "synthetic-ohlcv-research-desk-fixture",
+    "paths": [
+      "ohlcv/**"
+    ],
+    "time_range": {
+      "end": "2025-08-11",
+      "start": "2024-01-02"
+    },
+    "universe": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE",
+      "DELTA",
+      "ECHO",
+      "FOXTROT"
+    ],
+    "version": "v1"
+  },
+  "dependencies": {
+    "paths": [
+      "strategies/book-path-stress-request.json",
+      "strategies/position-snapshot.json",
+      "strategies/book-path-stress.json"
+    ]
+  },
+  "description": "Enumerate fixed-unit historical windows and select the worst non-overlapping terminal-loss episodes with exact attribution",
+  "editable": {
+    "paths": []
+  },
+  "id": "ohlcv-book-path-stress",
+  "judge": {
+    "arguments": [],
+    "entrypoint": "judges/ohlcv_book_path_stress.py",
+    "kind": "python",
+    "paths": [
+      "judges/ohlcv_book_path_stress.py"
+    ],
+    "timeout_seconds": 30
+  },
+  "name": "OHLCV Reported Book Historical Path Stress",
+  "objective": {
+    "direction": "minimize",
+    "metric": "worst_terminal_book_return",
+    "minimum_improvement": 0.01
+  },
+  "program": "program.md",
+  "research_request": {
+    "path": "strategies/book-path-stress-request.json",
+    "position_snapshot_path": "strategies/position-snapshot.json"
+  },
+  "schema_version": 1,
+  "subject": {
+    "kind": "research",
+    "name": "reported-book-path-stress",
+    "version": "fixed"
+  }
+}

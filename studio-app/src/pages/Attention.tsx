@@ -30,16 +30,20 @@ export function AttentionPage({ workspace }: { workspace: WorkspaceSummary | nul
       ) : (
         <ul className="att-list" aria-label={uiText("Items that need attention")}>
           {items.map((item, i) => (
-            <li key={item.kind === 'project' ? item.project.id : `ws-${i}`} className="att-item">
+            <li key={item.kind === 'project' ? item.project.id : item.kind === 'session' ? `${item.project.id}/${item.session.id}` : `ws-${i}`} className="att-item" data-kind={item.kind}>
               <span>
-                <Glyph kind="error" signal />{' '}
+                <Glyph kind={item.kind === 'session' ? 'challenged' : 'error'} signal={item.kind !== 'session'} />{' '}
                 {item.kind === 'project' ? (
                   <a href={routeHref({ view: 'project', id: item.project.id })} translate="no">{item.project.name}</a>
+                ) : item.kind === 'session' ? (
+                  <a href={routeHref({ view: 'tuning', id: item.project.id })} translate="no">{item.project.name}</a>
                 ) : (
                   <strong>{t('Workspace', '工作区')}</strong>
                 )}
                 {item.kind === 'project' && <span className="faint small mono" translate="no"> {item.project.id}</span>}
+                {item.kind === 'session' && <span className="faint small mono" translate="no"> {item.session.id}</span>}
               </span>
+              {item.kind === 'session' && <p className="small">{uiText('Session stale: needs a new Session.')}</p>}
               <p className="muted small">{uiValue(item.reason)}</p>
               {item.kind === 'workspace' && item.path && <p className="faint small mono" translate="no">{item.path}</p>}
             </li>

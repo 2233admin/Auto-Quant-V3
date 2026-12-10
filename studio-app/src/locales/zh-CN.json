@@ -2199,7 +2199,6 @@
   "Must not start with a dash.": "不能以连字符开头。",
   "Net total return {0} · Net Sharpe {1} · Max drawdown {2}": "净总收益 {0} · 净夏普 {1} · 最大回撤 {2}",
   "never": "从不",
-  "No current Factor conclusion": "没有当前因子结论",
   "No line breaks or control characters.": "不能包含换行或控制字符。",
   "No Portfolio Run metrics yet": "暂无组合运行指标",
   "No selection adjustment is recorded for this family yet, so every figure stays in-sample.": "此研究族尚未记录选择校正，所有数字仍为样本内结果。",
@@ -3723,6 +3722,9 @@
   "Tuning running": "调优运行中",
   "Tuning stopped": "调优已停止",
   "Tuning open": "调优未结束",
+  "Session stale": "会话已过期",
+  "Needs a new Session: Restart starts one for this Study.": "需要新会话：点“重新发起”为此研究发起一个。",
+  "Session stale: needs a new Session.": "会话已过期：需要新会话。",
   "{0}/{1} attempts finished · {2} failed": "{0}/{1} 次尝试已结束 · {2} 次失败",
   "Finished attempts": "已结束的尝试",
   "This Session has no recorded trials yet.": "此会话还没有记录试验。",
@@ -3859,5 +3861,8 @@
   "The range, bars per candle or limit is not valid.": "区间、合并根数或条数上限无效。",
   "The dataset does not declare this asset.": "数据集未声明该资产。",
   "The dataset could not be verified.": "数据集无法通过校验。",
-  "No recorded dataset is bound.": "未绑定已录数据集。"
+  "No recorded dataset is bound.": "未绑定已录数据集。",
+  "Each Factor Study's development verdict and each Portfolio Study's state, as the libraries show them.": "每个因子研究的开发期结论与每个组合研究的状态，与因子库、策略库所示一致。",
+  "No factor or strategy line": "没有因子或策略研究线",
+  "Portfolio Studies": "组合研究"
 }

@@ -7,12 +7,13 @@ import { Modal } from '../../shell/Modal'
 import { routeHref } from '../../route'
 import { SectionBar } from '../../design/marks'
 import { ChangeParameters } from './ChangeParameters'
+import { strategyCard } from '../../library/lanes'
 
 const pct = (v: number | undefined | null) => typeof v === 'number' ? `${(v * 100).toFixed(1)}%` : '—'
 
 /** Lineage of a desk built from a standalone Factor, and the governed first Portfolio evaluation. Never runs anything itself. */
-export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
-  const strategy = project.library?.strategy
+export function StrategyOrigin({ project, study }: { project: ProjectSnapshot; study?: string }) {
+  const strategy = strategyCard(project, study)
   const lineage = strategy?.lineage
   const actions = useOptionalActions()
   const bootstrap = actions?.state.mode === 'on' ? actions.state.bootstrap : null
@@ -24,7 +25,7 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
   const b = m?.benchmarkPolicy
   const cadence = p?.decisionSchedule.kind === 'every-bars' ? uiTemplate('every {0} daily bars', [p.decisionSchedule.bars]) : uiText('calendar month end')
   const benchmark = !b ? '—' : b.kind === 'cash' ? uiText('Cash') : b.kind === 'asset' ? b.symbol : uiTemplate('Fixed weights: {0}', [Object.entries(b.weights).map(([s, w]) => `${s} ${pct(w)}`).join(', ')])
-  const firstRun = strategy?.state === 'Defined' && !!strategy.studyId
+  const firstRun = strategy?.state === 'Defined'
   return <section className="strategy-origin" aria-label={uiText('Strategy origin')}>
     <SectionBar as="h2" icon="factors" micro="PROVENANCE">{uiText('Built from a standalone Factor')}</SectionBar>
     <dl className="convert-facts">
@@ -43,11 +44,11 @@ export function StrategyOrigin({ project }: { project: ProjectSnapshot }) {
     {!lineage.rlLaneSufficient && <p className="small muted">{uiTemplate('Governed RL needs {0} daily bars; this data has {1}, so the RL lane cannot run here.', [lineage.rlRequiredObservations ?? 240, lineage.observations ?? 0])}</p>}
     <ChangeParameters projectId={project.id} lineage={lineage} />
     {firstRun && <div className="strategy-build">
-      <button type="button" className="abtn abtn--primary" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
+      <button type="button" className="abtn abtn--primary" data-surface="strategy-first-run" disabled={!bootstrap} title={bootstrap ? uiText('Starts the governed Portfolio Session through the existing action: preview, second confirmation, counted baseline Run. The Core Judge decides the result.') : undefined} onClick={() => setOpen(true)}>{uiText('Run first Portfolio evaluation')}</button>
       {!bootstrap && <p className="small muted">{uiText('Read-only session: actions are off.')}</p>}
     </div>}
     <Modal open={open} onClose={() => setOpen(false)} label={uiText('Confirm Start session')} className="adialog">
-      {open && bootstrap && strategy?.studyId && <StartSessionDialog project={project} bootstrap={bootstrap} studyId={strategy.studyId}
+      {open && bootstrap && strategy && <StartSessionDialog project={project} bootstrap={bootstrap} studyId={strategy.studyId}
         onClose={() => setOpen(false)} onLaunched={(jobId) => { setOpen(false); actions?.setActiveJobId(jobId) }} />}
     </Modal>
   </section>

@@ -1,5 +1,5 @@
 import { coreWord, getLanguage, translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { LiveTrial, ProjectSnapshot, SessionSnapshot, SessionTrialRow, SessionTrials, TrialRef, TrialRow, WorkspaceSummary } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
 import { StartSessionDialog } from '../actions/StartSessionDialog'
@@ -17,7 +17,6 @@ import { routeHref } from '../route'
 import { Modal } from '../shell/Modal'
 import { loadState, sessionOf, useAllProjects, type Loaded } from './data'
 import { DataTable, type Col } from './DataTable'
-import { libraryKind } from './LibraryCards'
 import { Empty, LoadNote, PageHead } from './parts'
 import { RunKindSegment, type RunKind } from './RunFilters'
 import { searchObjects, type RunObject } from './RunHistory'
@@ -52,18 +51,34 @@ export type TrialsState = { data?: SessionTrials; error?: string }
 
 const updatedOf = (s: SessionSnapshot) => s.session?.updatedAt ?? s.session?.createdAt ?? ''
 
+/** A Project with tuning tasks; `kinds` are the libraries its Sessions tune, in lane order. */
+export type TuningObject = Omit<RunObject, 'kind'> & { kinds: string[] }
+
+/**
+ * The libraries a Project's Sessions tune: `factor` when one is on a Factor Study, `strategy` when one is on a Portfolio
+ * Study. A Session on another Study (governed RL) adds neither and is listed under All only.
+ */
+function sessionKinds(l: Loaded, sessions: SessionSnapshot[]): string[] {
+  const library = (l.project ?? l.summary).library
+  const studies = new Set(sessions.map((s) => s.session?.studyId ?? s.studyId))
+  return [
+    ...((library?.factors ?? []).some((card) => studies.has(card.studyId)) ? ['factor'] : []),
+    ...((library?.strategies ?? []).some((card) => studies.has(card.studyId)) ? ['strategy'] : []),
+  ]
+}
+
 /** Every Project with at least one Session, the newest Session update first; `count` is its Sessions. */
-export function tuningObjects(all: Loaded[]): RunObject[] {
+export function tuningObjects(all: Loaded[]): TuningObject[] {
   return all.flatMap((l) => {
     const sessions = l.project?.sessions ?? []
     if (!sessions.length) return []
     const latestAt = sessions.map(updatedOf).reduce((a, b) => (b > a ? b : a), '') || l.summary.latestRunAt || ''
-    return [{ id: l.summary.id, name: l.project?.name ?? l.summary.name, kind: libraryKind(l.project ?? l.summary) ?? '', count: sessions.length, latestAt }]
+    return [{ id: l.summary.id, name: l.project?.name ?? l.summary.name, kinds: sessionKinds(l, sessions), count: sessions.length, latestAt }]
   }).sort((a, b) => b.latestAt.localeCompare(a.latestAt) || a.name.localeCompare(b.name))
 }
 
-/** The list pane: name search, the kind segment, the count and one card per Project (name, kind, tuning tasks, last update). */
-export function TuningObjectList({ objects, selected, onSelect, kind, onKind, query, onQuery }: { objects: RunObject[]; selected: string; onSelect: (project: string) => void; kind: string; onKind: (kind: RunKind) => void; query: string; onQuery: (query: string) => void }) {
+/** The list pane: name search, the kind segment, the count and one card per Project (name, kinds, tuning tasks, last update). */
+export function TuningObjectList({ objects, selected, onSelect, kind, onKind, query, onQuery }: { objects: TuningObject[]; selected: string; onSelect: (project: string) => void; kind: string; onKind: (kind: RunKind) => void; query: string; onQuery: (query: string) => void }) {
   const listed = searchObjects(objects, query)
   return <nav className="run-objects tn-objects" aria-label={uiText('Projects')}>
     <input className="run-object-search" type="search" aria-label={uiText('Search objects')} placeholder={uiText('Search name')} value={query} onChange={(e) => onQuery(e.target.value)} />
@@ -72,7 +87,7 @@ export function TuningObjectList({ objects, selected, onSelect, kind, onKind, qu
     <ul>
       {listed.map((o) => <li key={o.id}><button type="button" aria-current={selected === o.id ? 'true' : undefined} title={o.name} onClick={() => onSelect(o.id)}>
         <span className="run-object-name" translate="no">{o.name}</span>
-        <span className="run-object-meta">{o.kind && <><span className="run-object-kind">{uiText(o.kind)}</span> · </>}{uiTemplate('{0} tuning tasks', [o.count])}</span>
+        <span className="run-object-meta">{o.kinds.map((k) => <Fragment key={k}><span className="run-object-kind">{uiText(k)}</span> · </Fragment>)}{uiTemplate('{0} tuning tasks', [o.count])}</span>
         <span className="run-object-time mono">{when(o.latestAt)}</span>
       </button></li>)}
     </ul>
@@ -111,7 +126,7 @@ export function TuningView({ all, go, initial }: { all: Loaded[]; go: (href: str
   const [held, setHeld] = useState<Held>({ session: {}, picks: {} })
   const { loading } = loadState(all)
   const everything = useMemo(() => tuningObjects(all), [all])
-  const objects = kind ? everything.filter((o) => o.kind === kind) : everything
+  const objects = kind ? everything.filter((o) => o.kinds.includes(kind)) : everything
   const selected = objects.find((o) => o.id === chosen)?.id ?? objects[0]?.id ?? ''
   const unknown = chosen !== null && loading === 0 && !everything.some((o) => o.id === chosen)
   // Projects arrive one at a time: the first card shown stays selected when a newer one arrives above it.
@@ -201,7 +216,7 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds, 
         {session && <select className="tn-task" aria-label={uiText('Tuning task')} title={sid} value={sid} onChange={(e) => { const next = e.target.value; state.update((h) => ({ ...h, session: { ...h.session, [project.id]: next } })) }}>
           {sessions.map((s) => <option key={sessionOf(s).id} value={sessionOf(s).id}>{taskLabel(s)}</option>)}
         </select>}
-        <button type="button" className="abtn tn-restart" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</button>
+        <button type="button" className="abtn tn-restart" data-surface="tuning-start-session" disabled={!!restartReason} title={restartReason ?? uiText('Start a new Session for this Study: preview, then confirm.')} onClick={() => setRestart(true)}>{session ? uiText('Restart') : uiText('Start session')}</button>
         {!!restartReason && !session && <span className="small muted">{restartReason}</span>}
       </div>
       {failure && <pre className="cmd small" role="alert">{failure}</pre>}
@@ -224,10 +239,13 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds, 
 
 // ----------------------------------------------------------------------------------------------- one Session
 
-const STATE_WORD: Record<TuningState, string> = { finished: 'Tuning finished', running: 'Tuning running', stopped: 'Tuning stopped', open: 'Tuning open' }
-const STATE_GLYPH = { finished: 'supported', running: 'inconclusive', stopped: 'error', open: 'selected' } as const
+const STATE_WORD: Record<TuningState, string> = { finished: 'Tuning finished', running: 'Tuning running', stale: 'Session stale', stopped: 'Tuning stopped', open: 'Tuning open' }
+const STATE_GLYPH = { finished: 'supported', running: 'inconclusive', stale: 'challenged', stopped: 'error', open: 'selected' } as const
 
-/** One line of state, the finished and failed counts, the share finished as a bar; the attempt details fold below. */
+/**
+ * One line of state, the finished and failed counts, the share finished as a bar; the attempt details fold below. A stale
+ * Session says why and that it needs a new Session (Restart above starts one).
+ */
 export function StatusCard({ progress, children }: { progress: SessionProgress; children?: ReactNode }) {
   return (
     <section className="tn-card tn-status" data-state={progress.state} aria-label={uiText(STATE_WORD[progress.state])}>
@@ -236,6 +254,10 @@ export function StatusCard({ progress, children }: { progress: SessionProgress; 
         <strong title={progress.reason ?? undefined}>{uiText(STATE_WORD[progress.state])}</strong>
         {progress.percent !== null && <span className="tn-status-pct mono">{progress.percent.toFixed(1)}%</span>}
       </div>
+      {progress.state === 'stale' && <div className="tn-status-stale" role="status">
+        {progress.reason && <p className="small">{uiValue(progress.reason)}</p>}
+        <p className="small muted">{uiText('Needs a new Session: Restart starts one for this Study.')}</p>
+      </div>}
       {progress.total > 0
         ? <>
           <p className="small muted tn-status-counts">{uiTemplate('{0}/{1} attempts finished · {2} failed', [progress.finished, progress.total, progress.failed])}</p>
@@ -317,7 +339,7 @@ export function trialColumns({ rows, projectId, family, metric, onApply, applyRe
   if (rows.some((r) => isFactorTrial(r, family))) {
     cols.push({
       id: 'apply', label: uiText('Action'), render: (r) => isFactorTrial(r, family)
-        ? <button type="button" className="abtn tn-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</button>
+        ? <button type="button" className="abtn tn-apply" data-surface="tuning-apply" disabled={!!applyReason} title={applyReason ?? uiText('Creates a new Project from this trial: preview, then confirm.')} onClick={() => onApply(r.trial)}>{uiText('Apply these parameters')}</button>
         : null,
     })
   }

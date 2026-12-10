@@ -61,7 +61,7 @@ export function BuildStrategyAction({ projectId, route, shownRunId }: { projectI
   }
   return <div className="strategy-build">
     <div>{open ? <a className="abtn" href={routeHref({ view: 'strategy', id: projectId })}>{uiText('Open strategy')}</a>
-      : <button type="button" className="abtn" disabled={!!reason || busy} onClick={() => void prepare()} title={route?.mode === 'convert' && route.conversion ? uiText('Creates a new research desk from this exact Factor by reference; you confirm every Portfolio fact first.') : undefined}>{uiText('Build strategy')}</button>}</div>
+      : <button type="button" className="abtn" data-surface="build-strategy" disabled={!!reason || busy} onClick={() => void prepare()} title={route?.mode === 'convert' && route.conversion ? uiText('Creates a new research desk from this exact Factor by reference; you confirm every Portfolio fact first.') : undefined}>{uiText('Build strategy')}</button>}</div>
     {reason && <p className="small muted strategy-reason" role="status">{reason}</p>}
     {route?.mode === 'blocked' && route.reason !== REASONS[route.reasonCode] && <details className="small muted"><summary>{uiText('Exact Core gate reason')}</summary><p translate="no">{route.reason}</p></details>}
     {route && !open && <details className="small muted"><summary>{uiText('Agent CLI path')}</summary>

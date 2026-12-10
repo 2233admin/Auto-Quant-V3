@@ -220,7 +220,7 @@ const portfolioProject = (over: Overrides = {}) => projectOf({
     },
     path: { points: PF_POINTS },
   },
-  library: { strategy: { evidence: { runId: 'run-pf', selectionAdjustment: { statistics: { deflatedSharpeProbability: 0.834 } } } } },
+  library: { factors: [], strategies: [{ evidence: { runId: 'run-pf', selectionAdjustment: { statistics: { deflatedSharpeProbability: 0.834 } } } }] },
   ...over,
 })
 
@@ -241,7 +241,7 @@ test('Portfolio card for any other Run, or without a run-matched DSR, does not b
   const other = html(card(cardStateFor('run-old', ready(portfolioProject()), IDLE), undefined, 'run-old'))
   assert.match(other, /Loading the published result/)
   assert.doesNotMatch(other, /1\.23|8\.76|83\.4/)
-  const project = portfolioProject({ library: { strategy: { evidence: { runId: 'run-other', selectionAdjustment: { statistics: { deflatedSharpeProbability: 0.5 } } } } } })
+  const project = portfolioProject({ library: { factors: [], strategies: [{ evidence: { runId: 'run-other', selectionAdjustment: { statistics: { deflatedSharpeProbability: 0.5 } } } }] } })
   const markup = html(card(cardStateFor('run-pf', ready(project), IDLE), undefined, 'run-pf'))
   assert.match(markup, /1\.23/)
   assert.doesNotMatch(markup, /50\.0%/, 'a DSR computed for another Run is not shown for this one')

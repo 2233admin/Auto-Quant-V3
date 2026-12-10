@@ -1,0 +1,7 @@
+# Shinka research working state (see docs/shinka-research/PORT.md)
+data/
+.watch/
+*.lock
+.work.json
+*.sqlite-shm
+*.sqlite-wal

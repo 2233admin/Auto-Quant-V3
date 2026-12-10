@@ -99,13 +99,13 @@ const ArchiveGlyph = () => <svg className="icon" width="14" height="14" viewBox=
 
 /** Quiet icon button at a card's top right. A blocked button stays focusable and names its reason through `reasonId`. */
 export function ArchiveButton({ name, blocked, reasonId, onArchive }: { name: string; blocked: string | null; reasonId: string; onArchive: () => void }) {
-  return <button type="button" className="factor-card-archive" aria-label={uiTemplate('Archive {0}', [name])} title={blocked ?? uiText('Archive')}
+  return <button type="button" className="factor-card-archive" data-surface="archive-factor" aria-label={uiTemplate('Archive {0}', [name])} title={blocked ?? uiText('Archive')}
     aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onArchive() }}><ArchiveGlyph /></button>
 }
 
 /** Restore of one archived Project; blocked, it stays focusable, names its reason through `reasonId` and does nothing on click, like Archive. */
 export function RestoreButton({ name, blocked, reasonId, onRestore }: { name: string; blocked: string | null; reasonId: string; onRestore: () => void }) {
-  return <button type="button" className="abtn abtn--quiet" aria-label={uiTemplate('Restore {0}', [name])} title={blocked ?? undefined}
+  return <button type="button" className="abtn abtn--quiet" data-surface="restore-factor" aria-label={uiTemplate('Restore {0}', [name])} title={blocked ?? undefined}
     aria-disabled={blocked ? true : undefined} aria-describedby={blocked ? reasonId : undefined} onClick={() => { if (!blocked) onRestore() }}>{uiText('Restore')}</button>
 }
 

@@ -5,6 +5,7 @@ import { lockedFacts, VariantAction } from './FactorEditor'
 import { useState, type ReactNode } from 'react'
 import { printAction } from '../components/PrintAction'
 import type { FactorDiagnostics, ProjectSnapshot, RunRow } from '../api'
+import { factorCard } from '../library/lanes'
 import { jobError, type Idea, type IdeaBinding } from '../actions/ideaApi'
 import { isTerminal, type Job } from '../actions/types'
 import { ActionRow, MetricGrid, PaneCard, RunTools, VerdictBar, StatusLine, StatChips, type LockedParam } from '../components/workbench'
@@ -46,7 +47,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
   /** The editor holds unsaved edits: loading asks for a second click before replacing them. */ loadSourceDirty?: boolean }) {
   const [parameters, setParameters] = useState(false)
   const handoff = useHandoff()
-  const studyId = run?.studyId ?? project.library?.factor?.studyId ?? null
+  const studyId = run?.studyId ?? factorCard(project)?.studyId ?? null
   const sessions = project.sessions.filter(s => (s.session?.studyId ?? s.studyId) === run?.studyId)
   const integrity = sessions[0]?.selectionIntegrity
   // Session adjustment describes its leader, which may differ from this candidate Run.
@@ -94,7 +95,7 @@ export function IdeaVerdict({ project, idea, study, run, job, busy, onDeclareTri
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   const answered = !pending && hasAttempt
-  const build = <RunBuildStrategy handoff={study?.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={run?.id} />
+  const build = <RunBuildStrategy handoff={study?.portfolioHandoff} projectId={project.id} route={factorCard(project, studyId)?.buildStrategy} shownRunId={run?.id} />
   const runFacts = <StatChips label={uiText("Run facts")} scope="development" stats={[
     ...(showEvidence && !pending && study.summary.validation ? [{ label: uiText("Rank IC"), value: signedNumber(study.summary.validation.meanRankIc, 4), signed: true, focal: true, metric: 'meanRankIc' as const }] : []),
     { label: uiText("Trials"), value: String(count), metric: 'trialsCounted' },

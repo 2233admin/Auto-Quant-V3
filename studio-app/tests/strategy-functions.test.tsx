@@ -60,7 +60,7 @@ function desk(sessions: SessionSnapshot[] = [deskSession, factorSession], studyI
     runs: [run(R0, '2026-12-01T00:00:00+00:00', 1.1), run(R1, '2026-12-01T01:00:00+00:00', 1.3), run(R2, '2026-12-01T02:00:00+00:00', 1.2)],
     sessions,
     portfolioExplorer: { run: { id: R1 }, parameterNeighborhood: { available: true, policy: { configurationCount: 9, baseConfigurationId: 'base' }, validation: { configurations: [{ id: 'raw-best', netSharpe: 98765 }] }, test: { configurations: [{ netSharpe: 87654 }] } } },
-    library: { factor: null, strategy: { state: 'Backtested', studyId, updatedAt: null, points: [] } },
+    library: { factors: [], strategies: [{ state: 'Backtested', studyId, updatedAt: null, points: [] }] },
   } as unknown as ProjectSnapshot
 }
 
@@ -229,23 +229,23 @@ test('Tuning shows the Portfolio Study Session attempts with Restart and keeps t
   assert.match(off, /<h2 class="type-section" id="strategy-attempts">Session attempts<\/h2>/)
   assert.match(off, new RegExp(`<option value="${S1}" selected="">`))
   assert.doesNotMatch(off, /session-factor/)
-  assert.match(off, /<button type="button" class="abtn tn-restart" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
+  assert.match(off, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" disabled="" title="Read-only session: actions are off\.">Restart<\/button>/)
   // The context blocks stay; no raw neighborhood table or test value reaches the page.
   assert.match(off, /9 predeclared configurations; base base\./)
   assert.match(off, /Selection-adjusted evidence/)
   assert.doesNotMatch(off, /raw-best|tn-neighborhood/)
   assert.doesNotMatch(off, HIDDEN)
   const on = html(ON, <StrategyTuning project={desk()} />)
-  assert.match(on, /<button type="button" class="abtn tn-restart" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
+  assert.match(on, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" title="Start a new Session for this Study: preview, then confirm\.">Restart<\/button>/)
   assert.match(inChinese(() => html(OFF, <StrategyTuning project={desk()} />)), />会话尝试<\/h2>/)
 })
 
 test('a Portfolio Study without a Session offers Start session; its trials list parameters, hypotheses and figures but no Apply', () => {
   setLanguage('en')
   const none = html(OFF, <StrategyTuning project={desk([factorSession])} />)
-  assert.match(none, /<button type="button" class="abtn tn-restart" disabled=""[^>]*>Start session<\/button><span class="small muted">Read-only session: actions are off\.<\/span>/)
+  assert.match(none, /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" disabled=""[^>]*>Start session<\/button><span class="small muted">Read-only session: actions are off\.<\/span>/)
   assert.match(none, /No Session on this Study yet\./)
-  assert.match(html(ON, <StrategyTuning project={desk([factorSession])} />), /<button type="button" class="abtn tn-restart" title="[^"]*">Start session<\/button>/)
+  assert.match(html(ON, <StrategyTuning project={desk([factorSession])} />), /<button type="button" class="abtn tn-restart" data-surface="tuning-start-session" title="[^"]*">Start session<\/button>/)
   const rows = [0, 1, 2].map(portfolioRow)
   const trials = html(ON, <ProjectTuning project={desk()} go={() => {}} study={STUDY} neighborhood={false}
     initial={{ trials: { data: { kind: 'autoquant-session-trials', projectId: 'desk', studyId: STUDY, sessionId: S1, trials: rows } } }} />)
@@ -277,12 +277,12 @@ const lineage = {
 
 test('Change parameters is on the Strategy origin, needs actions and a published mandate, and says why when blocked', () => {
   setLanguage('en')
-  const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage } } } as unknown as ProjectSnapshot
+  const project = { ...desk(), library: { factors: [], strategies: [{ state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage }] } } as unknown as ProjectSnapshot
   const origin = html(ON, <StrategyOrigin project={project} />)
-  assert.match(origin, /<button type="button" class="abtn">Change parameters<\/button>/)
+  assert.match(origin, /<button type="button" class="abtn" data-surface="change-parameters">Change parameters<\/button>/)
   assert.match(origin, /<dialog class="adialog" aria-label="Change parameters: new strategy">/)
   const off = html(OFF, <ChangeParameters projectId="desk" lineage={lineage} />)
-  assert.match(off, /<button type="button" class="abtn" disabled="">Change parameters<\/button>/)
+  assert.match(off, /<button type="button" class="abtn" data-surface="change-parameters" disabled="">Change parameters<\/button>/)
   assert.match(off, /Read-only session: actions are off\./)
   for (const missing of [{ ...lineage, mandate: null }, { ...lineage, sourceProjectId: null }, { ...lineage, mandate: { ...deskMandate, portfolioPolicy: undefined } }] as unknown as StrategyLineage[]) {
     const blocked = html(ON, <ChangeParameters projectId="desk" lineage={missing} />)
@@ -327,9 +327,9 @@ test('the desk’s mandate question is on the Strategy origin and prefills Chang
   setLanguage('en')
   const question = 'Does the ranking hold after costs on hourly crypto?'
   const asked = { ...lineage, mandate: { ...deskMandate, question } } as unknown as StrategyLineage
-  const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage: asked } } } as unknown as ProjectSnapshot
+  const project = { ...desk(), library: { factors: [], strategies: [{ state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage: asked }] } } as unknown as ProjectSnapshot
   assert.match(html(ON, <StrategyOrigin project={project} />), /<dt>Strategy question<\/dt><dd translate="no">Does the ranking hold after costs on hourly crypto\?<\/dd>/)
-  assert.doesNotMatch(html(ON, <StrategyOrigin project={{ ...project, library: { strategy: { ...project.library!.strategy!, lineage } } } as unknown as ProjectSnapshot} />), /Strategy question/)
+  assert.doesNotMatch(html(ON, <StrategyOrigin project={{ ...project, library: { factors: [], strategies: [{ ...project.library!.strategies[0], lineage }] } } as unknown as ProjectSnapshot} />), /Strategy question/)
   const next = deskConversion(conversion, asked.mandate, 'desk-2')
   assert.equal(next.defaults.question, question)
   assert.equal(deskConversion(conversion, { ...deskMandate, question: '  ' } as NonNullable<StrategyLineage['mandate']>, 'desk-2').defaults.question, 'Does it survive costs?', 'a blank question keeps the source default')
@@ -339,7 +339,7 @@ test('the desk’s mandate question is on the Strategy origin and prefills Chang
 })
 
 test('Change parameters reads the source Factor route and prefills it, or shows the refusal Core published', async () => {
-  const project = (route: unknown) => ({ projects: [{ id: 'source', library: { factor: { buildStrategy: route } } }] })
+  const project = (route: unknown) => ({ projects: [{ id: 'source', runs: [], library: { factors: [{ buildStrategy: route }], strategies: [] } }] })
   const ready = await withServer(() => project({ mode: 'convert', reasonCode: 'convertible', reason: '', conversion }), () => loadDeskConversion('desk', lineage))
   assert.deepEqual(ready.calls.map((c) => c.url), ['/api/v1/project?id=source'])
   assert.equal(ready.value.state, 'ready')
