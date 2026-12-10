@@ -18,7 +18,7 @@ export type SlidingHighlightOptions = {
   skipActiveHover?: boolean
 }
 
-type Box = { x: number; y: number; w: number; h: number; r: string }
+type Box = { x: number; y: number; w: number; h: number }
 
 function measure(container: HTMLElement, item: HTMLElement): Box {
   const c = container.getBoundingClientRect()
@@ -28,7 +28,6 @@ function measure(container: HTMLElement, item: HTMLElement): Box {
     y: i.top - c.top - container.clientTop + container.scrollTop,
     w: i.width,
     h: i.height,
-    r: getComputedStyle(item).borderRadius,
   }
 }
 
@@ -38,7 +37,6 @@ function write(container: HTMLElement, key: 'a' | 'h', box: Box) {
   s.setProperty(`--mo-${key}-y`, `${box.y}px`)
   s.setProperty(`--mo-${key}-w`, `${box.w}px`)
   s.setProperty(`--mo-${key}-h`, `${box.h}px`)
-  s.setProperty(`--mo-${key}-r`, box.r)
 }
 
 /**

@@ -2,7 +2,7 @@
    so the Settings convention switch (default red up, green down) applies. See DESIGN.md, "Batch 2". */
 
 /* ---- Rhythm: 8 inside a group, 16 between groups, 24-32 between sections ---- */
-.pg-head.sec-bar { height: 40px; padding: 0 84px 0 var(--space-4); gap: var(--space-3); }
+.pg-head.sec-bar { height: 40px; padding: 0 var(--space-4); gap: var(--space-3); }
 .pg-head.sec-bar h1 { color: var(--bar-text); font: var(--type-page-title); }
 .pg-head.sec-bar p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-head.sec-bar .mkw { margin-left: 0; }
@@ -34,15 +34,15 @@
 .assistant-title > svg.icon { width: 24px; height: 24px; flex: none; }
 .assistant-title .mk { align-self: flex-start; margin-left: var(--space-3); }
 .assistant-inspector { display: grid; align-content: start; gap: var(--space-3); }
-.assistant-inspector .sec-bar { margin: var(--space-3) 0 0; min-height: 28px; padding-right: 56px; }
+.assistant-inspector .sec-bar { margin: var(--space-3) 0 0; min-height: 28px; padding-right: var(--space-3); }
 .assistant-inspector .sec-bar:first-child { margin-top: 0; }
 .assistant-inspector .sec-bar::after { width: 48px; }
 .assistant-inspector .sec-bar .sec-bar-micro { display: none; }
 .assistant-conversation-head > svg.icon { width: 16px; height: 16px; flex: none; color: var(--muted); }
 
-.assistant-inspector > .sec-bar, .assistant-inspector > .sec-bar:not(:first-child) { padding: 0 56px 0 var(--space-3); border-top: 0; font: var(--type-section); font-weight: 400; }
+.assistant-inspector > .sec-bar, .assistant-inspector > .sec-bar:not(:first-child) { padding: 0 var(--space-3); border-top: 0; font: var(--type-section); font-weight: 400; }
 .pg-head.sec-bar { flex-wrap: nowrap; align-items: center; }
-.pg-head.sec-bar h1 { line-height: 1.2; }
+.pg-head.sec-bar h1 { line-height: var(--leading-tight); }
 
 /* ---- Factor workbench rhythm: 16 between groups, 8 inside a group; the candidate section carries its own bar ---- */
 .idea-workbench .idea-form { gap: var(--space-4); }

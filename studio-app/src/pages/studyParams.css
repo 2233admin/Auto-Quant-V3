@@ -23,7 +23,7 @@
 .sp--compact .sp-rows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16em), 1fr)); gap: var(--space-2) var(--space-3); }
 .sp--compact .sp-row { grid-template-columns: max-content minmax(0, 1fr); align-items: center; border-bottom: 0; }
 .sp--compact .sp-row[data-param='window'] { grid-column: 1 / -1; }
-.sp--compact .sp-row dd { min-height: 28px; padding: 3px var(--space-2); border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control); background: var(--pa-control, var(--raised)); }
+.sp--compact .sp-row dd { min-height: 28px; padding: var(--space-1) var(--space-2); line-height: var(--leading-label); border: 1px solid var(--pa-border-control, var(--line-strong)); border-radius: var(--radius-control); background: var(--pa-control, var(--raised)); }
 .sp--compact .sp-value { white-space: normal; overflow-wrap: anywhere; }
 .sp-more > summary { cursor: pointer; font: var(--type-small); color: var(--muted); list-style-position: inside; }
 .sp-more[open] > summary { margin-bottom: var(--space-2); }

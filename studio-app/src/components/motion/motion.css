@@ -13,11 +13,11 @@
   content: ''; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; opacity: 0;
 }
 .mo-hl::before {
-  width: var(--mo-a-w, 0px); height: var(--mo-a-h, 0px); border-radius: var(--mo-a-r, 0);
+  width: var(--mo-a-w, 0px); height: var(--mo-a-h, 0px); border-radius: var(--radius-control);
   transform: translate(var(--mo-a-x, 0px), var(--mo-a-y, 0px));
 }
 .mo-hl::after {
-  width: var(--mo-h-w, 0px); height: var(--mo-h-h, 0px); border-radius: var(--mo-h-r, 0);
+  width: var(--mo-h-w, 0px); height: var(--mo-h-h, 0px); border-radius: var(--radius-control);
   transform: translate(var(--mo-h-x, 0px), var(--mo-h-y, 0px)); background: var(--hover);
   transition: opacity .14s linear;
 }

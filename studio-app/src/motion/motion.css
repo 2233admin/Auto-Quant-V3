@@ -26,7 +26,7 @@ html[data-fx='1'] .verd { animation: fx-rise 260ms var(--ease-out) 80ms backward
 html[data-fx='1'] .verd::before { transform-origin: top; animation: fx-grow 360ms var(--ease-out) 220ms backwards; }
 html[data-fx='1'] .verd .brk i { animation: fx-snap 260ms var(--ease-out) 240ms backwards; }
 html[data-fx='1'] .verd .scan { display: block; position: absolute; inset: 0; pointer-events: none; opacity: 0;
-  background: linear-gradient(90deg, transparent calc(100% - 1px), rgb(255 255 255 / 0.4) 0); animation: fx-scan 550ms linear 380ms backwards; }
+  background: linear-gradient(90deg, transparent calc(100% - 1px), var(--scan-ink) 0); animation: fx-scan 550ms linear 380ms backwards; }
 html[data-fx='1'] .bar9 { animation: fx-ticks 420ms steps(14, end) 160ms backwards; }
 html[data-fx='1'] .fx-draw { stroke-dasharray: 1; animation: fx-draw 700ms var(--ease-out) 150ms backwards; }
 html[data-fx='1'] .fx-draw.fx-late { animation-delay: 300ms; }

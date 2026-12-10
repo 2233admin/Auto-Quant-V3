@@ -44,7 +44,7 @@
 .wb-title-copy { min-width: 0; display: grid; gap: 0; }
 .wb-title-copy h1 { margin: 0; font: var(--type-page-title); }
 .wb-title-copy p { margin: 0; color: var(--muted); font: var(--type-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-title-type { margin-left: var(--space-1); align-self: flex-start; margin-top: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-control); background: var(--hover); color: var(--muted); font: var(--type-label); line-height: 20px; }
+.wb-title-type { margin-left: var(--space-1); align-self: flex-start; margin-top: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-control); background: var(--hover); color: var(--muted); font: var(--type-label); line-height: var(--leading-small); }
 .wb-title-copy + .wb-title-type { margin-left: auto; }
 
 /* ---- Parameter grid ---- */

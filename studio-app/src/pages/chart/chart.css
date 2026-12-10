@@ -3,7 +3,7 @@
 .pc-page .pc-controls label { font: var(--type-small); color: var(--muted); }
 /* Dataset price bars (Factor and Strategy tabs): asset, UTC range and bucket, then the chart. */
 .db-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: end; margin-top: var(--space-2); }
-.db-controls label { display: grid; gap: 2px; font: var(--type-small); color: var(--muted); min-width: 0; }
+.db-controls label { display: grid; gap: var(--space-1); font: var(--type-small); color: var(--muted); min-width: 0; }
 .db-controls input, .db-controls select { font: var(--type-small-mono); min-width: 0; max-width: 100%; }
 .db-truncated { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; }
 .pc-figure { margin: var(--space-4) 0 var(--space-2); }
@@ -14,12 +14,12 @@
 .pc-overlay:focus-visible { box-shadow: inset 0 0 0 2px var(--signal); }
 .pc-readout {
   position: absolute; top: var(--space-1); left: var(--space-2); display: flex; flex-wrap: wrap; gap: 0 var(--space-2);
-  max-width: calc(100% - 80px); margin: 0; padding: 2px var(--space-2); pointer-events: none;
+  max-width: calc(100% - 80px); margin: 0; padding: var(--space-1) var(--space-2); pointer-events: none;
   font: var(--type-label-mono); font-variant-numeric: tabular-nums; color: var(--text);
   background: color-mix(in srgb, var(--raised) 88%, transparent);
 }
 .pc-readout dt { color: var(--muted); }
-.pc-readout dd { margin: 0 var(--space-1) 0 2px; }
+.pc-readout dd { margin: 0 var(--space-1) 0 0; }
 .pc-readout .pc-pair { display: contents; }
 .pc-readout .pc-time { margin-right: var(--space-2); }
 .pc-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0 0; padding: 0; list-style: none; font: var(--type-small); color: var(--muted); }
@@ -53,7 +53,7 @@
 .pg .pc-controls .runsel { flex: 1 1 18rem; max-width: 28rem; min-width: 0; margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-2); }
 .pg .pc-controls .runsel .sr-only { position: static; width: auto; height: auto; clip: auto; overflow: visible; font: var(--type-small); color: var(--muted); white-space: nowrap; }
 /* Core's component labels are data in the project's own words: one per line, not a run-on sentence. */
-.pc-components { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pc-components { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .pc-page .rp-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin-top: var(--space-2); font: var(--type-small); }
 /* Similar-pattern analogs: the chart and its side panel. */
 .pc-with-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-4); align-items: start; }
@@ -61,16 +61,16 @@
 .an-panel h2 { margin: 0 0 var(--space-2); font: var(--type-section); }
 .an-panel h3 { margin: var(--space-3) 0 var(--space-1); font: var(--type-small); color: var(--muted); }
 .an-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.an-form label { display: grid; gap: 2px; color: var(--muted); min-width: 0; }
+.an-form label { display: grid; gap: var(--space-1); color: var(--muted); min-width: 0; }
 .an-form input, .an-form select { font: var(--type-small-mono); min-width: 0; max-width: 100%; }
 .an-form .an-wide { grid-column: 1 / -1; }
 .an-actions { display: flex; gap: var(--space-2); }
 .an-error { color: var(--text); border-left: 2px solid var(--sign-negative); padding-left: var(--space-2); overflow-wrap: anywhere; }
 .an-band { display: block; max-width: 100%; height: auto; }
-.an-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); margin: var(--space-2) 0; }
+.an-kv { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0; }
 .an-kv dt { color: var(--muted); }
 .an-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
-.an-matches { display: grid; gap: 2px; margin: var(--space-2) 0; padding: 0; list-style: none; }
+.an-matches { display: grid; gap: var(--space-1); margin: var(--space-2) 0; padding: 0; list-style: none; }
 .an-match { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-2); width: 100%; padding: var(--space-1) var(--space-2); border: var(--rule) solid transparent; background: none; color: var(--text); font: var(--type-small); text-align: left; cursor: pointer; }
 /* Each endpoint wraps as a unit; it breaks inside only when one endpoint is wider than the row. */
 .an-range > span { display: inline-block; max-width: 100%; }
