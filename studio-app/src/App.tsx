@@ -2,7 +2,7 @@ import { uiText, useLanguage } from './i18n'
 import { useEffect, useState } from 'react'
 import { ActionsProvider } from './actions/ActionsContext'
 import { useTheme } from './design/theme'
-import { useWidth } from './design/useWidth'
+import { useViewportBelow } from './design/useWidth'
 import { Notice } from './Notice'
 import { Projects } from './pages/Projects'
 import { DataIntake } from './pages/intake/DataIntake'
@@ -44,8 +44,9 @@ export default function App() {
   const [theme, setTheme] = useTheme()
   const [palette, setPalette] = useState(false)
   const [askAssistant, setAskAssistant] = useState(false)
-  const [ref, width] = useWidth<HTMLDivElement>()
-  const compact = width > 0 && width < 1024
+  // Below 1280 px the two-pane workbenches have no room for the full rail beside them, so it stays narrow (icons and
+  // short labels); from 1280 px it is full width and the user can still collapse it.
+  const compact = useViewportBelow(1280)
   const projectId = routeProjectId(route)
   const project = useProject(projectId ?? '', projectId ? data.updated : null)
   const hosted = isHosted(data.workspace)
@@ -216,7 +217,7 @@ export default function App() {
 
   return (
     <ActionsProvider workspace={data.workspace} routeKey={JSON.stringify(route)} go={go} refresh={data.refresh}>
-    <div ref={ref}>
+    <div>
       <a className="skip" href="#content">{uiText("Skip to content")}</a>
       <FloatingShell sidebar={<Rail route={route} data={data} narrow={compact} onSearch={() => setPalette(true)} />}>
           <TopBar crumbs={crumbs} data={data} theme={theme} onTheme={setTheme} onSearch={() => setPalette(true)} />

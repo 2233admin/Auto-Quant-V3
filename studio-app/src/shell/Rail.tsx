@@ -9,17 +9,22 @@ import { attentionItems, useRecentProjects } from '../ideas'
 import { routeHref, routeProjectId, type Route } from '../route'
 import type { ShellData } from '../useShellData'
 import { isHosted } from './Hosted'
-/** Task-named libraries, below Ideas (home). */
+/**
+ * Task-named libraries grouped by what they are for: the research objects a researcher builds (factors, strategies,
+ * research questions, knowledge), then what executes them (runs, tuning), then support (assistant, attention,
+ * settings) at the foot of the rail. The phone tab bar keeps the same order.
+ */
 const LIBRARY_NAV = [
-  { view: 'assistant', get label() { return uiText("Assistant") }, icon: 'assistant' },
-  { view: 'factors', get label() { return uiText("Factors") }, icon: 'factors' },
-  { view: 'strategies', get label() { return uiText("Strategies") }, icon: 'strategies' },
-  { view: 'runs', get label() { return uiText("Runs") }, icon: 'runs' },
-  { view: 'tuning', get label() { return uiText("Tuning") }, icon: 'tuning' },
-  { view: 'research', get label() { return uiText("Research") }, icon: 'doc' },
-  { view: 'knowledge', get label() { return uiText("Knowledge") }, icon: 'folder' },
-  { view: 'risk-budget', get label() { return uiText("Risk budget") }, icon: 'params' },
+  { view: 'factors', group: 'objects', get label() { return uiText("Factors") }, icon: 'factors' },
+  { view: 'strategies', group: 'objects', get label() { return uiText("Strategies") }, icon: 'strategies' },
+  { view: 'research', group: 'objects', get label() { return uiText("Research") }, icon: 'doc' },
+  { view: 'knowledge', group: 'objects', get label() { return uiText("Knowledge") }, icon: 'folder' },
+  { view: 'runs', group: 'execution', get label() { return uiText("Runs") }, icon: 'runs' },
+  { view: 'tuning', group: 'execution', get label() { return uiText("Tuning") }, icon: 'tuning' },
+  { view: 'risk-budget', group: 'execution', get label() { return uiText("Risk budget") }, icon: 'params' },
+  { view: 'assistant', group: 'support', get label() { return uiText("Assistant") }, icon: 'assistant' },
 ] as const
+const RAIL_GROUPS = ['objects', 'execution'] as const
 
 type RailProps = { route: Route; data: ShellData; narrow: boolean; onSearch: () => void }
 
@@ -61,12 +66,6 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
         </span>
       </a>
       <nav aria-label={uiText("Sections")}>
-        {!hosted && <a className={route.view === 'assistant' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'assistant' })} aria-current={route.view === 'assistant' ? 'page' : undefined}>
-          <Icon name="assistant" />
-          <span className="nav-label">{t('Assistant', '助手')}</span>
-          <span className="nav-short">{t('Assistant', '助手')}</span>
-          <span className="nav-idx mk" aria-hidden="true">01</span>
-        </a>}
         <button type="button" className="rail-new" onClick={() => setNewIdea(true)} aria-label={t('New factor', '新建因子')}><Icon name="plus" /><span>{t('New factor', '新建因子')}</span></button>
         {recentRows > 0 && <div className="railhead" aria-hidden="true">{uiText("Recent")}</div>}
         {(
@@ -88,18 +87,28 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
             ))}
           </ul>
         )}
-        <div className="railhead" aria-hidden="true">{uiText("Workspace")}</div>
-        {LIBRARY_NAV.filter((item) => item.view !== 'assistant').map((item, index) => (
-          <a key={item.view} className={route.view === item.view ? 'nav is-on' : 'nav'} href={routeHref({ view: item.view })} aria-current={route.view === item.view ? 'page' : undefined}>
-            <Icon name={item.icon} />
-            <span className="nav-label">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库', 'risk-budget': '风险预算' } as Record<string, string>)[item.view] ?? item.label)}</span>
-            <span className="nav-short">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行', tuning: '调优', research: '课题', knowledge: '资料', 'risk-budget': '风险' } as Record<string, string>)[item.view] ?? item.label)}</span>
-            <span className="nav-idx mk" aria-hidden="true">{String(index + (hosted ? 1 : 2)).padStart(2, '0')}</span>
-          </a>
+        {RAIL_GROUPS.map((group) => (
+          <div key={group} className="railgroup" role="group" aria-label={group === 'objects' ? t('Research objects', '研究对象') : t('Execution', '执行')}>
+            <div className="railhead" aria-hidden="true">{group === 'objects' ? t('Research objects', '研究对象') : t('Execution', '执行')}</div>
+            {LIBRARY_NAV.filter((item) => item.group === group).map((item) => (
+              <a key={item.view} className={route.view === item.view ? 'nav is-on' : 'nav'} href={routeHref({ view: item.view })} aria-current={route.view === item.view ? 'page' : undefined}>
+                <Icon name={item.icon} />
+                <span className="nav-label">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行记录', tuning: '调优', research: '研究课题', knowledge: '资料库', 'risk-budget': '风险预算' } as Record<string, string>)[item.view] ?? item.label)}</span>
+                <span className="nav-short">{t(item.label, ({ factors: '因子', strategies: '策略', runs: '运行', tuning: '调优', research: '课题', knowledge: '资料', 'risk-budget': '风险' } as Record<string, string>)[item.view] ?? item.label)}</span>
+                <span className="nav-idx mk" aria-hidden="true">{String(LIBRARY_NAV.indexOf(item) + 1).padStart(2, '0')}</span>
+              </a>
+            ))}
+          </div>
         ))}
       </nav>
       <button type="button" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")} aria-expanded={!narrow} disabled={compact} title={compact ? uiText("The sidebar is compact at this viewport width.") : undefined}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i><span>{uiText("Collapse")}</span></button>
-      <nav className="railbottom" aria-label={uiText("Workspace")}>
+      <nav className="railbottom" aria-label={t('Support', '辅助')}>
+        <div className="railhead" aria-hidden="true">{t('Support', '辅助')}</div>
+        {!hosted && <a className={route.view === 'assistant' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'assistant' })} aria-current={route.view === 'assistant' ? 'page' : undefined}>
+          <Icon name="assistant" />
+          <span className="nav-label">{t('Assistant', '助手')}</span>
+          <span className="nav-short">{t('Assistant', '助手')}</span>
+        </a>}
         <a className={route.view === 'attention' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'attention' })} aria-current={route.view === 'attention' ? 'page' : undefined}>
           <Icon name="attention" />
           <span className="nav-label">{t('Attention', '待处理')}</span>

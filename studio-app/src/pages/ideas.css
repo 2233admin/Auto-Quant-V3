@@ -29,7 +29,7 @@
 .idea-next { display: block; max-width: 34rem; min-width: 9rem; white-space: normal; color: var(--muted); }
 /* Desktop answer has enough width for three compact metric columns, even at 1083px. */
 @media (min-width: 1000px) {
-  .idea-workbench .wb-shell { grid-template-columns: minmax(260px, 30fr) minmax(0, 70fr); height: calc(100dvh - 128px); }
+  .idea-workbench .wb-shell { grid-template-columns: minmax(260px, 30fr) minmax(0, 70fr); }
   .idea-answer .wb-metrics .ctg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .idea-answer .wb-metrics .ct-pad2 { display: none; }
   .idea-answer .wb-metrics .ct-pad3 { display: block; }
@@ -147,7 +147,11 @@
 .idea-answer > .set-kv { margin: var(--space-2) 0; }
 .idea-empty { padding: var(--space-6) var(--space-1); display: grid; gap: var(--space-3); }
 @media (min-width: 1000px) {
-  .idea-workbench .wb-shell { grid-template-columns: minmax(310px, 35fr) minmax(0, 65fr); height: calc(100dvh - 80px); }
+  /* The title card wraps to as many lines as it needs, so the shell takes whatever height is left below it rather
+     than a fixed viewport offset that let the panes run under the window's bottom edge. */
+  .floating-shell .idea-workbench { display: flex; flex-direction: column; height: calc(100dvh - 4 * var(--space-2)); }
+  .floating-shell .idea-workbench > :not(.wb-shell) { flex: none; }
+  .idea-workbench .wb-shell { grid-template-columns: minmax(310px, 35fr) minmax(0, 65fr); flex: 1 1 auto; height: auto; min-height: 0; width: 100%; }
   .idea-answer .wb-chart { height: 49dvh; }
 }
 @media (min-width: 1000px) and (max-width: 1279px) {
