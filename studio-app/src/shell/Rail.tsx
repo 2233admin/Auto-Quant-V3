@@ -46,7 +46,7 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
   useSlidingHighlight(rail, { items: 'a.nav, a.railitem', active: 'a.nav.is-on, a.railitem.is-on' })
   const harness = data.workspace?.harness
   const recent = useRecentProjects(open)
-  const factors = projects.filter(p => p.library?.factor)
+  const factors = projects.filter(p => p.library?.factors.length)
   const recentProjects = [...recent.map(id => factors.find(p => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p), ...[...factors].sort((a,b) => (b.latestRunAt ?? '').localeCompare(a.latestRunAt ?? ''))].filter((p,i,a) => a.findIndex(q => q.id === p.id) === i).slice(0,3)
   const attention = attentionItems(data.workspace).length
   const hosted = isHosted(data.workspace)

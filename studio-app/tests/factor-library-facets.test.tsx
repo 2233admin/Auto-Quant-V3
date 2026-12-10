@@ -11,6 +11,11 @@ import { FactorSpark } from '../src/library/LibraryCards'
 import { ARCHIVE_ID, ArchiveButton, archiveBlocked, confirmProjectAction, previewProjectAction } from '../src/library/projectArchive'
 import type { ReactElement } from 'react'
 import { syntheticFactors, syntheticWorkspace } from './libraryFixture'
+import { factorEntries } from '../src/library/lanes'
+
+/** The library rows of these Projects: one per Factor Study. */
+const entries = (projects: ProjectSummary[]) => factorEntries(projects)
+const entry = (project: ProjectSummary) => factorEntries([project])[0]
 
 function withWindow<T>(render: () => T): T {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
@@ -34,7 +39,7 @@ const request = (assets: [string, string | null][], prediction: string[] | null,
   horizonPolicy: { primaryForwardBars: 1 }, ...(prediction ? { factorPolicy: { claim: 'decision-signal', knownStyle: null, predictionAssets: prediction } } : {}),
   ...extra,
 }) as unknown as FactorSummary['request']
-const withRequest = (p: ProjectSummary, r: unknown) => { p.library!.factor!.request = r as FactorSummary['request']; return p }
+const withRequest = (p: ProjectSummary, r: unknown) => { p.library!.factors[0].request = r as FactorSummary['request']; return p }
 
 /** Five factors: two equity, one crypto, one mixed, one with no bound request. */
 function declaredFactors() {
@@ -45,7 +50,7 @@ function declaredFactors() {
   withRequest(d, request([['ES', 'future'], ['EURUSD', 'forex']], ['ES', 'EURUSD']))
   withRequest(e, null)
   for (const [i, [p, verdict]] of ([[a, 'Supported'], [b, 'Inconclusive'], [c, 'Supported'], [d, 'Not tested'], [e, 'Not tested']] as const).entries()) {
-    const f = p.library!.factor!
+    const f = p.library!.factors[0]
     f.verdict = verdict
     const tested = verdict !== 'Not tested'
     f.validation = tested ? { meanRankIc: 0.01 * (i + 1), hacTStatistic: 1 + i } : null
@@ -58,29 +63,29 @@ function declaredFactors() {
 test('asset class comes from the declared prediction population, never from names', () => {
   const [a, b, c, d, e] = declaredFactors()
   // The fund context asset SPY sits outside the prediction population, so it does not make the factor mixed.
-  assert.deepEqual([a, b, c, d, e].map(assetClassOf), ['equity', 'equity', 'crypto', MIXED_CLASSES, UNDECLARED_CLASS])
-  assert.equal(assetClassOf(withRequest(syntheticFactors(1)[0], request([['AAPL', 'equity'], ['SPY', 'fund']], null))), MIXED_CLASSES)
+  assert.deepEqual([a, b, c, d, e].map(p => assetClassOf(entry(p))), ['equity', 'equity', 'crypto', MIXED_CLASSES, UNDECLARED_CLASS])
+  assert.equal(assetClassOf(entry(withRequest(syntheticFactors(1)[0], request([['AAPL', 'equity'], ['SPY', 'fund']], null)))), MIXED_CLASSES)
   // Malformed or partial requests stay undeclared instead of guessing.
   for (const bad of [{ assets: 'AAPL' }, { assets: [{ symbol: 1, assetClass: 'equity' }] }, { assets: [{ symbol: 'AAPL' }] }, { assets: [{ symbol: 'AAPL', assetClass: '  ' }] }, 'request']) {
-    assert.equal(assetClassOf(withRequest(syntheticFactors(1)[0], bad)), UNDECLARED_CLASS, JSON.stringify(bad))
+    assert.equal(assetClassOf(entry(withRequest(syntheticFactors(1)[0], bad))), UNDECLARED_CLASS, JSON.stringify(bad))
   }
   // A Project named like an equity factor with no request is still undeclared.
   const named = syntheticFactors(1)[0]
   named.name = 'equity momentum AAPL'
-  assert.equal(assetClassOf(named), UNDECLARED_CLASS)
+  assert.equal(assetClassOf(entry(named)), UNDECLARED_CLASS)
   // A factor summary without any `request` key (older payloads) is undeclared too.
-  assert.equal(assetClassOf({ id: 'f', name: 'F', library: { factor: { verdict: 'Supported' }, strategy: null } } as unknown as ProjectSummary), UNDECLARED_CLASS)
+  assert.equal(assetClassOf(entry({ id: 'f', name: 'F', library: { factors: [{ verdict: 'Supported' }], strategies: [] } } as unknown as ProjectSummary)), UNDECLARED_CLASS)
 })
 
 test('a population that only partly declares its class is undeclared, not the class of the declared part', () => {
-  const partly = (extra: Record<string, unknown> = {}) => assetClassOf(withRequest(syntheticFactors(1)[0], { assets: [{ symbol: 'AAA', assetClass: 'equity' }, { symbol: 'BTC' }], ...extra }))
+  const partly = (extra: Record<string, unknown> = {}) => assetClassOf(entry(withRequest(syntheticFactors(1)[0], { assets: [{ symbol: 'AAA', assetClass: 'equity' }, { symbol: 'BTC' }], ...extra })))
   assert.equal(partly(), UNDECLARED_CLASS)
   assert.equal(partly({ factorPolicy: { predictionAssets: ['AAA', 'BTC'] } }), UNDECLARED_CLASS)
   // A prediction asset the request never lists has no declared class either.
   assert.equal(partly({ factorPolicy: { predictionAssets: ['AAA', 'ZZZ'] } }), UNDECLARED_CLASS)
   // The undeclared asset is context outside the prediction population: the population's class still resolves.
   assert.equal(partly({ factorPolicy: { predictionAssets: ['AAA'] } }), 'equity')
-  const text = factorSearchText(withRequest(syntheticFactors(1)[0], { assets: [{ symbol: 'AAA', assetClass: 'equity' }, { symbol: 'BTC' }] }))
+  const text = factorSearchText(entry(withRequest(syntheticFactors(1)[0], { assets: [{ symbol: 'AAA', assetClass: 'equity' }, { symbol: 'BTC' }] })))
   assert.ok(!matchesSearch(text, 'equity') && !matchesSearch(text, '股票'))
 })
 
@@ -96,12 +101,12 @@ test('asset-class labels never resolve inherited object keys', () => {
 
 test('asset-class tabs follow Core order, keep unknown published values and vanish when nothing is declared', () => {
   const rows = declaredFactors()
-  assert.deepEqual(assetClassOptions([...rows].reverse()), ['All', 'equity', 'crypto', MIXED_CLASSES, UNDECLARED_CLASS])
+  assert.deepEqual(assetClassOptions(entries([...rows].reverse()), assetClassOf), ['All', 'equity', 'crypto', MIXED_CLASSES, UNDECLARED_CLASS])
   const odd = withRequest(syntheticFactors(1)[0], request([['GC', 'commodity']], null))
-  assert.deepEqual(assetClassOptions([odd, rows[0]]), ['All', 'equity', 'commodity'])
+  assert.deepEqual(assetClassOptions(entries([odd, rows[0]]), assetClassOf), ['All', 'equity', 'commodity'])
   assert.equal(assetClassLabel('commodity', 'zh'), 'commodity')
-  assert.deepEqual(assetClassOptions(syntheticFactors(6)), [])
-  assert.deepEqual(assetClassOptions([]), [])
+  assert.deepEqual(assetClassOptions(entries(syntheticFactors(6)), assetClassOf), [])
+  assert.deepEqual(assetClassOptions(entries([]), assetClassOf), [])
   assert.deepEqual(['equity', 'future', MIXED_CLASSES, UNDECLARED_CLASS, 'All'].map(c => assetClassLabel(c, 'en')), ['Equity', 'Futures', 'Mixed', 'Undeclared', 'All'])
   assert.deepEqual(['equity', 'future', MIXED_CLASSES, UNDECLARED_CLASS, 'All'].map(c => assetClassLabel(c, 'zh')), ['股票', '期货', '多类别', '未声明', '全部'])
 })
@@ -109,7 +114,7 @@ test('asset-class tabs follow Core order, keep unknown published values and vani
 test('search covers id, expression, notes, assets and asset class, but not template boilerplate', () => {
   const [a, , , , e] = declaredFactors()
   a.description = 'Overnight gap reversal note'
-  const text = factorSearchText(a)
+  const text = factorSearchText(entry(a))
   for (const query of ['synthetic-factor-001', 'MOMENTUM-001', 'delay(close, 2)', 'Synthetic factor 1', 'overnight gap', 'short-term reversal', 'request title', 'aapl', 'spy', 'equity', 'Equity', '股票']) {
     assert.ok(matchesSearch(text, query), query)
   }
@@ -118,10 +123,10 @@ test('search covers id, expression, notes, assets and asset class, but not templ
   assert.ok(!matchesSearch(text, 'momentum-001 synthetic'))
   assert.ok(matchesSearch(text, '   ') && matchesSearch(text, ''))
   // A factor without a request is still searchable by its own fields and never by an asset class.
-  assert.ok(matchesSearch(factorSearchText(e), e.id))
-  assert.ok(!matchesSearch(factorSearchText(e), 'undeclared'))
+  assert.ok(matchesSearch(factorSearchText(entry(e)), e.id))
+  assert.ok(!matchesSearch(factorSearchText(entry(e)), 'undeclared'))
   // Minimal payloads used elsewhere (no description, studies or request) do not throw.
-  assert.equal(factorSearchText({ id: 'f', name: 'F', library: { factor: { question: '', expression: '' }, strategy: null } } as unknown as ProjectSummary), 'f\nf')
+  assert.equal(factorSearchText(entry({ id: 'f', name: 'F', library: { factors: [{ question: '', expression: '' }], strategies: [] } } as unknown as ProjectSummary)), 'f\nf')
 })
 
 test('facets: each tab counts what selecting it would show; shown rows pass every facet', () => {
@@ -142,13 +147,13 @@ test('facets: each tab counts what selecting it would show; shown rows pass ever
 })
 
 test('the page selection: the asset-class tab narrows rows and verdict counts, and Reset state is reported', () => {
-  const index = indexFactors(declaredFactors())
+  const index = indexFactors(entries(declaredFactors()))
   const all = selectFactors(index, NO_SELECTION)
   assert.equal(all.shown.length, 5)
   assert.equal(all.filtered, false)
   assert.deepEqual(all.classCounts, { All: 5, equity: 2, crypto: 1, [MIXED_CLASSES]: 1, [UNDECLARED_CLASS]: 1 })
   const equity = selectFactors(index, { ...NO_SELECTION, assetClass: 'equity' })
-  assert.deepEqual(equity.shown.map(p => p.id), ['synthetic-factor-001', 'synthetic-factor-002'])
+  assert.deepEqual(equity.shown.map(e => e.project.id), ['synthetic-factor-001', 'synthetic-factor-002'])
   assert.equal(equity.assetClass, 'equity')
   assert.equal(equity.filtered, true)
   assert.deepEqual(equity.verdictCounts, { All: 2, Supported: 1, Inconclusive: 1, 'Not tested': 0, 'Could not be tested': 0 })
@@ -161,7 +166,7 @@ test('the page selection: the asset-class tab narrows rows and verdict counts, a
 test('a selected asset class whose tab vanished on refresh stops filtering instead of hiding every row', () => {
   const rows = declaredFactors()
   // The workspace refreshed and the only crypto factor is gone: Crypto is no longer a tab.
-  const refreshed = indexFactors(rows.filter(p => assetClassOf(p) !== 'crypto'))
+  const refreshed = indexFactors(entries(rows.filter(p => assetClassOf(entry(p)) !== 'crypto')))
   assert.ok(!refreshed.classOptions.includes('crypto'))
   const stale = selectFactors(refreshed, { ...NO_SELECTION, assetClass: 'crypto' })
   assert.equal(stale.assetClass, 'All')
@@ -169,7 +174,7 @@ test('a selected asset class whose tab vanished on refresh stops filtering inste
   assert.equal(stale.filtered, false)
   assert.equal(stale.verdictCounts.All, 4)
   // No factor declares a class any more, so there are no asset-class tabs and nothing filters on one.
-  const undeclared = selectFactors(indexFactors(syntheticFactors(3)), { ...NO_SELECTION, assetClass: 'crypto' })
+  const undeclared = selectFactors(indexFactors(entries(syntheticFactors(3))), { ...NO_SELECTION, assetClass: 'crypto' })
   assert.deepEqual([undeclared.shown.length, undeclared.assetClass, undeclared.filtered], [3, 'All', false])
 })
 
@@ -211,7 +216,7 @@ test('search placeholder names what it covers, and the sort keeps its direction 
 
 test('with only research references, the search copy names the reference fields it matches', () => {
   const reference: FactorReference = { id: 'gap-ref', name: 'Gap reference', formula: 'rank(open / delay(close, 1))', direction: 'higher', source: 'https://example.test/ref', evidence: 'No verified history.' }
-  const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [reference], invalid: false } } }
+  const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factors: [], strategies: [], factorReferences: { factors: [reference], invalid: false } } }
   const html = library(syntheticWorkspace([desk]))
   assert.match(html, /placeholder="Search name, formula, notes or tags"/)
   assert.match(html, /title="Matches reference name and id, Project name, formula, meaning, usage, evidence, market, tags and strategy uses\."/)
@@ -231,10 +236,10 @@ const curves = (html: string) => [...html.matchAll(/<polyline[^>]*points="([^"]+
 
 test('cards draw the list row curve, the latest Run per-bar line and the update time', () => {
   const rows = declaredFactors()
-  const tested = rows[0].library!.factor!
+  const tested = rows[0].library!.factors[0]
   tested.validation = { meanRankIc: 0.0412, hacTStatistic: 2.31, rankIcir: 0.41234, rankHitRate: 0.58345 } as FactorSummary['validation']
   tested.updatedAt = '2026-10-05T03:00:00Z'
-  const blocked = rows[2].library!.factor!
+  const blocked = rows[2].library!.factors[0]
   blocked.verdict = 'Could not be tested'
   blocked.validation = { meanRankIc: 9.876, hacTStatistic: 98.7, rankIcir: 98.76, rankHitRate: 0.9876 } as FactorSummary['validation']
   const workspace = syntheticWorkspace(rows)
@@ -276,14 +281,14 @@ test('cards draw the list row curve, the latest Run per-bar line and the update 
 
 test('cards and list rows show the published bar frequency, and cards the per-bar validation spread mean', () => {
   const rows = declaredFactors()
-  const tested = rows[0].library!.factor!
+  const tested = rows[0].library!.factors[0]
   tested.dataset = { id: 'us-equity-daily', version: 'v3', frequency: '1d' }
   tested.validationSpread = { meanPerBar: 0.000412, sharpePerBar: 0.0871, observations: 120 }
   // A published dataset without a bar frequency shows no frequency tag; a spread without a mean shows no spread line.
-  rows[1].library!.factor!.dataset = { id: 'jp-equity', version: null, frequency: null }
-  rows[1].library!.factor!.validationSpread = { meanPerBar: null, sharpePerBar: null, observations: 0 }
+  rows[1].library!.factors[0].dataset = { id: 'jp-equity', version: null, frequency: null }
+  rows[1].library!.factors[0].validationSpread = { meanPerBar: null, sharpePerBar: null, observations: 0 }
   // An untestable factor never shows its spread, even when one is present in the payload.
-  const blocked = rows[2].library!.factor!
+  const blocked = rows[2].library!.factors[0]
   blocked.verdict = 'Could not be tested'
   blocked.dataset = { id: 'crypto-hourly', version: 'v1', frequency: '1h' }
   blocked.validationSpread = { meanPerBar: 0.0987, sharpePerBar: 9.87, observations: 99 }
@@ -309,9 +314,9 @@ test('cards and list rows show the published bar frequency, and cards the per-ba
   const list = library(workspace)
   assert.match(list, /aria-label="momentum-001"><th scope="row" class="library-name"><a [^>]*>momentum-001<\/a><span class="library-sub"><span class="development-tag">development<\/span> · validation<span class="factor-card-kind">Equity<\/span><span class="factor-card-kind" data-tag="frequency"[^>]*>1d<\/span><\/span>/)
   // Search matches the published dataset id, never the frequency or a name-derived guess.
-  assert.ok(matchesSearch(factorSearchText(rows[0]), 'US-EQUITY-DAILY'))
-  assert.ok(!matchesSearch(factorSearchText(rows[0]), '1d'))
-  assert.deepEqual(selectFactors(indexFactors(rows), { ...NO_SELECTION, query: 'crypto-hourly' }).shown.map(p => p.id), [rows[2].id])
+  assert.ok(matchesSearch(factorSearchText(entry(rows[0])), 'US-EQUITY-DAILY'))
+  assert.ok(!matchesSearch(factorSearchText(entry(rows[0])), '1d'))
+  assert.deepEqual(selectFactors(indexFactors(entries(rows)), { ...NO_SELECTION, query: 'crypto-hourly' }).shown.map(e => e.project.id), [rows[2].id])
   setLanguage('zh')
   try {
     const zh = card(library(workspace, 'cards'), rows[0].name)
@@ -325,11 +330,11 @@ const figure = (text: string, sign: string) => `<span class="signed-value type-v
 
 test('a card with the validation spread figures shows return, Sharpe and annualised return in that order; without them the rank IC line', () => {
   const rows = declaredFactors()
-  rows[0].library!.factor!.validationSpread = { meanPerBar: 0.0004, totalReturn: 0.1234, annualizedSharpe: -0.5, annualizedReturn: 0.0567, maximumDrawdown: -0.08 }
+  rows[0].library!.factors[0].validationSpread = { meanPerBar: 0.0004, totalReturn: 0.1234, annualizedSharpe: -0.5, annualizedReturn: 0.0567, maximumDrawdown: -0.08 }
   // Only one of the three published: the others read as a dash, never as zero.
-  rows[1].library!.factor!.validationSpread = { totalReturn: -0.0312 }
+  rows[1].library!.factors[0].validationSpread = { totalReturn: -0.0312 }
   // An older Core publishes the per-bar block only: the rank IC line stays, with its per-bar mean.
-  rows[2].library!.factor!.validationSpread = { meanPerBar: 0.0002, sharpePerBar: 0.1, observations: 50 }
+  rows[2].library!.factors[0].validationSpread = { meanPerBar: 0.0002, sharpePerBar: 0.1, observations: 50 }
   const cards = library(syntheticWorkspace(rows), 'cards')
   const first = cardNamed(cards, rows[0].name)
   assert.ok(first.includes(`<p class="factor-card-line" data-line="spread" title="Validation long-short spread"><span>Return</span> ${figure('+12.34%', 'positive')}<span> · Sharpe </span>${figure('−0.50', 'negative')}<span> · Annualized </span>${figure('+5.67%', 'positive')}`), first)
@@ -344,7 +349,7 @@ test('a card with the validation spread figures shows return, Sharpe and annuali
   // No block at all (single-asset factors, older payloads): the rank IC line.
   assert.match(cardNamed(cards, rows[3].name), /<p class="factor-card-line"><span>Validation rank IC<\/span>/)
   // An untestable factor never shows its figures.
-  rows[0].library!.factor!.verdict = 'Could not be tested'
+  rows[0].library!.factors[0].verdict = 'Could not be tested'
   assert.doesNotMatch(cardNamed(library(syntheticWorkspace(rows), 'cards'), rows[0].name), /12\.34|data-line="spread"/)
   setLanguage('zh')
   try {
@@ -372,8 +377,8 @@ test('the sparkline branches on curveKind: a growth line, rank IC bars around ze
   assert.equal(renderToStaticMarkup(<FactorSpark kind="rank-ic-by-horizon" points={growth} />), '')
   // In the library: a single-asset factor shows bars, a payload without a kind shows no curve on the card or in the row.
   const rows = declaredFactors()
-  Object.assign(rows[0].library!.factor!, { curveKind: 'rank-ic-by-horizon', points: horizons })
-  rows[1].library!.factor!.curveKind = undefined
+  Object.assign(rows[0].library!.factors[0], { curveKind: 'rank-ic-by-horizon', points: horizons })
+  rows[1].library!.factors[0].curveKind = undefined
   const workspace = syntheticWorkspace(rows)
   const cards = library(workspace, 'cards')
   assert.match(cardNamed(cards, rows[0].name), /data-curve="rank-ic-by-horizon"/)
@@ -421,7 +426,7 @@ test('Import data and the Archived (N) toggle stay in the toolbar after the last
   assert.match(open, /<section class="factor-archived" id="factor-archived" aria-label="Archived"><ul><li><span class="factor-archived-name" translate="no" title="momentum">momentum<\/span><button type="button" class="abtn abtn--quiet" data-surface="restore-factor" aria-label="Restore momentum">Restore<\/button><\/li><li>[\s\S]*aria-label="Restore reversal">Restore<\/button><\/li><\/ul><\/section>/)
   // Only research references left (the formal grid and its facets panel are hidden): still reachable.
   const reference: FactorReference = { id: 'gap-ref', name: 'Gap reference', formula: 'rank(open / delay(close, 1))', direction: 'higher', source: 'https://example.test/ref', evidence: 'No verified history.' }
-  const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [reference], invalid: false } } }
+  const desk = { ...syntheticFactors(1)[0], id: 'reference-desk', name: 'Reference desk', library: { factors: [], strategies: [], factorReferences: { factors: [reference], invalid: false } } }
   const references = withCatalog(syntheticWorkspace([desk]), ['momentum'], true)
   assert.doesNotMatch(references, /factor-facets|Filter and sort/)
   assert.match(references, />Import data<\/button>/)

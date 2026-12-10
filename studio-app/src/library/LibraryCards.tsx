@@ -1,6 +1,6 @@
 import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { useRef, useState, type ReactNode } from 'react'
-import type { FactorCurveKind, FactorPoint, FactorSummary, ProjectSummary, SpreadPartition, StrategySummary } from '../api'
+import type { FactorCurveKind, FactorPoint, FactorSummary, SpreadPartition, StrategySummary } from '../api'
 import { partitionLabel, splitLocalCurve } from '../components/spreadBasis'
 import { when } from '../format'
 import { testVisible } from '../pages/testGate'
@@ -19,19 +19,6 @@ export const FACTOR_FILTERS = ['All', 'Supported', 'Inconclusive', 'Not tested',
 export function filterCounts<T>(rows: T[], filters: readonly string[], state: (r: T) => string) {
   return Object.fromEntries(filters.map(f => [f, f === 'All' ? rows.length : rows.filter(r => state(r) === f).length]))
 }
-
-/**
- * The library object type of a Project. A Project that publishes a Portfolio (strategy) projection is a strategy or a
- * multi-lane desk even when it also carries the Factor Study it inherited; only a Project with a Factor projection and
- * no strategy projection is a Factor object.
- */
-export type LibraryKind = 'factor' | 'strategy'
-export function libraryKind(p: Pick<ProjectSummary, 'library'>): LibraryKind | null {
-  if (p.library?.strategy) return 'strategy'
-  if (p.library?.factor) return 'factor'
-  return null
-}
-export const isFactorProject = (p: Pick<ProjectSummary, 'library'>) => libraryKind(p) === 'factor'
 
 const value = (v: number | null | undefined, digits: number, signed = false) => v == null ? '—' : `${signed && v >= 0 ? '+' : ''}${v.toFixed(digits)}`
 export const factorMetricLine = (s: FactorSummary) => s.validation
@@ -176,7 +163,7 @@ export function GroupMean({ label, value, digits, unit = '' }: { label: string; 
  * single headingless section when grouping is off. A group heading is a collapsible row with its count and a summary.
  * `fadeKey` remounts the bodies so a filter switch cross-fades the new rows in.
  */
-export function LibraryTable({ kind, columns, sections, footer, sort, onSort, density = 'comfortable', fadeKey = '' }: { kind: LibraryKind; columns: LibraryColumn[]; sections: LibrarySection[]; footer: ReactNode; sort?: Sort; onSort?: (key: string) => void; density?: Density; fadeKey?: string }) {
+export function LibraryTable({ kind, columns, sections, footer, sort, onSort, density = 'comfortable', fadeKey = '' }: { kind: 'factor' | 'strategy'; columns: LibraryColumn[]; sections: LibrarySection[]; footer: ReactNode; sort?: Sort; onSort?: (key: string) => void; density?: Density; fadeKey?: string }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const flip = (id: string) => setCollapsed(prev => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next })
   return <div className={`library-list library-list--${kind}`} data-density={density} data-measure="grid">

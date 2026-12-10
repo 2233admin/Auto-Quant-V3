@@ -100,7 +100,7 @@ function RunObjectTags({ object }: { object: RunObject }) {
 }
 
 /** Objects whose name contains the query, case-insensitively; an empty query keeps them all. */
-export const searchObjects = (objects: RunObject[], query: string) => {
+export const searchObjects = <T extends { name: string }>(objects: T[], query: string) => {
   const needle = query.trim().toLowerCase()
   return needle ? objects.filter(o => o.name.toLowerCase().includes(needle)) : objects
 }

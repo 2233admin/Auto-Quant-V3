@@ -60,7 +60,7 @@ function desk(sessions: SessionSnapshot[] = [deskSession, factorSession], studyI
     runs: [run(R0, '2026-12-01T00:00:00+00:00', 1.1), run(R1, '2026-12-01T01:00:00+00:00', 1.3), run(R2, '2026-12-01T02:00:00+00:00', 1.2)],
     sessions,
     portfolioExplorer: { run: { id: R1 }, parameterNeighborhood: { available: true, policy: { configurationCount: 9, baseConfigurationId: 'base' }, validation: { configurations: [{ id: 'raw-best', netSharpe: 98765 }] }, test: { configurations: [{ netSharpe: 87654 }] } } },
-    library: { factor: null, strategy: { state: 'Backtested', studyId, updatedAt: null, points: [] } },
+    library: { factors: [], strategies: [{ state: 'Backtested', studyId, updatedAt: null, points: [] }] },
   } as unknown as ProjectSnapshot
 }
 
@@ -277,7 +277,7 @@ const lineage = {
 
 test('Change parameters is on the Strategy origin, needs actions and a published mandate, and says why when blocked', () => {
   setLanguage('en')
-  const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage } } } as unknown as ProjectSnapshot
+  const project = { ...desk(), library: { factors: [], strategies: [{ state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage }] } } as unknown as ProjectSnapshot
   const origin = html(ON, <StrategyOrigin project={project} />)
   assert.match(origin, /<button type="button" class="abtn" data-surface="change-parameters">Change parameters<\/button>/)
   assert.match(origin, /<dialog class="adialog" aria-label="Change parameters: new strategy">/)
@@ -327,9 +327,9 @@ test('the desk’s mandate question is on the Strategy origin and prefills Chang
   setLanguage('en')
   const question = 'Does the ranking hold after costs on hourly crypto?'
   const asked = { ...lineage, mandate: { ...deskMandate, question } } as unknown as StrategyLineage
-  const project = { ...desk(), library: { strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage: asked } } } as unknown as ProjectSnapshot
+  const project = { ...desk(), library: { factors: [], strategies: [{ state: 'Backtested', studyId: STUDY, updatedAt: null, points: [], lineage: asked }] } } as unknown as ProjectSnapshot
   assert.match(html(ON, <StrategyOrigin project={project} />), /<dt>Strategy question<\/dt><dd translate="no">Does the ranking hold after costs on hourly crypto\?<\/dd>/)
-  assert.doesNotMatch(html(ON, <StrategyOrigin project={{ ...project, library: { strategy: { ...project.library!.strategy!, lineage } } } as unknown as ProjectSnapshot} />), /Strategy question/)
+  assert.doesNotMatch(html(ON, <StrategyOrigin project={{ ...project, library: { factors: [], strategies: [{ ...project.library!.strategies[0], lineage }] } } as unknown as ProjectSnapshot} />), /Strategy question/)
   const next = deskConversion(conversion, asked.mandate, 'desk-2')
   assert.equal(next.defaults.question, question)
   assert.equal(deskConversion(conversion, { ...deskMandate, question: '  ' } as NonNullable<StrategyLineage['mandate']>, 'desk-2').defaults.question, 'Does it survive costs?', 'a blank question keeps the source default')
@@ -339,7 +339,7 @@ test('the desk’s mandate question is on the Strategy origin and prefills Chang
 })
 
 test('Change parameters reads the source Factor route and prefills it, or shows the refusal Core published', async () => {
-  const project = (route: unknown) => ({ projects: [{ id: 'source', library: { factor: { buildStrategy: route } } }] })
+  const project = (route: unknown) => ({ projects: [{ id: 'source', runs: [], library: { factors: [{ buildStrategy: route }], strategies: [] } }] })
   const ready = await withServer(() => project({ mode: 'convert', reasonCode: 'convertible', reason: '', conversion }), () => loadDeskConversion('desk', lineage))
   assert.deepEqual(ready.calls.map((c) => c.url), ['/api/v1/project?id=source'])
   assert.equal(ready.value.state, 'ready')

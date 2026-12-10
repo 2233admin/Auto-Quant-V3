@@ -68,7 +68,7 @@ const desk = (id: string) => ({
   runs: [{ id: R1, status: 'succeeded', studyId: STUDY, subject: { kind: 'factor', name: 'f' }, primaryMetric: 'validation_net_sharpe', primaryValue: 1.3, startedAt: '2026-12-01T01:00:00+00:00', summary: '' }],
   sessions: [] as SessionSnapshot[],
   portfolioExplorer: { run: { id: R1 }, parameterNeighborhood: { available: false } },
-  library: { factor: null, strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [] } },
+  library: { factors: [], strategies: [{ state: 'Backtested', studyId: STUDY, updatedAt: null, points: [] }] },
 }) as unknown as ProjectSnapshot
 
 const rank = { meanRankIc: 0.12, meanPearsonIc: 0.11, hacTStatistic: 2.5, hacNormalPValue: 0.01, rankHitRate: 0.6, rankIcir: 0.5, rankIcStandardDeviation: 0.2, observations: 30, minimumObservations: 20, sufficient: true }

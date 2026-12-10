@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import type { ArchivedProject, FactorSummary, ProjectSummary, WorkspaceSummary } from '../api'
+import type { ArchivedProject, FactorSummary, WorkspaceSummary } from '../api'
 import { useOptionalActions } from '../actions/ActionsContext'
 import { ManifestCheck } from '../components/DataCheck'
 import { annualizationNote, spreadTitle } from '../components/spreadBasis'
@@ -12,10 +12,11 @@ import { translate, uiTemplate, uiText, useLanguage } from '../i18n'
 import { OverlapLine } from '../pages/FactorRedundancy'
 import { NewIdeaDialog } from '../pages/NewIdeaDialog'
 import { routeHref } from '../route'
-import { FACTOR_FILTERS, FactorSpark, factorCurveDrawable, factorMetricLine, factorPoints, filterCounts, GroupMean, isFactorProject, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitle, LibraryViewControls, type LibraryColumn, groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './LibraryCards'
+import { FACTOR_FILTERS, FactorSpark, factorCurveDrawable, factorMetricLine, factorPoints, filterCounts, GroupMean, labels, LibraryFilter, LibraryRow, LibraryTable, LibraryTitle, LibraryViewControls, type LibraryColumn, groupRows, meanOf, nextSort, sortRows, useLibraryView, type Sort } from './LibraryCards'
 import { useFactorLibraryLayout } from './libraryView'
 import { assetClassLabel, factorSplit as splitOf, factorValidation as validationOf, indexFactors, selectFactors, UNDECLARED_CLASS } from './factorFacets'
 import { researchReferences, ResearchReferences } from './FactorResearch'
+import { entryKey, factorEntries, type FactorEntry } from './lanes'
 import { ARCHIVE_ID, ArchiveButton, archiveBlocked, ProjectActionModal, RESTORE_ID, RestoreButton, restoreBlocked, useArchiveCatalog, type ArchiveCatalog, type ProjectActionRequest, type ProjectActionResult } from './projectArchive'
 
 const SPLITS = ['All', 'Development', 'No validation data']
@@ -27,14 +28,13 @@ const COLUMNS: LibraryColumn[] = [
   { label: 'Actions', className: 'end' },
 ]
 const DEFAULT_SORT: Sort = { key: 'updated', dir: -1 }
-const factorOf = (p: ProjectSummary) => p.library!.factor!
-const SORTERS: Record<string, (p: ProjectSummary) => string | number | null | undefined> = {
-  name: p => p.name, ic: p => validationOf(p)?.meanRankIc, hac: p => validationOf(p)?.hacTStatistic, trials: p => factorOf(p).trials, updated: p => factorOf(p).updatedAt,
+const SORTERS: Record<string, (e: FactorEntry) => string | number | null | undefined> = {
+  name: e => e.project.name, ic: e => validationOf(e)?.meanRankIc, hac: e => validationOf(e)?.hacTStatistic, trials: e => e.factor.trials, updated: e => e.factor.updatedAt,
 }
 const SORT_COLUMNS = COLUMNS.flatMap(c => c.sortKey ? [{ label: c.label, key: c.sortKey }] : [])
 const GROUPS = FACTOR_FILTERS.filter(f => f !== 'All')
-const factorHref = (p: ProjectSummary) => routeHref({ view: 'factor', id: p.id, study: factorOf(p).studyId }) + '&idea=1'
-const hacText = (p: ProjectSummary) => num(validationOf(p)?.hacTStatistic, 1)
+const factorHref = ({ project, factor }: FactorEntry) => routeHref({ view: 'factor', id: project.id, study: factor.studyId }) + '&idea=1'
+const hacText = (e: FactorEntry) => num(validationOf(e)?.hacTStatistic, 1)
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const percent = (v: number | null | undefined) => (finite(v) ? v * 100 : null)
 
@@ -58,6 +58,12 @@ function FactorKindTag({ assetClass, factor }: { assetClass: string; factor: Fac
   return <span className="factor-card-kind" data-tag="kind" title={frequency ? [translate(language, 'Bar frequency of the dataset of this Run', '该运行数据集的K线周期'), source].filter(Boolean).join(' · ') : undefined} translate="no">{text}</span>
 }
 
+/** The Study a card is, named only when its Project has more than one Factor Study; nothing otherwise. */
+function StudyTag({ entry: { project, factor } }: { entry: FactorEntry }) {
+  if ((project.library?.factors.length ?? 0) < 2) return null
+  return <span className="factor-card-kind" data-tag="study" title={factor.studyId} translate="no">{factor.studyName || factor.studyId}</span>
+}
+
 /** `node` with `note` as its hover title; unchanged without a note. */
 export const titled = (note: string | undefined, node: ReactNode) => (note ? <span title={note}>{node}</span> : node)
 
@@ -67,11 +73,11 @@ export const titled = (note: string | undefined, node: ReactNode) => (note ? <sp
  * figures (a single-asset factor publishes no return) keeps the rank IC line with its HAC t, trial count and the per-bar
  * spread mean when published.
  */
-function FactorMetricLine({ project }: { project: ProjectSummary }) {
+function FactorMetricLine({ entry }: { entry: FactorEntry }) {
   const language = useLanguage()
   const t = (en: string, zh: string) => translate(language, en, zh)
-  const factor = factorOf(project)
-  const validation = validationOf(project)
+  const { factor } = entry
+  const validation = validationOf(entry)
   const spread = validation ? factor.validationSpread : null
   if (spread && [spread.totalReturn, spread.annualizedSharpe, spread.annualizedReturn].some(finite)) {
     const basis = annualizationNote(spread.annualization)
@@ -86,29 +92,29 @@ function FactorMetricLine({ project }: { project: ProjectSummary }) {
   const spreadMean = spread?.meanPerBar
   return <p className="factor-card-line">
     <span>{uiText('Validation rank IC')}</span> <span data-sign-area="library-headline"><SignedValue value={validation?.meanRankIc} digits={3} focal /></span>
-    <span> · {uiText('HAC t')} <span className="mono">{hacText(project)}</span> · {uiText('Trials')} <span className="mono">{factor.trials}</span></span>
+    <span> · {uiText('HAC t')} <span className="mono">{hacText(entry)}</span> · {uiText('Trials')} <span className="mono">{factor.trials}</span></span>
     {finite(spreadMean) && <span> · {t('Long-short mean per bar', '多空每K线均值')} <span className="mono">{signedNumber(spreadMean * 100, 3, '%')}</span></span>}
     <MetricListInfo ids={['meanRankIc', 'hacT', 'trialsCounted', ...(finite(spreadMean) ? ['spreadMeanPerBar' as const] : [])]} label={t('Card metric definitions', '卡片指标定义')} />
   </p>
 }
 
-const runHref = (project: ProjectSummary, run: string) => routeHref({ view: 'run', id: project.id, run })
+const runHref = (projectId: string, run: string) => routeHref({ view: 'run', id: projectId, run })
 
 /** The described Run's role (baseline, leader or latest), linking to that Run; nothing from older Cores. */
-export function RunRoleTag({ project }: { project: ProjectSummary }) {
-  const { runId, role } = factorOf(project)
+export function RunRoleTag({ entry: { project, factor } }: { entry: FactorEntry }) {
+  const { runId, role } = factor
   if (!runId || !role) return null
-  return <a className="factor-card-role" data-role={role} href={runHref(project, runId)} title={runId}>{roleWord(role)}</a>
+  return <a className="factor-card-role" data-role={role} href={runHref(project.id, runId)} title={runId}>{roleWord(role)}</a>
 }
 
 /** "Latest attempt: Inconclusive", linking to that Run, when the latest attempt is not the described Run; nothing otherwise. */
-export function LatestAttempt({ project, as = 'p' }: { project: ProjectSummary; as?: 'p' | 'span' }) {
+export function LatestAttempt({ entry: { project, factor }, as = 'p' }: { entry: FactorEntry; as?: 'p' | 'span' }) {
   const language = useLanguage()
-  const { runId, latestRunId, latestVerdict } = factorOf(project)
+  const { runId, latestRunId, latestVerdict } = factor
   if (!latestRunId || latestRunId === runId) return null
   const verdict = latestVerdict ? (language === 'zh' ? labels[latestVerdict] ?? uiText(latestVerdict) : latestVerdict) : '—'
   const Tag = as
-  return <Tag className="factor-card-latest" data-verdict={latestVerdict ?? undefined}><a href={runHref(project, latestRunId)} title={latestRunId}>{uiTemplate('Latest attempt: {0}', [verdict])}</a></Tag>
+  return <Tag className="factor-card-latest" data-verdict={latestVerdict ?? undefined}><a href={runHref(project.id, latestRunId)} title={latestRunId}>{uiTemplate('Latest attempt: {0}', [verdict])}</a></Tag>
 }
 
 /** Archive in a list row's actions cell: the card's button, its reason named for assistive technology when blocked. */
@@ -117,17 +123,18 @@ export function RowArchive({ name, blocked, onArchive }: { name: string; blocked
   return <><ArchiveButton name={name} blocked={blocked} reasonId={reasonId} onArchive={onArchive} />{blocked && <span id={reasonId} className="sr-only">{blocked}</span>}</>
 }
 
-function FactorCard({ project, assetClass, blocked, onArchive }: { project: ProjectSummary; assetClass: string; blocked: string | null; onArchive: () => void }) {
+function FactorCard({ entry, assetClass, blocked, onArchive }: { entry: FactorEntry; assetClass: string; blocked: string | null; onArchive: () => void }) {
   const language = useLanguage()
   const reasonId = useId()
-  const factor = factorOf(project)
-  const validation = validationOf(project)
+  const { project, factor } = entry
+  const validation = validationOf(entry)
   const description = factor.expression || project.description || factor.question
   const points = validation ? factorPoints(factor) : []
   return <li className="factor-card">
     <header>
-      <h3 title={project.name} translate="no"><a className="factor-card-link" href={factorHref(project)} aria-label={`${translate(language, 'Factor analysis', '因子分析')} · ${project.name}`}>{project.name}</a></h3>
+      <h3 title={project.name} translate="no"><a className="factor-card-link" href={factorHref(entry)} aria-label={`${translate(language, 'Factor analysis', '因子分析')} · ${project.name}`}>{project.name}</a></h3>
       <span className="factor-card-tags">
+        <StudyTag entry={entry} />
         <FactorKindTag assetClass={assetClass} factor={factor} />
         <ArchiveButton name={project.name} blocked={blocked} reasonId={reasonId} onArchive={onArchive} />
         {blocked && <span id={reasonId} className="sr-only">{blocked}</span>}
@@ -135,14 +142,14 @@ function FactorCard({ project, assetClass, blocked, onArchive }: { project: Proj
     </header>
     <p className="factor-card-description" title={description}>{description}</p>
     <div className="factor-card-trend">
-      <FactorMetricLine project={project} />
+      <FactorMetricLine entry={entry} />
       {validation && <FactorSpark kind={factor.curveKind} points={points} partition={factor} />}
     </div>
-    <LatestAttempt project={project} />
+    <LatestAttempt entry={entry} />
     <ManifestCheck projectId={project.id} marketData={project.marketData} />
     <footer>
       <span className="factor-card-state" data-state={factor.verdict}>{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
-      <RunRoleTag project={project} />
+      <RunRoleTag entry={entry} />
       <span title={factor.updatedAt ?? undefined}>{factor.updatedAt ? `${uiText('Last updated')} · ${when(factor.updatedAt)}` : uiText('Not run')}</span>
     </footer>
   </li>
@@ -202,13 +209,13 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
   // Archives and restores confirmed on this page, by Project id, so the grid and the Archived list follow at once.
   const [overrides, setOverrides] = useState<Overrides>(new Map())
   const [pending, setPending] = useState<ProjectActionRequest | null>(null)
-  const all = useMemo(() => (workspace?.projects ?? []).filter(isFactorProject), [workspace])
-  const rows = useMemo(() => all.filter(p => overrides.get(p.id)?.archived !== true), [all, overrides])
+  const all = useMemo(() => factorEntries(workspace?.projects ?? []), [workspace])
+  const rows = useMemo(() => all.filter(e => overrides.get(e.project.id)?.archived !== true), [all, overrides])
   const references = useMemo(() => researchReferences(workspace), [workspace])
   const invalidReferences = workspace?.projects.some(p => p.library?.factorReferences?.invalid) ?? false
   const showFormal = rows.length > 0 || references.length === 0
   const index = useMemo(() => indexFactors(rows), [rows])
-  const classOf = (p: ProjectSummary) => index.classOf.get(p) ?? UNDECLARED_CLASS
+  const classOf = (e: FactorEntry) => index.classOf.get(e) ?? UNDECLARED_CLASS
   // Verdict and asset class are both tab facets; `selection.assetClass` is the class in effect. Cards and list share `shown`.
   const selection = useMemo(() => selectFactors(index, { query, split: evidence, verdict: filter, assetClass }), [index, query, evidence, filter, assetClass])
   const splitCounts = filterCounts(rows, SPLITS, splitOf)
@@ -227,7 +234,7 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
     ? { placeholder: t('Search name, id, expression, notes or assets', '搜索名称、ID、表达式、备注或资产'), title: t('Matches name, Project id, question, expression, description, hypotheses, declared and prediction assets, asset class and dataset id.', '匹配名称、项目 ID、问题、表达式、描述、假设、声明资产与预测资产、资产类别以及数据集 ID。') }
     : { placeholder: t('Search name, formula, notes or tags', '搜索名称、公式、说明或标签'), title: t('Matches reference name and id, Project name, formula, meaning, usage, evidence, market, tags and strategy uses.', '匹配参考名称与 ID、项目名称、公式、含义、用法、证据、市场、标签及使用它的策略。') }
   const groups = view.grouped
-    ? groupRows(shown, GROUPS, p => factorOf(p).verdict).filter(g => g.rows.length).map(g => ({ ...g, heading: { label: language === 'zh' ? labels[g.id] ?? g.id : g.id, count: g.rows.length, summary: <GroupMean label={uiText('Mean IC')} value={meanOf(g.rows.map(p => validationOf(p)?.meanRankIc))} digits={3} /> } }))
+    ? groupRows(shown, GROUPS, e => e.factor.verdict).filter(g => g.rows.length).map(g => ({ ...g, heading: { label: language === 'zh' ? labels[g.id] ?? g.id : g.id, count: g.rows.length, summary: <GroupMean label={uiText('Mean IC')} value={meanOf(g.rows.map(e => validationOf(e)?.meanRankIc))} digits={3} /> } }))
     : [{ id: 'all', rows: shown, heading: undefined }]
   const footer = shown.length ? uiTemplate('Factors shown: {0}', [shown.length])
     : rows.length ? t('No factors match these filters.', '没有符合筛选条件的因子。')
@@ -239,16 +246,16 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
     // The archive is synchronous: reload the Workspace and the catalog the way a finished job does.
     actions?.jobFinished()
   }
-  const row = (p: ProjectSummary) => {
-    const s = factorOf(p)
-    const v = validationOf(p)
+  const row = (e: FactorEntry) => {
+    const { project: p, factor: s } = e
+    const v = validationOf(e)
     const points = v ? factorPoints(s) : []
-    return <LibraryRow key={p.id} name={p.name} badge={s.verdict} metric={v ? factorMetricLine(s) : uiTemplate('{0} · Trials {1}', [uiText(s.verdict), s.trials])}
-      headline={v ? { value: v.meanRankIc, digits: 3, label: 'Rank IC' } : undefined} numbers={[hacText(p), s.trials]}
+    return <LibraryRow key={entryKey(p.id, s.studyId)} name={p.name} badge={s.verdict} metric={v ? factorMetricLine(s) : uiTemplate('{0} · Trials {1}', [uiText(s.verdict), s.trials])}
+      headline={v ? { value: v.meanRankIc, digits: 3, label: 'Rank IC' } : undefined} numbers={[hacText(e), s.trials]}
       overlap={<OverlapLine projectId={p.id} redundancy={s.redundancy} validationIc={v?.meanRankIc} />} curve={factorCurveDrawable(s.curveKind, points) ? <FactorSpark kind={s.curveKind} points={points} partition={s} /> : null}
-      updated={s.updatedAt} href={factorHref(p)} go={go} actionLabel={t('Factor analysis', '因子分析')}
+      updated={s.updatedAt} href={factorHref(e)} go={go} actionLabel={t('Factor analysis', '因子分析')}
       actions={<RowArchive name={p.name} blocked={archiveBlocked(catalog, p.id)} onArchive={() => setPending({ actionId: ARCHIVE_ID, project: p.id, name: p.name })} />}
-      tags={<><FactorTags assetClass={classOf(p)} dataset={s.dataset} /><RunRoleTag project={p} /><LatestAttempt project={p} as="span" /></>}
+      tags={<><StudyTag entry={e} /><FactorTags assetClass={classOf(e)} dataset={s.dataset} /><RunRoleTag entry={e} /><LatestAttempt entry={e} as="span" /></>}
       check={<ManifestCheck projectId={p.id} marketData={p.marketData} />} />
   }
   return <div className="pg object-library factors-library" data-layout={layout}>
@@ -283,7 +290,7 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
         : <div className="factor-card-results">
           {groups.filter(g => g.rows.length).map(g => <section key={g.id} aria-label={g.heading?.label ?? t('Factor results', '因子结果')}>
             {g.heading && <h2 className="factor-card-group">{g.heading.label} <span>{g.heading.count}</span> {g.heading.summary}</h2>}
-            <ul className="factor-card-grid">{g.rows.map(p => <FactorCard key={p.id} project={p} assetClass={classOf(p)} blocked={archiveBlocked(catalog, p.id)} onArchive={() => setPending({ actionId: ARCHIVE_ID, project: p.id, name: p.name })} />)}</ul>
+            <ul className="factor-card-grid">{g.rows.map(e => <FactorCard key={entryKey(e.project.id, e.factor.studyId)} entry={e} assetClass={classOf(e)} blocked={archiveBlocked(catalog, e.project.id)} onArchive={() => setPending({ actionId: ARCHIVE_ID, project: e.project.id, name: e.project.name })} />)}</ul>
           </section>)}
           <p className="library-end" role="status">{footer}</p>
         </div>}

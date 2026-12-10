@@ -78,7 +78,8 @@ export type FactorSummary = SpreadPartition & {
   latestVerdict?: string | null
   redundancy?: FactorRedundancy | null
   buildStrategy?: StrategyRoute
-  studyId: string; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
+  /** The Factor Study this card is: a Project lists one card per Factor Study. */
+  studyId: string; studyName?: string | null; verdict: 'Supported' | 'Inconclusive' | 'Not tested' | 'Could not be tested'
   question: string; expression: string; bound: boolean
   /** The Project's request file as written; one made by `aq project intake` carries neither policy, so both are optional. */
   request: { horizonPolicy?: { primaryForwardBars?: number }; factorPolicy?: { predictionAssets?: string[] } } | null
@@ -120,10 +121,11 @@ export type StrategyLineage = {
 }
 export type StrategySummary = {
   state: 'Backtested' | 'Defined' | 'Tuned'; updatedAt: string | null; points: LibraryPoint[]
-  studyId?: string | null; lineage?: StrategyLineage | null
+  /** The Portfolio Study this card is: a Project lists one card per Portfolio Study. */
+  studyId: string; studyName?: string | null; lineage?: StrategyLineage | null
   evidence?: { runId: string; researchFamily: SelectionIntegrity['researchFamily']; selectionAdjustment: StrategyAdjustment; noiseFrontier?: PortfolioNoiseFrontier } | null
   net: { totalReturn?: number | null; sharpe?: number | null; maximumDrawdown?: number | null } | null
-  /** The desk's bound Research Request (same shape as `library.factor.request`); null without verified intake, absent on older servers. */
+  /** The desk's bound Research Request (same shape as a factor card's `request`); null without verified intake, absent on older servers. */
   request?: unknown
   /** Completed validation position episodes of the card's Run; the key is omitted when unpublished. */
   trades?: number | null
@@ -149,8 +151,12 @@ export type FactorReference = {
     daily: { day: string; first: string; second: string; cash: boolean; momentum: number; kit: number; control: number }[]
   }
 }
+/**
+ * A Project's research lines as library cards (`autoquant/studio_library.py`): one factor card per Factor Study and one
+ * strategy card per Portfolio Study, in the Project's Study order. A Project with both lanes is in both libraries.
+ */
 export type LibrarySummary = {
-  factor: FactorSummary | null; strategy: StrategySummary | null
+  factors: FactorSummary[]; strategies: StrategySummary[]
   factorReferences?: { factors: FactorReference[]; invalid: boolean }
 }
 

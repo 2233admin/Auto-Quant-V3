@@ -88,8 +88,8 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
         trial = hidden["sessions"][0]["decisionMatrix"]["trials"][1]
         self.assertEqual(trial["verdict"], experiment.result["verdict"])
         self.assertIsNone(trial["metrics"]["testMeanIc"])
-        card = hidden["library"]["factor"]
-        self.assertEqual(card["verdict"], mixed["library"]["factor"]["verdict"])
+        card = hidden["library"]["factors"][0]
+        self.assertEqual(card["verdict"], mixed["library"]["factors"][0]["verdict"])
         self.assertEqual(card["validation"]["meanRankIc"], validation_ic)
         self.assertIs(card["testAudit"], False)
         self.assertEqual({p["split"] for p in card["points"]}, {"train", "validation"})
@@ -240,6 +240,8 @@ class StudioSnapshotVisibilityTests(unittest.TestCase):
                 abs_tol=1e-9,
             )
         )
-        strategy = hidden["library"]["strategy"]
+        strategy = hidden["library"]["strategies"][0]
         self.assertEqual(strategy["net"], viability["validation"]["net"])
-        self.assertEqual(strategy["state"], visible["library"]["strategy"]["state"])
+        self.assertEqual(
+            strategy["state"], visible["library"]["strategies"][0]["state"]
+        )

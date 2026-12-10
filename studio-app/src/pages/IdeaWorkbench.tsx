@@ -1,6 +1,7 @@
 import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getJson, type FactorDiagnostics, type ProjectSnapshot, type RunRow, type SessionSnapshot } from '../api'
+import { factorCard } from '../library/lanes'
 import { withheldFor } from './AuditWithheld'
 import { useActions } from '../actions/ActionsContext'
 import { ActionHttpError } from '../actions/client'
@@ -145,9 +146,12 @@ export function changeLines(rows: ParamRow[], frozen: ParamValues, changes: Vari
   return lines.filter((line): line is ChangeLine => !!line)
 }
 
-/** `projectIds` are the Workspace's Project ids when known; a generated variant id avoids them. */
-export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapshot; projectIds?: string[] }) {
-  const STUDY = project.library?.factor?.studyId ?? 'ohlcv-factor-quality'
+/**
+ * The workbench of one Factor Study: `study`, or the Project's first Factor Study when the address names none.
+ * `projectIds` are the Workspace's Project ids when known; a generated variant id avoids them.
+ */
+export function IdeaWorkbench({ project, study, projectIds }: { project: ProjectSnapshot; study?: string; projectIds?: string[] }) {
+  const STUDY = factorCard(project, study)?.studyId ?? study ?? 'ohlcv-factor-quality'
   const { state, version, jobFinished, hideDock, go } = useActions()
   const b = state.mode === 'on' ? state.bootstrap : null
   const catalog = useCatalog(project.id)
@@ -204,7 +208,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
 
   const reload = useCallback(async () => {
     if (!b) {
-      const f = project.library?.factor
+      const f = factorCard(project, STUDY)
       setIdea({ hypothesis: f?.question ?? project.description, hypothesisSha256: '', verdictPolicy: 'factor-idea-development-v1', bound: f?.bound || project.runs.length > 0, frozen: project.runs.length > 0, initialAuthored: true, request: f?.request ?? null, bindings: [], jobs: [], evidence: f?.evidence ?? null })
       return
     }
@@ -213,7 +217,7 @@ export function IdeaWorkbench({ project, projectIds }: { project: ProjectSnapsho
     const researchJobs = data.jobs.filter(j => RESEARCH_JOBS.includes(j.actionId))
     if (researchJobs.length) setJob(researchJobs[0])
     if (!data.bound) setPackages(await getDatasets(b))
-  }, [b, project.id, project.library])
+  }, [b, project.id, project.library, STUDY])
   useEffect(() => { reload().catch(e => setError(errorText(e))) }, [reload, version, project.runs.length])
   // A package chosen in the New factor dialog is preselected once, when the server lists it.
   const preset = useRef(false)

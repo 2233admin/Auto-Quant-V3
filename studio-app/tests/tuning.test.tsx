@@ -97,8 +97,10 @@ const actionsOn = (node: ReactElement) => renderToStaticMarkup(<ActionsProvider 
 
 // ------------------------------------------------------------------- list pane and task dropdown
 
+/** A Project whose Sessions' Studies are cards of the `kind` library (none for null). */
 const loaded = (id: string, name: string, kind: 'factor' | 'strategy' | null, sessions: SessionSnapshot[]): Loaded => {
-  const library = kind ? { [kind]: {} } : undefined
+  const cards = [...new Set(sessions.map((s) => s.session?.studyId ?? 'ohlcv-factor-quality'))].map((studyId) => ({ studyId }))
+  const library = kind ? { factors: kind === 'factor' ? cards : [], strategies: kind === 'strategy' ? cards : [] } : undefined
   return { summary: { id, name, library, latestRunAt: null } as never, state: 'ready', project: { ...project(...sessions), id, name, library } as ProjectSnapshot }
 }
 const dated = (id: string, updatedAt: string, metric = 'validation_mean_ic') => session({ session: { id, status: 'active', studyId: 'ohlcv-factor-quality', leader: { runId: 'run-3' }, updatedAt }, decisionMatrix: { ...session().decisionMatrix, objective: { direction: 'maximize', metric } } as SessionSnapshot['decisionMatrix'] })
@@ -110,9 +112,9 @@ const workspace = () => [
 const page = (initial?: TuningInitial, all = workspace()) => renderToStaticMarkup(<TuningView all={all} go={() => {}} initial={initial} />)
 
 test('the list holds Projects with a Session, newest update first, and the first card is selected', () => {
-  assert.deepEqual(tuningObjects(workspace()).map((o) => [o.id, o.kind, o.count, o.latestAt]), [
-    ['desk', 'strategy', 2, '2026-11-05T09:30:00Z'],
-    ['momentum', 'factor', 1, '2026-11-02T08:00:00Z'],
+  assert.deepEqual(tuningObjects(workspace()).map((o) => [o.id, o.kinds, o.count, o.latestAt]), [
+    ['desk', ['strategy'], 2, '2026-11-05T09:30:00Z'],
+    ['momentum', ['factor'], 1, '2026-11-02T08:00:00Z'],
   ])
   const html = page({ trials: { data: trials() } })
   assert.match(html, /<nav class="run-objects tn-objects" aria-label="Projects"><input class="run-object-search" type="search"/)
@@ -134,6 +136,17 @@ test('the list holds Projects with a Session, newest update first, and the first
   assert.match(missing, /aria-current="true" title="Rotation desk"/)
   assert.match(page(undefined, [loaded('idle', 'Idle', 'factor', [])]), /No Session in this Workspace\./)
   assert.match(inChinese(() => page()), /<span class="run-object-kind">策略<\/span> · 2 个调优任务/)
+})
+
+test('a desk tuning a Factor Study and a Portfolio Study is listed under both kinds; a governed RL Session adds neither', () => {
+  const both = { ...loaded('desk', 'Rotation desk', null, []), summary: { id: 'desk', name: 'Rotation desk', latestRunAt: null, library: { factors: [{ studyId: 'f' }], strategies: [{ studyId: 'p' }] } } as never }
+  both.project = { ...project(dated('s-f', '2026-11-02T00:00:00Z'), dated('s-rl', '2026-11-04T00:00:00Z')), id: 'desk', name: 'Rotation desk', library: both.summary.library } as ProjectSnapshot
+  both.project.sessions[0].session!.studyId = 'f'
+  both.project.sessions[1].session!.studyId = 'rl'
+  assert.deepEqual(tuningObjects([both]).map((o) => o.kinds), [['factor']])
+  both.project.sessions[1].session!.studyId = 'p'
+  assert.deepEqual(tuningObjects([both]).map((o) => o.kinds), [['factor', 'strategy']])
+  for (const kind of ['factor', 'strategy'] as const) assert.match(page({ kind }, [both]), /aria-current="true" title="Rotation desk"><span class="run-object-name" translate="no">Rotation desk<\/span><span class="run-object-meta"><span class="run-object-kind">factor<\/span> · <span class="run-object-kind">strategy<\/span> · 2 tuning tasks/)
 })
 
 test('the task dropdown lists Sessions newest first and the chosen Session drives the page', () => {

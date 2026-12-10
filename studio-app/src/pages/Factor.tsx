@@ -2,6 +2,7 @@ import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getJson, type FactorDiagnostics, type FactorNoiseFrontier, type ProjectSnapshot, type RankSummary, type RunRow } from '../api'
+import { factorCard } from '../library/lanes'
 import { Glyph, Icon } from '../design/icons'
 import { signedNumber } from '../design/signConvention'
 import { num, plural, when } from '../format'
@@ -449,7 +450,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               </div>
               <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />
-              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
+              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={factorCard(project, study.run.studyId)?.buildStrategy} shownRunId={study.run.id} />
               <RunTools projectId={project.id} runId={study.run.id} />
             </div>
           }

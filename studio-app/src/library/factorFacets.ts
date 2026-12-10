@@ -1,15 +1,15 @@
-import type { ProjectSummary } from '../api'
 import { getLanguage, translate } from '../i18n'
 import { FACTOR_FILTERS } from './LibraryCards'
+import type { FactorEntry } from './lanes'
 import { facetRows } from './libraryView'
 
 type Language = ReturnType<typeof getLanguage>
 
 /**
- * Search text, asset-class facet and toolbar selection of the Factor library rows. They read only what the library
- * projection publishes (`autoquant/studio_library.py`): the Project summary, the factor summary and the bound
- * `request.json` that projection copies verbatim. Nothing is inferred from names and no statistic is computed. Core copies
- * the request without re-validating it, so every request field is type-checked here before use.
+ * Search text, asset-class facet and toolbar selection of the Factor library rows, one per Factor Study. They read only
+ * what the library projection publishes (`autoquant/studio_library.py`): the Project summary, the Study's factor card and
+ * the bound `request.json` that projection copies verbatim. Nothing is inferred from names and no statistic is computed.
+ * Core copies the request without re-validating it, so every request field is type-checked here before use.
  */
 
 type DeclaredAsset = { symbol: string; assetClass: string | null }
@@ -28,7 +28,7 @@ function declaredAssets(request: unknown): DeclaredAsset[] {
 }
 
 const predictionAssets = (request: unknown): string[] => texts(field(field(request, 'factorPolicy'), 'predictionAssets'))
-const requestOf = (p: ProjectSummary): unknown => p.library?.factor?.request ?? null
+const requestOf = (e: FactorEntry): unknown => e.factor.request ?? null
 
 /** Core's research-request asset classes (`ASSET_CLASSES` in `autoquant/briefs.py`), in tab order. */
 export const ASSET_CLASSES = ['equity', 'fund', 'index', 'future', 'forex', 'crypto', 'other'] as const
@@ -56,9 +56,9 @@ export const assetClassLabel = (value: string, language: Language) => {
  * declares no class (a partial declaration is not a declaration). Context-only inputs outside the population do not
  * decide the class.
  */
-export const assetClassOf = (p: ProjectSummary): string => assetClassOfRequest(requestOf(p))
+export const assetClassOf = (e: FactorEntry): string => assetClassOfRequest(requestOf(e))
 
-/** `assetClassOf` for any bound Research Request (`library.factor.request` or `library.strategy.request`, same shape). */
+/** `assetClassOf` for any bound Research Request (a factor or strategy card's `request`, same shape). */
 export function assetClassOfRequest(request: unknown): string {
   const assets = declaredAssets(request)
   const population = new Set(predictionAssets(request))
@@ -73,7 +73,7 @@ export function assetClassOfRequest(request: unknown): string {
  * Tabs for the asset-class facet: `All`, then Core's classes that occur, any other published value, `Mixed` and
  * `Undeclared`. Empty when no row declares a class, so a library without declared classes shows no extra tabs.
  */
-export function assetClassOptions(rows: readonly ProjectSummary[], of: (p: ProjectSummary) => string = assetClassOf): string[] {
+export function assetClassOptions<T>(rows: readonly T[], of: (row: T) => string): string[] {
   const present = new Set(rows.map(of))
   if (![...present].some((c) => c !== UNDECLARED_CLASS)) return []
   const known: readonly string[] = ASSET_CLASSES
@@ -87,16 +87,16 @@ export function assetClassOptions(rows: readonly ProjectSummary[], of: (p: Proje
  * of the latest Run. Fields are joined by newlines so a query never matches across two fields. Boilerplate request text
  * (decision context, constraints) is left out because it is the same for every factor a template creates.
  */
-export function factorSearchText(p: ProjectSummary): string {
-  const factor = p.library?.factor
-  const request = requestOf(p)
-  const assetClass = assetClassOf(p)
+export function factorSearchText(e: FactorEntry): string {
+  const { project: p, factor } = e
+  const request = requestOf(e)
+  const assetClass = assetClassOf(e)
   const classes = assetClass === UNDECLARED_CLASS ? [] : [assetClass.replace(/^:/, ''), assetClassLabel(assetClass, 'en'), assetClassLabel(assetClass, 'zh')]
   return [
-    p.name, p.id, factor?.question, factor?.expression, p.description,
+    p.name, p.id, factor.question, factor.expression, p.description,
     field(request, 'title'), ...texts(field(request, 'hypotheses')),
     ...declaredAssets(request).map((a) => a.symbol), ...predictionAssets(request), ...classes,
-    field(factor?.dataset, 'id'),
+    field(factor.dataset, 'id'),
   ].filter(isText).join('\n').toLowerCase()
 }
 
@@ -107,21 +107,18 @@ export function matchesSearch(text: string, query: string): boolean {
 }
 
 /** The latest Run's published validation summary a row may show: none when the factor could not be tested. */
-export const factorValidation = (p: ProjectSummary) => {
-  const factor = p.library?.factor
-  return factor?.validation && factor.verdict !== 'Could not be tested' ? factor.validation : null
-}
+export const factorValidation = ({ factor }: FactorEntry) => factor.validation && factor.verdict !== 'Could not be tested' ? factor.validation : null
 /** Split filter value of a row. */
-export const factorSplit = (p: ProjectSummary) => (factorValidation(p) ? 'Development' : 'No validation data')
+export const factorSplit = (e: FactorEntry) => (factorValidation(e) ? 'Development' : 'No validation data')
 
 /** What the library toolbar selects: free-text query, split, verdict tab and asset-class tab. */
 export type FactorSelection = { query: string; split: string; verdict: string; assetClass: string }
 export const NO_SELECTION: FactorSelection = { query: '', split: 'All', verdict: 'All', assetClass: 'All' }
 
 /** Search text, asset class and asset-class tabs of every factor row, computed once per workspace payload. */
-export type FactorIndex = { rows: readonly ProjectSummary[]; text: Map<ProjectSummary, string>; classOf: Map<ProjectSummary, string>; classOptions: string[] }
-export function indexFactors(rows: readonly ProjectSummary[]): FactorIndex {
-  return { rows, text: new Map(rows.map((p) => [p, factorSearchText(p)])), classOf: new Map(rows.map((p) => [p, assetClassOf(p)])), classOptions: assetClassOptions(rows) }
+export type FactorIndex = { rows: readonly FactorEntry[]; text: Map<FactorEntry, string>; classOf: Map<FactorEntry, string>; classOptions: string[] }
+export function indexFactors(rows: readonly FactorEntry[]): FactorIndex {
+  return { rows, text: new Map(rows.map((e) => [e, factorSearchText(e)])), classOf: new Map(rows.map((e) => [e, assetClassOf(e)])), classOptions: assetClassOptions(rows, assetClassOf) }
 }
 
 /**
@@ -132,10 +129,10 @@ export function indexFactors(rows: readonly ProjectSummary[]): FactorIndex {
  */
 export function selectFactors(index: FactorIndex, selection: FactorSelection) {
   const assetClass = index.classOptions.includes(selection.assetClass) ? selection.assetClass : 'All'
-  const matching = index.rows.filter((p) => (selection.split === 'All' || factorSplit(p) === selection.split) && matchesSearch(index.text.get(p) ?? '', selection.query))
+  const matching = index.rows.filter((e) => (selection.split === 'All' || factorSplit(e) === selection.split) && matchesSearch(index.text.get(e) ?? '', selection.query))
   const facets = facetRows(matching, [
-    { options: FACTOR_FILTERS, selected: selection.verdict, of: (p) => p.library?.factor?.verdict ?? '' },
-    { options: index.classOptions, selected: assetClass, of: (p) => index.classOf.get(p) ?? UNDECLARED_CLASS },
+    { options: FACTOR_FILTERS, selected: selection.verdict, of: (e) => e.factor.verdict },
+    { options: index.classOptions, selected: assetClass, of: (e) => index.classOf.get(e) ?? UNDECLARED_CLASS },
   ])
   const [verdictCounts, classCounts] = facets.counts
   const filtered = selection.verdict !== 'All' || assetClass !== 'All' || selection.split !== 'All' || selection.query !== ''
