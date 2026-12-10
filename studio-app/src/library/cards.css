@@ -81,6 +81,10 @@
 /* The last column had no width, so when the fixed columns filled the table it collapsed to zero and its dates were
    cut off; with a width of its own the table grows and the list scrolls sideways instead. */
 .library-list--strategy th:nth-child(8) { width: 120px; }
+/* The name column is whatever the fixed columns leave over (the 30% above is not honoured), so a list narrower than
+   they are plus a readable name squeezed the name to nothing and stacked it one letter per line. The floor is the
+   810px of fixed columns plus 240px for the name; below that the list scrolls sideways. */
+.library-list--strategy .library-table { min-width: 1050px; }
 
 .library-end { margin: var(--space-3) 0 0; text-align: right; color: var(--muted); font: var(--type-small); }
 .library-unavailable { margin-top: var(--space-8); padding-top: var(--space-3); border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; color: var(--muted); font: var(--type-small); display: grid; gap: var(--space-2); justify-items: start; }

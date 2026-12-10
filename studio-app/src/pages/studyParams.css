@@ -1,9 +1,9 @@
 /* Frozen analysis parameters: one labelled row per parameter with a "?" and a lock. Tokens only. */
 .sp { flex: none; display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-2) 0; border-block: 1px solid var(--line); }
-.sp-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font: var(--type-small); color: var(--muted); }
+.sp-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; font: var(--type-small); color: var(--muted); }
 .sp-title { flex: none; margin: 0; font: var(--type-label); color: var(--muted); white-space: nowrap; }
-.sp-study { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.sp-tools { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-3); flex: none; }
+.sp-study { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-tools { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-3); max-width: 100%; }
 .sp-tools .wb-link { font: var(--type-small); color: var(--muted); }
 .sp-tools .wb-link:hover { color: var(--text); }
 .sp-rows { display: grid; gap: 0; margin: 0; font: var(--type-small); }
