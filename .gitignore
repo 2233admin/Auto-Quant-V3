@@ -23,3 +23,6 @@ __pycache__/
 # Code Intel session-local structural snapshots (committed: rules.toml, baseline.json)
 .sentrux/agent-sessions/
 .sentrux/cache/
+
+# Studio snapshot disk cache
+/.autoquant/studio-cache/
