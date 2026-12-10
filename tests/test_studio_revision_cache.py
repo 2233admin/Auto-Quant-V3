@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 from autoquant import runs
-from autoquant.studio_snapshot_cache import RevisionCache, _tree
+from autoquant.observation_inputs import ObservationInputs
+from autoquant.studio_snapshot_cache import DiskStore, RevisionCache, _tree
 
 
 class RevisionCacheTests(unittest.TestCase):
@@ -50,6 +51,77 @@ class RevisionCacheTests(unittest.TestCase):
             self.assertEqual(_tree(root), before)
             (root / "note.md").write_text("changed")
             self.assertNotEqual(_tree(root), before)
+
+
+class DiskStoreTests(unittest.TestCase):
+    def cache(self, directory):
+        return RevisionCache(4, DiskStore(Path(directory) / "cache"))
+
+    def test_a_new_server_reuses_an_entry_with_the_same_proof(self):
+        with tempfile.TemporaryDirectory() as directory:
+            builds = []
+
+            def build():
+                builds.append(1)
+                return {"value": (1, 2)}
+
+            first = self.cache(directory).get("k", ("rev",), {}, build)
+            second = self.cache(directory).get("k", ("rev",), {}, build)
+            self.assertEqual(builds, [1])
+            self.assertEqual(second, first)
+
+    def test_a_changed_revision_or_stamp_rebuilds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+
+            def build():
+                from autoquant.observation_inputs import _inputs
+
+                _inputs.get().run_owners.add(root)
+                return object.__class__.__name__
+
+            builds = []
+
+            def counted():
+                builds.append(1)
+                return build()
+
+            self.cache(directory).get("k", ("a",), {root: "s1"}, counted)
+            self.cache(directory).get("k", ("b",), {root: "s1"}, counted)
+            self.cache(directory).get("k", ("b",), {root: "s2"}, counted)
+            self.assertEqual(len(builds), 3)
+
+    def test_an_expired_entry_is_rebuilt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DiskStore(Path(directory) / "cache")
+            store.save("k", (("rev",), {}, ObservationInputs(valid_until=1.0), "old"))
+            self.assertEqual(
+                RevisionCache(4, store).get("k", ("rev",), {}, lambda: "new"), "new"
+            )
+
+    def test_unreadable_or_mismatched_files_are_misses(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = DiskStore(Path(directory) / "cache")
+            store.save("k", (("rev",), {}, ObservationInputs(), "ok"))
+            store._path("k").write_bytes(b"not a pickle")
+            self.assertIsNone(store.load("k"))
+            self.assertEqual(
+                RevisionCache(4, store).get("k", ("rev",), {}, lambda: "rebuilt"),
+                "rebuilt",
+            )
+
+    def test_an_unwritable_store_never_fails_a_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            blocker = Path(directory) / "cache"
+            blocker.write_text("a file where the directory should be")
+            cache = RevisionCache(4, DiskStore(blocker))
+            self.assertEqual(cache.get("k", ("rev",), {}, lambda: "v"), "v")
+
+    def test_no_revision_never_touches_the_disk(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = self.cache(directory)
+            cache.get("k", None, {}, lambda: "v")
+            self.assertFalse((Path(directory) / "cache").exists())
 
 
 class HarnessDigestTests(unittest.TestCase):
