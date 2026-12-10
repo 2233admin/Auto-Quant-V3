@@ -122,9 +122,7 @@ class RepositoryWorkspaceTests(unittest.TestCase):
                 "ohlcv-rl-factor-policy",
             ],
         )
-        self.assertEqual(
-            [item.id for item in list_sessions(project)], [RL_SESSION_ID]
-        )
+        self.assertEqual([item.id for item in list_sessions(project)], [RL_SESSION_ID])
         runs = list_runs(project)
         self.assertEqual(
             [item.id for item in runs],

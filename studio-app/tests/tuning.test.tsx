@@ -190,6 +190,23 @@ test('the status card states the Session, counts finished and failed attempts an
   assert.match(html, /<details class="tn-details"><summary>Attempt details<\/summary>[\s\S]*class="tn-spend"[\s\S]*class="tn-matrix"[\s\S]*<\/details><\/section>/)
 })
 
+test('a Session Core marks stale shows as stale on the Tuning page and needs a new Session; other damage still stops it', (t) => {
+  withWindow(t)
+  const harness = { code: 'session.harness-stale', message: 'Installed Harness differs from the Session baseline' }
+  const stale = session({ authority: { valid: false, issues: [harness] }, stale: { code: harness.code, reason: harness.message } })
+  assert.deepEqual([sessionProgress(stale, attemptsOf(stale)).state, sessionProgress(stale, attemptsOf(stale)).reason], ['stale', harness.message])
+  const html = renderToStaticMarkup(<ProjectTuning project={project(stale)} go={() => {}} initial={{ trials: { data: trials() } }} />)
+  assert.match(html, /<section class="tn-card tn-status" data-state="stale" aria-label="Session stale">/)
+  assert.match(html, /<strong title="Installed Harness differs from the Session baseline">Session stale<\/strong>/)
+  assert.match(html, /<div class="tn-status-stale" role="status"><p class="small">Installed Harness differs from the Session baseline<\/p><p class="small muted">Needs a new Session: Restart starts one for this Study\.<\/p><\/div>/)
+  assert.match(inChinese(() => renderToStaticMarkup(<ProjectTuning project={project(stale)} go={() => {}} initial={{ trials: { data: trials() } }} />)), /<strong[^>]*>会话已过期<\/strong>[\s\S]*已安装的 Harness 与会话基线不一致[\s\S]*需要新会话/)
+  // A completed Session stays finished; tampering beside the stale mark is not a stale Session but a stopped one.
+  assert.equal(sessionProgress(session({ ...stale, session: { id: 's', status: 'completed' } }), []).state, 'finished')
+  const tampered = session({ authority: { valid: false, issues: [harness, { code: 'session.fixed-modified', message: 'Session worktree files outside the editable closure changed' }] }, stale: stale.stale })
+  assert.equal(sessionProgress(tampered, attemptsOf(tampered)).state, 'stopped')
+  assert.doesNotMatch(renderToStaticMarkup(<StatusCard progress={sessionProgress(session(), attemptsOf(session()))} />), /tn-status-stale/)
+})
+
 // ------------------------------------------------------------------- parameter table
 
 test('the parameter table takes its figures from session-trials, sorted by the objective in its direction', () => {

@@ -239,10 +239,13 @@ export function ProjectTuning({ project, go, initial, held, onHeld, projectIds, 
 
 // ----------------------------------------------------------------------------------------------- one Session
 
-const STATE_WORD: Record<TuningState, string> = { finished: 'Tuning finished', running: 'Tuning running', stopped: 'Tuning stopped', open: 'Tuning open' }
-const STATE_GLYPH = { finished: 'supported', running: 'inconclusive', stopped: 'error', open: 'selected' } as const
+const STATE_WORD: Record<TuningState, string> = { finished: 'Tuning finished', running: 'Tuning running', stale: 'Session stale', stopped: 'Tuning stopped', open: 'Tuning open' }
+const STATE_GLYPH = { finished: 'supported', running: 'inconclusive', stale: 'challenged', stopped: 'error', open: 'selected' } as const
 
-/** One line of state, the finished and failed counts, the share finished as a bar; the attempt details fold below. */
+/**
+ * One line of state, the finished and failed counts, the share finished as a bar; the attempt details fold below. A stale
+ * Session says why and that it needs a new Session (Restart above starts one).
+ */
 export function StatusCard({ progress, children }: { progress: SessionProgress; children?: ReactNode }) {
   return (
     <section className="tn-card tn-status" data-state={progress.state} aria-label={uiText(STATE_WORD[progress.state])}>
@@ -251,6 +254,10 @@ export function StatusCard({ progress, children }: { progress: SessionProgress; 
         <strong title={progress.reason ?? undefined}>{uiText(STATE_WORD[progress.state])}</strong>
         {progress.percent !== null && <span className="tn-status-pct mono">{progress.percent.toFixed(1)}%</span>}
       </div>
+      {progress.state === 'stale' && <div className="tn-status-stale" role="status">
+        {progress.reason && <p className="small">{uiValue(progress.reason)}</p>}
+        <p className="small muted">{uiText('Needs a new Session: Restart starts one for this Study.')}</p>
+      </div>}
       {progress.total > 0
         ? <>
           <p className="small muted tn-status-counts">{uiTemplate('{0}/{1} attempts finished · {2} failed', [progress.finished, progress.total, progress.failed])}</p>

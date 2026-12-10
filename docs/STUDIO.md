@@ -643,9 +643,13 @@ dialog that explains what it would create; its Create button stays disabled
 until a `project.create` action exists, and the dialog gives the
 `aq project create` command to copy.
 
-**Attention** (`?view=attention`) lists Projects that do not verify and any
-Workspace diagnostics, with the reason; with none it says nothing needs
-attention. **Settings** (`?view=settings`) is read-only: whether actions are on
+**Attention** (`?view=attention`) lists Projects that do not verify, active
+Sessions that are stale, and any Workspace diagnostics, with the reason; with
+none it says nothing needs attention. A stale Session (the installed Harness
+differs from the one it recorded) is a Session state, not a Project error: its
+Project stays valid, the Session record carries `stale: {code, reason}`, the
+summary lists it under `staleSessions`, and Tuning shows it as needing a new
+Session. Every command still refuses the stale Session itself. **Settings** (`?view=settings`) is read-only: whether actions are on
 and how to enable them (`aq studio serve --allow-actions`), the action catalog,
 the token state (the token itself is never shown) and the audit log location;
 the Workspace path and Harness identity; the fixed research rules; and a link

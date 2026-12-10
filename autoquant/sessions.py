@@ -69,6 +69,11 @@ SESSION_ID = re.compile(r"^session-[0-9]{8}T[0-9]{12}Z-[0-9a-f]{12}$")
 COMPLETION_ID = re.compile(r"^completion-[0-9]{8}T[0-9]{12}Z-[0-9a-f]{12}$")
 EXPERIMENT_ID = re.compile(r"^exp-[0-9]{4}-[0-9a-f]{12}$")
 SESSION_STATUSES = {"active", "completed", "promoted"}
+# The installed Harness differs from the one the Session recorded. The Session cannot act
+# and needs a new Session, but its Project is not damaged: a Session-level state, not a
+# Project error (Studio shows it as `stale`; every command still refuses the Session).
+HARNESS_STALE = "session.harness-stale"
+SESSION_STALE_CODES = frozenset({HARNESS_STALE})
 VERDICTS = {"KEEP", "REVERT", "CRASH"}
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 REFERENCE_INTEGRITY_KEYS = {
@@ -2076,7 +2081,7 @@ def _authority_issues(
         issues.append(
             _issue(
                 session.manifest_path,
-                "session.harness-stale",
+                HARNESS_STALE,
                 "Installed Harness differs from the Session baseline",
             )
         )
@@ -2547,7 +2552,7 @@ def restore_session_worktree(
         issues.append(
             _issue(
                 session.manifest_path,
-                "session.harness-stale",
+                HARNESS_STALE,
                 "Installed Harness differs from the Session baseline",
             )
         )

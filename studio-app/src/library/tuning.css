@@ -61,6 +61,7 @@
 .tn-status[data-state='stopped'] .tn-status-line strong { color: var(--signal); }
 .tn-status-pct { margin-inline-start: auto; font: var(--type-small-mono); color: var(--text); }
 .tn-status-counts { margin: 0; }
+.tn-status-stale p { margin: 0; }
 .tn-details > summary { cursor: pointer; font: var(--type-small); color: var(--muted); }
 .tn-details > summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .tn-details[open] { display: grid; gap: var(--space-2); }

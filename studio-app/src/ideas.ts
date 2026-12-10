@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
-import type { ProjectSummary, WorkspaceSummary } from './api'
+import type { ProjectSummary, StaleSession, WorkspaceSummary } from './api'
 
-/** One thing in the Workspace that needs a person to look: a Project that does not verify, or a Workspace diagnostic. */
+/**
+ * One thing in the Workspace that needs a person to look: a Project that does not verify, an active Session that needs a
+ * new Session (its Project stays valid), or a Workspace diagnostic.
+ */
 export type AttentionItem =
   | { kind: 'project'; project: ProjectSummary; reason: string }
+  | { kind: 'session'; project: ProjectSummary; session: StaleSession; reason: string }
   | { kind: 'workspace'; reason: string; path?: string }
 
-/** Read straight from the Workspace summary: invalid Projects first, then Workspace-level diagnostics. */
+/** Read straight from the Workspace summary: invalid Projects first, then stale Sessions, then Workspace-level diagnostics. */
 export function attentionItems(workspace: WorkspaceSummary | null): AttentionItem[] {
   if (!workspace) return []
   const items: AttentionItem[] = workspace.projects
@@ -16,6 +20,9 @@ export function attentionItems(workspace: WorkspaceSummary | null): AttentionIte
       project,
       reason: project.diagnostics > 0 ? project.diagnostics === 1 ? 'The Project does not verify (1 diagnostic).' : `The Project does not verify (${project.diagnostics} diagnostics).` : 'The Project does not verify.',
     }))
+  for (const project of workspace.projects) {
+    for (const session of project.staleSessions ?? []) items.push({ kind: 'session', project, session, reason: session.reason })
+  }
   for (const d of workspace.diagnostics) items.push({ kind: 'workspace', reason: d.message ?? d.code ?? 'Workspace diagnostic', path: d.path })
   return items
 }

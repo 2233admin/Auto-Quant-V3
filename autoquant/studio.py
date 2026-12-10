@@ -70,7 +70,12 @@ from .runs import (
     run_failure_disposition,
     run_read_memo,
 )
-from .sessions import list_sessions, load_session, session_snapshot
+from .sessions import (
+    SESSION_STALE_CODES,
+    list_sessions,
+    load_session,
+    session_snapshot,
+)
 from .studio_actions import (
     MAX_BODY_BYTES,
     TOKEN_HEADER,
@@ -1600,14 +1605,24 @@ def _project_snapshot(
                 )
             authority = snapshot["authority"]
             authority["marketData"] = recorded_market_data()
-            if not authority["valid"]:
-                diagnostics.extend(
-                    {
-                        "category": "session-authority",
-                        **issue,
-                    }
+            # A stale Session needs a new Session but leaves its Project valid; any
+            # other authority issue is damage and still invalidates the Project.
+            stale = next(
+                (
+                    issue
                     for issue in authority["issues"]
-                )
+                    if issue["code"] in SESSION_STALE_CODES
+                ),
+                None,
+            )
+            diagnostics.extend(
+                {
+                    "category": "session-authority",
+                    **issue,
+                }
+                for issue in authority["issues"]
+                if issue["code"] not in SESSION_STALE_CODES
+            )
             sessions.append(
                 {
                     "session": snapshot["session"],
@@ -1617,6 +1632,11 @@ def _project_snapshot(
                     "selectionIntegrity": snapshot["selectionIntegrity"],
                     "decisionMatrix": decision_matrix,
                     "authority": authority,
+                    "stale": (
+                        {"code": stale["code"], "reason": stale["message"]}
+                        if stale is not None
+                        else None
+                    ),
                     "experiments": snapshot["experiments"],
                     "campaigns": campaigns,
                     "reports": reports,
@@ -2049,6 +2069,16 @@ def _project_summary(project: dict[str, Any]) -> dict[str, Any]:
         "valid": project["valid"],
         "marketData": project["marketData"],
         "diagnostics": len(project.get("diagnostics") or []),
+        # Active Sessions that need a new Session; Attention lists each once.
+        "staleSessions": [
+            {
+                "id": item["session"]["id"],
+                "studyId": item["session"]["studyId"],
+                "reason": item["stale"]["reason"],
+            }
+            for item in project.get("sessions") or []
+            if item.get("stale") and item["session"]["status"] == "active"
+        ],
         "counts": project.get("counts") or {},
         "studies": [
             {

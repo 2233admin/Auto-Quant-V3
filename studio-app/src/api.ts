@@ -183,6 +183,8 @@ export type ProjectSummary = {
   valid: boolean
   marketData?: MarketDataVerification | null
   diagnostics: number
+  /** Active Sessions that need a new Session (`SessionSnapshot.stale`); they leave the Project valid. Older Cores omit it. */
+  staleSessions?: StaleSession[]
   counts: Record<string, number | Record<string, number>>
   studies: { id: string; name: string; subjectKind: string }[]
   runCount: number
@@ -774,8 +776,13 @@ export type CampaignProgressRow = {
   updatedAt: string
 }
 
+/** An active Session Core marks stale (`summary.staleSessions`): it can no longer act and needs a new Session. */
+export type StaleSession = { id: string; studyId: string; reason: string }
+
 export type SessionSnapshot = {
   authority?: { valid: boolean; issues?: { code?: string; message: string }[] }
+  /** A Session-level state, not a Project error: the Harness changed since the Session started, so it needs a new Session. */
+  stale?: { code: string; reason: string } | null
   session?: { id?: string; status?: string; studyId?: string; createdAt?: string; updatedAt?: string; baseline?: { runId?: string }; leader?: { runId?: string; sourceHash?: string } }
   /** The Session worktree's candidate as Core hashed it when the snapshot was built (`sessions.session_snapshot`); null when unreadable. */
   candidate?: { sourceHash?: string; sourceHashes?: Record<string, string>; differsFromLeader?: boolean } | null
