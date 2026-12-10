@@ -550,6 +550,9 @@ Read the relevant linked document before changing a subsystem:
 - Governed causal state encoding, fixed factor-mixture actions, RL reward,
   seeds/folds/baselines, and policy evidence:
   [[docs/design/rl-factor-policy-lab]]
+- Judge-owned walk-forward model factors (XGBoost) and learned market states
+  (regimes, PCA, asset groups):
+  [[docs/design/model-factor-lab]]
 - Governed RL action persistence and exact chosen-versus-runner-up linear
   decision rationale:
   [[docs/design/rl-policy-behavior-rationale]]
