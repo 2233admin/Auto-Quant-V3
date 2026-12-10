@@ -1,0 +1,64 @@
+{
+  "createdAt": "2026-12-10T05:01:39.810662Z",
+  "declarations": [],
+  "fingerprint": {
+    "hash": "d4e1693456666ffbc0fd0eff7f3f0009138cddca7ff9279469cd3978c45e4cec",
+    "method": "question-and-caller-scope-v2",
+    "question": "a deterministic three-lane reference project for learning autoquant before starting real research",
+    "scope": {
+      "horizon": {
+        "barInterval": null,
+        "primaryForwardBars": 1
+      },
+      "objectKind": "research",
+      "objective": {
+        "direction": "minimize",
+        "metric": "worst_terminal_book_return"
+      },
+      "splitProtocol": {
+        "judgeEntrypoint": "judges/ohlcv_book_path_stress.py",
+        "selectionSplit": "worst"
+      },
+      "target": {
+        "claim": null,
+        "direction": null,
+        "outcome": null
+      },
+      "universe": {
+        "assets": [
+          "ALPHA",
+          "BRAVO",
+          "CHARLIE",
+          "DELTA",
+          "ECHO",
+          "FOXTROT"
+        ],
+        "predictionAssets": null
+      }
+    },
+    "scopeHash": "b3c96b2a0c561bed47118e426db75cb03a44e0232d0b6d029863f8601c6f6a5c"
+  },
+  "id": "tf-d4e1693456666ffb",
+  "kind": "autoquant-trial-family",
+  "members": [
+    {
+      "fingerprintHash": "d4e1693456666ffbc0fd0eff7f3f0009138cddca7ff9279469cd3978c45e4cec",
+      "joinedAt": "2026-12-10T05:01:39.809175Z",
+      "joinedBy": "fingerprint",
+      "projectId": "sample-research-desk",
+      "studyId": "ohlcv-book-path-stress"
+    }
+  ],
+  "schemaVersion": 1,
+  "trials": [
+    {
+      "completedAt": "2026-12-10T04:50:51.608481+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20261210T045050567496Z-d8d3b40ef64d",
+      "sourceHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "status": "succeeded",
+      "studyId": "ohlcv-book-path-stress"
+    }
+  ]
+}

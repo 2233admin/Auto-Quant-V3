@@ -38,6 +38,32 @@ SAMPLE_DESCRIPTION = (
     "A deterministic three-lane reference Project for learning AutoQuant "
     "before starting real research."
 )
+# Studio page coverage beyond the three lanes: one fixed Book Risk, Path Stress and
+# Allocation Study with one Run each, one RL Run, and one RL tuning Session.
+RL_SAMPLE_RUN_ID = "run-20261210T052836344134Z-1258e2b795a2"
+BOOK_RISK_RUN_ID = "run-20261210T045046677240Z-b32e4af30621"
+BOOK_PATH_STRESS_RUN_ID = "run-20261210T045050567496Z-d8d3b40ef64d"
+ALLOCATION_RUN_ID = "run-20261210T045054446788Z-a5d1df55223c"
+RL_SESSION_ID = "session-20261210T052859491691Z-70dc1c27039a"
+RL_EXPERIMENT_RUN_ID = "run-20261210T052909083365Z-20789e213229"
+# Not created by the research-desk template: the fixed-lab Studies with their inputs
+# and Judges, and the Shinka research direction.
+COVERAGE_PATHS = (
+    "research/",
+    "studies/ohlcv-book-path-stress/",
+    "studies/ohlcv-book-risk/",
+    "studies/ohlcv-risk-parity-allocation/",
+    "strategies/book-risk-studies/",
+    "strategies/allocation-policy.json",
+    "strategies/allocation-request.json",
+    "strategies/book-path-stress-request.json",
+    "strategies/book-path-stress.json",
+    "strategies/position-snapshot.json",
+    "judges/book-risk-studies/",
+    "judges/allocation_core.py",
+    "judges/ohlcv_allocation.py",
+    "judges/ohlcv_book_path_stress.py",
+)
 
 
 def _template_owned_files(root: Path) -> dict[str, bytes]:
@@ -53,7 +79,11 @@ def _template_owned_files(root: Path) -> dict[str, bytes]:
             continue
         relative = path.relative_to(root)
         # Existing Projects retain their pinned Judge; see the tear-sheet plan.
-        if relative.parts[0] in excluded_roots or relative.as_posix() in excluded_paths:
+        if (
+            relative.parts[0] in excluded_roots
+            or relative.as_posix() in excluded_paths
+            or relative.as_posix().startswith(COVERAGE_PATHS)
+        ):
             continue
         # Generated text is written in text mode, so Windows emits CRLF while the
         # checked-in sample is LF (.gitattributes). Line endings are not the
@@ -84,12 +114,17 @@ class RepositoryWorkspaceTests(unittest.TestCase):
         self.assertEqual(
             [item.id for item in list_studies(project)],
             [
+                "ohlcv-book-path-stress",
+                "ohlcv-book-risk",
                 "ohlcv-factor-quality",
                 "ohlcv-portfolio-quality",
+                "ohlcv-risk-parity-allocation",
                 "ohlcv-rl-factor-policy",
             ],
         )
-        self.assertEqual(list_sessions(project), [])
+        self.assertEqual(
+            [item.id for item in list_sessions(project)], [RL_SESSION_ID]
+        )
         runs = list_runs(project)
         self.assertEqual(
             [item.id for item in runs],
@@ -113,6 +148,11 @@ class RepositoryWorkspaceTests(unittest.TestCase):
                 OUTCOME_PORTFOLIO_RUN_ID,
                 FACTOR_POPULATION_RUN_ID,
                 FACTOR_POPULATION_PORTFOLIO_RUN_ID,
+                BOOK_RISK_RUN_ID,
+                BOOK_PATH_STRESS_RUN_ID,
+                ALLOCATION_RUN_ID,
+                RL_SAMPLE_RUN_ID,
+                RL_EXPERIMENT_RUN_ID,
             ],
         )
         run = load_run(project, SAMPLE_RUN_ID)
@@ -484,9 +524,18 @@ class RepositoryWorkspaceTests(unittest.TestCase):
         self.assertEqual(len(snapshot["projects"]), 1)
         sample = snapshot["projects"][0]
         self.assertTrue(sample["valid"])
-        self.assertEqual(sample["counts"]["studies"], 3)
-        self.assertEqual(sample["counts"]["runs"], 19)
-        self.assertEqual(sample["counts"]["sessions"], 0)
+        self.assertEqual(sample["counts"]["studies"], 6)
+        self.assertEqual(sample["counts"]["runs"], 24)
+        self.assertEqual(sample["counts"]["sessions"], 1)
+        # Every Studio analysis page of the sample has evidence to draw.
+        for field, run_id in (
+            ("rlExplorer", RL_SAMPLE_RUN_ID),
+            ("bookRiskExplorer", BOOK_RISK_RUN_ID),
+            ("bookPathStressExplorer", BOOK_PATH_STRESS_RUN_ID),
+            ("allocationExplorer", ALLOCATION_RUN_ID),
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(sample[field]["run"]["id"], run_id)
         self.assertIsNotNone(sample["factorExplorer"])
         self.assertEqual(
             sample["factorExplorer"]["run"]["id"],

@@ -1,0 +1,65 @@
+{
+  "dataset": {
+    "asset_class": "synthetic-multi-asset",
+    "id": "synthetic-ohlcv-research-desk-fixture",
+    "paths": [
+      "ohlcv/**"
+    ],
+    "time_range": {
+      "end": "2025-08-11",
+      "start": "2024-01-02"
+    },
+    "universe": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE",
+      "DELTA",
+      "ECHO",
+      "FOXTROT"
+    ],
+    "version": "v1"
+  },
+  "dependencies": {
+    "paths": [
+      "strategies/book-risk-studies/ohlcv-book-risk/request.json",
+      "strategies/book-risk-studies/ohlcv-book-risk/position-snapshot.json",
+      "strategies/book-risk-studies/ohlcv-book-risk/book-risk-scenarios.json"
+    ]
+  },
+  "description": "Audit one explicit reported book plus one caller-supplied complete scenario under one fixed covariance model",
+  "editable": {
+    "paths": []
+  },
+  "id": "ohlcv-book-risk",
+  "judge": {
+    "arguments": [
+      "--position-snapshot",
+      "strategies/book-risk-studies/ohlcv-book-risk/position-snapshot.json",
+      "--scenarios",
+      "strategies/book-risk-studies/ohlcv-book-risk/book-risk-scenarios.json"
+    ],
+    "entrypoint": "judges/book-risk-studies/ohlcv-book-risk/judge.py",
+    "kind": "python",
+    "paths": [
+      "judges/book-risk-studies/ohlcv-book-risk/judge.py"
+    ],
+    "timeout_seconds": 30
+  },
+  "name": "OHLCV Reported Book Risk",
+  "objective": {
+    "direction": "minimize",
+    "metric": "current_component_risk_hhi",
+    "minimum_improvement": 0.01
+  },
+  "program": "program.md",
+  "research_request": {
+    "path": "strategies/book-risk-studies/ohlcv-book-risk/request.json",
+    "position_snapshot_path": "strategies/book-risk-studies/ohlcv-book-risk/position-snapshot.json"
+  },
+  "schema_version": 1,
+  "subject": {
+    "kind": "research",
+    "name": "reported-book-risk",
+    "version": "working"
+  }
+}

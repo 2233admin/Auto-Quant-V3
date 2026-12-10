@@ -1,0 +1,31 @@
+{
+  "candidate": {
+    "metric": "validation_mean_net_sharpe",
+    "runId": "run-20261210T052909083365Z-20789e213229",
+    "sourceHash": "70462b1500216d9965f7047216e9094523acf686dbb6831205d986d4fe6835bd",
+    "value": 38.759284179242634
+  },
+  "changesHash": "2c57a6ced1b07dbb8110377ef1425bdda20f240c27ad8b9150dca9e0808d1c11",
+  "completedAt": "2026-12-10T05:29:33.036025+00:00",
+  "errors": [],
+  "hypothesis": "Adding the observable volume regime to the state lets the policy switch factor mixtures by regime and raises validation mean net Sharpe over the regime-blind baseline.",
+  "id": "exp-0001-70462b150021",
+  "improvement": 28.624675631411307,
+  "leader": {
+    "metric": "validation_mean_net_sharpe",
+    "runId": "run-20261210T052836344134Z-1258e2b795a2",
+    "sourceHash": "d6dfb8b951e8816a396f346ffc073188d02142ecbaa097815817083dc3a1266d",
+    "value": 10.134608547831329
+  },
+  "objective": {
+    "direction": "maximize",
+    "metric": "validation_mean_net_sharpe",
+    "minimumImprovement": 0.2
+  },
+  "schemaVersion": 1,
+  "sequence": 1,
+  "sessionId": "session-20261210T052859491691Z-70dc1c27039a",
+  "startedAt": "2026-12-10T05:29:08.948687+00:00",
+  "studyId": "ohlcv-rl-factor-policy",
+  "verdict": "KEEP"
+}

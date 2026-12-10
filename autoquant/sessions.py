@@ -57,6 +57,8 @@ from .workspace import (
 
 SESSION_MANIFEST = "session.json"
 SESSION_WORKTREE_MARKER = ".autoquant-session-worktree.json"
+# Git keeps no empty directory; a committed Session needs each one it made.
+DIRECTORY_PLACEHOLDER = ".gitkeep"
 EXPERIMENT_RESULT = "result.json"
 EXPERIMENT_CHANGES = "changes.json"
 EXPERIMENT_DIFF = "diff.patch"
@@ -311,6 +313,8 @@ def _fixed_inventory(
     editable_patterns: list[str],
 ) -> dict[str, str]:
     hashes: dict[str, str] = {}
+    # Empty placeholders stay out so Sessions locked before them still verify.
+    placeholders = _directory_placeholders(worktree)
     for path in sorted(worktree.root_dir.rglob("*")):
         relative = path.relative_to(worktree.root_dir).as_posix()
         if path.is_symlink():
@@ -321,7 +325,9 @@ def _fixed_inventory(
                     )
                 ]
             )
-        if not path.is_file():
+        if not path.is_file() or (
+            relative in placeholders and path.stat().st_size == 0
+        ):
             continue
         if relative != SESSION_WORKTREE_MARKER and any(
             path_matches_pattern(relative, pattern) for pattern in editable_patterns
@@ -329,6 +335,13 @@ def _fixed_inventory(
             continue
         hashes[relative] = hash_file(path)
     return hashes
+
+
+def _directory_placeholders(worktree: ProjectContext) -> set[str]:
+    return {
+        f"{relative}/{DIRECTORY_PLACEHOLDER}"
+        for relative in worktree.manifest.directories.values()
+    }
 
 
 def _copy_project_file(project: ProjectContext, relative: str, target: Path) -> None:
@@ -406,6 +419,20 @@ def _materialize_worktree(
     copy_hashed_files(project, study.editable_hashes, worktree_root)
     if study.dependency_hashes:
         copy_hashed_files(project, study.dependency_hashes, worktree_root)
+    # A committed Session must load from a fresh checkout. An empty closure root
+    # stays empty: a placeholder there would join its hashed source.
+    closure_roots = {
+        pattern[:-3]
+        for pattern in (
+            *study.definition.editable["paths"],
+            *((study.definition.dependencies or {}).get("paths") or []),
+        )
+        if pattern.endswith("/**")
+    }
+    for relative in project.manifest.directories.values():
+        directory = worktree_root / relative
+        if relative not in closure_roots and not any(directory.iterdir()):
+            (directory / DIRECTORY_PLACEHOLDER).write_bytes(b"")
     return load_project(worktree_root, expected_id=project.manifest.id)
 
 
@@ -672,10 +699,9 @@ def start_session(
             }
             _write_json(temporary / RESEARCH_REQUEST, normalized_request)
             _write_json(temporary / RESEARCH_BRIEF, brief)
-        (temporary / "experiments").mkdir()
-        (temporary / "checks").mkdir()
-        (temporary / "campaigns").mkdir()
-        (temporary / "reports").mkdir()
+        for name in ("experiments", "checks", "campaigns", "reports"):
+            (temporary / name).mkdir()
+            (temporary / name / DIRECTORY_PLACEHOLDER).write_bytes(b"")
         _write_json(temporary / SESSION_MANIFEST, manifest)
         os.replace(temporary, target)
     except Exception:
