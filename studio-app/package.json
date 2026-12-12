@@ -12,7 +12,7 @@
     "smoke": "node scripts/smoke-routes.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/noto-sans-sc": "^5.3.1",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.187.0"
