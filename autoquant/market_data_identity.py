@@ -33,12 +33,18 @@ SNAPSHOT_NAME = "snapshot.json"
 REQUEST_ONLY_SNAPSHOT_FIELDS = frozenset({"requestHash", "requestedAssets"})
 
 
+_IDENTITY_CACHE = {}
+_IDENTITY_CACHE_MAX = 512
+
 def market_data_identity(project, run):
     """Hash of the Run's dataset with request-only snapshot fields removed."""
     dataset = run.result.get("dataset") or {}
     hashes = dataset.get("sourceHashes")
     if not isinstance(hashes, dict) or not hashes:
         return None
+    cache_key = (str(project.root_dir), run.result.get("id"), tuple(sorted(hashes.items())))
+    if cache_key in _IDENTITY_CACHE:
+        return _IDENTITY_CACHE[cache_key]
     snapshots = sorted(k for k in hashes if PurePosixPath(k).name == SNAPSHOT_NAME)
     if not snapshots:
         return None
@@ -73,7 +79,11 @@ def market_data_identity(project, run):
         return None
     definition = {k: v for k, v in dataset.items() if k not in {"hash", "sourceHashes"}}
     files = {k: v for k, v in hashes.items() if k not in manifests}
-    return hash_json({"definition": definition, "files": files, "snapshots": manifests})
+    identity = hash_json({"definition": definition, "files": files, "snapshots": manifests})
+    if len(_IDENTITY_CACHE) >= _IDENTITY_CACHE_MAX:
+        _IDENTITY_CACHE.pop(next(iter(_IDENTITY_CACHE)))
+    _IDENTITY_CACHE[cache_key] = identity
+    return identity
 
 
 # Construction labels name the Project route that materialized the snapshot,

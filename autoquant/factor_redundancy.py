@@ -106,7 +106,12 @@ def _complete_basis(basis):
     )
 
 
-def _pairs(run):
+_PAIRS_CACHE: dict[tuple, object] = {}
+_PAIRS_CACHE_MAX = 64
+_DIAG_CACHE = {}
+_DIAG_CACHE_MAX = 4096
+
+def _artifact_key(run):
     artifacts = [a for a in run.result["artifacts"] if a["kind"] == ARTIFACT_KIND]
     if not artifacts:
         raise ValueError("missing-validation-pairs")
@@ -116,6 +121,14 @@ def _pairs(run):
     path = confined_path(run.root_dir, relative, ARTIFACT_KIND)
     if relative not in run.manifest["files"] or path.stat().st_size > MAX_BYTES:
         raise ValueError("invalid-validation-pairs-identity-or-size")
+    stat = path.stat()
+    return (str(path), stat.st_mtime_ns, stat.st_size), path
+
+def _pairs(run):
+    key, path = _artifact_key(run)
+    cached = _PAIRS_CACHE.get(key)
+    if cached is not None:
+        return cached
     payload = json.loads(path.read_text(encoding="utf-8"))
     # Reject other splits before interpreting any factor or outcome value.
     if (
@@ -139,10 +152,10 @@ def _pairs(run):
         if not isinstance(row, dict):
             raise ValueError("invalid-validation-pairs-row")
         timestamp, asset = pd.Timestamp(row["timestamp"]), row["asset"]
-        key = (timestamp, asset)
-        if not start <= timestamp <= end or asset not in population or key in seen:
+        row_key = (timestamp, asset)
+        if not start <= timestamp <= end or asset not in population or row_key in seen:
             raise ValueError("invalid-validation-pairs-population")
-        seen.add(key)
+        seen.add(row_key)
         if not all(
             isinstance(row[k], (int, float))
             and not isinstance(row[k], bool)
@@ -151,7 +164,11 @@ def _pairs(run):
         ):
             raise ValueError("invalid-validation-pairs-number")
     frame = pd.DataFrame(rows, columns=["timestamp", "asset", "factor", "outcome"])
-    return frame.set_index(["timestamp", "asset"]).sort_index()
+    frame = frame.set_index(["timestamp", "asset"]).sort_index()
+    if len(_PAIRS_CACHE) >= _PAIRS_CACHE_MAX:
+        _PAIRS_CACHE.pop(next(iter(_PAIRS_CACHE)))
+    _PAIRS_CACHE[key] = frame
+    return frame
 
 
 def pair_diagnostics(target, peer, mode):
@@ -257,6 +274,7 @@ def load_factor_redundancy(project, run, *, workspace_root=None, peer_projects=N
         "excluded": [],
     }
     try:
+        target_key = _artifact_key(run)[0]
         target = _pairs(run)
         mode = run.result["metrics"]["prediction_universe"]["evaluation_mode"]
         result["evaluationMode"] = mode
@@ -322,7 +340,13 @@ def load_factor_redundancy(project, run, *, workspace_root=None, peer_projects=N
             "sourceHash": peer.result["subject"]["sourceHash"],
         }
         try:
-            statistics = pair_diagnostics(target, _pairs(peer), mode)
+            dkey = (target_key, _artifact_key(peer)[0], mode)
+            statistics = _DIAG_CACHE.get(dkey)
+            if statistics is None:
+                statistics = pair_diagnostics(target, _pairs(peer), mode)
+                if len(_DIAG_CACHE) >= _DIAG_CACHE_MAX:
+                    _DIAG_CACHE.pop(next(iter(_DIAG_CACHE)))
+                _DIAG_CACHE[dkey] = statistics
             result["peers"].append({**identity, **statistics})
         except (
             OSError,
