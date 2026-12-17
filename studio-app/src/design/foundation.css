@@ -1,5 +1,4 @@
 /* Confirmed foundation usage. Palette, fonts and measured shell geometry remain in their owners. */
-:root[data-sign-convention='green-up'] { --sign-positive: var(--ok); --sign-negative: var(--err); }
 body { font: var(--type-body); }
 .type-page-title, .pg-head h1, .library-title h1, .wb-title-copy h1, .rp-lhead h1 { font: var(--type-page-title); }
 .type-section, .set-title, .wb-chart-title strong { font: var(--type-section); }

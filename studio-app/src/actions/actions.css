@@ -30,7 +30,7 @@
   box-shadow: none;
 }
 .adialog[open] { display: flex; flex-direction: column; }
-.adialog::backdrop { background: rgb(0 0 0 / 50%); }
+.adialog::backdrop { background: var(--scrim); }
 .adialog-body { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
 .adialog-head { padding: var(--space-6) var(--space-6) var(--space-3); border-bottom: 1px solid var(--line); }
 .adialog-head h2 { font: var(--type-page-title); margin: 0 0 var(--space-1); }
@@ -100,7 +100,7 @@
 .jr { display: grid; gap: var(--space-2); }
 .jr-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .tail summary { cursor: pointer; font: var(--type-small); }
-.tail-body { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-control); background: var(--hover); max-height: 12em; overflow: auto; font-size: var(--size-small); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tail-body { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-control); background: var(--hover); max-height: 12em; overflow: auto; font-size: var(--size-small); line-height: var(--leading-label); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .stages-list { grid-template-columns: 1fr; }
@@ -119,5 +119,5 @@
 .family-options { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
 .family-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: start; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); cursor: pointer; }
 .family-option:has(input:checked) { border-color: var(--line-strong); background: var(--selected); }
-.family-option input { margin-top: 3px; }
-.family-question { display: block; margin-top: 2px; color: var(--muted); font: var(--type-small); }
+.family-option input { margin-top: var(--space-1); }
+.family-question { display: block; margin-top: var(--space-1); color: var(--muted); font: var(--type-small); }

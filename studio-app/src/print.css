@@ -12,18 +12,7 @@
 @media print {
   @page { margin: 12mm 12mm 14mm; }
 
-  /* ---- Black on white whatever theme is active: every page and chart draws with these tokens ---- */
-  :root, :root[data-theme] {
-    color-scheme: light;
-    --bg: #ffffff; --rail: #ffffff; --raised: #ffffff; --hover: #eeeeee; --selected: #e4e4e4;
-    --line: #c8c8c8; --line-strong: #8a8a8a; --text: #000000; --muted: #333333; --faint: #555555;
-    --signal: #000000; --signal-graphic: #000000; --stroke: #6a6a6a; --grid: #cccccc;
-    --contrast: #000000; --on-contrast: #ffffff; --bar: #e4e4e4; --bar-text: #000000;
-    --verdict-bg: #ffffff; --notice-error-bg: #f0f0f0; --hatch-ink: rgb(0 0 0 / 0.09); --contour-ink: #000000;
-    --brk: rgb(0 0 0 / 0.55); --ramp-0: #8d8d90; --ramp-1: #18181b; --up: #b3294a; --dn: #1b7f58; --warn: #333333;
-    --pa-card: #ffffff; --pa-control: transparent; --pa-border: rgb(0 0 0 / 0.2); --pa-border-control: rgb(0 0 0 / 0.3);
-    --pa-seg-on: #171717; --pa-seg-on-text: #ffffff;
-  }
+  /* ---- Black on white whatever theme is active: the paper palette is the @media print block of tokens.css ---- */
   html, body { height: auto !important; overflow: visible !important; background: var(--bg) !important; color: var(--text); }
 
   /* Final states only: entrance animations, count-ups and their decoration are screen motion. A count-up's final span
@@ -61,7 +50,7 @@
 
   /* ---- Tables: a smaller face and wrapping headers instead of a cut at the page edge ---- */
   table { max-width: 100%; }
-  .tbl th, .tbl td, .lib-tbl th, .lib-tbl td { font-size: 8pt !important; line-height: 1.35 !important; }
+  .tbl th, .tbl td, .lib-tbl th, .lib-tbl td { font-size: var(--size-print-table) !important; line-height: var(--leading-print-table) !important; }
   .tbl thead th, .lib-tbl thead th { white-space: normal !important; }
 
   /* ---- Pagination: keep figures, tables and their headings together where a page allows ---- */
@@ -101,8 +90,8 @@
 
   /* ---- Run identity at the top of the first page ---- */
   .wb-shell:has(.print-header) .print-header { display: block !important; margin: 0 0 4mm; padding: 0 0 3mm; border-bottom: 1px solid var(--text); color: var(--text); }
-  .wb-shell:has(.print-header) .print-header-title { margin: 0 0 2mm; font: 600 13pt/1.3 var(--font-sans); }
-  .wb-shell:has(.print-header) .print-header-ids { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.6mm 4mm; margin: 0; font: 400 8pt/1.4 var(--font-sans); }
+  .wb-shell:has(.print-header) .print-header-title { margin: 0 0 2mm; font: var(--type-print-title); }
+  .wb-shell:has(.print-header) .print-header-ids { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.6mm 4mm; margin: 0; font: var(--type-print-meta); }
   .wb-shell:has(.print-header) .print-header-ids > div { display: contents; }
   .wb-shell:has(.print-header) .print-header-ids dt { color: var(--muted); }
   /* No ligatures: the mono face draws "//" in the address as one glyph, which reads (and copies) as one slash. */

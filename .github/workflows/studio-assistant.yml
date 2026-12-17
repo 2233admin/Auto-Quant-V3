@@ -33,6 +33,8 @@ jobs:
         working-directory: studio-app
       - run: pnpm run check:i18n
         working-directory: studio-app
+      - run: pnpm run check:styles
+        working-directory: studio-app
       - run: pnpm run test:ui
         working-directory: studio-app
       - run: pnpm run build

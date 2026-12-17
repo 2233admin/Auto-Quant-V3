@@ -2,8 +2,8 @@
 .convert-input { display: flex; gap: var(--space-1); align-items: center; min-width: 0; }
 .convert-input input { flex: 1 1 auto; min-width: 0; }
 .convert-unit { color: var(--muted); font-size: var(--size-small); white-space: nowrap; }
-.convert-help { display: block; color: var(--faint); font-size: var(--size-small); line-height: 18px; }
-.convert-invalid { display: block; color: var(--signal); font-size: var(--size-small); line-height: 18px; }
+.convert-help { display: block; color: var(--faint); font-size: var(--size-small); line-height: var(--leading-label); }
+.convert-invalid { display: block; color: var(--signal); font-size: var(--size-small); line-height: var(--leading-label); }
 .convert-field > label { color: var(--muted); font-size: var(--size-small); }
 .convert-form input[aria-invalid='true'], .convert-form textarea[aria-invalid='true'], .convert-form select[aria-invalid='true'] { border-color: var(--signal); }
 .convert-roles thead th { color: var(--muted); font-size: var(--size-small); font-weight: 500; text-align: left; padding: 0 var(--space-3) var(--space-1) 0; }

@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "check:i18n": "node scripts/ui-inventory.cjs --check",
+    "check:styles": "node scripts/check-styles.cjs",
     "test:ui": "node tests/run-idea-answer.cjs",
     "smoke": "node scripts/smoke-routes.mjs"
   },

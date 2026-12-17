@@ -39,7 +39,7 @@
 .pc-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pc-badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; font: var(--type-small); font-weight: 600; }
 .pc-metric { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-.pc-metric .mt-value { font-size: var(--size-page-title); line-height: 26px; }
+.pc-metric .mt-value { font-size: var(--size-page-title); line-height: var(--leading-page-title); }
 .pc-spark { color: var(--stroke); flex: none; }
 .pc-spark path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .pc-spark .last { fill: var(--accent); stroke: var(--raised); stroke-width: 1.5; }

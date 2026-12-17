@@ -23,6 +23,8 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: Studio corners are square again with the 8px chamfer (owner decision 2026-12-10). Every colour, spacing step, type size and corner comes from `studio-app/src/design/tokens.css`, the only file that writes a token value; `pnpm check:styles` enforces it in CI. See [[docs/design/studio-design/DESIGN]].
+
 Unreleased: Studio serves recorded OHLCV with server-side buckets and conditional GETs. `strategy.fork` seeds a new desk from a verified Portfolio Session leader and records both trial ancestries without spending a trial. See [[docs/STUDIO]].
 
 Unreleased: a new observed-only (V5/V6) intake whose prediction asset is not

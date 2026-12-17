@@ -32,7 +32,7 @@
 .library-list[data-density='compact'] .library-row > * { padding-block: 0; height: 32px; vertical-align: middle; }
 .library-list[data-density='compact'] .library-table thead th { height: 28px; }
 .library-list[data-density='compact'] .library-sub, .library-list[data-density='compact'] .library-description { display: none; }
-.library-list[data-density='compact'] .library-name a { font-size: 13px; }
+.library-list[data-density='compact'] .library-name a { font-size: var(--size-small); }
 .library-list[data-density='compact'] .library-spark { height: 16px; width: 88px; }
 .library-list[data-density='compact'] .library-focal .signed-value, .library-list[data-density='compact'] .library-focal .signed-value.type-value-focal { font: var(--type-value); font-weight: 600; }
 .library-list[data-density='compact'] .library-table .library-overlap .factor-overlap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

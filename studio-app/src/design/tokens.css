@@ -1,6 +1,9 @@
-/* AutoQuant Studio design tokens, direction H (owner decision 2026-11-04): black / white / grey, hairline rules,
-   square corners with 8px chamfers on a few marked surfaces, Smiley Sans headings, 0xProto for every Latin letter
-   and number. Dark is the default; [data-theme="light"] on <html> inverts every token. */
+/* AutoQuant Studio design tokens: the only file where a token value is written. Every other stylesheet references these
+   (`pnpm check:styles`, scripts/check-styles.cjs, fails on a literal colour, an off-scale spacing step, a literal type
+   size, a rounded corner or a token redefined elsewhere). Direction H (owner decision 2026-11-04) with the Panda
+   alignment of 2026-12-01: black / white / grey, hairline rules, square corners with 8px chamfers on a few marked
+   surfaces, upright Noto Sans SC 600 headings, 0xProto for every Latin letter and number. Dark is the default;
+   [data-theme="light"] on <html> inverts every colour; @media print at the end puts every page black on white. */
 
 :root,
 [data-theme='dark'] {
@@ -37,6 +40,18 @@
   /* Signed colour (option C): red-up / green-down, only on focal numbers. */
   --up: #e06a82;
   --dn: #5bd0a0;
+  /* Panda surfaces (2026-12-01, docs/design/pandaai-frontend-study.md section 2): card one step above the ground,
+     control fill white 4.5%, container border white 10%, control border white 15%, segmented/selected fill. */
+  --pa-card: #141414;
+  --pa-control: rgb(255 255 255 / 0.045);
+  --pa-border: rgb(255 255 255 / 0.10);
+  --pa-border-control: rgb(255 255 255 / 0.15);
+  --pa-seg-on: #e5e5e5;
+  --pa-seg-on-text: #141414;
+  /* Behind a modal dialog, drawer or palette; the primary button's light sweep; the verdict block's scan line. */
+  --scrim: rgb(0 0 0 / 50%);
+  --sweep-ink: rgb(0 0 0 / 0.16);
+  --scan-ink: rgb(255 255 255 / 0.4);
 }
 
 [data-theme='light'] {
@@ -68,39 +83,68 @@
   --ramp-1: #18181b;
   --up: #b3294a;
   --dn: #1b7f58;
+  --pa-card: #ffffff;
+  --pa-control: rgb(0 0 0 / 0.035);
+  --pa-border: rgb(0 0 0 / 0.10);
+  --pa-border-control: rgb(0 0 0 / 0.16);
+  --pa-seg-on: #171717;
+  --pa-seg-on-text: #f4f4f4;
+  --scrim: rgb(0 0 0 / 50%);
+  --sweep-ink: rgb(0 0 0 / 0.16);
+  --scan-ink: rgb(255 255 255 / 0.4);
 }
 
 :root {
   /* Four roles, each swappable in one place:
-     --font-heading  Chinese headings (Smiley Sans 得意黑); its Latin glyphs are acceptable in headings.
+     --font-heading  headings: upright Noto Sans SC at 600 (owner decision 2026-12-01; Smiley Sans is oblique-only).
      --font-sans     body and UI prose (Noto Sans SC).
      --font-display  Latin micro-labels, big numbers (0xProto).
      --font-mono     numbers, ids, hashes, code (0xProto). */
-  --font-heading: 'Smiley Sans', 'Noto Sans SC Variable', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
   --font-sans: 'Noto Sans SC Variable', 'Noto Sans SC Fallback', 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+  --font-heading: var(--font-sans);
   --font-display: '0xProto', '0xProto Fallback', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
   --font-mono: '0xProto', '0xProto Fallback', 'Noto Sans SC Variable', 'Microsoft YaHei', ui-monospace, Consolas, monospace;
 
-  /* Type scale, one role per line: weight size/line-height family. Nothing renders below 10px (the micro-label). */
+  /* Type scale, one role per line: weight size/line-height family. Nothing renders below 10px (the micro-label).
+     Panda density (owner feedback 2026-12-01, "排版还是太挤"): Chinese needs more leading than Panda's Latin-tuned 1.43,
+     so body is 14/22 and small 12/20; labels are 12/18 because 11px CJK was the main source of the cramped look. */
   --type-micro: 400 10px/16px var(--font-display);
-  --type-label: 400 11px/16px var(--font-sans);
-  --type-small: 400 12px/18px var(--font-sans);
-  --type-body: 400 13px/20px var(--font-sans);
-  --type-nav: 400 14px/20px var(--font-sans);
-  --type-section: 400 14px/20px var(--font-heading);
-  --type-page-title: 400 18px/26px var(--font-heading);
-  --type-verdict: 400 24px/32px var(--font-heading);
+  --type-label: 400 12px/18px var(--font-sans);
+  --type-small: 400 12px/20px var(--font-sans);
+  --type-body: 400 14px/22px var(--font-sans);
+  --type-nav: 400 14px/22px var(--font-sans);
+  --type-section: 600 14px/20px var(--font-heading);
+  --type-page-title: 600 18px/26px var(--font-heading);
+  --type-verdict: 600 24px/32px var(--font-heading);
   --type-value: 400 13px/20px var(--font-mono);
   --type-value-lg: 400 20px/28px var(--font-display);
   --type-value-focal: 400 32px/36px var(--font-display);
   /* Mono at label and small size: ids, hashes and timestamps only, never prose. */
-  --type-label-mono: 400 11px/16px var(--font-mono);
+  --type-label-mono: 400 12px/18px var(--font-mono);
   --type-small-mono: 400 12px/18px var(--font-mono);
+  /* Latin caption that has to fit a fixed width (the rail tagline); never Chinese prose. */
+  --type-caption: 400 11px/16px var(--font-sans);
   --size-page-title: 18px;
   --size-section: 14px;
-  --size-body: 13px;
+  --size-body: 14px;
   --size-small: 12px;
-  --size-label: 11px;
+  --size-label: 12px;
+  /* Line heights of the roles above, for rules that set font-size and line-height separately. */
+  --leading-stacked: 14px;
+  --leading-micro: 16px;
+  --leading-label: 18px;
+  --leading-small: 20px;
+  --leading-body: 22px;
+  --leading-page-title: 26px;
+  /* Relative line heights: one-line headings, wrapped document headings, long reading text. */
+  --leading-tight: 1.2;
+  --leading-heading: 1.4;
+  --leading-prose: 1.6;
+  /* Paper (print.css): the result sheet's Run header and its tables. */
+  --type-print-title: 600 13pt/1.3 var(--font-sans);
+  --type-print-meta: 400 8pt/1.4 var(--font-sans);
+  --size-print-table: 8pt;
+  --leading-print-table: 1.35;
   /* Uppercase tracked micro-label: always sits next to its Chinese label, never replaces it. */
   --micro-tracking: 0.16em;
   --sign-positive: var(--up);
@@ -114,9 +158,13 @@
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
+  /* Panda density: result cards pad 12 / 16 and sit 12 apart. */
+  --pa-card-pad: var(--space-3) var(--space-4);
+  --pa-card-gap: var(--space-3);
 
-  /* Square corners everywhere. The only cut corner is the 8px chamfer (primary button, verdict block, one card
-     corner, selected nav marker); see .chamfer in foundation.css. */
+  /* Square corners everywhere (owner decision 2026-12-10, "按 DESIGN.md 直角"). The only cut corner is the 8px chamfer
+     (primary button, verdict block, one card corner, selected nav marker); see .ch in direction-h.css. 50% is allowed
+     for a round dot only. */
   --radius-control: 0;
   --radius-float: 0;
   --chamfer: 8px;
@@ -125,6 +173,12 @@
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --focus-ring: 2px solid var(--text);
+}
+
+/* Settings: the sign convention switch (green up / red down) swaps the two sign roles. */
+:root[data-sign-convention='green-up'] {
+  --sign-positive: var(--ok);
+  --sign-negative: var(--err);
 }
 
 /* The restored analysis page's names (app/src/analysis/workbench.css, viz_tree.html), kept for it under owner
@@ -142,4 +196,46 @@
 
 [data-theme='light'] {
   --warn: #333333;
+}
+
+/* Paper (issue #88): black on white whatever theme is active; every page and chart draws with these tokens. */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --rail: #ffffff;
+    --raised: #ffffff;
+    --hover: #eeeeee;
+    --selected: #e4e4e4;
+    --line: #c8c8c8;
+    --line-strong: #8a8a8a;
+    --text: #000000;
+    --muted: #333333;
+    --faint: #555555;
+    --signal: #000000;
+    --signal-graphic: #000000;
+    --stroke: #6a6a6a;
+    --grid: #cccccc;
+    --contrast: #000000;
+    --on-contrast: #ffffff;
+    --bar: #e4e4e4;
+    --bar-text: #000000;
+    --verdict-bg: #ffffff;
+    --notice-error-bg: #f0f0f0;
+    --hatch-ink: rgb(0 0 0 / 0.09);
+    --contour-ink: #000000;
+    --brk: rgb(0 0 0 / 0.55);
+    --ramp-0: #8d8d90;
+    --ramp-1: #18181b;
+    --up: #b3294a;
+    --dn: #1b7f58;
+    --warn: #333333;
+    --pa-card: #ffffff;
+    --pa-control: transparent;
+    --pa-border: rgb(0 0 0 / 0.2);
+    --pa-border-control: rgb(0 0 0 / 0.3);
+    --pa-seg-on: #171717;
+    --pa-seg-on-text: #ffffff;
+  }
 }

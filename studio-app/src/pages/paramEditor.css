@@ -15,7 +15,7 @@
 .pe-window { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; color: var(--muted); }
 /* Both ends share the row while they fit; in a narrow pane the end date wraps instead of running past the pane edge. */
 .pe-window input { flex: 1 1 11em; min-width: 0; }
-.pe-static { display: flex; align-items: center; height: auto; min-height: 28px; padding-block: 3px; overflow-wrap: anywhere; color: var(--muted); background: transparent; border-style: dashed; }
+.pe-static { display: flex; align-items: center; height: auto; min-height: 28px; padding-block: var(--space-1); line-height: var(--leading-label); overflow-wrap: anywhere; color: var(--muted); background: transparent; border-style: dashed; }
 /* A changed field takes the strong border, so "modified" is visible per control as well as in the header. */
 .pe-row[data-changed='true'] select, .pe-row[data-changed='true'] input, .pe-row[data-changed='true'] .pe-assets > summary { border-color: var(--text); }
 .pe-assets { position: relative; min-width: 0; }
