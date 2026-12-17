@@ -45,9 +45,28 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        with:
+          fetch-depth: 0
+      # A pull request that only changes the Studio frontend (studio-app/ and its committed bundle
+      # autoquant/studio_app/) cannot change Python behaviour: the assistant job above still runs the
+      # frontend checks, the build and the smoke test. Python tests build their own fake bundles.
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ] && ! git diff --name-only "$BASE...$HEAD" | grep -qvE '^(studio-app/|autoquant/studio_app/)'; then
+            echo "Only Studio frontend files changed; skipping the Python regression suite."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.scope.outputs.skip != 'true'
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install uv
-      - run: uv sync --locked
-      - run: uv run python scripts/check_known_failures.py
+      - if: steps.scope.outputs.skip != 'true'
+        run: python -m pip install uv
+      - if: steps.scope.outputs.skip != 'true'
+        run: uv sync --locked
+      - if: steps.scope.outputs.skip != 'true'
+        run: uv run python scripts/check_known_failures.py
