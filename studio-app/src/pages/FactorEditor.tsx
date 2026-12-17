@@ -133,7 +133,7 @@ export function VariantAction({ project, study }: { project: ProjectSnapshot; st
     : !study.predictionUniverse.predictionAssets?.length || !study.dataset.timeRange?.start || !study.dataset.timeRange?.end
       ? uiText('This Run did not publish its prediction assets or analysis window.') : null
   const title = uiText('New idea with these parameters')
-  return <><button type="button" className="abtn" disabled={!!reason} onClick={() => setOpen(true)}>{title}</button>
+  return <><button type="button" className="abtn" data-surface="factor-variant" disabled={!!reason} onClick={() => setOpen(true)}>{title}</button>
     {reason && <small className="muted">{reason}</small>}
     {open && actions?.state.mode === 'on' && <Modal open label={title} className="adialog" onClose={() => setOpen(false)}>
       <VariantDialog key={study.run.id} project={project} study={study} b={actions.state.bootstrap} close={() => setOpen(false)} />
@@ -594,11 +594,15 @@ function CandidateEditor({ project, studyId, study, catalog, picked, loadSession
     blocked === null
       ? { label, onClick, title, ariaLabel }
       : { label, title, ariaLabel, disabled: true, disabledReason: shortBlock(blocked), ...(shortBlock(blocked) !== blocked ? { reasonTitle: blocked } : {}) }
-  const primary = button(
-    noSession ? 'Start session' : phase === 'saving' ? 'Saving…' : phase === 'checking' ? 'Checking…' : copy?.run ?? 'Run analysis',
-    () => (noSession ? setStartOpen(true) : void runAnalysis()),
-    (noSession ? !canStart : reason !== null || busy) ? mainReason ?? 'A job is already running in this Project.' : null,
-  )
+  const primary: ActionButton = {
+    ...button(
+      noSession ? 'Start session' : phase === 'saving' ? 'Saving…' : phase === 'checking' ? 'Checking…' : copy?.run ?? 'Run analysis',
+      () => (noSession ? setStartOpen(true) : void runAnalysis()),
+      (noSession ? !canStart : reason !== null || busy) ? mainReason ?? 'A job is already running in this Project.' : null,
+    ),
+    // Run analysis saves and checks the candidate before its dialog opens, so only Start session is a plain opener.
+    ...(noSession ? { surface: 'start-session' } : {}),
+  }
   const saveReason = staleReason
     ? 'Restart the session to save or run.'
     : !editable

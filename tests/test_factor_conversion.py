@@ -267,7 +267,9 @@ class FactorConversionTests(unittest.TestCase):
             server, "GET", "/api/v1/project?id=momentum-strategy"
         )
         self.assertEqual(status, 200, page)
-        published = page["projects"][0]["library"]["strategy"]["lineage"]["mandate"]
+        published = page["projects"][0]["library"]["strategies"][0]["lineage"][
+            "mandate"
+        ]
         self.assertEqual(published["question"], expected["question"])
         # A desk is not a tested standalone Factor anchor for another conversion.
         with self.assertRaises(AutoQuantValidationError) as refused:
@@ -425,7 +427,7 @@ class FactorConversionTests(unittest.TestCase):
             project["intake"]["marketDataVerification"], "recorded-manifest"
         )
         self.assertEqual(
-            project["library"]["factor"]["buildStrategy"]["mode"], "convert"
+            project["library"]["factors"][0]["buildStrategy"]["mode"], "convert"
         )
         status, refusal = self._request(
             server,
@@ -449,7 +451,7 @@ class FactorConversionTests(unittest.TestCase):
         )
         server = self._serve(initialize_workspace_ctx(workspace), spawn=spawn)
         _, snapshot = self._request(server, "GET", f"/api/v1/project?id={SOURCE}")
-        route = snapshot["projects"][0]["library"]["factor"]["buildStrategy"]
+        route = snapshot["projects"][0]["library"]["factors"][0]["buildStrategy"]
         self.assertEqual(route["mode"], "convert")
         self.assertEqual(route["conversion"]["inheritedSourceTrials"], 2)
         self.assertIs(route["conversion"]["defaults"]["callerConfirmed"], False)

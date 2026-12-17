@@ -2853,11 +2853,11 @@ class LibraryRecoveryTests(unittest.TestCase):
                 ),
             ):
                 data = library_projection(project, snapshot, directory)
-            self.assertEqual(data["factor"]["studyId"], "factor")
-            self.assertEqual(data["factor"]["verdict"], "Could not be tested")
-            self.assertIsNone(data["factor"]["validation"])
-            self.assertEqual(data["factor"]["points"], [])
-            self.assertEqual(data["strategy"]["state"], "Defined")
+            self.assertEqual(data["factors"][0]["studyId"], "factor")
+            self.assertEqual(data["factors"][0]["verdict"], "Could not be tested")
+            self.assertIsNone(data["factors"][0]["validation"])
+            self.assertEqual(data["factors"][0]["points"], [])
+            self.assertEqual(data["strategies"][0]["state"], "Defined")
 
     def test_canonical_candidate_read_never_grants_write_permission(self):
         with tempfile.TemporaryDirectory() as directory:

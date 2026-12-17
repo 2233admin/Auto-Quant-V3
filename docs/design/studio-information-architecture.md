@@ -33,8 +33,8 @@ sequence applies: state an idea, test it, build a strategy from it, backtest, tu
 
 ### Factor (an idea under test)
 
-A Factor is one frozen question plus the candidate expressions tried against it. It maps to one Project with one
-Hypothesis and one Factor Study.
+A Factor is one frozen question plus the candidate expressions tried against it. It maps to one Factor Study of a
+Project: the Factor library has one card per Factor Study, so a Project with two Factor Studies has two cards.
 
 Lifecycle, derived from published data only:
 
@@ -49,7 +49,8 @@ There is no Refuted state: Core has no falsification protocol for arbitrary ques
 
 ### Strategy (a portfolio built from one or more factors)
 
-A Strategy maps to a Portfolio Project and its Studies. Lifecycle: Defined (construction parameters set), Backtested (a
+A Strategy maps to one Portfolio Study of a Project: the Strategy library has one card per Portfolio Study. A desk with
+a Factor Study and a Portfolio Study is in both libraries, and its Ideas row reports both lanes. Lifecycle: Defined (construction parameters set), Backtested (a
 net-of-cost Run exists), Tuned (a counted tuning task exists: a Session on the Portfolio Study with at least one candidate Experiment beyond its baseline, or more than one unique source trial in the Project's research family (starting a Session only records the baseline); the pre-declared parameter neighborhood every Portfolio Run publishes is robustness context and does not count). Paper trading and live execution are outside
 AutoQuant, so no state exists for them.
 
@@ -72,11 +73,11 @@ library. `?view=projects` opens the Projects page, a table with one row per Proj
 
 | Route | Page |
 | --- | --- |
-| `?view=projects` | Projects page: every Project of the Workspace, one row each with verdict, original question, latest Run and trial count (the table that was the Ideas home); not in the sidebar |
-| `?view=factors` | Default landing library: one compact card per Factor Project with the represented Run's identity, verdict, validation headline, curve and retained trial count |
+| `?view=projects` | Projects page: every Project of the Workspace, one row each with each lane's verdict, original question, latest Run and trial count (the table that was the Ideas home); not in the sidebar |
+| `?view=factors` | Default landing library: one compact card per Factor Study with the represented Run's identity, verdict, validation headline, curve and retained trial count |
 | `?view=factor&id=…` | Factor workbench: left editor (frozen question, locked parameters, expression, Run analysis), right result (run selector, action chips, status line, chart, metrics) |
-| `?view=strategies` | Portfolio Project cards with Defined/Backtested state, validation net headline metrics and development net-growth curve |
-| `?view=strategy&id=…` | Strategy workbench: tabs Backtest, Versions, Tuning, Analyses; `?view=portfolio&id=…` remains an alias |
+| `?view=strategies` | One card per Portfolio Study with Defined/Backtested state, validation net headline metrics and development net-growth curve |
+| `?view=strategy&id=…&study=…` | Strategy workbench of one Portfolio Study (the Project's first without `study`): tabs Backtest, Versions, Tuning, Analyses; `?view=portfolio&id=…` remains an alias |
 | `?view=runs` | Run history across objects and lanes |
 | `?view=run&id=…` | Run page, lane-aware |
 | `?view=tuning` | Tuning tasks |
@@ -124,10 +125,11 @@ The desktop libraries use a 240px sidebar, a 56px full-width title card, a 32px 
 desktops can show four columns. The toolbar uses the one creation flow each object actually has, rather than copying
 venue-specific creation buttons. English five-state Factor filters consequently occupy more width than the reference.
 
-A Factor card's title is the Project name, never the generic Study name. Its badge uses Supported, Inconclusive,
+A Factor card's title is the Project name, never the generic Study name; a Project with more than one Factor Study tags
+each card with its Study. Its badge uses Supported, Inconclusive,
 Not tested or Could not be tested. Its one metric line names validation rank IC, HAC t and retained trials. The small
 curve shows the represented Run's published gross spread, not a history of scalar metrics across Runs.
-The library uses the Session leader for the latest Factor Study, otherwise the latest Run. It names a different
+Each card uses its Study's Session leader, otherwise that Study's latest Run. It names a different
 latest attempt separately. The footer uses the represented Run's completion time; missing timestamps say Not run.
 Search matches the name, Project id, question, expression, description, request title and hypotheses, declared and prediction assets,
 asset class and the represented Run's dataset id. Verdict and asset-class tabs each count what selecting them would list

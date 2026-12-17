@@ -32,7 +32,7 @@ test('Versions and Analyses are strictly confined to this Project and their nati
 })
 
 test('Tuning shows only adjusted base-family results and no raw neighborhood best', () => {
-  const project = { ...base, library: { strategy: { evidence: { runId: 'run-base', researchFamily: { uniqueSourceTrials: 7 }, selectionAdjustment: { status: 'available', method: 'deflated-sharpe', interpretation: 'Core adjustment.', statistics: { deflatedSharpeProbability: .81, minimumTrackRecordObservations: 213 } } } } },
+  const project = { ...base, library: { factors: [], strategies: [{ evidence: { runId: 'run-base', researchFamily: { uniqueSourceTrials: 7 }, selectionAdjustment: { status: 'available', method: 'deflated-sharpe', interpretation: 'Core adjustment.', statistics: { deflatedSharpeProbability: .81, minimumTrackRecordObservations: 213 } } } }] },
     portfolioExplorer: { parameterNeighborhood: { available: true, policy: { configurationCount: 15, baseConfigurationId: 'base' }, validation: { aggregate: { maximumNetSharpe: 98765 }, configurations: [{ netSharpe: 98765 }] }, test: { configurations: [{ netSharpe: 87654 }] } } } } as unknown as ProjectSnapshot
   const html = renderToStaticMarkup(<StrategyTuning project={project} />)
   assert.match(html, /81.0%/)
@@ -86,7 +86,7 @@ test('Strategy tabs and lifecycle use the published lifecycle enum, independentl
   globalThis.window = { location: { hash: '#tab-tuning' } } as Window & typeof globalThis
   try {
     for (const state of ['Defined', 'Backtested', 'Tuned'] as const) {
-      const project = { ...base, library: { factor: null, strategy: { state, net: { sharpe: -100 }, points: [], updatedAt: null } } }
+      const project = { ...base, library: { factors: [], strategies: [{ state, net: { sharpe: -100 }, points: [], updatedAt: null }] } }
       const html = renderToStaticMarkup(<StrategyPage project={project} go={() => {}} />)
       for (const word of ['Backtest', 'Versions', 'Tuning', 'Analyses', state]) assert.ok(html.includes(word))
       assert.match(html, /aria-selected="true"[^>]*class="wb-tab"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Tuning/)
@@ -144,7 +144,7 @@ test('a converted desk shows its lineage, inherited trials, caller mandate and t
     rlLaneSufficient: false, rlRequiredObservations: 240, callerProvidedFields: ['portfolioPolicy'],
     mandate: { direction: 'long', positionRoles: { AAPL: 'long-only' }, benchmarkPolicy: { kind: 'cash', symbol: null }, portfolioPolicy: conversion.defaults.portfolioPolicy },
     factorGate: { status: 'waiting-current-evidence', explanation: 'Portfolio research waits.' } }
-  const project = { ...base, library: { strategy: { state: 'Defined', studyId: 'ohlcv-portfolio-quality', updatedAt: null, points: [], lineage } } } as unknown as ProjectSnapshot
+  const project = { ...base, library: { factors: [], strategies: [{ state: 'Defined', studyId: 'ohlcv-portfolio-quality', updatedAt: null, points: [], lineage }] } } as unknown as ProjectSnapshot
   for (const language of ['en', 'zh'] as const) {
     setLanguage(language)
     const html = renderToStaticMarkup(<StrategyOrigin project={project} />)

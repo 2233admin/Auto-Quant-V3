@@ -1,0 +1,90 @@
+{
+  "assets": [
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "ALPHA",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "BRAVO",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "CHARLIE",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "DELTA",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "context-only",
+      "symbol": "ECHO",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "context-only",
+      "symbol": "FOXTROT",
+      "venue": null
+    }
+  ],
+  "constraints": [
+    "No Broker, account reconciliation, or order authority."
+  ],
+  "decisionContext": "Sample Research Desk fixture for a non-authenticated hypothetical weight snapshot.",
+  "deliverables": [
+    "Risk contribution, effective-risk-bet, reduction and scenario evidence."
+  ],
+  "direction": "research-only",
+  "horizon": "Current covariance state through the final closed bar.",
+  "hypotheses": [
+    "The reported assets share materially overlapping risk."
+  ],
+  "kind": "autoquant-research-request",
+  "positionScenarios": [
+    {
+      "asOf": "2025-08-11T00:00:00Z",
+      "baseCurrency": "USD",
+      "cashWeight": 0.15,
+      "id": "rotate-alpha-into-delta",
+      "kind": "hypothetical-weights",
+      "name": "Rotate 10% of ALPHA into DELTA",
+      "weights": {
+        "ALPHA": 0.3,
+        "BRAVO": 0.25,
+        "CHARLIE": 0.2,
+        "DELTA": 0.1
+      }
+    }
+  ],
+  "positionSnapshot": {
+    "asOf": "2025-08-11T00:00:00Z",
+    "baseCurrency": "USD",
+    "cashWeight": 0.15,
+    "kind": "hypothetical-weights",
+    "weights": {
+      "ALPHA": 0.4,
+      "BRAVO": 0.25,
+      "CHARLIE": 0.2
+    }
+  },
+  "question": "How concentrated is the sample reported book, which one-percent reduction most reduces covariance risk, and how does one supplied rotation into DELTA change it?",
+  "schemaVersion": 1,
+  "source": {
+    "artifactPath": null,
+    "artifactRevision": null,
+    "sessionId": null,
+    "system": "local",
+    "workspaceId": null
+  },
+  "title": "Sample desk reported-book risk audit"
+}

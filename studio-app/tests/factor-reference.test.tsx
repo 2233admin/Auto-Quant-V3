@@ -26,7 +26,7 @@ const replay: FactorReference = {
 }
 const ranking: FactorReference = { id: 'ranking', name: 'Ranking score', formula: 'rank(score)', direction: 'diagnostic', source: replay.source, evidence: 'No execution simulation or verified return history.', strategyUses: [{ id: 'long_short', name: 'Q5 minus Q1', rule: 'Compare the top and bottom ranked cohorts.' }] }
 const missing: FactorReference = { id: 'missing', name: 'Unvalidated signal', formula: 'raw(score)', direction: 'lower', source: replay.source, evidence: 'No historical observations have been published.' }
-const project = { ...syntheticFactors(1)[0], id: 'reference-project', name: 'Reference desk', library: { factor: null, strategy: null, factorReferences: { factors: [replay, ranking, missing], invalid: false } } }
+const project = { ...syntheticFactors(1)[0], id: 'reference-project', name: 'Reference desk', library: { factors: [], strategies: [], factorReferences: { factors: [replay, ranking, missing], invalid: false } } }
 const workspace = syntheticWorkspace([project])
 
 function withBrowser<T>(layout: 'list' | 'cards', hash: string, render: () => T): T {
@@ -172,6 +172,6 @@ test('invalid or unmatched reference selection explains its meaning with a worki
     assert.match(html, /Back to factor list/)
     assert.doesNotMatch(html, /lane-plot/)
   }
-  const invalid = syntheticWorkspace([{ ...project, library: { factor: null, strategy: null, factorReferences: { factors: [], invalid: true } } }])
+  const invalid = syntheticWorkspace([{ ...project, library: { factors: [], strategies: [], factorReferences: { factors: [], invalid: true } } }])
   assert.match(page({ view: 'factors' }, invalid), /Some research references could not be loaded/)
 })

@@ -1,0 +1,91 @@
+{
+  "createdAt": "2026-12-10T05:01:40.954001Z",
+  "declarations": [],
+  "fingerprint": {
+    "hash": "eda349eede185fd6076510bda74ff844aaa045198f4844f35c6f6fa256078f14",
+    "method": "question-and-caller-scope-v2",
+    "question": "a deterministic three-lane reference project for learning autoquant before starting real research",
+    "scope": {
+      "horizon": {
+        "barInterval": null,
+        "primaryForwardBars": 1
+      },
+      "objectKind": "model",
+      "objective": {
+        "direction": "maximize",
+        "metric": "validation_mean_net_sharpe"
+      },
+      "splitProtocol": {
+        "judgeEntrypoint": "judges/ohlcv_rl_factor.py",
+        "selectionSplit": "validation"
+      },
+      "target": {
+        "claim": null,
+        "direction": null,
+        "outcome": null
+      },
+      "universe": {
+        "assets": [
+          "ALPHA",
+          "BRAVO",
+          "CHARLIE",
+          "DELTA",
+          "ECHO",
+          "FOXTROT"
+        ],
+        "predictionAssets": null
+      }
+    },
+    "scopeHash": "cb080b3f0fe58a48e905e4787b681b59bdeafd219cac732459339e14be5c02ae"
+  },
+  "id": "tf-eda349eede185fd6",
+  "kind": "autoquant-trial-family",
+  "members": [
+    {
+      "fingerprintHash": "eda349eede185fd6076510bda74ff844aaa045198f4844f35c6f6fa256078f14",
+      "joinedAt": "2026-12-10T05:01:39.809175Z",
+      "joinedBy": "fingerprint",
+      "projectId": "sample-research-desk",
+      "studyId": "ohlcv-rl-factor-policy"
+    }
+  ],
+  "schemaVersion": 1,
+  "trials": [
+    {
+      "completedAt": "2026-12-10T04:48:11.866373+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20261210T044749369257Z-6dbf6b64f91d",
+      "sourceHash": "d6dfb8b951e8816a396f346ffc073188d02142ecbaa097815817083dc3a1266d",
+      "status": "succeeded",
+      "studyId": "ohlcv-rl-factor-policy"
+    },
+    {
+      "completedAt": "2026-12-10T05:02:12.672470+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:02:13.921889Z",
+      "runId": "run-20261210T050152826154Z-bf89a02595af",
+      "sourceHash": "70462b1500216d9965f7047216e9094523acf686dbb6831205d986d4fe6835bd",
+      "status": "succeeded",
+      "studyId": "ohlcv-rl-factor-policy"
+    },
+    {
+      "completedAt": "2026-12-10T05:28:59.447048+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:29:00.588877Z",
+      "runId": "run-20261210T052836344134Z-1258e2b795a2",
+      "sourceHash": "d6dfb8b951e8816a396f346ffc073188d02142ecbaa097815817083dc3a1266d",
+      "status": "succeeded",
+      "studyId": "ohlcv-rl-factor-policy"
+    },
+    {
+      "completedAt": "2026-12-10T05:29:32.987293+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:29:34.710701Z",
+      "runId": "run-20261210T052909083365Z-20789e213229",
+      "sourceHash": "70462b1500216d9965f7047216e9094523acf686dbb6831205d986d4fe6835bd",
+      "status": "succeeded",
+      "studyId": "ohlcv-rl-factor-policy"
+    }
+  ]
+}

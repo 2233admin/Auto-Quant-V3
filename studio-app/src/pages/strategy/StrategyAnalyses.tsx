@@ -6,6 +6,7 @@ import { runKey, useHistory, type HistoryRun } from '../../library/runHistoryApi
 import { Empty } from '../../components/States'
 import { routeHref } from '../../route'
 import { CopyButton } from '../../actions/CopyButton'
+import { strategyCard } from '../../library/lanes'
 
 const ANALYSIS_LANES = new Set(['Book Risk', 'Path Stress', 'Allocation', 'RL policy'])
 const VIEWS = [
@@ -14,8 +15,8 @@ const VIEWS = [
 ] as const
 export const projectAnalysisRuns = (rows: HistoryRun[], projectId: string) => rows.filter(r => r.project.id === projectId && ANALYSIS_LANES.has(r.lane))
 
-export function StrategyAnalyses({ project, go }: { project: ProjectSnapshot; go: (href: string) => void }) {
-  const history = useHistory(project.library?.strategy?.updatedAt ?? '')
+export function StrategyAnalyses({ project, study, go }: { project: ProjectSnapshot; study?: string; go: (href: string) => void }) {
+  const history = useHistory(strategyCard(project, study)?.updatedAt ?? '')
   const rows = projectAnalysisRuns(history.rows, project.id)
   const columns = runColumns([], () => {}).filter(c => c.id !== 'pick').map(c => c.id === 'run' ? { ...c, render: (r: HistoryRun) => <code>{r.id}</code> } : c)
   const evidence = (r: HistoryRun) => {

@@ -1,0 +1,80 @@
+{
+  "assets": [
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "ALPHA",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "BRAVO",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "long-only",
+      "symbol": "CHARLIE",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "context-only",
+      "symbol": "DELTA",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "context-only",
+      "symbol": "ECHO",
+      "venue": null
+    },
+    {
+      "assetClass": "other",
+      "positionRole": "context-only",
+      "symbol": "FOXTROT",
+      "venue": null
+    }
+  ],
+  "constraints": [
+    "No forecast, optimization, account reconstruction, Order, or trading authority."
+  ],
+  "decisionContext": "Sample Research Desk fixture for historical path evidence.",
+  "deliverables": [
+    "Complete window ledger, selected paths, exact attribution, and dominance conclusion."
+  ],
+  "direction": "research-only",
+  "horizon": "All complete twenty-session windows through the final closed bar.",
+  "hypotheses": [
+    "Loss episodes may be dominated by one repeated holding."
+  ],
+  "kind": "autoquant-research-request",
+  "pathStressPolicy": {
+    "episodeCount": 5,
+    "holdingBars": 20,
+    "kind": "fixed-unit-worst-terminal-loss-episodes",
+    "overlapPolicy": "greedy-worst-terminal-loss-non-overlapping"
+  },
+  "positionSnapshot": {
+    "asOf": "2025-08-11T00:00:00Z",
+    "baseCurrency": "USD",
+    "cashWeight": 0.15,
+    "kind": "hypothetical-weights",
+    "weights": {
+      "ALPHA": 0.4,
+      "BRAVO": 0.25,
+      "CHARLIE": 0.2
+    }
+  },
+  "question": "Which five non-overlapping twenty-session paths produced the worst terminal losses for this fixed-unit book?",
+  "schemaVersion": 1,
+  "source": {
+    "artifactPath": null,
+    "artifactRevision": null,
+    "sessionId": null,
+    "system": "local",
+    "workspaceId": null
+  },
+  "title": "Sample desk reported-book historical path stress"
+}

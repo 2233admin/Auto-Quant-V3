@@ -1,0 +1,68 @@
+{
+  "annualizationPeriods": 252,
+  "assetPositionRoles": {
+    "ALPHA": "long-only",
+    "BRAVO": "long-only",
+    "CHARLIE": "long-only",
+    "DELTA": "long-only",
+    "ECHO": "long-only",
+    "FOXTROT": "long-only"
+  },
+  "authority": "quantitative-decision-support",
+  "benchmark": {
+    "kind": "fixed-weights",
+    "weights": {
+      "ALPHA": 0.6,
+      "BRAVO": 0.4
+    }
+  },
+  "contextAssets": [],
+  "id": "allocation-ebeeb0725cc44187",
+  "kind": "autoquant-allocation-policy",
+  "method": {
+    "contributionTolerance": 0.05,
+    "covarianceWindow": 60,
+    "kind": "equal-risk-contribution",
+    "minimumObservations": 20,
+    "scaleUp": false
+  },
+  "portfolioPolicy": {
+    "annualizedVolatilityCeiling": 0.15,
+    "assetMaxAbsWeights": {},
+    "baseCostBps": 5.0,
+    "decisionSchedule": {
+      "kind": "calendar-month-end"
+    },
+    "grossLimit": 1.0,
+    "maxAbsWeight": 0.35,
+    "noTradeOneWay": 0.02,
+    "referenceNav": 250000.0
+  },
+  "schemaVersion": 1,
+  "selectionPolicy": {
+    "primaryMetric": "netSharpeAdvantage",
+    "primarySplit": "validation",
+    "testRole": "visible-audit-only"
+  },
+  "source": {
+    "kind": "research-request",
+    "requestHash": "b1d2a0f7c67781fac3deb2ccbcf77e489befbd117ce344b63777cebc1b487129"
+  },
+  "tradableAssets": [
+    "ALPHA",
+    "BRAVO",
+    "CHARLIE",
+    "DELTA",
+    "ECHO",
+    "FOXTROT"
+  ],
+  "tradingAuthority": "none",
+  "universe": [
+    "ALPHA",
+    "BRAVO",
+    "CHARLIE",
+    "DELTA",
+    "ECHO",
+    "FOXTROT"
+  ]
+}

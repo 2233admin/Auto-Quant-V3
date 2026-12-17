@@ -1,0 +1,18 @@
+{
+  "direction": "Does cross-sectional OHLCV momentum on the sample desk's six-asset fixture carry a stable predictive edge, and at which lookback?",
+  "domain": "quant",
+  "created": "2026-12-10T05:02:27+00:00",
+  "budget_usd": null,
+  "data": null,
+  "hypotheses": [
+    {
+      "id": "h001",
+      "title": "Longer momentum lookbacks raise validation IC",
+      "status": "proposed",
+      "created": "2026-12-10T05:02:30+00:00",
+      "experiments": [],
+      "verdict": null,
+      "confirmation": null
+    }
+  ]
+}

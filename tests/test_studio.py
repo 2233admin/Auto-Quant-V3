@@ -256,6 +256,7 @@ class StudioObservationTests(unittest.TestCase):
                 session.manifest["baselineGuard"],
             )
             self.assertTrue(observed["sessions"][0]["authority"]["valid"])
+            self.assertIsNone(observed["sessions"][0]["stale"])
             self.assertEqual(
                 observed["sessions"][0]["selectionIntegrity"]["selectionSplit"],
                 "unspecified",
@@ -341,6 +342,77 @@ class StudioObservationTests(unittest.TestCase):
             self.assertIn(
                 "runs",
                 {item["category"] for item in observed["diagnostics"]},
+            )
+
+    def _stale_harness(self, session) -> dict:
+        return {**session.manifest["locks"]["harness"], "sourceHash": "f" * 64}
+
+    def test_stale_session_is_a_session_state_not_a_project_error(self) -> None:
+        from autoquant.studio import workspace_summary_from_snapshot
+
+        with tempfile.TemporaryDirectory() as directory:
+            workspace, project, session = self._setup(directory)
+            with mock.patch(
+                "autoquant.sessions.harness_identity",
+                return_value=self._stale_harness(session),
+            ):
+                snapshot = build_studio_snapshot(workspace.root_dir)
+                with self.assertRaises(AutoQuantValidationError) as refused:
+                    evaluate_experiment(project, session.manifest["id"], "Go on")
+
+            reason = "Installed Harness differs from the Session baseline"
+            observed = snapshot["projects"][0]
+            self.assertEqual(observed["diagnostics"], [])
+            self.assertTrue(observed["valid"])
+            self.assertTrue(snapshot["valid"])
+            record = observed["sessions"][0]
+            self.assertEqual(
+                record["stale"],
+                {"code": "session.harness-stale", "reason": reason},
+            )
+            # The Session itself still cannot act: CLI and actions keep refusing it.
+            self.assertFalse(record["authority"]["valid"])
+            self.assertIn(
+                "session.harness-stale",
+                {issue.code for issue in refused.exception.issues},
+            )
+            summary = workspace_summary_from_snapshot(snapshot)["projects"][0]
+            self.assertTrue(summary["valid"])
+            self.assertEqual(
+                summary["staleSessions"],
+                [
+                    {
+                        "id": session.manifest["id"],
+                        "studyId": "factor-quality",
+                        "reason": reason,
+                    }
+                ],
+            )
+
+    def test_tampered_session_still_invalidates_its_project_when_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            _, project, session = self._setup(directory)
+            worktree = session.worktree_project.root_dir
+            (worktree / "judges/evaluate.py").write_text("raise SystemExit(9)\n")
+            with mock.patch(
+                "autoquant.sessions.harness_identity",
+                return_value=self._stale_harness(session),
+            ):
+                snapshot = build_studio_snapshot(project.root_dir)
+
+            observed = snapshot["projects"][0]
+            self.assertFalse(observed["valid"])
+            self.assertFalse(snapshot["valid"])
+            codes = {item["code"] for item in observed["diagnostics"]}
+            self.assertIn("session.fixed-modified", codes)
+            self.assertNotIn("session.harness-stale", codes)
+            self.assertEqual(
+                {item["category"] for item in observed["diagnostics"]},
+                {"session-authority"},
+            )
+            self.assertEqual(
+                observed["sessions"][0]["stale"]["code"],
+                "session.harness-stale",
             )
 
     def test_running_progress_is_mutable_then_replaced_by_terminal_campaign(

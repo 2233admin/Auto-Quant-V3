@@ -102,7 +102,7 @@ class RunIdentityTests(unittest.TestCase):
                     "autoquant.studio_strategy.observed_strategy_route", return_value={}
                 ),
             ):
-                card = library_projection(project, snapshot, directory)["factor"]
+                card = library_projection(project, snapshot, directory)["factors"][0]
             self.assertEqual(
                 (card["runId"], card["role"], card["verdict"]),
                 ("leader", "leader", "Supported"),

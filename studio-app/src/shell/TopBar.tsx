@@ -119,10 +119,10 @@ export function TopBar({ crumbs, data, theme, onTheme, onSearch }: Props) {
         </ol>
       </nav>
       <div className="tools">{tools}</div>
-      <button type="button" className="top-button top-search" aria-label={uiText("Search")} aria-keyshortcuts="Control+K" onClick={onSearch}>
+      <button type="button" className="top-button top-search" data-surface="palette-topbar" data-surface-scope="shell" aria-label={uiText("Search")} aria-keyshortcuts="Control+K" onClick={onSearch}>
         <Icon name="search" />
       </button>
-      <button type="button" className="top-button top-settings" aria-haspopup="dialog" onClick={() => setSettings(true)}>
+      <button type="button" className="top-button top-settings" data-surface="display" data-surface-scope="shell" aria-haspopup="dialog" onClick={() => setSettings(true)}>
         {t('Display', '显示')}
       </button>
       <Modal open={settings} onClose={() => setSettings(false)} label={t('Display', '显示')} className="sheet">

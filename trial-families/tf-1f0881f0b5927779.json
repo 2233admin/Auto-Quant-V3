@@ -1,0 +1,64 @@
+{
+  "createdAt": "2026-12-10T05:01:40.011195Z",
+  "declarations": [],
+  "fingerprint": {
+    "hash": "1f0881f0b592777935363f5af6d8c8a8da9faa14d3c6c3b5d182b539d0843bd0",
+    "method": "question-and-caller-scope-v2",
+    "question": "how concentrated is the sample reported book, which one-percent reduction most reduces covariance risk, and how does one supplied rotation into delta change it",
+    "scope": {
+      "horizon": {
+        "barInterval": null,
+        "primaryForwardBars": 1
+      },
+      "objectKind": "research",
+      "objective": {
+        "direction": "minimize",
+        "metric": "current_component_risk_hhi"
+      },
+      "splitProtocol": {
+        "judgeEntrypoint": "judges/book-risk-studies/ohlcv-book-risk/judge.py",
+        "selectionSplit": "current"
+      },
+      "target": {
+        "claim": null,
+        "direction": "research-only",
+        "outcome": null
+      },
+      "universe": {
+        "assets": [
+          "ALPHA",
+          "BRAVO",
+          "CHARLIE",
+          "DELTA",
+          "ECHO",
+          "FOXTROT"
+        ],
+        "predictionAssets": null
+      }
+    },
+    "scopeHash": "93e171778b92f678cbf6d217da3d4398d5c45926fadc8c7cf1ae12a17ca29f6c"
+  },
+  "id": "tf-1f0881f0b5927779",
+  "kind": "autoquant-trial-family",
+  "members": [
+    {
+      "fingerprintHash": "1f0881f0b592777935363f5af6d8c8a8da9faa14d3c6c3b5d182b539d0843bd0",
+      "joinedAt": "2026-12-10T05:01:39.809175Z",
+      "joinedBy": "fingerprint",
+      "projectId": "sample-research-desk",
+      "studyId": "ohlcv-book-risk"
+    }
+  ],
+  "schemaVersion": 1,
+  "trials": [
+    {
+      "completedAt": "2026-12-10T04:50:47.734673+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20261210T045046677240Z-b32e4af30621",
+      "sourceHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "status": "succeeded",
+      "studyId": "ohlcv-book-risk"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+--- a/models/candidate.py
++++ b/models/candidate.py
+@@ -9,6 +9,7 @@
+     "previous_intraday",
+     "previous_reversal",
+     "previous_balanced",
++    "volume_regime",
+ )
+ 
+ 
+@@ -28,4 +29,5 @@
+         state["previous_intraday"],
+         state["previous_reversal"],
+         state["previous_balanced"],
++        state["volume_regime"],
+     ]

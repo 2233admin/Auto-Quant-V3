@@ -99,7 +99,7 @@ test('the client frontier math is gone: no quantile, expected-maximum or pass-li
 
 const strategy = (noiseFrontier?: unknown) => ({
   id: 'desk', name: 'Desk', description: '', studies: [], sessions: [], runs: [], portfolioExplorer: null,
-  library: { strategy: { evidence: { runId: 'run-base', researchFamily: { uniqueSourceTrials: 4 }, selectionAdjustment: { status: 'available', method: 'deflated-sharpe-ratio-v1', interpretation: 'Core adjustment.', statistics: { deflatedSharpeProbability: .31, minimumTrackRecordObservations: null } }, ...(noiseFrontier === undefined ? {} : { noiseFrontier }) } } },
+  library: { factors: [], strategies: [{ evidence: { runId: 'run-base', researchFamily: { uniqueSourceTrials: 4 }, selectionAdjustment: { status: 'available', method: 'deflated-sharpe-ratio-v1', interpretation: 'Core adjustment.', statistics: { deflatedSharpeProbability: .31, minimumTrackRecordObservations: null } }, ...(noiseFrontier === undefined ? {} : { noiseFrontier }) } }] },
 }) as unknown as ProjectSnapshot
 
 test('the Strategy page draws the server Sharpe frontier and nothing else', () => {

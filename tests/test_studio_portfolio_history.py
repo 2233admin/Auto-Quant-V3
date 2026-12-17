@@ -48,7 +48,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
         intact = build_studio_snapshot(workspace.root_dir)["projects"][0]
         (observed_run,) = intact["runs"]
         published = run.result["metrics"]["position_lifecycle"]["validation"]
-        for row in (intact["library"]["strategy"], observed_run["history"]):
+        for row in (intact["library"]["strategies"][0], observed_run["history"]):
             self.assertEqual(row["request"], prepared.request)
             self.assertEqual(row["trades"], published["complete_episodes"])
         # Never label a historical Run with another intake's market declarations.
@@ -83,7 +83,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 history = next(r for r in page["rows"] if r["id"] == rid)
                 self.assertNotIn("trades", history)
-                self.assertNotIn("trades", observed["library"]["strategy"])
+                self.assertNotIn("trades", observed["library"]["strategies"][0])
                 (trial,) = session_trials(project, sid)["trials"]
                 self.assertEqual(trial["trial"], {"session": sid, "run": rid})
                 for row in (history, trial):
@@ -131,7 +131,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
                 ],
                 "portfolioExplorer": explorer,
             }
-            card = library_projection(project, snapshot, SAMPLE)["strategy"]
+            card = library_projection(project, snapshot, SAMPLE)["strategies"][0]
             handler = SimpleNamespace(path="/api/v1/runs?limit=1", _json=Mock())
             serve_history(
                 handler,
@@ -187,7 +187,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
             "studies": [{"id": "portfolio", "primaryMetric": "validation_net_sharpe"}],
             "runs": [],
         }
-        card = library_projection(project, snapshot, SAMPLE)["strategy"]
+        card = library_projection(project, snapshot, SAMPLE)["strategies"][0]
         self.assertEqual(
             (card["points"], card["sharpe"], card["updatedAt"]), ([], None, None)
         )
@@ -196,7 +196,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
         self.assertNotIn("trades", card)
         request = {"assets": [{"symbol": "BTC", "assetClass": "crypto"}]}
         snapshot["intake"] = {"request": request}
-        card = library_projection(project, snapshot, SAMPLE)["strategy"]
+        card = library_projection(project, snapshot, SAMPLE)["strategies"][0]
         self.assertEqual(card["request"], request)
         self.assertNotIn("trades", card)
 
@@ -220,7 +220,7 @@ class StudioPortfolioHistoryTests(unittest.TestCase):
             for validation in (None, {}, {"segments": 12}, {"completeEpisodes": 0}):
                 with self.subTest(validation=validation):
                     lifecycle["validation"] = validation
-                    row = library_projection(project, snapshot, SAMPLE)["strategy"]
+                    row = library_projection(project, snapshot, SAMPLE)["strategies"][0]
                     if validation == {"completeEpisodes": 0}:
                         self.assertEqual(row["trades"], 0)
                     else:

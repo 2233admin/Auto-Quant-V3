@@ -132,7 +132,7 @@ class LibraryDatasetAndSpreadTests(unittest.TestCase):
                     return_value={"passes": True},
                 ),
             ):
-                factor = library_projection(project, snapshot, directory)["factor"]
+                factor = library_projection(project, snapshot, directory)["factors"][0]
         # The library payload is strict JSON.
         json.dumps(factor, allow_nan=False)
         return factor
@@ -310,7 +310,7 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
             )
             execute_study(project, "ohlcv-factor-quality")
             observed = build_studio_snapshot(workspace.root_dir)["projects"][0]
-        factor = observed["library"]["factor"]
+        factor = observed["library"]["factors"][0]
         self.assertEqual(
             factor["dataset"],
             {"id": "bounded-us-equities", "version": "2024-v1", "frequency": "1d"},
@@ -363,7 +363,7 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
     def test_checked_in_sample_runs_stay_readable_without_a_frequency(self):
         root = Path(__file__).resolve().parents[1] / "projects/sample-research-desk"
         observed = build_studio_snapshot(root)["projects"][0]
-        factor = observed["library"]["factor"]
+        factor = observed["library"]["factors"][0]
         self.assertEqual(
             factor["dataset"],
             {
@@ -391,6 +391,144 @@ class LibraryDatasetEndToEndTests(unittest.TestCase):
             if s["split"] == "validation" and s["horizon"] == horizon
         )
         self.assertAlmostEqual(spread["meanPerBar"], published["highMinusLow"])
+
+
+def study_run(run_id, study, started, status="succeeded"):
+    return {
+        "id": run_id,
+        "studyId": study,
+        "startedAt": started,
+        "status": status,
+        "history": {"endedAt": started},
+    }
+
+
+def factor_explorer(run_id, mean_rank_ic):
+    return {
+        "run": {"id": run_id},
+        "summary": {"validation": {"meanRankIc": mean_rank_ic}},
+    }
+
+
+class LibraryPerStudyTests(unittest.TestCase):
+    """The libraries list research lines: one card per Factor Study and one per Portfolio Study, in every Project."""
+
+    def test_a_desk_with_both_lanes_has_a_factor_card_and_a_strategy_card(self):
+        root = Path(__file__).resolve().parents[1] / "projects/sample-research-desk"
+        observed = build_studio_snapshot(root)["projects"][0]
+        factors, strategies = (
+            observed["library"]["factors"],
+            observed["library"]["strategies"],
+        )
+        # The governed RL Study belongs to neither library.
+        self.assertEqual([c["studyId"] for c in factors], ["ohlcv-factor-quality"])
+        self.assertEqual(
+            [c["studyId"] for c in strategies], ["ohlcv-portfolio-quality"]
+        )
+        factor, strategy = factors[0], strategies[0]
+        self.assertEqual(factor["studyName"], "OHLCV Factor Quality")
+        self.assertEqual(strategy["studyName"], "OHLCV Portfolio Quality")
+        explorer = observed["factorExplorer"]
+        self.assertEqual(factor["runId"], explorer["run"]["id"])
+        self.assertEqual(
+            factor["validation"]["meanRankIc"],
+            explorer["summary"]["validation"]["meanRankIc"],
+        )
+        portfolio = observed["portfolioExplorer"]
+        self.assertEqual(strategy["evidence"]["runId"], portfolio["run"]["id"])
+        self.assertEqual(
+            strategy["net"], portfolio["strategyViability"]["validation"]["net"]
+        )
+        self.assertEqual(strategy["state"], "Backtested")
+
+    def cards(self, snapshot, loaded):
+        """Project the library with Core's Run loaders mocked; `loaded` maps a Run id to its Factor diagnostics."""
+        with tempfile.TemporaryDirectory() as directory:
+            project = SimpleNamespace(
+                root_dir=Path(directory),
+                manifest=SimpleNamespace(
+                    id="fixture",
+                    description="Frozen question",
+                    directories={"factors": "factors"},
+                ),
+            )
+            with (
+                mock.patch(
+                    "autoquant.studio_library.load_run",
+                    return_value=SimpleNamespace(result={}),
+                ),
+                mock.patch(
+                    "autoquant.studio_library.build_research_family",
+                    return_value=SimpleNamespace(projection={"totalExecutions": 1}),
+                ),
+                mock.patch(
+                    "autoquant.studio_library.build_selection_adjustment",
+                    return_value={"passes": True},
+                ),
+                mock.patch(
+                    "autoquant.factor_explorer.load_factor_diagnostics",
+                    side_effect=lambda _project, run_id, **_: loaded[run_id],
+                ) as load,
+            ):
+                library = library_projection(project, snapshot, directory)
+        json.dumps(library, allow_nan=False)
+        return library, [call.args[1] for call in load.call_args_list]
+
+    def snapshot(self, **extra):
+        # Without a research program the Project snapshot shows the newest succeeded Factor Run, here Reversal's.
+        return {
+            "studies": [
+                {
+                    "id": "momentum",
+                    "name": "Momentum",
+                    "primaryMetric": "validation_mean_ic",
+                },
+                {
+                    "id": "book",
+                    "name": "Book",
+                    "primaryMetric": "validation_net_sharpe",
+                },
+                {
+                    "id": "reversal",
+                    "name": "Reversal",
+                    "primaryMetric": "validation_mean_ic",
+                },
+            ],
+            "runs": [
+                study_run("m-1", "momentum", "2026-11-01T00:00:00Z"),
+                study_run("r-1", "reversal", "2026-11-02T00:00:00Z"),
+            ],
+            "factorExplorer": factor_explorer("r-1", 0.05),
+            **extra,
+        }
+
+    def test_each_factor_study_card_reads_its_own_run(self):
+        library, loads = self.cards(
+            self.snapshot(), {"m-1": factor_explorer("m-1", 0.02)}
+        )
+        self.assertEqual(
+            [(c["studyId"], c["studyName"], c["runId"]) for c in library["factors"]],
+            [("momentum", "Momentum", "m-1"), ("reversal", "Reversal", "r-1")],
+        )
+        self.assertEqual(
+            [c["validation"]["meanRankIc"] for c in library["factors"]], [0.02, 0.05]
+        )
+        # Only the Study the Project snapshot does not show reads its own diagnostics.
+        self.assertEqual(loads, ["m-1"])
+        (strategy,) = library["strategies"]
+        self.assertEqual((strategy["studyId"], strategy["state"]), ("book", "Defined"))
+
+    def test_a_program_lane_without_a_current_run_reads_no_other_evidence(self):
+        program = {"lanes": [{"id": "factor", "studyId": "momentum"}]}
+        library, loads = self.cards(
+            self.snapshot(researchProgramStatus=program),
+            {"m-1": factor_explorer("m-1", 0.02)},
+        )
+        momentum, reversal = library["factors"]
+        self.assertEqual(momentum["runId"], "m-1")
+        self.assertIsNone(momentum["validation"])
+        self.assertEqual(reversal["validation"]["meanRankIc"], 0.05)
+        self.assertEqual(loads, [])
 
 
 if __name__ == "__main__":

@@ -121,8 +121,8 @@ test('a synthetic 120-factor library renders every row with sortable headers, de
 
 test('factor cards show the same factor details and do not expose validation values for an untestable factor', () => {
   const [first, second] = syntheticFactors(2)
-  const tested = first.library!.factor!
-  const unavailable = second.library!.factor!
+  const tested = first.library!.factors[0]
+  const unavailable = second.library!.factors[0]
   tested.verdict = 'Supported'
   tested.validation = { meanRankIc: 0.321, hacTStatistic: 4.2 }
   unavailable.verdict = 'Could not be tested'
@@ -161,7 +161,7 @@ test('a synthetic strategy library renders its rows and the sign-coloured curves
 
 test('strategy lifecycle states Defined, Backtested and Tuned render from the published state and group by it', () => {
   const workspace = syntheticWorkspace(syntheticStrategies(40))
-  const states = new Set(workspace.projects.map(p => p.library!.strategy!.state))
+  const states = new Set(workspace.projects.map(p => p.library!.strategies[0].state))
   assert.deepEqual([...states].sort(), ['Backtested', 'Defined', 'Tuned'])
   setLanguage('zh')
   const html = page(workspace, <StrategyLibrary workspace={workspace} go={() => undefined} />)
@@ -176,6 +176,6 @@ test('the Factor library opens on cards with one toolbar row; Filter and sort ow
   assert.match(html, /data-layout="cards"/)
   assert.match(html, /class="factor-controls">[\s\S]*\+ New factor[\s\S]*aria-label="Search factors"[\s\S]*factor-more[\s\S]*class="factor-facets"[\s\S]*aria-label="Verdict filter"[\s\S]*aria-label="Factor layout"/)
   // Nothing is off its default, so the second row is in the DOM for aria-controls but hidden, and the button carries no count.
-  assert.match(html, /<button type="button" class="abtn abtn--quiet factor-more" aria-expanded="false" aria-controls="factor-facets">Filter and sort<\/button>/)
+  assert.match(html, /<button type="button" class="abtn abtn--quiet factor-more" data-surface="factor-filter" aria-expanded="false" aria-controls="factor-facets">Filter and sort<\/button>/)
   assert.match(html, /<div class="factor-facets" id="factor-facets" hidden="">/)
 })

@@ -114,6 +114,21 @@ class GovernedResearchSessionTests(unittest.TestCase):
                 [item.id for item in list_sessions(project)], [session.manifest["id"]]
             )
 
+    def test_session_survives_a_checkout_that_drops_empty_directories(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            project, session = self._setup(directory)
+            # Git stores no empty directory: a committed Session comes back without them.
+            for path in sorted(
+                session.root_dir.rglob("*"), key=lambda p: len(p.parts), reverse=True
+            ):
+                if path.is_dir() and not any(path.iterdir()):
+                    path.rmdir()
+
+            reloaded = load_session(project, session.manifest["id"])
+            snapshot = session_snapshot(project, reloaded)
+
+            self.assertTrue(snapshot["authority"]["valid"], snapshot["authority"])
+
     def test_worktree_marker_resolves_only_its_exact_locked_owner(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             project, session = self._setup(directory)

@@ -1,0 +1,38 @@
+{
+  "artifacts": [
+    {
+      "description": "Fixed authority, book, dataset, selected episodes, and bounded conclusion",
+      "kind": "book-path-stress-report",
+      "path": "book-path-stress-report.json"
+    },
+    {
+      "description": "Every eligible complete window and selected rank",
+      "kind": "book-path-stress-windows",
+      "path": "book-path-stress-windows.csv"
+    },
+    {
+      "description": "Worst non-overlapping terminal-loss episodes",
+      "kind": "book-path-stress-episodes",
+      "path": "book-path-stress-episodes.csv"
+    },
+    {
+      "description": "Exact terminal holding and cash contributions",
+      "kind": "book-path-stress-contributions",
+      "path": "book-path-stress-contributions.csv"
+    },
+    {
+      "description": "Selected episode paths and point-in-time contributions",
+      "kind": "book-path-stress-paths",
+      "path": "book-path-stress-paths.csv"
+    }
+  ],
+  "errors": [],
+  "metrics": {
+    "eligible_window_count": 400,
+    "selected_episode_count": 5,
+    "worst_terminal_book_return": -0.08676485128382998
+  },
+  "schema_version": 1,
+  "status": "succeeded",
+  "summary": "Selected 5 of 400 complete windows; worst terminal return=-0.08676485128382998"
+}

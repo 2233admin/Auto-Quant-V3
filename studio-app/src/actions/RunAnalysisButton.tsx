@@ -47,6 +47,7 @@ export function RunAnalysisButton({ project, preferStudyId }: { project: Project
       <button
         type="button"
         className="abtn abtn--primary"
+        data-surface="run-analysis"
         disabled={reason !== null}
         aria-describedby={reason ? noteId : undefined}
         onClick={() => setOpen(true)}

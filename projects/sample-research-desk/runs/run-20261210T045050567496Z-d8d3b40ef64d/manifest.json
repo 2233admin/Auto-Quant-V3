@@ -1,0 +1,29 @@
+{
+  "completed": true,
+  "completedAt": "2026-12-10T04:50:51.608481+00:00",
+  "files": {
+    "artifacts/book-path-stress-contributions.csv": "2e2c33ad2950b7cf77a6247b2797e60cd72ed29736aa9d0dd831c4e1b5ae7e2b",
+    "artifacts/book-path-stress-episodes.csv": "780520f5e46135a9b58509a063f641a5ff5b6a52c86a90e5007ee5f88d64aeaa",
+    "artifacts/book-path-stress-paths.csv": "0f838db519754ed501cb422e7bc564e3b7778c990bb853e0f453bb8725172c70",
+    "artifacts/book-path-stress-report.json": "5da296469310260b272d4eb05ecd90b4fd8f5291bfb079633d9d055b57b90266",
+    "artifacts/book-path-stress-windows.csv": "4347506ae7ca3676f69bcbf0593de03b05b80a0e78581f7b85c36e0476555878",
+    "inputs/dataset-files.json": "bbd3ad267a36bff98d77bcf24322dfb70530fcc5257d99d8997bc1f4d061b30b",
+    "inputs/dependency-sources/strategies/book-path-stress-request.json": "ca37e11224f8f2d9f00e4919ad949d961630475b343792ba9ff7e24c5fadbea0",
+    "inputs/dependency-sources/strategies/book-path-stress.json": "0ed617d28e547e8f3675947690ec78fd2ac83e85f0e7a15a211262e79e29c9d0",
+    "inputs/dependency-sources/strategies/position-snapshot.json": "85f77e19190f9496742ad814884a7749f2bb6edeaa85c45fb67988518039b687",
+    "inputs/identity.json": "bcbd75fb560c642da507a0ba5cbf91ddd315017b89cdadfed5a4b8e059093082",
+    "inputs/judge-sources/judges/ohlcv_book_path_stress.py": "8d6f7c7411d113d71c8b229fdc6a2ad3533d1a4fe84773e6699caf1220bcf638",
+    "inputs/program.md": "23ece8ff78dd542f6d203880aa5662e3bd5ee60e063b4903a3913ab4b23fe0ef",
+    "inputs/study.json": "859b9de8f2bc3c383132d1cbfedd06b5e58de84fc1d6f8c2adbc99882b8bb522",
+    "judge-output.json": "d0f690c774a4e8c64c5d0949ea0472ad5f8916cfcb35f895c7bf19e53a1e112f",
+    "result.json": "22e0d8362341b3085f1fb14e5551357f6b40d533c319ce2493e429512046639e",
+    "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "id": "run-20261210T045050567496Z-d8d3b40ef64d",
+  "inputHash": "a4f64d78f765d2e81547c61385b0476bf60800e527f0700790f2aefedb96a1ba",
+  "resultHash": "22e0d8362341b3085f1fb14e5551357f6b40d533c319ce2493e429512046639e",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-10T04:50:50.567496+00:00",
+  "status": "succeeded"
+}

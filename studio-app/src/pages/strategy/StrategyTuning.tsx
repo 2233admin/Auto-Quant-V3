@@ -6,15 +6,17 @@ import { Info } from '../../components/Info'
 import { ProjectTuning } from '../../library/Tuning'
 import { fn, up } from '../portfolio/pfmt'
 import { frontierAbsent, frontierUnavailableReason, PortfolioNoiseFrontierChart } from '../NoiseFrontier'
+import { strategyCard } from '../../library/lanes'
 
 /**
  * The Portfolio Study's Session attempts (trials, parameters, hypotheses, validation figures, curves; Restart), then the
  * context blocks. A neighborhood is a context stress, not a search result or a parameter recommendation.
  */
-export function StrategyTuning({ project, go = () => {} }: { project: ProjectSnapshot; go?: (href: string) => void }) {
+export function StrategyTuning({ project, study, go = () => {} }: { project: ProjectSnapshot; study?: string; go?: (href: string) => void }) {
   const neighborhood = project.portfolioExplorer?.parameterNeighborhood
-  const evidence = project.library?.strategy?.evidence
-  const studyId = project.library?.strategy?.studyId
+  const strategy = strategyCard(project, study)
+  const evidence = strategy?.evidence
+  const studyId = strategy?.studyId
   const adjustment = evidence?.selectionAdjustment
   const statistics = adjustment?.statistics
   const frontier = evidence?.noiseFrontier ?? { ...frontierAbsent(), kind: 'portfolio-net-sharpe' as const }

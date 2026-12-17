@@ -158,7 +158,9 @@ def cold_get(fixture: Path, root: Path, endpoint: str):
     ids = sorted(item["id"] for item in page["projects"])
     assert ids == ([FACTOR] if endpoint == PROJECT else sorted([FACTOR, SIBLING]))
     factor = next(
-        item["library"]["factor"] for item in page["projects"] if item["id"] == FACTOR
+        item["library"]["factors"][0]
+        for item in page["projects"]
+        if item["id"] == FACTOR
     )
     route = factor["buildStrategy"]
     assert (

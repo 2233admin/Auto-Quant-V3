@@ -1,0 +1,26 @@
+{
+  "asOf": "2025-08-11T00:00:00Z",
+  "authority": {
+    "positionTruth": "external-reported-not-authenticated",
+    "tradingAuthority": "none"
+  },
+  "baseCurrency": "USD",
+  "cashWeight": 0.15,
+  "id": "position-f44e8ad22b8019a4",
+  "kind": "autoquant-position-snapshot",
+  "scenarios": [],
+  "schemaVersion": 1,
+  "sizingPolicy": null,
+  "snapshotKind": "hypothetical-weights",
+  "source": {
+    "requestArtifactPath": null,
+    "requestArtifactRevision": null,
+    "requestHash": "f44e8ad22b8019a47b9cb1c10b91c73390bacba64d0fdb332bc83c00511a2f12",
+    "requestSystem": "local"
+  },
+  "weights": {
+    "ALPHA": 0.4,
+    "BRAVO": 0.25,
+    "CHARLIE": 0.2
+  }
+}

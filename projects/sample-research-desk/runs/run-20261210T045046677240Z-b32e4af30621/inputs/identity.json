@@ -1,0 +1,38 @@
+{
+  "datasetHash": "0d740a8f0f285f69eae626fc1e76e9d60d57b42acd03842708ed3675570e97f7",
+  "datasetSourceHashes": {
+    "ohlcv/ALPHA.csv": "18724414024a549eff1f8fa509c922827d8d9e6d1e4c6bd322e99935801bfdb3",
+    "ohlcv/BRAVO.csv": "e7ff2864b8270b40c4327b3e83379b3225c2216d732aa4c256547ff85c395ee7",
+    "ohlcv/CHARLIE.csv": "6b58dae61e306554633409f6779f052550700e224ae124ed509d81342bafb737",
+    "ohlcv/DELTA.csv": "977fe9b9e2441fa4511e14f65f6ed5851bfa50451e31e38c13386f24375f84bf",
+    "ohlcv/ECHO.csv": "fb4efdfcd1533816ce67fdc58f6d924ffd750944126a8d64e0c57255a8b5e22a",
+    "ohlcv/FOXTROT.csv": "72f715db8f40793ffd1327def2d92c40adc6f9ca48b501b92a32cf744c7a23ec",
+    "ohlcv/README.md": "8911f42951ab7a291ebd3e8ad6193bdbc52e79418f00dbe4b2cda8b3d3a00277"
+  },
+  "dependencyHash": "d39305ea6c9152c5912f63a113b6151f0362f7531896845221b420c2fd7a1aa8",
+  "dependencyHashes": {
+    "strategies/book-risk-studies/ohlcv-book-risk/book-risk-scenarios.json": "d17cca87f391f0d6e609c0c66c0efda5b5c874befc21025cb168743ecaec7fd9",
+    "strategies/book-risk-studies/ohlcv-book-risk/position-snapshot.json": "ada64d3de51a844f110101b6660e441949f7442fd119bf0baf5ac6e9459a9b23",
+    "strategies/book-risk-studies/ohlcv-book-risk/request.json": "34446f739f3ed22efe92ac62ceaffc324bdc3d2e6e42699eb90b95291e6afa42"
+  },
+  "evaluationRole": "research-selection",
+  "harness": {
+    "buildProvenance": "source-checkout",
+    "commit": "f123e722c028e710f0970a1a9c1ce5446ef85736",
+    "dirty": false,
+    "id": "autoquant.python-judge",
+    "python": "3.11.15",
+    "sourceHash": "dd2f5280aefb2facb67523fa7657024ced55de566216d6d16227e2f7938530c8",
+    "version": "3.0.0"
+  },
+  "inputHash": "83dfa22cd723f8d22150cc6b6704aa1350e286f0ec93fcb373cc6b9ea1bb8234",
+  "judgeHash": "bc445bcf7588379622b51aa780275e09de4fda01d53c2ddf840fbccdc6ee037e",
+  "judgeHashes": {
+    "judges/book-risk-studies/ohlcv-book-risk/judge.py": "dd0b6e56e9c8188686885bfc18174ba7f6e6cd8711651468e657f6ccc5deae72"
+  },
+  "programHash": "3f8860286fc6de5614ae2dcfecf961effeb0828da7d9f6f7c6a8897678c46100",
+  "sourceHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "sourceHashes": {},
+  "studyHash": "219096a230c15c86725f9a724a278c2e242427d186bbc20b4239b0fd5a1cee93",
+  "studyInputHash": "ead944d2131c90cbbb8cb3885346b7941fd5bc5371189c65b8949e59ba22be3d"
+}

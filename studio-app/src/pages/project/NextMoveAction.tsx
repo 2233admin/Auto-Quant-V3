@@ -79,7 +79,7 @@ export function NextMoveAction({ project, action }: { project: ProjectSnapshot; 
           <a className="abtn abtn--primary" href={target.href}>{target.label}</a>
         ) : (
           <>
-            <button type="button" className="abtn abtn--primary" disabled={!bootstrap} onClick={() => setOpen(true)}>{target.label}</button>
+            <button type="button" className="abtn abtn--primary" data-surface="start-session" disabled={!bootstrap} onClick={() => setOpen(true)}>{target.label}</button>
             {actions?.state.mode === 'off' && <span className="small muted"> {uiText('Read-only session: actions are off.')}</span>}
           </>
         )}

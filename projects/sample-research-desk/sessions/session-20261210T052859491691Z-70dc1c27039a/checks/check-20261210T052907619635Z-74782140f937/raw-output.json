@@ -1,0 +1,13 @@
+{
+  "checks": [
+    {
+      "id": "policy-contract",
+      "message": "API, immutability, alignment, finite bounds, and determinism checks passed",
+      "status": "passed"
+    }
+  ],
+  "errors": [],
+  "schema_version": 1,
+  "status": "passed",
+  "summary": "Candidate satisfies the bounded RL encoder contract"
+}

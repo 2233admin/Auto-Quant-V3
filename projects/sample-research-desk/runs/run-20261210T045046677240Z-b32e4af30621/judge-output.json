@@ -1,0 +1,72 @@
+{
+  "artifacts": [
+    {
+      "description": "Verified reported-book covariance, drawdown, crowding, contribution, and reduction evidence",
+      "kind": "book-risk-report",
+      "path": "book-risk-report.json"
+    },
+    {
+      "description": "Fixed resulting-book evidence across declared lookbacks",
+      "kind": "book-risk-sizing-lookbacks",
+      "path": "book-risk-sizing-lookbacks.csv"
+    },
+    {
+      "description": "Governing-window resulting-book contribution ledger",
+      "kind": "book-risk-sizing-contributions",
+      "path": "book-risk-sizing-contributions.csv"
+    },
+    {
+      "description": "Per-asset component-risk ledger",
+      "kind": "book-risk-contributions",
+      "path": "book-risk-contributions.csv"
+    },
+    {
+      "description": "Standardized cash-funded reduction sensitivities",
+      "kind": "book-risk-reductions",
+      "path": "book-risk-reductions.csv"
+    },
+    {
+      "description": "Primary-window held-asset correlations",
+      "kind": "book-risk-correlations",
+      "path": "book-risk-correlations.csv"
+    },
+    {
+      "description": "Sampled rolling primary-window risk path",
+      "kind": "book-risk-path",
+      "path": "book-risk-path.csv"
+    },
+    {
+      "description": "Primary-window static-weight return, NAV, and drawdown path",
+      "kind": "book-risk-equity-path",
+      "path": "book-risk-equity-path.csv"
+    },
+    {
+      "description": "Caller-specified funded-book lookback comparisons",
+      "kind": "book-risk-scenario-comparisons",
+      "path": "book-risk-scenario-comparisons.csv"
+    },
+    {
+      "description": "Primary-window per-asset scenario contribution changes",
+      "kind": "book-risk-scenario-contributions",
+      "path": "book-risk-scenario-contributions.csv"
+    }
+  ],
+  "errors": [],
+  "metrics": {
+    "current_annualized_volatility": 0.07735449875549669,
+    "current_component_risk_hhi": 0.5250579418076624,
+    "current_effective_risk_bets": 1.904551708249976,
+    "current_first_pc_variance_share": 0.4032821913161863,
+    "current_maximum_drawdown": -0.11173890366452355,
+    "held_assets": 3,
+    "largest_risk_contributor_share": 0.6822564997309299,
+    "primary_lookback_bars": 252,
+    "scenario_count": 1,
+    "sizing_feasible": 0.0,
+    "sizing_requested": 0.0,
+    "sizing_weight_change": 0.0
+  },
+  "schema_version": 1,
+  "status": "succeeded",
+  "summary": "Reported book covariance audit; effective risk bets=1.905; maximum drawdown=-0.112; first standardized reduction=ALPHA; supplied scenarios=1; lowest primary-window volatility scenario=rotate-alpha-into-delta"
+}

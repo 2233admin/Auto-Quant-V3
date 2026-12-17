@@ -55,7 +55,7 @@ const desk = {
   runs: [{ id: R1, status: 'succeeded', studyId: STUDY, subject: { kind: 'factor', name: 'f' }, primaryMetric: 'validation_net_sharpe', primaryValue: 1.3, startedAt: '2026-12-01T01:00:00+00:00', summary: '', history: { primaryMetric: 'validation_net_sharpe', primaryValue: 1.3 }, metrics: {} }],
   sessions: [{ id: S1, studyId: STUDY, status: 'active', session: { id: S1, studyId: STUDY, status: 'active', createdAt: '2026-12-01T00:30:00+00:00' }, experiments: [] } as unknown as SessionSnapshot],
   portfolioExplorer: { run: { id: R1 }, parameterNeighborhood: { available: false } },
-  library: { factor: null, strategy: { state: 'Backtested', studyId: STUDY, updatedAt: null, points: [] } },
+  library: { factors: [], strategies: [{ state: 'Backtested', studyId: STUDY, updatedAt: null, points: [] }] },
 } as unknown as ProjectSnapshot
 const OFF = { projects: [] } as unknown as WorkspaceSummary
 function strategyPage(hash: string, node: ReactNode = <StrategyPage project={desk} go={() => {}} />) {
@@ -78,7 +78,7 @@ test('1: the Strategy code editor has its own panel, mounted once opened and onl
   const page = source('pages/strategy/Strategy.tsx')
   assert.match(page, /if \(tab === 'code' && !codeOpened\) setCodeOpened\(true\)/)
   assert.doesNotMatch(page, /setCodeOpened\(false\)/)
-  assert.match(page, /\{codeOpened && <div className="strategy-panel" role="tabpanel" id="panel-code" aria-labelledby="tab-code" hidden=\{tab !== 'code'\}>\s*<StrategyCode key=\{project\.id\} project=\{project\} \/>/)
+  assert.match(page, /\{codeOpened && <div className="strategy-panel" role="tabpanel" id="panel-code" aria-labelledby="tab-code" hidden=\{tab !== 'code'\}>\s*<StrategyCode key=\{project\.id\} project=\{project\} study=\{strategy\?\.studyId\} \/>/)
   assert.match(source('pages/strategy/strategy.css'), /\.strategy-panel\[hidden\] \{ display: none; \}/)
 })
 

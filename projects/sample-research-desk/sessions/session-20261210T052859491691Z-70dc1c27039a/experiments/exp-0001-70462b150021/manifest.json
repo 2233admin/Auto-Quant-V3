@@ -1,0 +1,14 @@
+{
+  "completed": true,
+  "files": {
+    "changes.json": "d0017486cf93930f566a8eaaa45aae36b4d93f118e6c9544b27862c3dae40939",
+    "diff.patch": "131a97e183fc68c888edc4f5477fd5fe88dfa5408eda567d8ad3f432b18c3b7b",
+    "result.json": "fc7d1a035faf9ff1462b62817ebc2731a864f5fa7283014430e7df9c62a319dc"
+  },
+  "id": "exp-0001-70462b150021",
+  "resultHash": "fc7d1a035faf9ff1462b62817ebc2731a864f5fa7283014430e7df9c62a319dc",
+  "runId": "run-20261210T052909083365Z-20789e213229",
+  "schemaVersion": 1,
+  "sessionId": "session-20261210T052859491691Z-70dc1c27039a",
+  "verdict": "KEEP"
+}

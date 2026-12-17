@@ -13,7 +13,9 @@ import { studyTestVisible } from '../src/pages/testGate'
 import { candidateExpression, expressionSource } from '../src/pages/ideaEditor'
 import { ParamGrid, StatusLine, TitleCard } from '../src/components/workbench'
 import type { FactorSummary, StrategySummary } from '../src/api'
-import { FACTOR_FILTERS, factorMetricLine, factorPoints, filterCounts, isFactorProject, LibraryRow, libraryKind, strategyMetricLine } from '../src/library/LibraryCards'
+import { FACTOR_FILTERS, factorMetricLine, factorPoints, filterCounts, LibraryRow, strategyMetricLine } from '../src/library/LibraryCards'
+import { factorEntries, strategyEntries } from '../src/library/lanes'
+import { Projects } from '../src/pages/Projects'
 import { FactorLibrary } from '../src/library/FactorLibrary'
 import { StrategyLibrary } from '../src/library/StrategyLibrary'
 import { ActionsProvider } from '../src/actions/ActionsContext'
@@ -418,27 +420,57 @@ function pinListLayout(t: { after: (fn: () => void) => void }) {
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => key === 'aq-studio-factor-layout' ? 'list' : null, setItem() {} } })
   t.after(() => { if (previous) Object.defineProperty(globalThis, 'localStorage', previous); else Reflect.deleteProperty(globalThis, 'localStorage') })
 }
-test('Factor library lists only Factor Projects; strategies and multi-lane desks go to the Strategy library', t => {
+test('the libraries list research lines: a desk with a Factor Study and a Portfolio Study is in both, each with its own lane’s figures', t => {
   pinListLayout(t)
-  const factor = (verdict: string) => ({ verdict, trials: 1, points: [], updatedAt: null, validation: null, redundancy: null, protocol: {}, testAudit: false, question: '', expression: '', studyId: 's' })
-  const strategy = { state: 'Defined', net: null, points: [], updatedAt: null }
+  const factor = (studyId: string, verdict: string, meanRankIc: number | null = null) => ({ studyId, studyName: studyId, verdict, trials: 3, points: [], updatedAt: null, validation: meanRankIc === null ? null : { meanRankIc, hacTStatistic: 2.54 }, redundancy: null, protocol: {}, testAudit: false, question: '', expression: '' })
+  const strategy = (studyId: string, totalReturn: number | null) => ({ studyId, studyName: studyId, state: totalReturn === null ? 'Defined' : 'Backtested', net: totalReturn === null ? null : { totalReturn, sharpe: -2.66, maximumDrawdown: -0.0802 }, points: [], updatedAt: null })
+  const base = { valid: true, description: null, diagnostics: 0, counts: {}, studies: [], runCount: 0, latestRunAt: null }
   const projects = [
-    { id: 'momentum', name: 'Momentum factor', library: { factor: factor('Supported'), strategy: null } },
-    { id: 'fixture', name: 'Draft fixture factor', library: { factor: factor('Not tested'), strategy: null } },
-    { id: 'momentum-strategy', name: 'Momentum strategy', library: { factor: factor('Supported'), strategy } },
-    { id: 'desk', name: 'Sample desk', library: { factor: factor('Inconclusive'), strategy } },
-    { id: 'bare', name: 'Bare project', library: { factor: null, strategy: null } },
+    { ...base, id: 'momentum', name: 'Momentum factor', library: { factors: [factor('ohlcv-factor-quality', 'Supported', 0.0412)], strategies: [] } },
+    { ...base, id: 'desk', name: 'Sample desk', library: { factors: [factor('ohlcv-factor-quality', 'Inconclusive', -0.0313)], strategies: [strategy('ohlcv-portfolio-quality', -0.0827)] } },
+    { ...base, id: 'two-lines', name: 'Two lines', library: { factors: [factor('momentum', 'Inconclusive', 0.021), factor('reversal', 'Not tested')], strategies: [] } },
+    { ...base, id: 'bare', name: 'Bare project', library: { factors: [], strategies: [] } },
   ]
-  assert.deepEqual(projects.map(p => libraryKind(p as never)), ['factor', 'factor', 'strategy', 'strategy', null])
-  assert.deepEqual(projects.filter(p => isFactorProject(p as never)).map(p => p.id), ['momentum', 'fixture'])
-  const workspace = { projects } as unknown as WorkspaceSummary
-  const factors = withWindow(() => renderToStaticMarkup(<ActionsProvider workspace={workspace} routeKey="factors" go={() => {}} refresh={() => {}}><FactorLibrary workspace={workspace} go={() => {}} /></ActionsProvider>))
-  for (const name of ['Momentum factor', 'Draft fixture factor']) assert.match(factors, new RegExp(`>${name}</a>`))
-  for (const name of ['Momentum strategy', 'Sample desk', 'Bare project']) assert.doesNotMatch(factors, new RegExp(`>${name}</a>`))
-  assert.match(factors, /Factors shown: 2/)
-  const strategies = withWindow(() => renderToStaticMarkup(<ActionsProvider workspace={workspace} routeKey="strategies" go={() => {}} refresh={() => {}}><StrategyLibrary workspace={workspace} go={() => {}} /></ActionsProvider>))
-  for (const name of ['Momentum strategy', 'Sample desk']) assert.match(strategies, new RegExp(`>${name}</a>`))
-  assert.doesNotMatch(strategies, />Momentum factor<\/a>/)
+  const workspace = { projects, source: { scope: 'fixture', rootDir: '.', workspace: null }, diagnostics: [] } as unknown as WorkspaceSummary
+  assert.deepEqual(factorEntries(workspace.projects).map(e => `${e.project.id}/${e.factor.studyId}`), ['momentum/ohlcv-factor-quality', 'desk/ohlcv-factor-quality', 'two-lines/momentum', 'two-lines/reversal'])
+  assert.deepEqual(strategyEntries(workspace.projects).map(e => `${e.project.id}/${e.strategy.studyId}`), ['desk/ohlcv-portfolio-quality'])
+  const render = (node: Parameters<typeof renderToStaticMarkup>[0], routeKey: string) => withWindow(() => renderToStaticMarkup(<ActionsProvider workspace={workspace} routeKey={routeKey} go={() => {}} refresh={() => {}}>{node}</ActionsProvider>))
+  const rowOf = (page: string, name: string) => [...page.matchAll(/<tr class="library-row"[\s\S]*?<\/tr>/g)].map(m => m[0]).filter(row => row.includes(`aria-label="${name}"`))
+  // One factor row per Factor Study: the desk is listed although it also has a strategy line.
+  const factors = render(<FactorLibrary workspace={workspace} go={() => {}} />, 'factors')
+  assert.match(factors, /Factors shown: 4/)
+  const [deskFactor] = rowOf(factors, 'Sample desk')
+  assert.match(deskFactor, /data-state="Inconclusive"/)
+  assert.match(deskFactor, /−0\.031/)
+  assert.match(deskFactor, /href="\/\?view=factor&amp;id=desk&amp;study=ohlcv-factor-quality&amp;idea=1"/)
+  // Two Factor Studies of one Project are two rows, each named by its Study and carrying its own figures.
+  const twoLines = rowOf(factors, 'Two lines')
+  assert.equal(twoLines.length, 2)
+  assert.match(twoLines[0], /data-tag="study"[^>]*>momentum<\/span>[\s\S]*\+0\.021/)
+  assert.match(twoLines[1], /data-tag="study"[^>]*>reversal<\/span>[\s\S]*data-state="Not tested"/)
+  assert.doesNotMatch(rowOf(factors, 'Momentum factor')[0], /data-tag="study"/)
+  assert.equal(rowOf(factors, 'Bare project').length, 0)
+  // One strategy row per Portfolio Study: the desk's net figures, linking to the workbench of that Study.
+  const strategies = render(<StrategyLibrary workspace={workspace} go={() => {}} />, 'strategies')
+  assert.match(strategies, /Strategies shown: 1/)
+  const [deskStrategy] = rowOf(strategies, 'Sample desk')
+  assert.match(deskStrategy, /data-state="Backtested"/)
+  assert.match(deskStrategy, /−8\.27%/)
+  assert.match(deskStrategy, /<td class="library-num">-2\.66<\/td>/)
+  assert.match(deskStrategy, /href="\/\?view=strategy&amp;id=desk&amp;study=ohlcv-portfolio-quality"/)
+  for (const name of ['Momentum factor', 'Two lines', 'Bare project']) assert.equal(rowOf(strategies, name).length, 0, name)
+  // The Projects page reports each lane of a row, never one kind for the whole Project.
+  const home = render(<Projects workspace={workspace} freshness={<span>fresh</span>} error={null} go={() => {}} />, 'projects')
+  const projectRow = (id: string) => new RegExp(`<tr(?:(?!<tr)[\\s\\S])*?id=${id}"[\\s\\S]*?</tr>`).exec(home)?.[0] ?? ''
+  assert.match(projectRow('desk'), /<span class="idea-lane" data-lane="factor" data-state="Inconclusive">Factor: Inconclusive<\/span><span class="idea-lane" data-lane="strategy" data-state="Backtested">Strategy: Backtested<\/span>/)
+  assert.doesNotMatch(home, /No current Factor conclusion/)
+  assert.match(projectRow('two-lines'), /Factor · <span translate="no">momentum<\/span>: Inconclusive[\s\S]*Factor · <span translate="no">reversal<\/span>: Not tested/)
+  assert.match(projectRow('bare'), /No factor or strategy line/)
+  setLanguage('zh')
+  try {
+    const zh = render(<Projects workspace={workspace} freshness={<span>fresh</span>} error={null} go={() => {}} />, 'projects')
+    assert.match(zh, />因子: 结论不明确<\/span><span class="idea-lane" data-lane="strategy" data-state="Backtested">策略: 已回测<\/span>/)
+  } finally { setLanguage('en') }
 })
 
 test('project campaigns show completed rounds, reasons and verdict counts', () => {

@@ -12,6 +12,8 @@ export type ActionButton = {
   /** Renders a link (`<a>`) instead of a button. A link is never disabled. */
   href?: string
   title?: string
+  /** `data-surface` id when the button opens a secondary surface (a dialog, panel or popover). */
+  surface?: string
 } & (
   | { disabled?: false; disabledReason?: undefined; showReason?: undefined; reasonTitle?: undefined }
   | {
@@ -61,6 +63,7 @@ export function ActionRow({
       key={key}
       type="button"
       className={`abtn ${cls}`}
+      data-surface={b.surface}
       aria-label={b.ariaLabel}
       aria-disabled={b.disabled || undefined}
       aria-describedby={b.disabled ? reasonId : undefined}

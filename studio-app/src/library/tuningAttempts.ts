@@ -117,15 +117,16 @@ export function phaseOf(t: Pick<TrialRow, 'status' | 'verdict'>): Phase {
   return 'failed'
 }
 
-export type TuningState = 'finished' | 'running' | 'stopped' | 'open'
-/** `percent` is finished over total attempts, null without attempts; `reason` is Core's authority issue text when stopped. */
+export type TuningState = 'finished' | 'running' | 'stale' | 'stopped' | 'open'
+/** `percent` is finished over total attempts, null without attempts; `reason` is Core's stale or authority issue text. */
 export type SessionProgress = { state: TuningState; total: number; finished: number; failed: number; percent: number | null; reason: string | null }
 
 /**
  * Counts for the status card, from the Project snapshot's attempts. An attempt is finished unless its Run status is still
  * queued or running (an Experiment without a matrix row was recorded with its verdict, so it is finished); it failed on a
  * CRASH or a Run status other than succeeded. A completed or promoted Session is finished; an active one is running while
- * an attempt is live, stopped when Core marks its authority invalid, and otherwise open.
+ * an attempt is live, stale when Core marks it stale and nothing else is wrong (it needs a new Session), stopped when
+ * Core marks its authority invalid for any other reason, and otherwise open.
  */
 export function sessionProgress(session: SessionSnapshot, attempts: Attempt[]): SessionProgress {
   const phase = (a: Attempt) => (a.status === null ? (a.decision === 'CRASH' ? 'failed' : 'done') : phaseOf({ status: a.status, verdict: a.verdict }))
@@ -133,8 +134,10 @@ export function sessionProgress(session: SessionSnapshot, attempts: Attempt[]): 
   const failed = attempts.filter((a) => phase(a) === 'failed').length
   const finished = attempts.filter((a) => phase(a) === 'done' || phase(a) === 'failed').length
   const status = session.session?.status ?? session.status ?? ''
-  const state: TuningState = status === 'completed' || status === 'promoted' ? 'finished' : live > 0 ? 'running' : session.authority?.valid === false ? 'stopped' : 'open'
-  const reason = state === 'stopped' ? session.authority?.issues?.map((i) => i.message).join('; ') || null : null
+  const stale = session.stale ?? null
+  const damaged = (session.authority?.issues ?? []).some((i) => i.code !== stale?.code)
+  const state: TuningState = status === 'completed' || status === 'promoted' ? 'finished' : live > 0 ? 'running' : stale && !damaged ? 'stale' : session.authority?.valid === false ? 'stopped' : 'open'
+  const reason = state === 'stale' ? stale?.reason ?? null : state === 'stopped' ? session.authority?.issues?.map((i) => i.message).join('; ') || null : null
   return { state, total: attempts.length, finished, failed, percent: attempts.length ? (finished / attempts.length) * 100 : null, reason }
 }
 

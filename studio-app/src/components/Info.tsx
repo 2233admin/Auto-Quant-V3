@@ -45,7 +45,7 @@ export function Info({ label, children, align = 'start', glyph = '?' }: { label:
 
   return (
     <span className="info" ref={root}>
-      <button type="button" className="info-btn" aria-expanded={open} aria-controls={panel} aria-label={uiValue(label)} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="info-btn" data-surface="help" data-surface-kind="help" aria-expanded={open} aria-controls={panel} aria-label={uiValue(label)} onClick={() => setOpen((v) => !v)}>
         <span aria-hidden="true">{glyph}</span>
       </button>
       <span id={panel} role="region" aria-label={label} className={`info-body info-body--${flip ? 'end' : align}`} hidden={!open} ref={body}>

@@ -1,0 +1,31 @@
+{
+  "completed": true,
+  "completedAt": "2026-12-10T04:50:56.135620+00:00",
+  "files": {
+    "artifacts/allocation-daily.csv": "97d6a11719c7728a8677ae1744f5ed38b76423738fe0a333263d5b4b1def518b",
+    "artifacts/allocation-decisions.csv": "bec3ccc0b0dfeca04c12de3b5d2d7f584eea5c82c4b00a09155c24b283d4d064",
+    "artifacts/allocation-executed-weights.csv": "e0527fd2b0559fd680afe81dd964ee57d4e732fa6a86b6a84ef6a1535ba5419d",
+    "artifacts/allocation-reference-weights.csv": "1569910a199d99fe07f58fabc6498c6ca0b4bf2484cdb53d5efa0a9477ce4d7e",
+    "artifacts/allocation-report.json": "4261195aa66d56d368ef50a4122bcca7a5ac69c3065399e24d20e14b59d76f6d",
+    "artifacts/allocation-target-weights.csv": "1f2927f6dbceff6fb5ef31f65c48c6192a13710ba730a208077e3de60a91691b",
+    "inputs/dataset-files.json": "bbd3ad267a36bff98d77bcf24322dfb70530fcc5257d99d8997bc1f4d061b30b",
+    "inputs/dependency-sources/strategies/allocation-policy.json": "e5643bcf45139d73743d4d9dc9f40f4d73ae5be2d1ea712e40e172917002d018",
+    "inputs/dependency-sources/strategies/allocation-request.json": "48085114bb64a5a4cb72be694e314066346ad9a0c8176691a0445110bc799d2e",
+    "inputs/identity.json": "250924260abdb7196dd0aa8bae8048349a6b6a270431b10967ee23a6ef068c50",
+    "inputs/judge-sources/judges/allocation_core.py": "e4419ae4166e8527f261d347951cf442f0218087fa37ce917321bae0b8b81f9d",
+    "inputs/judge-sources/judges/ohlcv_allocation.py": "62214fd8e07c4c73ced0bbb6b497eb6214a2c45dd62b43d63bc310b6bfbc9e9f",
+    "inputs/judge-sources/judges/portfolio_core.py": "17ddff2421921cf940811f2f531ab81222eeb879d876764f6301ee70e2001406",
+    "inputs/program.md": "a7f3d641fc05599ad01af9be2694d5a280893c70635130bbfbb0d2cc06341a39",
+    "inputs/study.json": "a2b51f1daea649a523fa1089136de73507d479e381c87622a4461ad059018a0f",
+    "judge-output.json": "fa0bc7bb4b0fa5053fc5e0108bad1600389a5e3b76f7fd8b2174fc93cf0f7bca",
+    "result.json": "3e8a2df9e72d12becf50af4295cc0962d26ff305d854d04deb8f2a55fa9a69fa",
+    "stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "id": "run-20261210T045054446788Z-a5d1df55223c",
+  "inputHash": "657b1b144902d1b90be5a850f549a73b15f2b7835b94c7c2537293493fad2655",
+  "resultHash": "3e8a2df9e72d12becf50af4295cc0962d26ff305d854d04deb8f2a55fa9a69fa",
+  "schemaVersion": 1,
+  "startedAt": "2026-12-10T04:50:54.446788+00:00",
+  "status": "succeeded"
+}

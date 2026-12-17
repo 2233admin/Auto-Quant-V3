@@ -502,7 +502,7 @@ class StudioProjectionTests(unittest.TestCase):
         # The sample has no Factor Session ledger and a single Portfolio trial: neither draws a line.
         self.assertEqual(snapshot["noiseFrontier"]["status"], "unavailable")
         self.assertEqual(snapshot["noiseFrontier"]["reasonCode"], "no-factor-ledger")
-        strategy = snapshot["library"]["strategy"]["evidence"]["noiseFrontier"]
+        strategy = snapshot["library"]["strategies"][0]["evidence"]["noiseFrontier"]
         self.assertEqual(strategy["status"], "unavailable")
         self.assertEqual(strategy["reasonCode"], "no-trial-dispersion")
         json.dumps(snapshot)

@@ -11,8 +11,8 @@ export type Route =
   | { view: 'features'; id: string; run: string; bar?: number }
   | { view: 'compare'; id: string; a?: string; b?: string; projectB?: string; c?: string; projectC?: string; d?: string; projectD?: string }
   | { view: 'factor'; id: string; study?: string; run?: string }
-  | { view: 'portfolio'; id: string }
-  | { view: 'strategy'; id: string }
+  | { view: 'portfolio'; id: string; study?: string }
+  | { view: 'strategy'; id: string; study?: string }
   | { view: 'factors'; section?: 'reference'; project?: string; item?: string }
   | { view: 'runs' }
   | { view: 'strategies' }
@@ -54,6 +54,8 @@ export function parseRoute(search: string, pathname = '/'): Route {
     ...(p.get('item') ? { item: p.get('item')! } : {}),
   }
   if (isBare(view)) return { view }
+  // A strategy is one Portfolio Study of the Project; without `study` it is the Project's first.
+  if ((view === 'strategy' || view === 'portfolio') && id) return { view, id, ...(p.get('study') ? { study: p.get('study')! } : {}) }
   if (isIdView(view) && id) return { view, id }
   if (view === 'tuning') return id ? { view: 'tuning', id } : { view: 'tuning' }
   if (view === 'research') return { view: 'research', ...(id ? { id } : {}), ...Object.fromEntries((['h', 'e', 'p'] as const).flatMap((k) => (p.get(k) ? [[k, p.get(k)!]] : []))) }
@@ -86,7 +88,7 @@ export function routeHref(route: Route): string {
   if (route.view === 'data-intake') return '/?view=data-intake'
   if (route.view === 'assistant') return '/?view=assistant'
   if (route.view === 'project') return `/?${new URLSearchParams({ view: 'project', id: route.id })}`
-  if (route.view === 'portfolio' || route.view === 'strategy') return `/?${new URLSearchParams({ view: route.view, id: route.id })}`
+  if (route.view === 'portfolio' || route.view === 'strategy') return `/?${new URLSearchParams({ view: route.view, id: route.id, ...(route.study ? { study: route.study } : {}) })}`
   if (route.view === 'research') return `/?${new URLSearchParams({ view: 'research', ...(route.id ? { id: route.id } : {}), ...Object.fromEntries((['h', 'e', 'p'] as const).flatMap((k) => (route[k] ? [[k, route[k]!]] : []))) })}`
   if (route.view === 'factors' && route.section === 'reference') return `/?${new URLSearchParams({
     view: 'factors', section: 'reference',

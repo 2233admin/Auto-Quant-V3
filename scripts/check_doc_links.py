@@ -17,8 +17,10 @@ IGNORED_PARTS = {
     "__pycache__",
     "data",
     "node_modules",
-    # Synthetic Shinka Workspace library: its wiki links resolve inside that library.
+    # Shinka Workspace libraries (the synthetic demo and the Workspace's own
+    # `library/`): their wiki links resolve inside that library.
     "shinka-demo",
+    "library",
 }
 LINK_PATTERN = re.compile(
     r"\[\["

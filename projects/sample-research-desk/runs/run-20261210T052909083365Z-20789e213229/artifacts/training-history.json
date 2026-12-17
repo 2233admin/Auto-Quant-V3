@@ -1,0 +1,958 @@
+{
+  "histories": {
+    "fold-1": {
+      "11": [
+        {
+          "actionCounts": {
+            "activity": 21,
+            "balanced": 69,
+            "candidate": 11,
+            "intraday": 89,
+            "reversal": 9
+          },
+          "episode": 1,
+          "epsilon": 0.15,
+          "meanReward": 0.005709102617029563,
+          "totalReward": 1.136111420788883
+        },
+        {
+          "actionCounts": {
+            "activity": 8,
+            "balanced": 101,
+            "candidate": 3,
+            "intraday": 84,
+            "reversal": 3
+          },
+          "episode": 2,
+          "epsilon": 0.13727272727272727,
+          "meanReward": 0.009505285624786673,
+          "totalReward": 1.891551839332548
+        },
+        {
+          "actionCounts": {
+            "activity": 9,
+            "balanced": 95,
+            "candidate": 6,
+            "intraday": 84,
+            "reversal": 5
+          },
+          "episode": 3,
+          "epsilon": 0.12454545454545454,
+          "meanReward": 0.009508099833541516,
+          "totalReward": 1.8921118668747616
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 92,
+            "candidate": 6,
+            "intraday": 91,
+            "reversal": 6
+          },
+          "episode": 4,
+          "epsilon": 0.11181818181818182,
+          "meanReward": 0.009040074372870811,
+          "totalReward": 1.7989748002012915
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 96,
+            "candidate": 4,
+            "intraday": 88,
+            "reversal": 6
+          },
+          "episode": 5,
+          "epsilon": 0.09909090909090909,
+          "meanReward": 0.009481652894401846,
+          "totalReward": 1.8868489259859673
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 101,
+            "candidate": 3,
+            "intraday": 90,
+            "reversal": 2
+          },
+          "episode": 6,
+          "epsilon": 0.08636363636363636,
+          "meanReward": 0.009967148606580213,
+          "totalReward": 1.9834625727094624
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 101,
+            "candidate": 4,
+            "intraday": 89,
+            "reversal": 2
+          },
+          "episode": 7,
+          "epsilon": 0.07363636363636364,
+          "meanReward": 0.009730844548698584,
+          "totalReward": 1.9364380651910182
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 101,
+            "candidate": 0,
+            "intraday": 92,
+            "reversal": 1
+          },
+          "episode": 8,
+          "epsilon": 0.06090909090909091,
+          "meanReward": 0.010292432447850164,
+          "totalReward": 2.0481940571221826
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 101,
+            "candidate": 3,
+            "intraday": 91,
+            "reversal": 4
+          },
+          "episode": 9,
+          "epsilon": 0.04818181818181819,
+          "meanReward": 0.009762084862443279,
+          "totalReward": 1.9426548876262126
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 102,
+            "candidate": 0,
+            "intraday": 88,
+            "reversal": 6
+          },
+          "episode": 10,
+          "epsilon": 0.03545454545454545,
+          "meanReward": 0.009887260114552935,
+          "totalReward": 1.967564762796034
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 105,
+            "candidate": 0,
+            "intraday": 93,
+            "reversal": 1
+          },
+          "episode": 11,
+          "epsilon": 0.022727272727272735,
+          "meanReward": 0.01045124589344323,
+          "totalReward": 2.079797932795203
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 105,
+            "candidate": 0,
+            "intraday": 93,
+            "reversal": 1
+          },
+          "episode": 12,
+          "epsilon": 0.010000000000000009,
+          "meanReward": 0.010433947758076139,
+          "totalReward": 2.076355603857152
+        }
+      ],
+      "29": [
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 98,
+            "candidate": 4,
+            "intraday": 86,
+            "reversal": 7
+          },
+          "episode": 1,
+          "epsilon": 0.15,
+          "meanReward": 0.006540175205601954,
+          "totalReward": 1.301494865914789
+        },
+        {
+          "actionCounts": {
+            "activity": 2,
+            "balanced": 99,
+            "candidate": 2,
+            "intraday": 93,
+            "reversal": 3
+          },
+          "episode": 2,
+          "epsilon": 0.13727272727272727,
+          "meanReward": 0.009624234444007717,
+          "totalReward": 1.9152226543575357
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 93,
+            "candidate": 4,
+            "intraday": 91,
+            "reversal": 6
+          },
+          "episode": 3,
+          "epsilon": 0.12454545454545454,
+          "meanReward": 0.009478008308139153,
+          "totalReward": 1.8861236533196912
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 95,
+            "candidate": 5,
+            "intraday": 91,
+            "reversal": 5
+          },
+          "episode": 4,
+          "epsilon": 0.11181818181818182,
+          "meanReward": 0.009526580186689898,
+          "totalReward": 1.8957894571512897
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 99,
+            "candidate": 2,
+            "intraday": 89,
+            "reversal": 4
+          },
+          "episode": 5,
+          "epsilon": 0.09909090909090909,
+          "meanReward": 0.009693735599148177,
+          "totalReward": 1.9290533842304873
+        },
+        {
+          "actionCounts": {
+            "activity": 6,
+            "balanced": 104,
+            "candidate": 1,
+            "intraday": 85,
+            "reversal": 3
+          },
+          "episode": 6,
+          "epsilon": 0.08636363636363636,
+          "meanReward": 0.009901468679886385,
+          "totalReward": 1.9703922672973908
+        },
+        {
+          "actionCounts": {
+            "activity": 8,
+            "balanced": 100,
+            "candidate": 0,
+            "intraday": 88,
+            "reversal": 3
+          },
+          "episode": 7,
+          "epsilon": 0.07363636363636364,
+          "meanReward": 0.009713570514925777,
+          "totalReward": 1.9330005324702297
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 100,
+            "candidate": 2,
+            "intraday": 89,
+            "reversal": 5
+          },
+          "episode": 8,
+          "epsilon": 0.06090909090909091,
+          "meanReward": 0.009683729110825406,
+          "totalReward": 1.927062093054256
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 104,
+            "candidate": 2,
+            "intraday": 86,
+            "reversal": 3
+          },
+          "episode": 9,
+          "epsilon": 0.04818181818181819,
+          "meanReward": 0.010075021459082395,
+          "totalReward": 2.0049292703573967
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 103,
+            "candidate": 0,
+            "intraday": 92,
+            "reversal": 4
+          },
+          "episode": 10,
+          "epsilon": 0.03545454545454545,
+          "meanReward": 0.010079040934245534,
+          "totalReward": 2.005729145914861
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 104,
+            "candidate": 0,
+            "intraday": 93,
+            "reversal": 2
+          },
+          "episode": 11,
+          "epsilon": 0.022727272727272735,
+          "meanReward": 0.010288997753878062,
+          "totalReward": 2.047510553021734
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 104,
+            "candidate": 0,
+            "intraday": 94,
+            "reversal": 0
+          },
+          "episode": 12,
+          "epsilon": 0.010000000000000009,
+          "meanReward": 0.010427364039076152,
+          "totalReward": 2.0750454437761543
+        }
+      ],
+      "47": [
+        {
+          "actionCounts": {
+            "activity": 2,
+            "balanced": 168,
+            "candidate": 8,
+            "intraday": 15,
+            "reversal": 6
+          },
+          "episode": 1,
+          "epsilon": 0.15,
+          "meanReward": 0.005209820875395713,
+          "totalReward": 1.036754354203747
+        },
+        {
+          "actionCounts": {
+            "activity": 7,
+            "balanced": 91,
+            "candidate": 10,
+            "intraday": 89,
+            "reversal": 2
+          },
+          "episode": 2,
+          "epsilon": 0.13727272727272727,
+          "meanReward": 0.00930194532695776,
+          "totalReward": 1.8510871200645942
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 97,
+            "candidate": 6,
+            "intraday": 86,
+            "reversal": 5
+          },
+          "episode": 3,
+          "epsilon": 0.12454545454545454,
+          "meanReward": 0.009264910495352692,
+          "totalReward": 1.8437171885751857
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 97,
+            "candidate": 2,
+            "intraday": 91,
+            "reversal": 4
+          },
+          "episode": 4,
+          "epsilon": 0.11181818181818182,
+          "meanReward": 0.009995296625693434,
+          "totalReward": 1.9890640285129932
+        },
+        {
+          "actionCounts": {
+            "activity": 6,
+            "balanced": 90,
+            "candidate": 2,
+            "intraday": 100,
+            "reversal": 1
+          },
+          "episode": 5,
+          "epsilon": 0.09909090909090909,
+          "meanReward": 0.00959001956136684,
+          "totalReward": 1.9084138927120013
+        },
+        {
+          "actionCounts": {
+            "activity": 2,
+            "balanced": 96,
+            "candidate": 8,
+            "intraday": 91,
+            "reversal": 2
+          },
+          "episode": 6,
+          "epsilon": 0.08636363636363636,
+          "meanReward": 0.00949680819446576,
+          "totalReward": 1.8898648306986863
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 101,
+            "candidate": 3,
+            "intraday": 87,
+            "reversal": 4
+          },
+          "episode": 7,
+          "epsilon": 0.07363636363636364,
+          "meanReward": 0.009720269985080354,
+          "totalReward": 1.9343337270309906
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 101,
+            "candidate": 4,
+            "intraday": 90,
+            "reversal": 3
+          },
+          "episode": 8,
+          "epsilon": 0.06090909090909091,
+          "meanReward": 0.009909256380369052,
+          "totalReward": 1.9719420196934414
+        },
+        {
+          "actionCounts": {
+            "activity": 2,
+            "balanced": 104,
+            "candidate": 1,
+            "intraday": 91,
+            "reversal": 1
+          },
+          "episode": 9,
+          "epsilon": 0.04818181818181819,
+          "meanReward": 0.01015726652828467,
+          "totalReward": 2.021296039128649
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 100,
+            "candidate": 2,
+            "intraday": 94,
+            "reversal": 2
+          },
+          "episode": 10,
+          "epsilon": 0.03545454545454545,
+          "meanReward": 0.00999473833825732,
+          "totalReward": 1.9889529293132064
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 108,
+            "candidate": 1,
+            "intraday": 90,
+            "reversal": 0
+          },
+          "episode": 11,
+          "epsilon": 0.022727272727272735,
+          "meanReward": 0.010287739083607755,
+          "totalReward": 2.0472600776379433
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 105,
+            "candidate": 0,
+            "intraday": 94,
+            "reversal": 0
+          },
+          "episode": 12,
+          "epsilon": 0.010000000000000009,
+          "meanReward": 0.01047606429463025,
+          "totalReward": 2.0847367946314197
+        }
+      ]
+    },
+    "fold-2": {
+      "11": [
+        {
+          "actionCounts": {
+            "activity": 23,
+            "balanced": 92,
+            "candidate": 11,
+            "intraday": 123,
+            "reversal": 10
+          },
+          "episode": 1,
+          "epsilon": 0.15,
+          "meanReward": 0.006704295644753799,
+          "totalReward": 1.736412571991234
+        },
+        {
+          "actionCounts": {
+            "activity": 12,
+            "balanced": 125,
+            "candidate": 6,
+            "intraday": 112,
+            "reversal": 4
+          },
+          "episode": 2,
+          "epsilon": 0.13727272727272727,
+          "meanReward": 0.00942978858051383,
+          "totalReward": 2.442315242353082
+        },
+        {
+          "actionCounts": {
+            "activity": 8,
+            "balanced": 119,
+            "candidate": 9,
+            "intraday": 115,
+            "reversal": 8
+          },
+          "episode": 3,
+          "epsilon": 0.12454545454545454,
+          "meanReward": 0.009338093363411846,
+          "totalReward": 2.4185661811236683
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 124,
+            "candidate": 8,
+            "intraday": 112,
+            "reversal": 11
+          },
+          "episode": 4,
+          "epsilon": 0.11181818181818182,
+          "meanReward": 0.0093747185932888,
+          "totalReward": 2.4280521156617993
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 132,
+            "candidate": 4,
+            "intraday": 117,
+            "reversal": 1
+          },
+          "episode": 5,
+          "epsilon": 0.09909090909090909,
+          "meanReward": 0.009969774604065347,
+          "totalReward": 2.582171622452925
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 125,
+            "candidate": 4,
+            "intraday": 124,
+            "reversal": 1
+          },
+          "episode": 6,
+          "epsilon": 0.08636363636363636,
+          "meanReward": 0.01002535994074677,
+          "totalReward": 2.596568224653413
+        },
+        {
+          "actionCounts": {
+            "activity": 8,
+            "balanced": 127,
+            "candidate": 0,
+            "intraday": 120,
+            "reversal": 4
+          },
+          "episode": 7,
+          "epsilon": 0.07363636363636364,
+          "meanReward": 0.009925315305253321,
+          "totalReward": 2.57065666406061
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 128,
+            "candidate": 2,
+            "intraday": 122,
+            "reversal": 6
+          },
+          "episode": 8,
+          "epsilon": 0.06090909090909091,
+          "meanReward": 0.010172887536315041,
+          "totalReward": 2.634777871905596
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 130,
+            "candidate": 2,
+            "intraday": 125,
+            "reversal": 1
+          },
+          "episode": 9,
+          "epsilon": 0.04818181818181819,
+          "meanReward": 0.010242857466553658,
+          "totalReward": 2.6529000838373973
+        },
+        {
+          "actionCounts": {
+            "activity": 2,
+            "balanced": 132,
+            "candidate": 2,
+            "intraday": 122,
+            "reversal": 1
+          },
+          "episode": 10,
+          "epsilon": 0.03545454545454545,
+          "meanReward": 0.010248608873024492,
+          "totalReward": 2.6543896981133437
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 132,
+            "candidate": 2,
+            "intraday": 124,
+            "reversal": 1
+          },
+          "episode": 11,
+          "epsilon": 0.022727272727272735,
+          "meanReward": 0.010363238611324172,
+          "totalReward": 2.6840788003329608
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 133,
+            "candidate": 0,
+            "intraday": 126,
+            "reversal": 0
+          },
+          "episode": 12,
+          "epsilon": 0.010000000000000009,
+          "meanReward": 0.010542865181615782,
+          "totalReward": 2.7306020820384873
+        }
+      ],
+      "29": [
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 126,
+            "candidate": 5,
+            "intraday": 116,
+            "reversal": 8
+          },
+          "episode": 1,
+          "epsilon": 0.15,
+          "meanReward": 0.007234945378118427,
+          "totalReward": 1.8738508529326725
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 122,
+            "candidate": 3,
+            "intraday": 123,
+            "reversal": 8
+          },
+          "episode": 2,
+          "epsilon": 0.13727272727272727,
+          "meanReward": 0.009571667072406786,
+          "totalReward": 2.4790617717533574
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 120,
+            "candidate": 8,
+            "intraday": 120,
+            "reversal": 7
+          },
+          "episode": 3,
+          "epsilon": 0.12454545454545454,
+          "meanReward": 0.009395887411408203,
+          "totalReward": 2.4335348395547247
+        },
+        {
+          "actionCounts": {
+            "activity": 7,
+            "balanced": 124,
+            "candidate": 3,
+            "intraday": 120,
+            "reversal": 5
+          },
+          "episode": 4,
+          "epsilon": 0.11181818181818182,
+          "meanReward": 0.009582933400231327,
+          "totalReward": 2.4819797506599137
+        },
+        {
+          "actionCounts": {
+            "activity": 9,
+            "balanced": 121,
+            "candidate": 1,
+            "intraday": 121,
+            "reversal": 7
+          },
+          "episode": 5,
+          "epsilon": 0.09909090909090909,
+          "meanReward": 0.00971637416940072,
+          "totalReward": 2.5165409098747866
+        },
+        {
+          "actionCounts": {
+            "activity": 9,
+            "balanced": 121,
+            "candidate": 5,
+            "intraday": 116,
+            "reversal": 8
+          },
+          "episode": 6,
+          "epsilon": 0.08636363636363636,
+          "meanReward": 0.009609657090510934,
+          "totalReward": 2.488901186442332
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 128,
+            "candidate": 2,
+            "intraday": 121,
+            "reversal": 5
+          },
+          "episode": 7,
+          "epsilon": 0.07363636363636364,
+          "meanReward": 0.010011785407087132,
+          "totalReward": 2.593052420435567
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 126,
+            "candidate": 3,
+            "intraday": 123,
+            "reversal": 4
+          },
+          "episode": 8,
+          "epsilon": 0.06090909090909091,
+          "meanReward": 0.009801294816541831,
+          "totalReward": 2.538535357484334
+        },
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 125,
+            "candidate": 2,
+            "intraday": 125,
+            "reversal": 2
+          },
+          "episode": 9,
+          "epsilon": 0.04818181818181819,
+          "meanReward": 0.01005546122093592,
+          "totalReward": 2.6043644562224033
+        },
+        {
+          "actionCounts": {
+            "activity": 2,
+            "balanced": 134,
+            "candidate": 3,
+            "intraday": 119,
+            "reversal": 1
+          },
+          "episode": 10,
+          "epsilon": 0.03545454545454545,
+          "meanReward": 0.010295775169456978,
+          "totalReward": 2.666605768889357
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 131,
+            "candidate": 1,
+            "intraday": 125,
+            "reversal": 1
+          },
+          "episode": 11,
+          "epsilon": 0.022727272727272735,
+          "meanReward": 0.010252064919803017,
+          "totalReward": 2.655284814228981
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 132,
+            "candidate": 1,
+            "intraday": 125,
+            "reversal": 0
+          },
+          "episode": 12,
+          "epsilon": 0.010000000000000009,
+          "meanReward": 0.010474338992153383,
+          "totalReward": 2.712853798967726
+        }
+      ],
+      "47": [
+        {
+          "actionCounts": {
+            "activity": 5,
+            "balanced": 195,
+            "candidate": 10,
+            "intraday": 42,
+            "reversal": 7
+          },
+          "episode": 1,
+          "epsilon": 0.15,
+          "meanReward": 0.006089548419510064,
+          "totalReward": 1.5771930406531065
+        },
+        {
+          "actionCounts": {
+            "activity": 7,
+            "balanced": 122,
+            "candidate": 11,
+            "intraday": 113,
+            "reversal": 6
+          },
+          "episode": 2,
+          "epsilon": 0.13727272727272727,
+          "meanReward": 0.009581027001886698,
+          "totalReward": 2.4814859934886546
+        },
+        {
+          "actionCounts": {
+            "activity": 7,
+            "balanced": 128,
+            "candidate": 4,
+            "intraday": 115,
+            "reversal": 5
+          },
+          "episode": 3,
+          "epsilon": 0.12454545454545454,
+          "meanReward": 0.009587497711621085,
+          "totalReward": 2.483161907309861
+        },
+        {
+          "actionCounts": {
+            "activity": 9,
+            "balanced": 127,
+            "candidate": 6,
+            "intraday": 113,
+            "reversal": 4
+          },
+          "episode": 4,
+          "epsilon": 0.11181818181818182,
+          "meanReward": 0.00967842723541397,
+          "totalReward": 2.506712653972218
+        },
+        {
+          "actionCounts": {
+            "activity": 7,
+            "balanced": 120,
+            "candidate": 5,
+            "intraday": 119,
+            "reversal": 8
+          },
+          "episode": 5,
+          "epsilon": 0.09909090909090909,
+          "meanReward": 0.009275762534608349,
+          "totalReward": 2.4024224964635623
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 125,
+            "candidate": 4,
+            "intraday": 121,
+            "reversal": 5
+          },
+          "episode": 6,
+          "epsilon": 0.08636363636363636,
+          "meanReward": 0.00999453708101257,
+          "totalReward": 2.5885851039822554
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 128,
+            "candidate": 1,
+            "intraday": 123,
+            "reversal": 3
+          },
+          "episode": 7,
+          "epsilon": 0.07363636363636364,
+          "meanReward": 0.01001305434579343,
+          "totalReward": 2.5933810755604987
+        },
+        {
+          "actionCounts": {
+            "activity": 4,
+            "balanced": 132,
+            "candidate": 0,
+            "intraday": 120,
+            "reversal": 3
+          },
+          "episode": 8,
+          "epsilon": 0.06090909090909091,
+          "meanReward": 0.010211159945403902,
+          "totalReward": 2.6446904258596104
+        },
+        {
+          "actionCounts": {
+            "activity": 3,
+            "balanced": 128,
+            "candidate": 2,
+            "intraday": 126,
+            "reversal": 0
+          },
+          "episode": 9,
+          "epsilon": 0.04818181818181819,
+          "meanReward": 0.010387545565076027,
+          "totalReward": 2.6903743013546912
+        },
+        {
+          "actionCounts": {
+            "activity": 1,
+            "balanced": 131,
+            "candidate": 0,
+            "intraday": 126,
+            "reversal": 1
+          },
+          "episode": 10,
+          "epsilon": 0.03545454545454545,
+          "meanReward": 0.010453539171570686,
+          "totalReward": 2.7074666454368077
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 132,
+            "candidate": 0,
+            "intraday": 126,
+            "reversal": 1
+          },
+          "episode": 11,
+          "epsilon": 0.022727272727272735,
+          "meanReward": 0.01044238259615314,
+          "totalReward": 2.7045770924036634
+        },
+        {
+          "actionCounts": {
+            "activity": 0,
+            "balanced": 133,
+            "candidate": 0,
+            "intraday": 126,
+            "reversal": 0
+          },
+          "episode": 12,
+          "epsilon": 0.010000000000000009,
+          "meanReward": 0.010533775283593253,
+          "totalReward": 2.728247798450653
+        }
+      ]
+    }
+  },
+  "inputHash": "86fa7781a73377346fd7ce33b7e4035802da97cc07dc2bafbe3899f43c2e5867",
+  "schemaVersion": 1
+}

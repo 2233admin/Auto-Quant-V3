@@ -1,0 +1,134 @@
+{
+  "conclusion": {
+    "forecastAuthority": "none",
+    "meaning": "descriptive-historical-path-support-only",
+    "positionTruth": "external-reported-not-authenticated",
+    "tradingAuthority": "none"
+  },
+  "dataset": {
+    "alignedObservations": 420,
+    "id": "synthetic-ohlcv-research-desk-fixture",
+    "priceAdjustment": "split-adjusted",
+    "timeRange": {
+      "end": "2025-08-11",
+      "start": "2024-01-02"
+    },
+    "version": "v1"
+  },
+  "episodes": [
+    {
+      "dominantLossContributor": "ALPHA",
+      "endTimestamp": "2024-10-02",
+      "rank": 1,
+      "startTimestamp": "2024-09-04",
+      "terminalBookReturn": -0.08676485128382998,
+      "worstInterimBookReturn": -0.08676485128382998,
+      "worstInterimTimestamp": "2024-10-02"
+    },
+    {
+      "dominantLossContributor": "CHARLIE",
+      "endTimestamp": "2024-08-28",
+      "rank": 2,
+      "startTimestamp": "2024-07-31",
+      "terminalBookReturn": -0.0716556004928498,
+      "worstInterimBookReturn": -0.0716556004928498,
+      "worstInterimTimestamp": "2024-08-28"
+    },
+    {
+      "dominantLossContributor": "ALPHA",
+      "endTimestamp": "2025-07-23",
+      "rank": 3,
+      "startTimestamp": "2025-06-25",
+      "terminalBookReturn": -0.05788519079829876,
+      "worstInterimBookReturn": -0.05788519079829876,
+      "worstInterimTimestamp": "2025-07-23"
+    },
+    {
+      "dominantLossContributor": "ALPHA",
+      "endTimestamp": "2025-05-13",
+      "rank": 4,
+      "startTimestamp": "2025-04-15",
+      "terminalBookReturn": -0.04168583466037034,
+      "worstInterimBookReturn": -0.04981071566567336,
+      "worstInterimTimestamp": "2025-05-06"
+    },
+    {
+      "dominantLossContributor": "BRAVO",
+      "endTimestamp": "2025-06-24",
+      "rank": 5,
+      "startTimestamp": "2025-05-27",
+      "terminalBookReturn": -0.036412765734259264,
+      "worstInterimBookReturn": -0.036412765734259264,
+      "worstInterimTimestamp": "2025-06-24"
+    }
+  ],
+  "kind": "autoquant-book-path-stress-report",
+  "policy": {
+    "attribution": {
+      "cashContribution": 0.0,
+      "method": "opening-weight-times-asset-cumulative-return",
+      "reconciliationTolerance": 1e-10
+    },
+    "authority": {
+      "decisionPath": "caller-bounded-historical-path-stress",
+      "positionTruth": "external-reported-not-authenticated",
+      "tradingAuthority": "none"
+    },
+    "id": "book-path-stress-4314b188915ebdd9",
+    "kind": "autoquant-book-path-stress-policy",
+    "path": {
+      "cashReturn": 0.0,
+      "holdingBars": 20,
+      "method": "window-start-fixed-units-buy-and-hold",
+      "price": "split-adjusted-close",
+      "rebalancing": "none-within-window"
+    },
+    "ranking": {
+      "direction": "ascending",
+      "episodeCount": 5,
+      "intervalBoundary": "inclusive",
+      "metric": "terminal-book-return",
+      "overlapPolicy": "greedy-worst-terminal-loss-non-overlapping",
+      "tieBreak": "earlier-window-start"
+    },
+    "schemaVersion": 1,
+    "source": {
+      "kind": "research-request",
+      "requestHash": "f44e8ad22b8019a47b9cb1c10b91c73390bacba64d0fdb332bc83c00511a2f12"
+    }
+  },
+  "schemaVersion": 1,
+  "snapshot": {
+    "asOf": "2025-08-11T00:00:00Z",
+    "authority": {
+      "positionTruth": "external-reported-not-authenticated",
+      "tradingAuthority": "none"
+    },
+    "baseCurrency": "USD",
+    "cashWeight": 0.15,
+    "id": "position-f44e8ad22b8019a4",
+    "kind": "autoquant-position-snapshot",
+    "scenarios": [],
+    "schemaVersion": 1,
+    "sizingPolicy": null,
+    "snapshotKind": "hypothetical-weights",
+    "source": {
+      "requestArtifactPath": null,
+      "requestArtifactRevision": null,
+      "requestHash": "f44e8ad22b8019a47b9cb1c10b91c73390bacba64d0fdb332bc83c00511a2f12",
+      "requestSystem": "local"
+    },
+    "weights": {
+      "ALPHA": 0.4,
+      "BRAVO": 0.25,
+      "CHARLIE": 0.2
+    }
+  },
+  "summary": {
+    "dominantLossContributorAcrossAllEpisodes": null,
+    "eligibleWindowCount": 400,
+    "sameDominantLossContributorAcrossAllEpisodes": false,
+    "selectedEpisodeCount": 5,
+    "worstTerminalBookReturn": -0.08676485128382998
+  }
+}

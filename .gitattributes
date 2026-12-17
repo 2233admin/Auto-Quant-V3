@@ -5,3 +5,7 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+# Runs and Sessions are immutable, content-hashed evidence: store their bytes
+# exactly as written (judges may write CSV with CRLF line ends), never convert.
+projects/*/runs/** -text
+projects/*/sessions/** -text

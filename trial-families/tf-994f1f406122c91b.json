@@ -1,0 +1,190 @@
+{
+  "createdAt": "2026-12-10T05:01:40.214158Z",
+  "declarations": [],
+  "fingerprint": {
+    "hash": "994f1f406122c91b147be37fc08fc7bc3a8e70cc6ce03ab6e8cb055d9a097e16",
+    "method": "question-and-caller-scope-v2",
+    "question": "a deterministic three-lane reference project for learning autoquant before starting real research",
+    "scope": {
+      "horizon": {
+        "barInterval": null,
+        "primaryForwardBars": 1
+      },
+      "objectKind": "factor",
+      "objective": {
+        "direction": "maximize",
+        "metric": "validation_mean_ic"
+      },
+      "splitProtocol": {
+        "judgeEntrypoint": "judges/ohlcv_factor.py",
+        "selectionSplit": "validation"
+      },
+      "target": {
+        "claim": null,
+        "direction": null,
+        "outcome": null
+      },
+      "universe": {
+        "assets": [
+          "ALPHA",
+          "BRAVO",
+          "CHARLIE",
+          "DELTA",
+          "ECHO",
+          "FOXTROT"
+        ],
+        "predictionAssets": null
+      }
+    },
+    "scopeHash": "5c56b3a887a4a67ee40f06996c4f205ce9ee0255a9b5f78c35c39669d064d354"
+  },
+  "id": "tf-994f1f406122c91b",
+  "kind": "autoquant-trial-family",
+  "members": [
+    {
+      "fingerprintHash": "994f1f406122c91b147be37fc08fc7bc3a8e70cc6ce03ab6e8cb055d9a097e16",
+      "joinedAt": "2026-12-10T05:01:39.809175Z",
+      "joinedBy": "fingerprint",
+      "projectId": "sample-research-desk",
+      "studyId": "ohlcv-factor-quality"
+    }
+  ],
+  "schemaVersion": 1,
+  "trials": [
+    {
+      "completedAt": "2026-07-29T07:54:08.944927+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260729T075403870227Z-6b7cf30b394f",
+      "sourceHash": "35afa50cd44de0f6405eca0dad4c908c33b5eab39b9e7df3c2b3a15a4eb79eb1",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-07-30T03:55:49.975763+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260730T035544913232Z-4b19e3a63890",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-07-31T12:03:09.484105+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260731T120304794599Z-6d6cdab313fe",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-07-31T13:15:54.642671+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260731T131547748789Z-d99c9e66a888",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-07-31T15:11:08.759155+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260731T151103497628Z-f9adc26d1b95",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T14:50:05.216718+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T145000180368Z-1fd810b3fe0e",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T15:38:06.199981+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T153801145739Z-a387a53aff40",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T17:01:31.958080+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T170126912006Z-b163fe166951",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T17:58:17.389359+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T175812734661Z-2105d3af241b",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T18:46:21.982411+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T184617432326Z-503eb77b044e",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T19:09:59.129877+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T190954461897Z-2e8462aa4547",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T20:05:46.093717+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T200541529080Z-beb54535a432",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-01T21:29:25.393838+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260801T212920787441Z-4fafdd0a9412",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-02T00:27:46.824038+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260802T002742222364Z-5b8af7e55965",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    },
+    {
+      "completedAt": "2026-08-02T02:46:16.329486+00:00",
+      "projectId": "sample-research-desk",
+      "registeredAt": "2026-12-10T05:01:39.809175Z",
+      "runId": "run-20260802T024611132256Z-89573be045d4",
+      "sourceHash": "72e7ef57b95bfec64189290ee76943e33bd6c64c34c627f5abdc39d6c54058bc",
+      "status": "succeeded",
+      "studyId": "ohlcv-factor-quality"
+    }
+  ]
+}

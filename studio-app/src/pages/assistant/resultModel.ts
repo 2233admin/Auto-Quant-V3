@@ -136,8 +136,8 @@ export function portfolioCardMetrics(project: ProjectSnapshot | null, runId: str
   const explorer = project?.portfolioExplorer
   const own = explorer?.run?.id === runId
   const validation = own ? explorer?.strategyViability?.validation : undefined
-  const evidence = project?.library?.strategy?.evidence
-  const dsr = evidence?.runId === runId ? evidence.selectionAdjustment?.statistics?.deflatedSharpeProbability : undefined
+  const evidence = project?.library?.strategies.find((card) => card.evidence?.runId === runId)?.evidence
+  const dsr = evidence?.selectionAdjustment?.statistics?.deflatedSharpeProbability
   return [
     { id: 'netSharpe', label: entryLabel('netSharpe'), value: show(validation?.net?.sharpe, (v) => fn(v, 2)) },
     { id: 'netAnnualReturn', label: entryLabel('netAnnualReturn'), value: show(validation?.net?.annualReturn, (v) => sp(v)) },

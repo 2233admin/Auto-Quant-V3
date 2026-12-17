@@ -1,6 +1,7 @@
 import { uiText, useLanguage } from '../i18n'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import type { ProjectSummary } from '../api'
+import { factorEntries, strategyEntries } from '../library/lanes'
 import { routeHref } from '../route'
 import { Modal } from './Modal'
 
@@ -8,7 +9,7 @@ type Item = { group: string; label: string; detail: string; href: string }
 
 type Props = { open: boolean; onClose: () => void; projects: ProjectSummary[]; go: (href: string) => void }
 
-/** Ctrl K: jump to a page or a Project. */
+/** Ctrl K: jump to a page, a Project, or one of its research lines (a Factor or Portfolio Study). */
 export function Palette({ open, onClose, projects, go }: Props) {
   const language = useLanguage()
   const [query, setQuery] = useState('')
@@ -24,10 +25,12 @@ export function Palette({ open, onClose, projects, go }: Props) {
       { group: 'Pages', label: uiText("Attention"), detail: uiText("Needs a look"), href: routeHref({ view: 'attention' }) },
       { group: 'Pages', label: uiText("Settings"), detail: uiText("Actions and Workspace"), href: routeHref({ view: 'settings' }) },
       { group: 'Pages', label: uiText("Factor library"), detail: uiText("Factors"), href: routeHref({ view: 'factors' }) },
-      { group: 'Pages', label: uiText("Strategies"), detail: uiText("Portfolio Projects"), href: routeHref({ view: 'strategies' }) },
+      { group: 'Pages', label: uiText("Strategies"), detail: uiText("Portfolio Studies"), href: routeHref({ view: 'strategies' }) },
       { group: 'Pages', label: uiText("Run history"), detail: uiText("Runs"), href: routeHref({ view: 'runs' }) },
       { group: 'Pages', label: uiText("Tuning tasks"), detail: uiText("Sessions and trials"), href: routeHref({ view: 'tuning' }) },
-      ...projects.map((p) => ({ group: 'Factors', label: p.name, detail: p.id, href: routeHref({ view: 'project', id: p.id }) })),
+      ...projects.map((p) => ({ group: 'Projects', label: p.name, detail: p.id, href: routeHref({ view: 'project', id: p.id }) })),
+      ...factorEntries(projects).map(({ project, factor }) => ({ group: 'Factors', label: project.name, detail: factor.studyId, href: `${routeHref({ view: 'factor', id: project.id, study: factor.studyId })}&idea=1` })),
+      ...strategyEntries(projects).map(({ project, strategy }) => ({ group: 'Strategies', label: project.name, detail: strategy.studyId, href: routeHref({ view: 'strategy', id: project.id, study: strategy.studyId }) })),
     ]
     const needle = query.trim().toLowerCase()
     return needle ? all.filter((i) => `${i.label} ${i.detail}`.toLowerCase().includes(needle)) : all

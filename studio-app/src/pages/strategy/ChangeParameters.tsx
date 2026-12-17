@@ -8,6 +8,7 @@ import type { MandateSeed } from '../../actions/strategyMandate'
 import type { CatalogSession } from '../../actions/types'
 import { Modal } from '../../shell/Modal'
 import { deskConversion, forkSeed, nextDeskId } from './deskMandate'
+import { factorCard } from '../../library/lanes'
 
 type Load = { state: 'loading' } | { state: 'ready'; conversion: StrategyConversion } | { state: 'blocked'; reason: string }
 type Build = Exclude<Load, { state: 'loading' }>
@@ -18,7 +19,8 @@ export async function loadDeskConversion(projectId: string, lineage: StrategyLin
   if (!source) return { state: 'blocked', reason: uiText('This strategy does not publish its mandate.') }
   try {
     const body = await getJson<ProjectResponse>(`/api/v1/project?id=${encodeURIComponent(source)}`)
-    const route = body.projects[0]?.library?.factor?.buildStrategy
+    const project = body.projects[0]
+    const route = factorCard(project, project?.runs.find(r => r.id === lineage.sourceRunId)?.studyId)?.buildStrategy
     if (route?.mode === 'convert' && route.conversion) return { state: 'ready', conversion: deskConversion(route.conversion, lineage.mandate, nextDeskId(projectId, [source])) }
     return { state: 'blocked', reason: route?.reason ?? uiText('No verified Factor-to-Portfolio route is published for this Project.') }
   } catch (e) { return { state: 'blocked', reason: e instanceof Error ? e.message : String(e) } }
@@ -94,7 +96,7 @@ export function ChangeParameters({ projectId, lineage }: { projectId: string; li
         ? <ConvertStrategyDialog key="build" bootstrap={bootstrap} projectId={source} conversion={load.build.conversion} choice={choice} title={title} onClose={close} onDone={done} />
         : null
   return <div className="strategy-build">
-    <div><button type="button" className="abtn" disabled={!!reason} onClick={() => void start()}>{uiText('Change parameters')}</button></div>
+    <div><button type="button" className="abtn" data-surface="change-parameters" disabled={!!reason} onClick={() => void start()}>{uiText('Change parameters')}</button></div>
     {reason && <p className="small muted strategy-reason" role="status">{reason}</p>}
     <Modal open={open} onClose={close} label={title} className="adialog">
       {body ?? <div className="adialog-body"><header className="adialog-head"><h2>{title}</h2></header>

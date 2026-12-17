@@ -1,4 +1,4 @@
-import { uiTemplate, uiText } from '../i18n'
+import { uiTemplate, uiText, uiValue } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ProjectSnapshot, ProjectSummary, WorkspaceSummary } from '../api'
 import { ManifestCheck } from '../components/DataCheck'
@@ -8,10 +8,9 @@ import { Glyph } from '../design/icons'
 import { plural, when } from '../format'
 import { sortIdeas } from '../ideas'
 import { DataTable, type Col } from '../library/DataTable'
-import { useAllProjects, byNewest, type Loaded } from '../library/data'
+import { useAllProjects, type Loaded } from '../library/data'
 import { Notice } from '../Notice'
 import { routeHref } from '../route'
-import { ideaVerdict } from './IdeaVerdict'
 import { NewIdeaDialog } from './NewIdeaDialog'
 import './ideas.css'
 
@@ -21,17 +20,18 @@ function rowOf(p: ProjectSummary, loaded: Loaded | undefined): Row {
   return { p, snap: loaded?.project ?? null, loading: loaded ? loaded.state === 'loading' : true }
 }
 
-function latestOf(r: Row) {
-  return r.snap && r.snap.runs.length > 0 ? [...r.snap.runs].sort(byNewest)[0] : null
-}
-
-function verdictOf(r: Row) {
-  const latest = latestOf(r)
-  if (!latest) return uiText("Not tested")
-  if (latest.status !== 'succeeded') return uiText("Could not be tested")
-  if (r.snap?.factorExplorer?.run.id !== latest.id) return uiText("No current Factor conclusion")
-  const exactLeader = r.snap.sessions.find(s => s.session?.leader?.runId === latest.id)
-  return uiText(ideaVerdict(r.snap.factorExplorer, exactLeader?.selectionIntegrity?.selectionAdjustment?.passes))
+/**
+ * One line per research line of the Project, as its library cards publish it: each Factor Study's development verdict,
+ * then each Portfolio Study's lifecycle state. A lane with several Studies names each Study.
+ */
+function LaneVerdicts({ p }: { p: ProjectSummary }) {
+  const factors = p.library?.factors ?? [], strategies = p.library?.strategies ?? []
+  const named = (count: number, name: string | null | undefined, id: string) => count > 1 ? <> · <span translate="no">{name || id}</span></> : null
+  if (!factors.length && !strategies.length) return <span className="faint">{uiText("No factor or strategy line")}</span>
+  return <span className="idea-lanes">
+    {factors.map(f => <span key={`factor/${f.studyId}`} className="idea-lane" data-lane="factor" data-state={f.verdict}>{uiText("Factor")}{named(factors.length, f.studyName, f.studyId)}: {uiValue(f.verdict)}</span>)}
+    {strategies.map(s => <span key={`strategy/${s.studyId}`} className="idea-lane" data-lane="strategy" data-state={s.state}>{uiText("Strategy")}{named(strategies.length, s.studyName, s.studyId)}: {uiValue(s.state)}</span>)}
+  </span>
 }
 
 const hrefOf = (r: Row) => r.p.studies.length === 1 && r.p.studies[0].id === 'ohlcv-factor-quality' ? `${routeHref({ view: 'factor', id: r.p.id })}&idea=1` : routeHref({ view: 'project', id: r.p.id })
@@ -70,8 +70,8 @@ export function Projects({ workspace, freshness, error, go }: { workspace: Works
     {
       id: 'verdict',
       label: uiText("Verdict"),
-      title: uiText("Factor verdict from the server qualification stage."),
-      render: (r) => <span>{r.loading ? uiText("Loading…") : verdictOf(r)}</span>,
+      title: uiText("Each Factor Study's development verdict and each Portfolio Study's state, as the libraries show them."),
+      render: (r) => <LaneVerdicts p={r.p} />,
     },
     {
       id: 'metric',
@@ -108,7 +108,7 @@ export function Projects({ workspace, freshness, error, go }: { workspace: Works
           {' · '}
           {freshness}
         </p>
-        <button type="button" className="abtn abtn--primary idea-new" aria-haspopup="dialog" onClick={() => setCreating(true)}>{uiText("New idea")}</button>
+        <button type="button" className="abtn abtn--primary idea-new" data-surface="new-idea" aria-haspopup="dialog" onClick={() => setCreating(true)}>{uiText("New idea")}</button>
       </header>
       {error && <Notice kind="error" label={uiText("Error")} title={uiText("Could not refresh.")} subtitle={error} />}
       {projects.length === 0 ? (

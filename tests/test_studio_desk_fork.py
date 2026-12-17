@@ -248,7 +248,7 @@ class StudioDeskForkTests(unittest.TestCase):
         )
 
         (page,) = build_studio_snapshot(self.workspace, project_id=CHILD)["projects"]
-        strategy = page["library"]["strategy"]
+        strategy = page["library"]["strategies"][0]
         self.assertEqual(strategy["state"], "Defined")
         self.assertIsNone(strategy["evidence"])
         published = strategy["lineage"]

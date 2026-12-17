@@ -78,7 +78,7 @@ gets its own issue and `plans/` entry before work starts.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| A1 | Factor library list | have | `studio-app/src/library/FactorLibrary.tsx:90`; one factor is one Project | |
+| A1 | Factor library list | have | `studio-app/src/library/FactorLibrary.tsx:200`; one factor is one Factor Study, across every Project (`studio-app/src/library/lanes.ts`) | |
 | A2 | Tabs by market | have | Asset-class tabs with counts (`studio-app/src/library/FactorLibrary.tsx:140`), read from the bound research request that Core's library projection publishes; a prediction population with any member that declares no class shows as Undeclared (`studio-app/src/library/factorFacets.ts:59`) | |
 | A3 | Search | have | Matches name, Project id, question, expression, description, request title and hypotheses, declared and prediction assets, asset class and the latest Run's dataset id (`studio-app/src/library/factorFacets.ts:88`); research references match their own fields (`studio-app/src/library/FactorResearch.tsx:22`) | |
 | A4 | Sort | have | Library sort controls | |

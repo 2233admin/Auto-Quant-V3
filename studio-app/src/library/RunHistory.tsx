@@ -100,7 +100,7 @@ function RunObjectTags({ object }: { object: RunObject }) {
 }
 
 /** Objects whose name contains the query, case-insensitively; an empty query keeps them all. */
-export const searchObjects = (objects: RunObject[], query: string) => {
+export const searchObjects = <T extends { name: string }>(objects: T[], query: string) => {
   const needle = query.trim().toLowerCase()
   return needle ? objects.filter(o => o.name.toLowerCase().includes(needle)) : objects
 }
@@ -131,7 +131,7 @@ export function RunObjectList({ objects, total, selected, onSelect, kind, onKind
 /** Optional table columns, by id, each a checkbox; the closed chooser takes no row space. */
 function ColumnChooser({ cols, shown, onChange }: { cols: Col<HistoryRun>[]; shown: readonly string[]; onChange: (shown: string[]) => void }) {
   return <details className="lib-more run-columns">
-    <summary>{uiText('Columns')}{shown.length > 0 && <span className="mono"> {shown.length}</span>}</summary>
+    <summary data-surface="run-columns">{uiText('Columns')}{shown.length > 0 && <span className="mono"> {shown.length}</span>}</summary>
     <div className="lib-more-panel" role="group" aria-label={uiText('Columns')}>
       {OPTIONAL_RUN_COLUMNS.map(id => <label key={id} className="small"><input type="checkbox" checked={shown.includes(id)} onChange={e => onChange(e.target.checked ? [...shown, id] : shown.filter(x => x !== id))} /> {cols.find(c => c.id === id)?.label}</label>)}
     </div>
@@ -212,7 +212,7 @@ export function RunHistoryView({ history, go, projectId, lane, initial }: { hist
     {objectList && <RunObjectList objects={objects} total={allObjects} selected={selected} onSelect={setObject} kind={filters.object} onKind={kind => setFilters({ ...filters, object: kind })} query={objectQuery} onQuery={setObjectQuery} />}
     <div className="run-panel">
       <div className="run-bar">
-        <button type="button" className="abtn abtn--quiet run-filter-toggle" aria-expanded={filtersOpen} aria-controls="run-filters" onClick={() => setFiltersOpen(!filtersOpen)}>{uiText('Filter')}{active > 0 && <span className="mono run-filter-count">{active}</span>}</button>
+        <button type="button" className="abtn abtn--quiet run-filter-toggle" data-surface="run-filter" aria-expanded={filtersOpen} aria-controls="run-filters" onClick={() => setFiltersOpen(!filtersOpen)}>{uiText('Filter')}{active > 0 && <span className="mono run-filter-count">{active}</span>}</button>
         <p className="small muted run-count" ref={count} tabIndex={-1}>{uiTemplate('{0} of {1} Runs', [shown.length, scope.length])}</p>
         <CompareSelection count={chosen.length} decision={check?.data} error={check?.error} hint={basisHint(chosenRows)} onCompare={go} />
         {keys.length > 0 && <button className="btn" onClick={clear}>{uiText('Clear selection')}</button>}

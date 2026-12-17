@@ -1,0 +1,60 @@
+{
+  "dataset": {
+    "asset_class": "synthetic-multi-asset",
+    "id": "synthetic-ohlcv-research-desk-fixture",
+    "paths": [
+      "ohlcv/**"
+    ],
+    "time_range": {
+      "end": "2025-08-11",
+      "start": "2024-01-02"
+    },
+    "universe": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE",
+      "DELTA",
+      "ECHO",
+      "FOXTROT"
+    ],
+    "version": "v1"
+  },
+  "dependencies": {
+    "paths": [
+      "strategies/allocation-request.json",
+      "strategies/allocation-policy.json"
+    ]
+  },
+  "description": "Construct one causal equal-risk-contribution portfolio and compare it with one same-clock fixed-weight reference",
+  "editable": {
+    "paths": []
+  },
+  "id": "ohlcv-risk-parity-allocation",
+  "judge": {
+    "arguments": [],
+    "entrypoint": "judges/ohlcv_allocation.py",
+    "kind": "python",
+    "paths": [
+      "judges/ohlcv_allocation.py",
+      "judges/allocation_core.py",
+      "judges/portfolio_core.py"
+    ],
+    "timeout_seconds": 120
+  },
+  "name": "OHLCV Risk Parity Allocation",
+  "objective": {
+    "direction": "maximize",
+    "metric": "validation_net_sharpe_advantage",
+    "minimum_improvement": 0.0
+  },
+  "program": "program.md",
+  "research_request": {
+    "path": "strategies/allocation-request.json"
+  },
+  "schema_version": 1,
+  "subject": {
+    "kind": "strategy",
+    "name": "equal-risk-contribution",
+    "version": "fixed"
+  }
+}

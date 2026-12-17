@@ -1,0 +1,467 @@
+{
+  "authority": {
+    "drawdownMeaning": "static-weight-close-to-close-research-path",
+    "marketEvidence": "content-locked-closed-ohlcv",
+    "positionTruth": "external-reported-not-authenticated",
+    "reductionMeaning": "standardized-historical-sensitivity",
+    "scenarioMeaning": "caller-specified-historical-comparison",
+    "sizingMeaning": "caller-bounded-historical-target-position",
+    "tradingAuthority": "none"
+  },
+  "contributions": [
+    {
+      "absoluteRiskShare": 0.6822564997309299,
+      "asset": "ALPHA",
+      "componentVariance": 0.004082430823980537,
+      "marginalVariance": 0.010206077059951343,
+      "signedRiskShare": 0.6822564997309299,
+      "weight": 0.4
+    },
+    {
+      "absoluteRiskShare": 0.22633857309568267,
+      "asset": "BRAVO",
+      "componentVariance": 0.0013543463020520886,
+      "marginalVariance": 0.0054173852082083545,
+      "signedRiskShare": 0.22633857309568267,
+      "weight": 0.25
+    },
+    {
+      "absoluteRiskShare": 0.09140492717338745,
+      "asset": "CHARLIE",
+      "componentVariance": 0.0005469413516815137,
+      "marginalVariance": 0.002734706758407568,
+      "signedRiskShare": 0.09140492717338745,
+      "weight": 0.2
+    }
+  ],
+  "current": {
+    "annualizedVariance": 0.005983718477714139,
+    "annualizedVolatility": 0.07735449875549669,
+    "cashWeight": 0.15,
+    "componentRiskHhi": 0.5250579418076624,
+    "effectiveRiskBets": 1.904551708249976,
+    "firstPrincipalComponentVarianceShare": 0.4032821913161863,
+    "grossExposure": 0.8500000000000001,
+    "largestAbsoluteRiskContributorShare": 0.6822564997309299,
+    "lookbackBars": 252,
+    "maximumDrawdown": -0.11173890366452355,
+    "netExposure": 0.8500000000000001,
+    "observations": 252
+  },
+  "dataset": {
+    "annualizationPeriods": 252,
+    "assetClass": "synthetic-multi-asset",
+    "heldAssets": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE"
+    ],
+    "id": "synthetic-ohlcv-research-desk-fixture",
+    "marketDataEnd": "2025-08-11",
+    "universe": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE",
+      "DELTA",
+      "ECHO",
+      "FOXTROT"
+    ],
+    "version": "v1"
+  },
+  "drawdown": {
+    "initialNav": 1.0,
+    "maximumDrawdown": -0.11173890366452355,
+    "method": "daily-constant-weight-close-to-close",
+    "peakTimestamp": "2025-02-13",
+    "recovered": false,
+    "recoveryTimestamp": null,
+    "returnConvention": "Supplied asset weights are applied to each same-clock close-to-close simple-return row; cash return is zero.",
+    "troughTimestamp": "2025-07-30"
+  },
+  "kind": "autoquant-book-risk-report",
+  "lookbacks": [
+    {
+      "annualizedVariance": 0.006769667473467387,
+      "annualizedVolatility": 0.08227798899746752,
+      "componentRiskHhi": 0.4587667117318738,
+      "effectiveRiskBets": 2.1797571062314782,
+      "firstPrincipalComponentVarianceShare": 0.40819014143156046,
+      "firstReductionAsset": "ALPHA",
+      "firstReductionVolatilityPerWeight": 0.12016972952246796,
+      "largestAbsoluteRiskContributor": "ALPHA",
+      "largestAbsoluteRiskContributorShare": 0.5890359300880189,
+      "lookbackBars": 63,
+      "maximumDrawdown": -0.0980581176808275,
+      "observations": 63,
+      "reductionRanking": [
+        {
+          "annualizedVolatility": 0.08107629170224284,
+          "asset": "ALPHA",
+          "componentRiskHhi": 0.44844550537943684,
+          "effectiveRiskBets": 2.2299253487976967,
+          "rank": 1,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.39,
+          "startingWeight": 0.4,
+          "volatilityReduction": 0.0012016972952246796,
+          "volatilityReductionPerWeight": 0.12016972952246796,
+          "weightReduction": 0.01
+        },
+        {
+          "annualizedVolatility": 0.08123671253073396,
+          "asset": "BRAVO",
+          "componentRiskHhi": 0.46713384150771636,
+          "effectiveRiskBets": 2.1407140976393624,
+          "rank": 2,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.24,
+          "startingWeight": 0.25,
+          "volatilityReduction": 0.0010412764667335622,
+          "volatilityReductionPerWeight": 0.10412764667335622,
+          "weightReduction": 0.01
+        },
+        {
+          "annualizedVolatility": 0.08193397721628096,
+          "asset": "CHARLIE",
+          "componentRiskHhi": 0.4703060407402949,
+          "effectiveRiskBets": 2.126275049382588,
+          "rank": 3,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.19,
+          "startingWeight": 0.2,
+          "volatilityReduction": 0.00034401178118656506,
+          "volatilityReductionPerWeight": 0.034401178118656506,
+          "weightReduction": 0.01
+        }
+      ]
+    },
+    {
+      "annualizedVariance": 0.005628450646404314,
+      "annualizedVolatility": 0.07502300078245547,
+      "componentRiskHhi": 0.5401607315731368,
+      "effectiveRiskBets": 1.8513008102007906,
+      "firstPrincipalComponentVarianceShare": 0.44576727073170663,
+      "firstReductionAsset": "ALPHA",
+      "firstReductionVolatilityPerWeight": 0.12981295495883144,
+      "largestAbsoluteRiskContributor": "ALPHA",
+      "largestAbsoluteRiskContributorShare": 0.6985467322909592,
+      "lookbackBars": 126,
+      "maximumDrawdown": -0.1065916143638822,
+      "observations": 126,
+      "reductionRanking": [
+        {
+          "annualizedVolatility": 0.07372487123286715,
+          "asset": "ALPHA",
+          "componentRiskHhi": 0.5213614777898155,
+          "effectiveRiskBets": 1.9180550205574365,
+          "rank": 1,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.39,
+          "startingWeight": 0.4,
+          "volatilityReduction": 0.0012981295495883144,
+          "volatilityReductionPerWeight": 0.12981295495883144,
+          "weightReduction": 0.01
+        },
+        {
+          "annualizedVolatility": 0.07441928865443759,
+          "asset": "BRAVO",
+          "componentRiskHhi": 0.5592904698653474,
+          "effectiveRiskBets": 1.7879796883375398,
+          "rank": 2,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.24,
+          "startingWeight": 0.25,
+          "volatilityReduction": 0.0006037121280178803,
+          "volatilityReductionPerWeight": 0.06037121280178803,
+          "weightReduction": 0.01
+        },
+        {
+          "annualizedVolatility": 0.0746951157739803,
+          "asset": "CHARLIE",
+          "componentRiskHhi": 0.5548029020989438,
+          "effectiveRiskBets": 1.8024419054348413,
+          "rank": 3,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.19,
+          "startingWeight": 0.2,
+          "volatilityReduction": 0.000327885008475165,
+          "volatilityReductionPerWeight": 0.0327885008475165,
+          "weightReduction": 0.01
+        }
+      ]
+    },
+    {
+      "annualizedVariance": 0.005983718477714139,
+      "annualizedVolatility": 0.07735449875549669,
+      "componentRiskHhi": 0.5250579418076624,
+      "effectiveRiskBets": 1.904551708249976,
+      "firstPrincipalComponentVarianceShare": 0.4032821913161863,
+      "firstReductionAsset": "ALPHA",
+      "firstReductionVolatilityPerWeight": 0.13093318450934227,
+      "largestAbsoluteRiskContributor": "ALPHA",
+      "largestAbsoluteRiskContributorShare": 0.6822564997309299,
+      "lookbackBars": 252,
+      "maximumDrawdown": -0.11173890366452355,
+      "observations": 252,
+      "reductionRanking": [
+        {
+          "annualizedVolatility": 0.07604516691040326,
+          "asset": "ALPHA",
+          "componentRiskHhi": 0.509522806820683,
+          "effectiveRiskBets": 1.962620684714377,
+          "rank": 1,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.39,
+          "startingWeight": 0.4,
+          "volatilityReduction": 0.0013093318450934227,
+          "volatilityReductionPerWeight": 0.13093318450934227,
+          "weightReduction": 0.01
+        },
+        {
+          "annualizedVolatility": 0.07667604918366168,
+          "asset": "BRAVO",
+          "componentRiskHhi": 0.5404094273566837,
+          "effectiveRiskBets": 1.8504488437430144,
+          "rank": 2,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.24,
+          "startingWeight": 0.25,
+          "volatilityReduction": 0.0006784495718350075,
+          "volatilityReductionPerWeight": 0.06784495718350075,
+          "weightReduction": 0.01
+        },
+        {
+          "annualizedVolatility": 0.07702085655796208,
+          "asset": "CHARLIE",
+          "componentRiskHhi": 0.5377384232013498,
+          "effectiveRiskBets": 1.859640220698088,
+          "rank": 3,
+          "resultingCashWeight": 0.16,
+          "resultingWeight": 0.19,
+          "startingWeight": 0.2,
+          "volatilityReduction": 0.0003336421975346088,
+          "volatilityReductionPerWeight": 0.03336421975346088,
+          "weightReduction": 0.01
+        }
+      ]
+    }
+  ],
+  "method": {
+    "kind": "autoquant-book-risk-scenarios",
+    "lookbackBars": [
+      63,
+      126,
+      252
+    ],
+    "minimumObservations": 40,
+    "primaryLookbackBars": 252,
+    "reductionWeight": 0.01,
+    "rollingStepBars": 5,
+    "schemaVersion": 1
+  },
+  "pairwiseCorrelations": [
+    {
+      "correlation": -0.20743365809693673,
+      "leftAsset": "ALPHA",
+      "rightAsset": "BRAVO"
+    },
+    {
+      "correlation": -0.1791183799209084,
+      "leftAsset": "BRAVO",
+      "rightAsset": "CHARLIE"
+    },
+    {
+      "correlation": -0.16052749688173623,
+      "leftAsset": "ALPHA",
+      "rightAsset": "CHARLIE"
+    }
+  ],
+  "positionSizing": {
+    "status": "not-requested"
+  },
+  "positionSnapshot": {
+    "asOf": "2025-08-11T00:00:00Z",
+    "authority": {
+      "positionTruth": "external-reported-not-authenticated",
+      "tradingAuthority": "none"
+    },
+    "baseCurrency": "USD",
+    "cashWeight": 0.15,
+    "id": "position-1374dbcc311cefb1",
+    "kind": "autoquant-position-snapshot",
+    "scenarios": [
+      {
+        "asOf": "2025-08-11T00:00:00Z",
+        "authority": {
+          "positionTruth": "caller-hypothetical-not-authenticated",
+          "tradingAuthority": "none"
+        },
+        "baseCurrency": "USD",
+        "cashWeight": 0.15,
+        "id": "rotate-alpha-into-delta",
+        "name": "Rotate 10% of ALPHA into DELTA",
+        "snapshotKind": "hypothetical-weights",
+        "weights": {
+          "ALPHA": 0.3,
+          "BRAVO": 0.25,
+          "CHARLIE": 0.2,
+          "DELTA": 0.1
+        }
+      }
+    ],
+    "schemaVersion": 1,
+    "sizingPolicy": null,
+    "snapshotKind": "hypothetical-weights",
+    "source": {
+      "requestArtifactPath": null,
+      "requestArtifactRevision": null,
+      "requestHash": "1374dbcc311cefb153cd20555ddf39583cc866e4eec9944fbed15168573200ff",
+      "requestSystem": "local"
+    },
+    "weights": {
+      "ALPHA": 0.4,
+      "BRAVO": 0.25,
+      "CHARLIE": 0.2
+    }
+  },
+  "reductions": [
+    {
+      "annualizedVolatility": 0.07604516691040326,
+      "asset": "ALPHA",
+      "componentRiskHhi": 0.509522806820683,
+      "effectiveRiskBets": 1.962620684714377,
+      "rank": 1,
+      "resultingCashWeight": 0.16,
+      "resultingWeight": 0.39,
+      "startingWeight": 0.4,
+      "volatilityReduction": 0.0013093318450934227,
+      "volatilityReductionPerWeight": 0.13093318450934227,
+      "weightReduction": 0.01
+    },
+    {
+      "annualizedVolatility": 0.07667604918366168,
+      "asset": "BRAVO",
+      "componentRiskHhi": 0.5404094273566837,
+      "effectiveRiskBets": 1.8504488437430144,
+      "rank": 2,
+      "resultingCashWeight": 0.16,
+      "resultingWeight": 0.24,
+      "startingWeight": 0.25,
+      "volatilityReduction": 0.0006784495718350075,
+      "volatilityReductionPerWeight": 0.06784495718350075,
+      "weightReduction": 0.01
+    },
+    {
+      "annualizedVolatility": 0.07702085655796208,
+      "asset": "CHARLIE",
+      "componentRiskHhi": 0.5377384232013498,
+      "effectiveRiskBets": 1.859640220698088,
+      "rank": 3,
+      "resultingCashWeight": 0.16,
+      "resultingWeight": 0.19,
+      "startingWeight": 0.2,
+      "volatilityReduction": 0.0003336421975346088,
+      "volatilityReductionPerWeight": 0.03336421975346088,
+      "weightReduction": 0.01
+    }
+  ],
+  "requestHash": "1374dbcc311cefb153cd20555ddf39583cc866e4eec9944fbed15168573200ff",
+  "rollingSummary": {
+    "end": "2025-08-11",
+    "maximumComponentRiskHhi": 0.5733117800640237,
+    "minimumEffectiveRiskBets": 1.7442516180084884,
+    "observations": 35,
+    "start": "2024-12-19"
+  },
+  "scenarioComparison": {
+    "baselineLookbacks": [
+      {
+        "annualizedVolatility": 0.08227798899746754,
+        "componentRiskHhi": 0.4587667117318738,
+        "effectiveRiskBets": 2.1797571062314782,
+        "lookbackBars": 63,
+        "observations": 63
+      },
+      {
+        "annualizedVolatility": 0.07502300078245547,
+        "componentRiskHhi": 0.5401607315731368,
+        "effectiveRiskBets": 1.8513008102007906,
+        "lookbackBars": 126,
+        "observations": 126
+      },
+      {
+        "annualizedVolatility": 0.07735449875549669,
+        "componentRiskHhi": 0.5250579418076624,
+        "effectiveRiskBets": 1.904551708249976,
+        "lookbackBars": 252,
+        "observations": 252
+      }
+    ],
+    "comparisonUniverse": [
+      "ALPHA",
+      "BRAVO",
+      "CHARLIE",
+      "DELTA"
+    ],
+    "ranking": {
+      "direction": "minimize",
+      "metric": "annualizedVolatilityDelta",
+      "selectionAuthority": "none"
+    },
+    "scenarios": [
+      {
+        "cashWeight": 0.15,
+        "id": "rotate-alpha-into-delta",
+        "lookbacks": [
+          {
+            "annualizedVolatility": 0.06536449509661714,
+            "annualizedVolatilityDelta": -0.016913493900850396,
+            "componentRiskHhi": 0.3398561134490815,
+            "componentRiskHhiDelta": -0.11891059828279227,
+            "effectiveRiskBets": 2.9424216909072127,
+            "effectiveRiskBetsDelta": 0.7626645846757345,
+            "largestAbsoluteRiskContributor": "BRAVO",
+            "largestAbsoluteRiskContributorShare": 0.39969146098156005,
+            "lookbackBars": 63,
+            "observations": 63,
+            "volatilityRank": 1
+          },
+          {
+            "annualizedVolatility": 0.05966165796948937,
+            "annualizedVolatilityDelta": -0.015361342812966097,
+            "componentRiskHhi": 0.3593645241990208,
+            "componentRiskHhiDelta": -0.180796207374116,
+            "effectiveRiskBets": 2.7826898112129363,
+            "effectiveRiskBetsDelta": 0.9313890010121457,
+            "largestAbsoluteRiskContributor": "ALPHA",
+            "largestAbsoluteRiskContributorShare": 0.4490633695166847,
+            "lookbackBars": 126,
+            "observations": 126,
+            "volatilityRank": 1
+          },
+          {
+            "annualizedVolatility": 0.06114784033641791,
+            "annualizedVolatilityDelta": -0.016206658419078777,
+            "componentRiskHhi": 0.37105611257795207,
+            "componentRiskHhiDelta": -0.15400182922971034,
+            "effectiveRiskBets": 2.695010177981958,
+            "effectiveRiskBetsDelta": 0.7904584697319819,
+            "largestAbsoluteRiskContributor": "ALPHA",
+            "largestAbsoluteRiskContributorShare": 0.47475724589940216,
+            "lookbackBars": 252,
+            "observations": 252,
+            "volatilityRank": 1
+          }
+        ],
+        "name": "Rotate 10% of ALPHA into DELTA",
+        "weights": {
+          "ALPHA": 0.3,
+          "BRAVO": 0.25,
+          "CHARLIE": 0.2,
+          "DELTA": 0.1
+        }
+      }
+    ]
+  },
+  "schemaVersion": 1
+}

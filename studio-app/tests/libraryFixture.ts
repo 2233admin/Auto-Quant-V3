@@ -40,7 +40,7 @@ export function syntheticFactors(count: number, seed = 7): ProjectSummary[] {
       trials: 1 + Math.floor(next() * 14), updatedAt: `2026-10-${String(day).padStart(2, '0')}T0${i % 10}:00:00Z`,
       points: tested ? curve(next, (ic as number) * 0.05) : [], curveKind: tested ? 'long-short-growth' : null, protocol: { testRole: 'audit' }, testAudit: false,
     }
-    return base(`synthetic-factor-${String(i + 1).padStart(3, '0')}`, `momentum-${String(i + 1).padStart(3, '0')}`, factor.question, { factor, strategy: null })
+    return base(`synthetic-factor-${String(i + 1).padStart(3, '0')}`, `momentum-${String(i + 1).padStart(3, '0')}`, factor.question, { factors: [factor], strategies: [] })
   })
 }
 
@@ -51,11 +51,11 @@ export function syntheticStrategies(count: number, seed = 11): ProjectSummary[] 
     const state = states[Math.floor(next() * states.length)]
     const ret = state === 'Defined' ? null : (next() - 0.45) * 0.8
     const strategy: StrategySummary = {
-      state, updatedAt: `2026-10-${String(1 + Math.floor(next() * 28)).padStart(2, '0')}T09:00:00Z`,
+      studyId: 'ohlcv-portfolio-quality', state, updatedAt: `2026-10-${String(1 + Math.floor(next() * 28)).padStart(2, '0')}T09:00:00Z`,
       net: ret === null ? null : { totalReturn: ret, sharpe: ret * 3 + (next() - 0.5), maximumDrawdown: -(next() * 0.3) },
       points: ret === null ? [] : curve(next, ret * 0.02),
     }
-    return base(`synthetic-strategy-${String(i + 1).padStart(3, '0')}`, `strategy-${String(i + 1).padStart(3, '0')}`, `Synthetic strategy ${i + 1}`, { factor: null, strategy })
+    return base(`synthetic-strategy-${String(i + 1).padStart(3, '0')}`, `strategy-${String(i + 1).padStart(3, '0')}`, `Synthetic strategy ${i + 1}`, { factors: [], strategies: [strategy] })
   })
 }
 

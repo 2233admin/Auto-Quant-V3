@@ -2,6 +2,7 @@ import { translate, uiTemplate, uiText, uiValue, useLanguage } from '../i18n'
 import { DeclaredCrossSectionPanel, OverlapReport, ProtocolBox, ProvenanceBox, RunBuildStrategy } from './DeclaredCrossSectionPanel'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getJson, type FactorDiagnostics, type FactorNoiseFrontier, type ProjectSnapshot, type RankSummary, type RunRow } from '../api'
+import { factorCard } from '../library/lanes'
 import { Glyph, Icon } from '../design/icons'
 import { signedNumber } from '../design/signConvention'
 import { num, plural, when } from '../format'
@@ -407,7 +408,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
     ? { label: uiText("Export JSON"), onClick: () => downloadJson(`${study.run.id}-factor-evidence.json`, study), title: uiText("Download the Factor evidence snapshot of this Run as JSON") }
     : { label: uiText("Export JSON"), disabled: true, disabledReason: uiTemplate("{0}: the raw snapshot is exported only when every number in it may be shown.", [uiText(TEST_HIDDEN_NOTE)]) }
   const resultActions: ActionButton[] = [
-    { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study") },
+    { label: uiText("Parameters"), onClick: () => setParamsOpen(true), title: uiText("Show the parameters fixed by the Study"), surface: 'factor-parameters' },
     ...(handoff.available ? [{ label: uiText("AI optimise"), onClick: () => handoff.open(pageHandoff(project, study.run.studyId, runRow ?? { id: study.run.id }, 'optimise')) }] : []),
     ...(handoff.available && runRow?.status === 'failed' ? [{ label: uiText('AI fix'), onClick: () => handoff.open(pageHandoff(project, study.run.studyId, runRow, 'fix')) }] : []),
     ...(study.crossSection?.status === 'available' ? [{ label: uiText('Evaluated cross-section'), onClick: () => selectSection.current?.('provenance') }] : []),
@@ -449,7 +450,7 @@ function Content({ study, project, loadingRun, go, loop }: { study: FactorDiagno
               </div>
               <OverlapLine projectId={project.id} redundancy={study.redundancy} validationIc={validation?.meanRankIc} />
               <LoopStatus loop={loop} project={project} />
-              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={project.library?.factor?.buildStrategy} shownRunId={study.run.id} />
+              <RunBuildStrategy handoff={study.portfolioHandoff} projectId={project.id} route={factorCard(project, study.run.studyId)?.buildStrategy} shownRunId={study.run.id} />
               <RunTools projectId={project.id} runId={study.run.id} />
             </div>
           }

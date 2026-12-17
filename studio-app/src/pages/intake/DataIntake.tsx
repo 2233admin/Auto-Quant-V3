@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { uiTemplate, uiText, useLanguage } from '../../i18n'
 import type { WorkspaceSummary } from '../../api'
+import { factorCard } from '../../library/lanes'
 import { useActions } from '../../actions/ActionsContext'
 import { getDatasets, jobError, waitJob, type ParameterSupport } from '../../actions/ideaApi'
 import { ActionRow, PaneCard, TitleCard } from '../../components/workbench'
@@ -75,7 +76,7 @@ export function DataIntake({ workspace }: { workspace: WorkspaceSummary | null }
   const options = () => ({ mapping, frequency, calendar, timezone: zone, clock: 'session', jumpThreshold: threshold / 100, longGapBars: gap, universeStatus: coverage,
     priceAdjustment: adjustment, venue, currency, assetClass, provider: { name: provider, terms, retrievedAt: null, sourceUri: null } })
   const changed = () => { setPreview(null); setAcknowledged(false); setError('') }
-  const projects = (workspace?.projects ?? []).filter(p => p.valid && p.library?.factor && !p.library.factor.bound && p.runCount === 0)
+  const projects = (workspace?.projects ?? []).filter(p => p.valid && factorCard(p)?.bound === false && p.runCount === 0)
   const inspectReason = state.mode === 'loading' ? STATE_COPY.loading : !bootstrap ? STATE_COPY.readOnlyReason : busy ? uiText('Working…')
     : step === 0 && !source ? uiText('Select a staged source to continue.')
     : step === 1 && !packaged && COLUMNS.slice(0, 6).some(c => !mapping[c]) ? uiText('Map all six required OHLCV columns.')

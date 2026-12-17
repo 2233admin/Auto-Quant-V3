@@ -235,7 +235,7 @@ test('a stale fork preview, at launch or in the worker, is previewed again with 
 test('a forked desk links its parent strategy on the Strategy origin; a desk built from a Factor has no parent', () => {
   setLanguage('en')
   const lineage = { valid: true, sourceProjectId: 'source', sourceRunId: 'run-anchor', sourceHash: 'b'.repeat(64), inheritedSourceTrials: 4, sourceRunCount: 9, mandate: deskMandate, rlLaneSufficient: true } as StrategyLineage
-  const project = (l: StrategyLineage) => ({ id: 'desk-2', name: 'Desk 2', studies: [], runs: [], sessions: [], library: { strategy: { state: 'Defined', studyId: null, updatedAt: null, points: [], lineage: l } } }) as unknown as ProjectSnapshot
+  const project = (l: StrategyLineage) => ({ id: 'desk-2', name: 'Desk 2', studies: [], runs: [], sessions: [], library: { factors: [], strategies: [{ state: 'Defined', studyId: null, updatedAt: null, points: [], lineage: l }] } }) as unknown as ProjectSnapshot
   const forked = renderToStaticMarkup(<StrategyOrigin project={project({ ...lineage, parentDesk })} />)
   assert.match(forked, new RegExp(`<dt>Parent strategy</dt><dd><a href="[^"]*parent-desk" translate="no">parent-desk</a> · <span class="mono" translate="no">${R1}</span></dd>`))
   // The original Factor still identifies the source.
