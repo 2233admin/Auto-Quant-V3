@@ -66,6 +66,8 @@ invariants live in `docs/design/`.
 | [[plans/order-native-execution-risk-metrics]] | Add trade/protection and extended portfolio-risk metrics, plus RL evidence extensions, from fill-based evidence. | 2026-08-19 |
 | [[plans/order-native-studio-cli-parity-regression]] | Bring Studio/CLI/Report/Dossier to parity, prove standalone and host-delegated scenarios end to end, and close the series. | 2026-08-19 |
 | [[plans/tiered-test-feedback]] | Provide sub-minute first feedback while retaining explicit integration and complete scientific release gates. | 2026-08-21 |
+| [[plans/model-factor-lab]] | Judge-owned walk-forward XGBoost factor from candidate features, judged like a factor beside ridge and best-feature baselines, usable as a frozen Portfolio dependency. | 2026-12-10 |
+| [[plans/learned-market-states]] | Causal walk-forward regimes, rolling PCA and asset clusters that condition diagnostics and feed features, never an objective. | 2026-12-10 |
 
 ## Paused plans
 
