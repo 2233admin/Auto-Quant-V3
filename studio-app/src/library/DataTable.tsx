@@ -37,6 +37,7 @@ export function DataTable<T>({
   edge,
   dayOf,
   after,
+  sortCols,
 }: {
   rows: T[]
   cols: Col<T>[]
@@ -55,12 +56,15 @@ export function DataTable<T>({
   dayOf?: (row: T) => string
   /** Rows kept after the sorted rows whatever the sort, for example an evaluation that has no Run yet. */
   after?: ReactNode
+  /** Columns the active sort is looked up in, when some sortable columns may be hidden (default `cols`): hiding a
+   *  column must not change the order the reader chose. */
+  sortCols?: Col<T>[]
 }) {
   const [sort, setSort] = useState<SortState | null>(initial ?? null)
   const wrap = useRef<HTMLDivElement>(null)
   useSlidingHighlight(wrap, { items: 'tbody tr', hover: slideHover })
   const sorted = useMemo(() => {
-    const col = sort ? cols.find((c) => c.id === sort.id) : undefined
+    const col = sort ? (sortCols ?? cols).find((c) => c.id === sort.id) : undefined
     if (!sort || !col?.sort) return rows
     const get = col.sort
     return [...rows].sort((a, b) => {
@@ -72,7 +76,7 @@ export function DataTable<T>({
       const d = typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y)) : x - y
       return d * sort.dir
     })
-  }, [rows, cols, sort])
+  }, [rows, cols, sortCols, sort])
 
   const toggle = (id: string) => setSort((s) => (s?.id === id ? { id, dir: s.dir === 1 ? -1 : 1 } : { id, dir: -1 }))
   const open = (e: MouseEvent<HTMLTableRowElement>, row: T) => {

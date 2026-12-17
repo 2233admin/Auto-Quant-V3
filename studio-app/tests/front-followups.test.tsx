@@ -199,8 +199,9 @@ test('3: each trial\'s hypothesis is a column when published, Core\'s baseline l
   const rows = [trialRow('run-0', 0, { hypothesis: 'Fixed Session baseline' }), trialRow('run-1', 1, { hypothesis: 'Shorter lookback ranks better' }), trialRow('run-2', 2)]
   const table = tableOf(tuning(payload(rows)))
   assert.match(/<thead>([\s\S]*?)<\/thead>/.exec(table)?.[1] ?? '', /Parameters[\s\S]*<th scope="col">Hypothesis<\/th>[\s\S]*Objective value/)
-  assert.match(table, /<span class="lib-hyp" title="Fixed Session baseline">Fixed Session baseline<\/span>/)
-  assert.match(table, /<span class="lib-hyp" title="Shorter lookback ranks better">Shorter lookback ranks better<\/span>/)
+  // One truncated line by default, Expand for the whole text.
+  assert.match(table, /<span class="lib-hyp tn-hyp"><span class="tn-hyp-text" title="Fixed Session baseline">Fixed Session baseline<\/span><button type="button" class="tn-hyp-toggle" aria-expanded="false">Expand<\/button><\/span>/)
+  assert.match(table, /<span class="lib-hyp tn-hyp"><span class="tn-hyp-text" title="Shorter lookback ranks better">Shorter lookback ranks better<\/span><button type="button" class="tn-hyp-toggle" aria-expanded="false">Expand<\/button><\/span>/)
   assert.match(inChinese(() => tableOf(tuning(payload(rows)))), /title="Fixed Session baseline">固定会话基线<\/span>/)
   // The curve data table names each line's hypothesis too.
   const card = html(<TrialCurvesCard rows={rows} labelOf={r => `#${r.sequence}`} marked={[]} />)

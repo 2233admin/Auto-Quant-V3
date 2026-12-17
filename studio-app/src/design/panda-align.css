@@ -161,6 +161,15 @@
 #root .floating-shell .railbottom .railhead { margin: var(--space-2) var(--space-2) 0; }
 #root .floating-shell .railgroup .railhead { margin-top: var(--space-2); }
 #root .floating-shell .rail.is-narrow .railgroup + .railgroup { margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--line); }
+/* Collapse is a fixed footer control beside the version, not a row between navigation groups; the support group
+   takes the free height above it. */
+#root .floating-shell .railbottom { margin-top: auto; }
+#root .floating-shell .railfoot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-top: 1px solid var(--line); }
+#root .floating-shell .railfoot .railver { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#root .floating-shell .railfoot .rail-collapse { flex: none; margin: 0; height: 32px; width: 32px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-control); }
+#root .floating-shell .railfoot .rail-collapse:hover { background: var(--pa-control); }
+#root .floating-shell .rail.is-narrow .railfoot { display: flex; justify-content: center; padding: var(--space-2) 0; }
+#root .floating-shell .rail.is-narrow .railfoot .railver { display: none; }
 #root .floating-shell .nav.is-on { background: var(--pa-seg-on); color: var(--pa-seg-on-text); }
 #root .floating-shell .nav.is-on .icon { color: inherit; }
 #root .library-title.sec-bar, #root .wb-title-card { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
@@ -176,3 +185,7 @@
 #root .idea-workbench .wb-pane { border: 1px solid var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
 #root .idea-workbench .cf, #root .idea-workbench .cf-area, #root .sp--compact .sp-row dd { border-radius: var(--radius-control); }
 #root .run-objects { border-color: var(--pa-border); border-radius: var(--pa-radius-card); background: var(--pa-card); }
+/* Recent factors in the rail: two lines before truncating, so a long name is readable; the title keeps the whole name. */
+/* One fixed two-line height for loaded rows and their loading placeholders alike, so the navigation below never moves. */
+#root .floating-shell .raildirs .railitem { height: 40px; min-height: 40px; padding-block: var(--space-1); }
+#root .floating-shell .raildirs .railitem .trunc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 16px; }

@@ -74,3 +74,7 @@
 .run-history .run-split .lib-field input[type='search'] { width: 7rem; }
 .run-history .run-split .lib-field select { max-width: 7rem; }
 .run-history .run-split .lib-field input[type='date'] { width: 7.5rem; }
+
+/* The window is a quiet date range, not the heaviest text on the row. Which columns give way on a narrow pane is
+   decided in RunHistoryView (`droppedForWidth`). */
+#root .lib-tbl--runs .run-window, #root .lib-tbl--runs .run-window .mono { font: var(--type-small-mono); font-weight: 500; }

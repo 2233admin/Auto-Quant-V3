@@ -69,15 +69,16 @@ export function StrategyLibrary({ workspace, go }: { workspace: WorkspaceSummary
     ? groupRows(shown, GROUPS, p => strategyOf(p).state).filter(g => g.rows.length || filter === 'All').map(g => ({ id: g.id, heading: { label: language === 'zh' ? labels[g.id] ?? g.id : g.id, count: g.rows.length, summary: <GroupMean label={uiText("Mean net return")} value={meanReturnPct(g.rows)} digits={2} unit="%" /> }, rows: g.rows.map(row) }))
     : [{ id: 'all', rows: shown.map(row) }]
   return <div className="pg object-library strategies-library"><LibraryTitle strategy count={rows.length} /><div className="library-toolbar" data-measure="toolbar">
+    {/* New strategy is a toolbar action, like New factor: under a short table it floated apart from the list. */}
+    <div className="strategy-build strategy-build--toolbar"><label>{uiText('Source factor')} <select aria-label={uiText('Source factor')} value={source} onChange={e => setSource(e.target.value)}><option value="">{uiText('Select a source factor')}</option>{factors.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <button type="button" className="abtn" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</button>}
+    </div>
     {classTabs && <LibraryFilter label={uiText('Asset class')} options={selection.classOptions} counts={selection.classCounts} selected={selection.assetClass} onSelect={setAssetClass} display={c => assetClassLabel(c, language)} onReset={filtered ? reset : undefined} />}
     <LibraryFilter options={FILTERS} counts={selection.statusCounts} selected={filter} onSelect={setFilter} label={uiText("Status")} onReset={filtered && !classTabs ? reset : undefined} />
     <LibraryViewControls density={view.density} onDensity={view.setDensity} grouped={view.grouped} onGrouped={view.setGrouped} />
     <input data-measure="search" aria-label={t('Search strategies', '搜索策略')} type="search" placeholder={t('Search name or question', '搜索名称或问题')} value={query} onChange={e => setQuery(e.target.value)} />
   </div>
     <LibraryTable kind="strategy" columns={strategyColumns(trades)} sections={sections} sort={sort} onSort={key => setSort(nextSort(sort, key))} density={view.density} fadeKey={`${filter}|${selection.assetClass}|${view.grouped}`} footer={shown.length ? uiTemplate("Strategies shown: {0}", [shown.length]) : uiText('No evidence in this Project')} />
-    <aside className="library-unavailable strategy-build"><label>{uiText('Source factor')} <select aria-label={uiText('Source factor')} value={source} onChange={e => setSource(e.target.value)}><option value="">{uiText('Select a source factor')}</option>{factors.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      {selected ? <BuildStrategyAction key={selected.id} projectId={selected.id} route={selected.library?.factor?.buildStrategy} /> : <button type="button" className="abtn" disabled title={uiText('Select a source factor')}>{uiText('Build strategy')}</button>}
-    </aside>
     <Contour className="library-topo" width={1200} height={640} seed={23} opacity={0.05} />
   </div>
 }

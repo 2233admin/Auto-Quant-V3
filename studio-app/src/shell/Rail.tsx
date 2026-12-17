@@ -100,7 +100,6 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
           </div>
         ))}
       </nav>
-      <button type="button" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")} aria-expanded={!narrow} disabled={compact} title={compact ? uiText("The sidebar is compact at this viewport width.") : undefined}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i><span>{uiText("Collapse")}</span></button>
       <nav className="railbottom" aria-label={t('Support', '辅助')}>
         <div className="railhead" aria-hidden="true">{t('Support', '辅助')}</div>
         {!hosted && <a className={route.view === 'assistant' ? 'nav is-on' : 'nav'} href={routeHref({ view: 'assistant' })} aria-current={route.view === 'assistant' ? 'page' : undefined}>
@@ -126,9 +125,11 @@ export function Rail({ route, data, narrow: compact, onSearch }: RailProps) {
       <button type="button" className="search" onClick={() => setLanguage(language === 'en' ? 'zh' : 'en')} aria-label="Switch language / 切换语言"><Icon name="globe" /><span translate="no">{language === 'en' ? 'English' : '中文'}</span><em className="lang" translate="no">{language === 'en' ? '中文' : 'English'}</em></button>
       <div className="railfoot">
         {/* Always one line: an empty footer that filled in when the snapshot arrived pushed the bottom navigation up. */}
-        <span className="mono" translate="no">
+        <span className="mono railver" translate="no">
           {harness ? `AQ ${harness.version}${harness.commit ? `@${harness.commit.slice(0, 7)}` : ''}${harness.dirty ? '+dirty' : ''}` : ' '}
         </span>
+        {/* A fixed footer control, not a menu item: between two navigation groups it read as one. */}
+        <button type="button" className="rail-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")} aria-expanded={!narrow} disabled={compact} title={compact ? uiText("The sidebar is compact at this viewport width.") : collapsed ? uiText("Expand sidebar") : uiText("Collapse sidebar")}><i className="rail-collapse-box"><Icon name={narrow ? 'expand' : 'collapse'} /></i></button>
       </div>
       <NewIdeaDialog open={newIdea} onClose={() => setNewIdea(false)} />
     </aside>

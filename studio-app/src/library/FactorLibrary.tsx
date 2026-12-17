@@ -138,8 +138,11 @@ function FactorCard({ project, assetClass, blocked, onArchive }: { project: Proj
       <FactorMetricLine project={project} />
       {validation && <FactorSpark kind={factor.curveKind} points={points} partition={factor} />}
     </div>
-    <LatestAttempt project={project} />
-    <ManifestCheck projectId={project.id} marketData={project.marketData} />
+    {/* Latest attempt and the manifest check share one row, pushed with the footer to the card's bottom edge. */}
+    <div className="factor-card-status">
+      <LatestAttempt project={project} />
+      <ManifestCheck projectId={project.id} marketData={project.marketData} />
+    </div>
     <footer>
       <span className="factor-card-state" data-state={factor.verdict}>{language === 'zh' ? labels[factor.verdict] : factor.verdict}</span>
       <RunRoleTag project={project} />
@@ -252,7 +255,7 @@ export function FactorLibrary({ workspace, go, initial }: { workspace: Workspace
       check={<ManifestCheck projectId={p.id} marketData={p.marketData} />} />
   }
   return <div className="pg object-library factors-library" data-layout={layout}>
-    <LibraryTitle count={rows.length + references.length} />
+    <LibraryTitle count={rows.length + references.length} updated={rows.map(p => factorOf(p).updatedAt).filter((v): v is string => !!v).sort().at(-1) ?? null} />
     <div className="library-toolbar" data-measure="toolbar">
       <div className="factor-controls">
         <ActionRow primary={{ label: t('+ New factor', '+ 新建因子'), onClick: () => setCreate(true) }} secondary={[{ label: uiText('Import data'), onClick: () => go(routeHref({ view: 'data-intake' })) }]} />
