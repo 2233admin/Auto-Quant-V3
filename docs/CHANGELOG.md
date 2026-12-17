@@ -23,6 +23,8 @@ It is deliberately not a second current-status page or release checklist:
 V3 uses its own `3.x` line so its tags never collide with upstream AutoQuant V2
 `0.9.x` tags. Its Git history contains upstream through `v0.9.34`.
 
+Unreleased: `aq rck budget`, `aq rck solve` and the Studio Risk budget page compute a risk-constrained Kelly budget and long-only Kelly/RCK weights over caller scenarios, with no Run, trial or trading authority. See [[docs/design/risk-constrained-kelly-budget]].
+
 Unreleased: Studio serves recorded OHLCV with server-side buckets and conditional GETs. `strategy.fork` seeds a new desk from a verified Portfolio Session leader and records both trial ancestries without spending a trial. See [[docs/STUDIO]].
 
 Unreleased: a new observed-only (V5/V6) intake whose prediction asset is not

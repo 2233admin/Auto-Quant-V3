@@ -163,6 +163,31 @@ def descriptor(
     }
 
 
+RCK_BUDGET_ARGUMENTS = [
+    argument(
+        "alpha",
+        "option",
+        "number",
+        True,
+        "Minimum wealth fraction, strictly between 0 and 1 (0.8 = lose at most 20% of initial wealth).",
+    ),
+    argument(
+        "beta",
+        "option",
+        "number",
+        True,
+        "Allowed probability that wealth ever falls below alpha, strictly between 0 and 1.",
+    ),
+    argument(
+        "loss",
+        "option",
+        "number",
+        False,
+        "Repeatable loss level for the bound table; default 0.1 0.15 0.2 0.3 0.5.",
+    ),
+]
+
+
 WINDOW_ARGUMENTS = [
     argument(
         bound,
@@ -2242,6 +2267,42 @@ CLI_COMMANDS = [
                 default="znorm-euclidean",
                 choices=["lorentzian", "znorm-euclidean"],
             ),
+            JSON_ARGUMENT,
+        ],
+    ),
+    descriptor(
+        "rck.budget",
+        "aq rck budget --alpha A --beta B [--loss FRACTION ...] [--json]",
+        "Risk-constrained Kelly risk budget: lambda = ln(beta)/ln(alpha) and the bound (1-loss)^lambda on Prob(min W/W0 < 1-loss). Calculation only; loss is from initial wealth, not peak drawdown; the bound assumes IID returns; no trading authority.",
+        "read-only",
+        [*RCK_BUDGET_ARGUMENTS, JSON_ARGUMENT],
+    ),
+    descriptor(
+        "rck.solve",
+        "aq rck solve --scenarios CSV --alpha A --beta B [--loss FRACTION ...] [--periods N] [--paths N] [--seed N] [--json]",
+        "Long-only Kelly and risk-constrained Kelly weights over a caller-supplied scenario table plus cash, with a seeded IID path simulation. No Run, no trial count, no trading authority; an exact optimum does not make the scenarios right.",
+        "read-only",
+        [
+            argument(
+                "scenarios",
+                "option",
+                "string",
+                True,
+                "CSV with one column per asset of simple period returns and an optional probability column; cash is added with zero return.",
+            ),
+            *RCK_BUDGET_ARGUMENTS,
+            argument(
+                "periods",
+                "option",
+                "integer",
+                False,
+                "Periods per simulated path.",
+                default=100,
+            ),
+            argument(
+                "paths", "option", "integer", False, "Simulated paths.", default=10000
+            ),
+            argument("seed", "option", "integer", False, "Simulation seed.", default=0),
             JSON_ARGUMENT,
         ],
     ),

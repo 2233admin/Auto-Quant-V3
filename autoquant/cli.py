@@ -431,6 +431,9 @@ def build_parser() -> RaisingArgumentParser:
     from .analog_commands import add_analog_parser
 
     add_analog_parser(subcommands, _json_argument)
+    from .rck_commands import add_rck_parser
+
+    add_rck_parser(subcommands, _json_argument)
 
     candidate = subcommands.add_parser(
         "candidate", help="inspect or save confined candidate source"
@@ -6902,6 +6905,10 @@ def dispatch(args: argparse.Namespace) -> CommandResult:
         from .analog_commands import run_analog_command
 
         return run_analog_command(args, _selected_project, CommandResult)
+    if args.command_id in {"rck.budget", "rck.solve"}:
+        from .rck_commands import run_rck_command
+
+        return run_rck_command(args, CommandResult)
     if args.command_id == "project.fork-desk" and args.preview:
         # Read-only: do not register a Project or modify its family ledger.
         return _preview_project_fork_desk(args)

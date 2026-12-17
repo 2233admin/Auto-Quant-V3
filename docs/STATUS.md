@@ -62,6 +62,11 @@ Since `3.0.0` (on main, unreleased) V3 added:
   what followed). Studio shows the same payloads as the price and signal chart
   with bar replay, the strategy report, the analog view and the feature-space
   point cloud (#64, #65, #66);
+- a risk-constrained Kelly calculator (#123): `aq rck budget` and the Studio
+  Risk budget page turn a caller's `alpha`/`beta` into `lambda` and loss
+  probability bounds; `aq rck solve` sizes a long-only book plus cash over a
+  caller scenario table. Calculation only, with no Run, trial count or trading
+  authority; a governed Allocation Lab method is not built yet (#124);
 - crypto spot acquisition Skills: Binance at 15m, 1h, 4h and 1d, new Coinbase
   and Binance.US routes, one crypto-spot market reference, and a
   currency-checked comparison of two packages (#64);

@@ -1,0 +1,49 @@
+.rck-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 16px 0;
+}
+.rck-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+}
+.rck-inputs input {
+  font: inherit;
+  padding: 4px 8px;
+}
+.rck-lambda {
+  margin: 8px 0 12px;
+}
+.rck-table {
+  max-width: 560px;
+}
+.rck-budget-row td {
+  font-weight: 600;
+}
+.rck-limits {
+  margin-top: 20px;
+  max-width: 760px;
+}
+.rck-limits h2 {
+  font-size: 1rem;
+}
+.rck-limits ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.rck-limits li {
+  margin: 4px 0;
+}
+.rck-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.rck-stale {
+  opacity: 0.5;
+}
+.rck-pending {
+  margin: 4px 0;
+}

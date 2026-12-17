@@ -1150,6 +1150,10 @@ Read-only HTTP routes include:
   (the `aq run report --episodes-csv` bytes)
 - `GET /api/v1/run-analogs?project=P&id=RUN&start=S&end=E[&asset=A][&k=N][&forwardBars=N][&distance=D]`
   (the `aq analogs` payload)
+- `GET /api/v1/rck-budget?alpha=A&beta=B[&loss=F...]`
+  (the `aq rck budget` payload; the Risk budget page at `?view=risk-budget`
+  renders it with the three limits of
+  [[docs/design/risk-constrained-kelly-budget]])
 - `GET /api/v1/experiment-sources?project=P&session=S&experiment=E`
   (`autoquant-experiment-sources`: for every file the verified Experiment's
   change record lists, the text its leader Run and its candidate Run froze

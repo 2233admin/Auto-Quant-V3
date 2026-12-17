@@ -21,6 +21,7 @@ export type Route =
   | { view: 'tuning'; id?: string }
   | { view: 'research'; id?: string; h?: string; e?: string; p?: string }
   | { view: 'knowledge' }
+  | { view: 'risk-budget' }
   | { view: 'bookrisk'; id: string }
   | { view: 'bookstress'; id: string }
   | { view: 'allocation'; id: string }
@@ -29,7 +30,7 @@ export type Route =
 const EVENT_STUDY_PATH = /^\/projects\/([^/]+)\/event-study\/?$/
 
 /** Views addressed by name alone, and views that also need a Project `id`. */
-const BARE_VIEWS = ['data-intake', 'assistant', 'projects', 'factors', 'runs', 'strategies', 'attention', 'settings', 'knowledge'] as const
+const BARE_VIEWS = ['data-intake', 'assistant', 'projects', 'factors', 'runs', 'strategies', 'attention', 'settings', 'knowledge', 'risk-budget'] as const
 const ID_VIEWS = ['project', 'portfolio', 'strategy', 'bookrisk', 'bookstress', 'allocation', 'rl'] as const
 type BareView = (typeof BARE_VIEWS)[number]
 type IdView = (typeof ID_VIEWS)[number]
@@ -93,7 +94,7 @@ export function routeHref(route: Route): string {
     ...(route.project ? { project: route.project } : {}),
     ...(route.item ? { item: route.item } : {}),
   })}`
-  if (route.view === 'projects' || route.view === 'factors' || route.view === 'runs' || route.view === 'strategies' || route.view === 'attention' || route.view === 'settings' || route.view === 'knowledge') return `/?${new URLSearchParams({ view: route.view })}`
+  if (route.view === 'projects' || route.view === 'factors' || route.view === 'runs' || route.view === 'strategies' || route.view === 'attention' || route.view === 'settings' || route.view === 'knowledge' || route.view === 'risk-budget') return `/?${new URLSearchParams({ view: route.view })}`
   if (route.view === 'tuning') return `/?${new URLSearchParams(route.id ? { view: 'tuning', id: route.id } : { view: 'tuning' })}`
   if (route.view === 'bookrisk' || route.view === 'bookstress') return `/?${new URLSearchParams({ view: route.view, id: route.id })}`
   if (route.view === 'allocation' || route.view === 'rl') return `/?${new URLSearchParams({ view: route.view, id: route.id })}`
@@ -122,5 +123,5 @@ export function routeHref(route: Route): string {
 /** The Project a route belongs to, if any. */
 export function routeProjectId(route: Route): string | null {
   if (route.view === 'data-intake') return null
-  return route.view === 'assistant' || route.view === 'projects' || route.view === 'factors' || route.view === 'runs' || route.view === 'strategies' || route.view === 'tuning' || route.view === 'research' || route.view === 'knowledge' || route.view === 'attention' || route.view === 'settings' ? null : route.id
+  return route.view === 'assistant' || route.view === 'projects' || route.view === 'factors' || route.view === 'runs' || route.view === 'strategies' || route.view === 'tuning' || route.view === 'research' || route.view === 'knowledge' || route.view === 'attention' || route.view === 'settings' || route.view === 'risk-budget' ? null : route.id
 }

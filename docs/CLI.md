@@ -824,6 +824,19 @@ forecast, selection or trading authority; see [[plans/similar-pattern-analogs]].
 Studio serves the same object at `GET /api/v1/run-analogs` (query `id` for
 the Run, `asset`, `start`, `end`, `k`, `forwardBars`, `distance`).
 
+`rck budget --alpha A --beta B [--loss F ...]` returns the risk-constrained
+Kelly budget: `lambda = ln(beta)/ln(alpha)` and, per loss level, the bound
+`(1 - loss)^lambda` on the probability that wealth ever falls below
+`1 - loss` of its starting value. `rck solve --scenarios CSV --alpha A --beta B
+[--loss F ...] [--periods N] [--paths N] [--seed N]` returns long-only Kelly
+and RCK weights over a scenario table of simple returns plus implicit cash,
+and a seeded IID path simulation of both books. Both are calculations: no
+Run, no trial count, `tradingAuthority: none`, and every payload lists the
+three limits (loss from initial wealth, not peak drawdown; IID assumption; an
+exact optimum does not make the scenarios right). Studio serves the budget at
+`GET /api/v1/rck-budget` (`alpha`, `beta`, repeatable `loss`); see
+[[docs/design/risk-constrained-kelly-budget]].
+
 `run book-risk` is the strict read-only projection for a successful
 `ohlcv-book-risk-lab` Run. Core verifies the frozen baseline and hypothetical
 scenario dependency, exact method and dataset description, Run metrics,
