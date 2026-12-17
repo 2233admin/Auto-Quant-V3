@@ -134,7 +134,7 @@ gets its own issue and `plans/` entry before work starts.
 | C14 | Statistics table by group | have | `derived.groups`, `derived.universe` and `derived.spread` | |
 | C15 | IC time series | have | `icPath`, rank IC | |
 | C16 | IC histogram | have | 20 bins symmetric about zero in `icDistribution` | |
-| C17 | Decay | have | Rank IC decay across horizons and across signal delay 0 to H, each with its bar count, per split (`autoquant/factor_tearsheet.py:268`; `studio-app/src/pages/FactorTearSheet.tsx:77`, `:79`) | |
+| C17 | Decay | have | Rank IC decay across horizons and across signal delay 0 to H, each with its bar count, per split, plus a signal half-life with a block-bootstrap interval, decay shape and half-IC window (`autoquant/factor_tearsheet.py`, `autoquant/factor_half_life.py`; `studio-app/src/pages/FactorTearSheet.tsx`, `TearDelayHalfLife.tsx`) | Half-life is beyond Panda's decay chart (#117) |
 | C18 | IC autocorrelation | have | Lags 1 to 5 in `icDistribution`. The tear sheet's rank autocorrelation is a different quantity and stays | |
 | C19 | Turnover | have | Mean rank turnover tile; mean turnover per group in the statistics table | |
 | C20 | Short-sample warning | have | Judge and read-side blocks both flag fewer than 20 bars | |

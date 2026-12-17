@@ -1651,7 +1651,10 @@ target declaration leaves another family unresolved, inspect `aq family show
 For a cross-sectional tear sheet, `tearSheet.splits[split].icDecay[]` changes
 the forward horizon (`horizon`), while v2 `signalDelay[]` delays the factor
 (`delay`) against the same primary outcome. Each reports `value`, `observations`
-and `shortSample`. `icDistribution.splits[].rank.autocorrelation[]` and
+and `shortSample`. v3 adds `delayHalfLife` per split: the half-life of the
+`signalDelay` curve in bars, its bootstrap interval, `shape` and
+`halfIcDelayBars` (see `docs/design/full-factor-tear-sheet.md`).
+`icDistribution.splits[].rank.autocorrelation[]` and
 `.pearson.autocorrelation[]` instead correlate the primary IC series with
 itself at `lag` 1–5 within one split. For temporal evaluation the underlying
 series consists of correlation contributions. The tear sheet's own

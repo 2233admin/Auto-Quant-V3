@@ -8,7 +8,7 @@ Issue #9. Related: [[docs/design/factor-diagnostics]],
 
 New Factor template Judges publish `factor-tear-sheet.json` (kind
 `factor-tear-sheet`). The envelope and evidence each carry the same
-`schemaVersion`, now 2; the envelope binds `inputHash`. Run metrics contain
+`schemaVersion`, now 3; the envelope binds `inputHash`. Run metrics contain
 `factor_tear_sheet`, the same evidence without full paths and without the
 latest cross-section rows. Publication does not change any objective,
 qualification, KEEP/REVERT logic, or legacy tertile artifact.
@@ -18,6 +18,9 @@ Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`
 imports the computation from the installed package, so a new Run of any
 Project publishes version 2 without a template change. Runs already on disk
 keep their version 1 artifact and are never rewritten.
+
+Version 3 adds per-split `delayHalfLife` and must carry it; versions 1 and 2
+must not. See "Signal-delay half-life" below.
 
 Optional Study `judge.quantiles` accepts exactly integer 3, 5, 10 or 20. CLI:
 `aq study create ... --quantiles 5`, or `aq project intake ... --template
@@ -184,6 +187,45 @@ inside the panel and a `split` that matches the primary-horizon signal
 windows. The Run metric keeps `signalDelay` like `icDecay` and the
 cross-section header without its rows, so the artifact and metric reconcile
 for both versions.
+
+### Signal-delay half-life
+
+`autoquant/factor_half_life.py` turns each split's `signalDelay` curve into a
+`delayHalfLife` record. The Judge keeps the per-bar rank IC at every delay
+(each delay inside its own split window, as for `signalDelay`) and:
+
+- fits `log|IC(d)|` on `d` over the delays that keep the delay-0 sign
+  (`fit`: `ic0`, `tauBars`, `halfLifeBars`, `r2`, `points`; `tauBars` is null
+  when the slope is not negative);
+- resamples whole bars in moving blocks of `min(primary, bars // 4)` bars,
+  500 draws, seed 117, so one bar's delays stay together, and publishes each
+  delay's 90% percentile interval (`intervals[]`) and the half-life interval
+  (`lowerBars`, `upperBars`; `upperBars` is null when any draw does not decay,
+  with `finiteShare` the share that did);
+- labels `shape`: `noise` when no delay's interval excludes zero,
+  `sign-reversal` when delay 0 and delay H are both significant with opposite
+  signs, `persistent` when the fit does not fall, `decaying` when it falls with
+  R² >= 0.5, `irregular` otherwise, and `short-sample` under 60 bars (no
+  bootstrap, no fit);
+- publishes `halfIcDelayBars`, the longest delay `d` such that delays 0..d all
+  keep at least half of the delay-0 IC with its sign, read from the curve
+  without a fit (null for noise, sign reversal and short samples).
+
+`status` is `estimated` only for `decaying`; then `halfLifeBars` equals the
+fit's. Each split is estimated on its own bars; the test split stays an audit.
+The record is diagnostic only and changes no verdict, selection or promotion.
+
+The reader recomputes everything the published means determine: it refits
+from `signalDelay[].value`, recomputes the shape from those means and the
+published intervals, recomputes `halfIcDelayBars` and the block length, and
+checks the record's keys, method, interval axis 0..H, ordered finite bounds,
+and the status/null pattern. The bootstrap draws themselves are not
+re-run. Versions 1 and 2 read with `delayHalfLife: null`.
+
+Method reference: the QuantSkills skill-factor-decay notes (GPL-3.0), read for
+method only; see `THIRD_PARTY_NOTICES.md`. Their curve is IC over cumulative
+forward horizons; AutoQuant uses signal delay, which holds the outcome fixed
+and so measures how fast the signal itself goes stale.
 
 ### Read-side derived statistics
 

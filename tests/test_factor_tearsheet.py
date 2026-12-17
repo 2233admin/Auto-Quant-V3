@@ -288,7 +288,7 @@ class SignalDelayAndCrossSectionTests(unittest.TestCase):
         for count in (3, 5, 10):
             for primary, maximum in ((1, 5), (2, 6)):
                 evidence = tear(factors, closes, count, primary, maximum)
-                self.assertEqual(evidence["schemaVersion"], 2)
+                self.assertEqual(evidence["schemaVersion"], 3)
                 for split, start, stop in SPLIT_ROWS:
                     data = evidence["splits"][split]
                     delays = data["signalDelay"]
@@ -542,14 +542,15 @@ class TearSheetRunTests(unittest.TestCase):
             self.run_context, root_dir=target, result=result, manifest=manifest
         )
 
-    def test_new_run_publishes_version_two_signal_delay_and_cross_section(self):
+    def test_new_run_publishes_version_three_signal_delay_and_cross_section(self):
         payload = json.loads(
             (self.run_context.root_dir / "artifacts/factor-tear-sheet.json").read_text()
         )
-        self.assertEqual(payload["schemaVersion"], 2)
-        self.assertEqual(payload["evidence"]["schemaVersion"], 2)
+        self.assertEqual(payload["schemaVersion"], 3)
+        self.assertEqual(payload["evidence"]["schemaVersion"], 3)
         summary = self.run_context.result["metrics"]["factor_tear_sheet"]
-        self.assertEqual(summary["schemaVersion"], 2)
+        self.assertEqual(summary["schemaVersion"], 3)
+        self.assertIn("delayHalfLife", summary["splits"]["validation"])
         self.assertNotIn("assets", summary["latestCrossSection"])
         self.assertIn("signalDelay", summary["splits"]["validation"])
         evidence = load_tearsheet(load_run(self.project, self.run_context.result["id"]))
@@ -618,6 +619,7 @@ class TearSheetRunTests(unittest.TestCase):
             del evidence["latestCrossSection"]
             for data in evidence["splits"].values():
                 del data["signalDelay"]
+                del data["delayHalfLife"]
 
         old = load_tearsheet(self.tampered(downgrade))
         new = load_tearsheet(self.run_context)
@@ -633,9 +635,23 @@ class TearSheetRunTests(unittest.TestCase):
                 read.pop(key)
             for data in read["splits"].values():
                 data.pop("signalDelay")
+                data.pop("delayHalfLife")
         self.assertEqual(old, new)
 
-    def test_tampered_version_two_evidence_rejected(self):
+    def test_version_two_artifact_reads_with_null_half_life(self):
+        def downgrade(payload, evidence):
+            payload["schemaVersion"] = evidence["schemaVersion"] = 2
+            for data in evidence["splits"].values():
+                del data["delayHalfLife"]
+
+        old = load_tearsheet(self.tampered(downgrade))
+        new = load_tearsheet(self.run_context)
+        self.assertEqual(old["schemaVersion"], 2)
+        for split, data in old["splits"].items():
+            self.assertIsNone(data["delayHalfLife"])
+            self.assertEqual(data["signalDelay"], new["splits"][split]["signalDelay"])
+
+    def test_tampered_version_three_evidence_rejected(self):
         def at(split, key):
             return lambda p, e: e["splits"][split][key]
 
@@ -745,13 +761,28 @@ class TearSheetRunTests(unittest.TestCase):
             ],
             "Artifact input/version mismatch": [
                 lambda p, e: e.update(schemaVersion=1),
-                lambda p, e: (p.update(schemaVersion=3), e.update(schemaVersion=3)),
+                lambda p, e: (p.update(schemaVersion=4), e.update(schemaVersion=4)),
                 lambda p, e: (p.update(schemaVersion=True), e.update(schemaVersion=1)),
             ],
             "Version/keys mismatch": [
                 lambda p, e: e.pop("latestCrossSection"),
                 lambda p, e: e["splits"]["train"].pop("signalDelay"),
+                lambda p, e: e["splits"]["test"].pop("delayHalfLife"),
                 lambda p, e: (p.update(schemaVersion=1), e.update(schemaVersion=1)),
+                lambda p, e: (p.update(schemaVersion=2), e.update(schemaVersion=2)),
+            ],
+            "Invalid half-life record": [
+                lambda p, e: e["splits"]["validation"]["delayHalfLife"].update(extra=1),
+            ],
+            "Unknown half-life shape": [
+                lambda p, e: e["splits"]["validation"]["delayHalfLife"].update(
+                    shape="trending"
+                ),
+            ],
+            "Incomplete half-life interval axis": [
+                lambda p, e: e["splits"]["validation"]["delayHalfLife"][
+                    "intervals"
+                ].pop(),
             ],
         }
         for message, mutations in cases.items():

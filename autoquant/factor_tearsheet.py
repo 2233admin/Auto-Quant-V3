@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import progress
+from . import factor_half_life, progress
 from .project_templates.ohlcv_factor_lab.factor_diagnostics import (
     factor_outcome_panels,
     purged_split_masks,
@@ -27,7 +27,8 @@ ARTIFACT_KIND = "factor-tear-sheet"
 # Version 2 adds per-split `signalDelay` and top-level `latestCrossSection`.
 # `latestCrossSection.ranked` was added to version 2 later; readers accept
 # its absence, so earlier version 2 artifacts stay readable.
-SCHEMA_VERSION = 2
+# Version 3 adds per-split `delayHalfLife` (see factor_half_life.py).
+SCHEMA_VERSION = 3
 MAX_CROSS_SECTION = 256
 MIN_GROUP_MEMBERS = 1
 MIN_SAMPLE_BARS = 20
@@ -405,6 +406,18 @@ def compute_tearsheet(
             }
             for k in range(maximum + 1)
         ]
+        rows = selected.to_numpy(dtype=bool)
+        delay_matrix = np.column_stack(
+            [
+                delayed[k]
+                .where(selected & selected.shift(k, fill_value=False))
+                .to_numpy(dtype=float)[rows]
+                for k in range(maximum + 1)
+            ]
+        )
+        half_life = factor_half_life.estimate(
+            delay_matrix, [row["value"] for row in signal_delay], primary
+        )
         path, refused = group_path(
             factors.loc[selected],
             outcomes[primary].loc[selected],
@@ -426,6 +439,7 @@ def compute_tearsheet(
             ],
             "autocorrelation": autocorrelation,
             "signalDelay": signal_delay,
+            "delayHalfLife": half_life,
         }
     base["latestCrossSection"] = latest_cross_section(factors, count, masks[primary])
     return {**base, "status": "available", "reason": None}

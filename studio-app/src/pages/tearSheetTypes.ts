@@ -61,6 +61,21 @@ export type TearSplit = {
    * current bar. Null when the Run's Judge published an older artifact; absent from an older Core.
    */
   signalDelay?: (TearStatistic & { delay: number })[] | null
+  /** Core inference over `signalDelay` (schema version 3). Null from an older Judge; absent from an older Core. */
+  delayHalfLife?: TearDelayHalfLife | null
+}
+export type TearHalfLifeShape = 'decaying' | 'persistent' | 'sign-reversal' | 'noise' | 'irregular' | 'short-sample'
+/**
+ * Exponential fit of |IC(delay)| on the delays that keep the delay-0 sign, with a moving-block bootstrap. Studio shows
+ * these numbers as published and computes none. `upperBars` null with `finiteShare` < 1 means the upper bound is unbounded.
+ */
+export type TearDelayHalfLife = {
+  method: string; status: 'estimated' | 'no-half-life' | 'short-sample'; shape: TearHalfLifeShape
+  confidence: number; bootstrapSamples: number; blockBars: number | null; seed: number; bars: number
+  intervals: { delay: number; lower: number | null; upper: number | null }[]
+  fit: { ic0: number; tauBars: number | null; halfLifeBars: number | null; r2: number; points: number } | null
+  halfLifeBars: number | null; lowerBars: number | null; upperBars: number | null; finiteShare: number | null
+  halfIcDelayBars: number | null
 }
 /** One asset of the latest cross-section: factor value only, no outcome. `rank` 1 = highest factor; `group` 1 = lowest-factor group. */
 export type TearCrossSectionAsset = { asset: string; factor: number; rank: number; group: number | null }

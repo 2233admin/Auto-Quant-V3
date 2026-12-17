@@ -88,7 +88,7 @@ class CrossSectionEndToEndTests(unittest.TestCase):
         self.assertEqual(run.result["status"], "succeeded", run.result["errors"])
 
         sheet = load_tearsheet(run)
-        self.assertEqual((sheet["status"], sheet["schemaVersion"]), ("available", 2))
+        self.assertEqual((sheet["status"], sheet["schemaVersion"]), ("available", 3))
         section = load_cross_section(run)
         self.assertEqual(section["status"], "available")
         explorer = load_factor_diagnostics(project, run.result["id"])

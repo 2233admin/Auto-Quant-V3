@@ -13,6 +13,7 @@ import math
 
 import pandas as pd
 
+from . import factor_half_life
 from .factor_derived import group_statistics
 from .factor_tearsheet import (
     ARTIFACT_KIND,
@@ -29,7 +30,8 @@ from .workspace import AutoQuantValidationError, ValidationIssue, confined_path
 MAX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 100_000
 # Version 1 predates `signalDelay` and `latestCrossSection`; both read as null.
-SUPPORTED_VERSIONS = (1, 2)
+# Versions 1 and 2 predate `delayHalfLife`, which reads as null.
+SUPPORTED_VERSIONS = (1, 2, 3)
 SIGNAL_DELAY_KEYS = {"delay", "value", "observations", "shortSample"}
 CROSS_SECTION_KEYS = {"timestamp", "split", "quantiles", "total", "assets"}
 # `ranked` joined the version 2 header later; an earlier artifact omits it.
@@ -250,9 +252,10 @@ def _validate(evidence, metrics, study):
         "Quantiles/version differ from frozen Study",
     )
     _require(
-        ("latestCrossSection" in evidence) == (version == 2)
+        ("latestCrossSection" in evidence) == (version >= 2)
         and all(
-            ("signalDelay" in data) == (version == 2)
+            ("signalDelay" in data) == (version >= 2)
+            and ("delayHalfLife" in data) == (version >= 3)
             for data in evidence["splits"].values()
         ),
         "Version/keys mismatch",
@@ -328,11 +331,17 @@ def _validate(evidence, metrics, study):
             )
             for value in values:
                 _correlation_stat(value, split_rows - value[field])
-        if version == 2:
+        if version >= 2:
             _validate_signal_delay(
                 data["signalDelay"], data["icDecay"], maximum, primary, split_rows
             )
-    if version == 2:
+        if version >= 3:
+            factor_half_life.verify(
+                data["delayHalfLife"],
+                [v["value"] for v in data["signalDelay"]],
+                primary,
+            )
+    if version >= 2:
         _validate_cross_section(evidence["latestCrossSection"], count, metrics, primary)
 
 
@@ -409,6 +418,9 @@ def load_tearsheet(run, *, point_limit=200):
             evidence["latestCrossSection"] = None
             for data in evidence["splits"].values():
                 data["signalDelay"] = None
+        if evidence["schemaVersion"] < 3:
+            for data in evidence["splits"].values():
+                data["delayHalfLife"] = None
         evidence["artifact"] = {
             "path": relative,
             "sha256": run.manifest["files"][relative],
