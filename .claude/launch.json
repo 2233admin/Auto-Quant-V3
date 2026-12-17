@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "studio-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "aq", "studio", "serve", ".", "--no-open", "--port", "8765", "--allow-actions"],
+      "port": 8765,
+      "autoPort": false
+    },
+    {
+      "name": "studio-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "studio-app", "dev", "--port", "5180", "--strictPort"],
+      "port": 5180,
+      "autoPort": false
+    }
+  ]
+}

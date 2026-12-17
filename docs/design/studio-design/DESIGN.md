@@ -105,7 +105,7 @@ The owner named PandaAI (QUBE) as the visual reference for components and Chines
 
 ## Direction H (owner decision 2026-11-04)
 
-DECIDED (owner, 2026-11-04, after comparing rendered mock-ups A to H and reviewing `result.html` of direction H: "good, just change the fonts"). Direction H supersedes direction B's VISUAL layer only; every structural decision of direction B stays: flat rail with one right hairline, aligned library rows, a Factor library that lists only Factor Projects, the answer strip first on result pages with provenance below, no box in a box, the 4 / 8 / 12 / 16 / 24 / 32 spacing scale.
+DECIDED (owner, 2026-11-04, after comparing rendered mock-ups A to H and reviewing `result.html` of direction H: "good, just change the fonts"). Direction H supersedes direction B's VISUAL layer only; every structural decision of direction B stays: flat rail with one right hairline, aligned library rows, a Factor library with one card per factor Study and a Strategy library with one card per portfolio Study (a Project with both lanes is in both; owner decision 2026-12-10, superseding "lists only Factor Projects"), the answer strip first on result pages with provenance below, no box in a box, the 4 / 8 / 12 / 16 / 24 / 32 spacing scale.
 
 - Reference: QUBE (PandaAI) skeleton, Tsutomu Nihei industrial look, original Endfield-style graphic assets. The owner reversed the earlier "structure only" rule: QUBE colours and structure may now be followed. Nothing is copied or traced from a game, a wiki or a font; every mark and pictogram is our own drawing.
 - Palette: black, white and grey only. White is the primary contrast device: the primary button is white fill with black text and one 8px 45-degree chamfer; the selected navigation item is white text with a white left bar; `signal` and `signal-graphic` are now white (no orange, no yellow, no cyan). The one chromatic exception is the sign colour of option C, red up (`up`) and green down (`dn`), on FOCAL numbers only (a library row's headline IC, the verdict block's net Sharpe), still switchable in Settings.
@@ -170,7 +170,7 @@ DECIDED with direction B. Structure comes from a column grid, alignment and type
 
 ## Layout
 
-Desktop only, 1280 to 1920 wide, no mobile. Spacing uses only 4 / 8 / 12 / 16 / 24 / 32 (`space-1`, `space-2`, `space-3`, `space-4`, `space-6`, `space-8`; the 20px and 40px steps and every 5/7/9/10px literal are retired): 4 inside a cell or between a label and its value, 8 between items of one group, 12 between rows of a group and as pane padding, 24 between sections, 32 at the page top and bottom where there is room. The shell is a left rail (240 expanded, 68 collapsed) and a page area on `bg`, 8px outer margin and 8px gaps. Workbenches are two panes, 40fr left (minimum 340px) and 60fr right. Maximum width 1800px, centred beyond. Below 1000px the panes stack and the page scrolls.
+Breakpoint support policy: desktop only, 800 to 1920 wide, no phone layout (owner decision 2026-12-10, "只做桌面"; the review widths are 1440, 1280, 900 and 800). Spacing uses only 4 / 8 / 12 / 16 / 24 / 32 (`space-1`, `space-2`, `space-3`, `space-4`, `space-6`, `space-8`; the 20px and 40px steps and every 5/7/9/10px literal are retired): 4 inside a cell or between a label and its value, 8 between items of one group, 12 between rows of a group and as pane padding, 24 between sections, 32 at the page top and bottom where there is room. The shell is a left rail (240 expanded, 68 collapsed) and a page area on `bg`, 8px outer margin and 8px gaps. Workbenches are two panes, 40fr left (minimum 340px) and 60fr right. Maximum width 1800px, centred beyond. Below 1000px the panes stack and the page scrolls.
 
 ## Elevation & Depth
 
@@ -178,6 +178,9 @@ None. Depth is a fill step (`bg` to `raised` to `selected`) and a 1px hairline. 
 
 ## Shapes
 
+
+- **Corners are square: `--radius-control` and `--radius-float` are 0, the only cut is the 8px chamfer; design tokens are defined only in `studio-app/src/design/tokens.css`.** `pnpm check:styles` (token lint) fails on a rounded radius, a literal colour, an off-scale spacing or type value, or a token redefined in any other stylesheet.
+  Why: the owner decided square corners on 2026-12-01 and a later layer (`panda-align.css`, #102) silently overrode them back to rounded (design drift). <!-- 2026-12-10: "按 DESIGN.md 直角" -->
 Direction H: square corners everywhere; an 8px 45-degree chamfer only on the primary button, the verdict block, one card corner and the selected navigation marker. (Direction B: `radius-control` 6px, `radius-float` 8px.) The reference's large rounded floating-card look is rejected by the owner and is removed: since direction B (2026-11-04) the rail, the top bar and library pages are flat on the ground with hairlines, and workbench panes are separated by one column hairline instead of an outer box. No shadow, no gradient.
 
 ## Components
