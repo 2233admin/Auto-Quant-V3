@@ -1,0 +1,1036 @@
+{
+  "assets": [
+    {
+      "assetClass": "equity",
+      "symbol": "000002.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000049.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000166.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000419.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000543.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000595.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000628.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000669.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000727.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000733.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000750.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000799.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000826.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000909.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000935.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "000948.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002021.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002037.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002060.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002076.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002078.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002096.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002130.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002133.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002144.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002152.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002156.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002165.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002188.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002232.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002243.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002261.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002264.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002278.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002350.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002364.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002376.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002377.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002378.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002431.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002450.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002463.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002470.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002473.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002501.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002505.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002507.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002516.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002520.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002529.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002546.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002551.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002553.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002555.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002579.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002583.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002588.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002595.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002685.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002711.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002730.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002740.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002752.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002761.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002763.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002780.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002817.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002823.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002829.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002885.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002923.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002932.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002943.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "002948.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300011.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300017.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300020.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300035.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300042.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300055.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300059.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300080.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300097.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300108.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300128.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300145.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300159.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300184.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300200.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300205.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300221.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300253.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300270.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300273.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300306.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300385.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300394.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300403.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300416.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300426.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300434.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300461.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300480.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300509.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300546.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300559.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300578.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300583.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300589.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300602.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300622.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300653.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300658.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300663.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300672.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300735.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300762.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "300768.SZ",
+      "venue": "SZSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600035.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600059.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600128.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600172.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600202.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600209.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600233.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600240.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600247.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600261.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600320.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600321.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600382.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600397.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600403.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600418.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600468.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600470.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600475.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600486.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600499.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600501.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600508.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600523.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600530.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600537.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600609.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600615.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600622.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600652.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600663.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600703.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600708.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600732.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600748.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600803.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600804.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600824.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600835.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600845.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600848.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600876.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600879.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600900.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600959.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "600967.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "601007.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "601229.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "601336.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "601699.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "601890.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603007.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603023.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603027.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603032.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603035.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603076.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603078.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603089.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603167.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603192.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603220.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603226.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603239.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603301.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603359.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603399.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603533.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603567.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603600.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603617.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603679.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603728.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603779.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603808.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603856.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603871.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603887.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603922.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603938.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603939.SH",
+      "venue": "SSE"
+    },
+    {
+      "assetClass": "equity",
+      "symbol": "603963.SH",
+      "venue": "SSE"
+    }
+  ],
+  "constraints": [
+    "Causal panel transforms only; missing values stay missing."
+  ],
+  "decisionContext": "Factor quality qualification for katana-lab registry; validation split only.",
+  "deliverables": [
+    "factor-tear-sheet"
+  ],
+  "direction": "research-only",
+  "horizon": "20 decision bars, close(t) to close(t+20)",
+  "horizonPolicy": {
+    "diagnosticForwardBars": [
+      1,
+      5,
+      10,
+      20
+    ],
+    "primaryForwardBars": 20
+  },
+  "hypotheses": [
+    "Higher turnover predicts higher forward 20-bar returns."
+  ],
+  "kind": "autoquant-research-request",
+  "question": "Does daily turnover (volume / PIT total shares) predict 20-bar forward returns?",
+  "schemaVersion": 1,
+  "source": {
+    "artifactPath": null,
+    "artifactRevision": null,
+    "sessionId": null,
+    "system": "local",
+    "workspaceId": null
+  },
+  "title": "ext_turnover_ratio factor validation"
+}

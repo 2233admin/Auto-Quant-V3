@@ -1,0 +1,25 @@
+{
+  "authority": "quantitative-decision-support",
+  "diagnosticForwardBars": [
+    1,
+    5,
+    10,
+    20
+  ],
+  "id": "horizon-94de0f96f32271f8",
+  "kind": "autoquant-research-horizon",
+  "primaryForwardBars": 20,
+  "schemaVersion": 1,
+  "selectionAuthority": {
+    "diagnostics": "context-only",
+    "primary": "validation-only"
+  },
+  "source": {
+    "horizon": "20 decision bars, close(t) to close(t+20)",
+    "horizonPolicy": "caller-supplied",
+    "kind": "research-request",
+    "requestHash": "34ed1c1e3c28577cfb38486cda6aa232e5ae82065a0bcbab388d665652b28d41"
+  },
+  "targetSemantics": "close-t-to-close-t-plus-n-decision-bars",
+  "tradingAuthority": "none"
+}

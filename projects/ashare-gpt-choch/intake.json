@@ -1,0 +1,14 @@
+{
+  "datasetHash": "fb4d94398b1d4335973ffa69713acbd8feff43161ec65db90ee63fd2ed258207",
+  "datasetSnapshotHash": "0e97e22f4a78a9f8a66fe807f852152df8baa6530554336dec17d1840d552bf1",
+  "datasetSnapshotPath": "data/ohlcv/snapshot.json",
+  "kind": "autoquant-project-intake",
+  "requestHash": "fc327fbd9cd136464bb9ecb36ab437748dfdb42aa9f406e6c4df9cc579960b24",
+  "requestPath": "request.json",
+  "schemaVersion": 1,
+  "status": "ready-for-session",
+  "studyHash": "6a6c06e3605692e1643a8638352b19c64754cf13449db0e996c89881bb587a92",
+  "studyId": "ohlcv-factor-quality",
+  "studyInputHash": "e53077fda62a3d26e0fd526cf24c7deff4b5c987ce8c7db6d9abeb859895a17e",
+  "template": "ohlcv-factor-lab"
+}

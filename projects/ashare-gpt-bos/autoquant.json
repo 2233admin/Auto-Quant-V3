@@ -1,0 +1,18 @@
+{
+  "description": "GPT F19.008: +1 on close breaking above last confirmed swing high, -1 on breaking below last confirmed swing low (k=3 fractal swings, confirmed 3 bars after pivot).",
+  "directories": {
+    "cache": ".autoquant",
+    "data": "data",
+    "factors": "factors",
+    "judges": "judges",
+    "models": "models",
+    "runs": "runs",
+    "sessions": "sessions",
+    "strategies": "strategies",
+    "studies": "studies"
+  },
+  "id": "ashare-gpt-bos",
+  "name": "gpt_bos",
+  "research_program": "research.md",
+  "schema_version": 1
+}

@@ -1,0 +1,16 @@
+{
+  "authority": "quantitative-decision-support",
+  "claim": "novel-factor",
+  "id": "factor-claim-fcb989aae68702ae",
+  "kind": "autoquant-factor-claim",
+  "knownStyle": null,
+  "schemaVersion": 1,
+  "selectionAuthority": "validation-only",
+  "source": {
+    "factorPolicy": "reference-default",
+    "kind": "research-request",
+    "requestHash": "fc327fbd9cd136464bb9ecb36ab437748dfdb42aa9f406e6c4df9cc579960b24"
+  },
+  "testRole": "visible-audit",
+  "tradingAuthority": "none"
+}

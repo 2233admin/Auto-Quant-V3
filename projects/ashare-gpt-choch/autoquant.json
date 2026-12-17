@@ -1,0 +1,18 @@
+{
+  "description": "GPT F19.009: BOS opposite sign to prior nonzero BOS.",
+  "directories": {
+    "cache": ".autoquant",
+    "data": "data",
+    "factors": "factors",
+    "judges": "judges",
+    "models": "models",
+    "runs": "runs",
+    "sessions": "sessions",
+    "strategies": "strategies",
+    "studies": "studies"
+  },
+  "id": "ashare-gpt-choch",
+  "name": "gpt_choch",
+  "research_program": "research.md",
+  "schema_version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "description": "Does trailing-126d deep-water frequency (close <= 0.8 * rolling 126d max high) predict 20-bar forward cross-sectional returns in A-shares?",
+  "directories": {
+    "cache": ".autoquant",
+    "data": "data",
+    "factors": "factors",
+    "judges": "judges",
+    "models": "models",
+    "runs": "runs",
+    "sessions": "sessions",
+    "strategies": "strategies",
+    "studies": "studies"
+  },
+  "id": "ashare-lake-barrier-touch-freq",
+  "name": "lake_barrier_touch_freq",
+  "research_program": "research.md",
+  "schema_version": 1
+}

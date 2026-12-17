@@ -1,0 +1,18 @@
+{
+  "description": "GPT F19.012: wick beyond prior-20 high/low (excl. current) with close back inside.",
+  "directories": {
+    "cache": ".autoquant",
+    "data": "data",
+    "factors": "factors",
+    "judges": "judges",
+    "models": "models",
+    "runs": "runs",
+    "sessions": "sessions",
+    "strategies": "strategies",
+    "studies": "studies"
+  },
+  "id": "ashare-gpt-failed-breakout",
+  "name": "gpt_failed_breakout",
+  "research_program": "research.md",
+  "schema_version": 1
+}

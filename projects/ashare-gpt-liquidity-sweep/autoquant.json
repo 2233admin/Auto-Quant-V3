@@ -1,0 +1,18 @@
+{
+  "description": "GPT F19.011: wick beyond confirmed swing high/low with close back inside.",
+  "directories": {
+    "cache": ".autoquant",
+    "data": "data",
+    "factors": "factors",
+    "judges": "judges",
+    "models": "models",
+    "runs": "runs",
+    "sessions": "sessions",
+    "strategies": "strategies",
+    "studies": "studies"
+  },
+  "id": "ashare-gpt-liquidity-sweep",
+  "name": "gpt_liquidity_sweep",
+  "research_program": "research.md",
+  "schema_version": 1
+}

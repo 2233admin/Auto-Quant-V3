@@ -1,0 +1,18 @@
+{
+  "description": "Does daily turnover (volume / PIT total shares) predict 20-bar forward returns?",
+  "directories": {
+    "cache": ".autoquant",
+    "data": "data",
+    "factors": "factors",
+    "judges": "judges",
+    "models": "models",
+    "runs": "runs",
+    "sessions": "sessions",
+    "strategies": "strategies",
+    "studies": "studies"
+  },
+  "id": "ashare-ext-turnover-ratio",
+  "name": "ext_turnover_ratio",
+  "research_program": "research.md",
+  "schema_version": 1
+}
