@@ -26,7 +26,7 @@ const SP = 'session-20261201T000000000000Z-bbbbbbbbbbbb'
 const SM = 'session-20261201T060000000000Z-cccccccccccc'
 const SQ = 'session-20261201T080000000000Z-dddddddddddd'
 
-// Shapes as autoquant/studio.py publishes them: `session` is the whole manifest, `experiments` are ExperimentSummary rows.
+// Shapes as autoquant/studio/studio.py publishes them: `session` is the whole manifest, `experiments` are ExperimentSummary rows.
 const experiment = (sequence: number, verdict: string, runId: string, value: number | null, completedAt: string, hypothesis: string) => ({
   id: `exp-000${sequence}-${runId.slice(-12)}`, sequence, verdict, hypothesis, leaderValue: 0.01, candidateValue: value, improvement: null, runId, completedAt, path: '/x',
 })

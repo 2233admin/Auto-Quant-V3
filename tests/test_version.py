@@ -13,9 +13,9 @@ import zipfile
 from pathlib import Path
 
 from hatch_build import resolve_build_identity
-from autoquant.runs import harness_identity
-from autoquant.studio import STUDIO_MANAGED_PORT_NAMES
-from autoquant.version import current_build_identity, current_version
+from autoquant.core.runs import harness_identity
+from autoquant.studio.studio import STUDIO_MANAGED_PORT_NAMES
+from autoquant.core.version import current_build_identity, current_version
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -229,7 +229,7 @@ class VersionContractTests(unittest.TestCase):
                     str(venv_python),
                     "-c",
                     (
-                        "import json; from autoquant.version import "
+                        "import json; from autoquant.core.version import "
                         "current_build_identity; "
                         "print(json.dumps(current_build_identity()))"
                     ),

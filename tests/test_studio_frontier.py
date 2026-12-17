@@ -12,15 +12,15 @@ import math
 import unittest
 from pathlib import Path
 
-from autoquant.selection import (
+from autoquant.core.selection import (
     EULER_MASCHERONI,
     NORMAL,
     build_selection_adjustment,
     expected_maximum_sharpe,
     expected_maximum_z,
 )
-from autoquant.studio import build_studio_snapshot
-from autoquant.studio_frontier import (
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.studio.studio_frontier import (
     CURVE_POINTS,
     factor_noise_frontier,
     portfolio_noise_frontier,

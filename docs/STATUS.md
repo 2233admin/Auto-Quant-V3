@@ -66,7 +66,7 @@ Since `3.0.0` (on main, unreleased) V3 added:
   and Binance.US routes, one crypto-spot market reference, and a
   currency-checked comparison of two packages (#64);
 - a TradingView chart-export CSV adapter
-  (`python -m autoquant.tradingview_csv`) that writes a strict continuous
+  (`python -m autoquant.data.tradingview_csv`) that writes a strict continuous
   package and discloses every dropped row. It has no `aq` command or Studio
   action yet (#64);
 - three example Factor candidates under `examples/`: Lorentzian-distance KNN,

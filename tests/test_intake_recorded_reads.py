@@ -8,16 +8,16 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant.intake import (
+from autoquant.data.intake import (
     load_project_intake,
     load_study_dataset_snapshot,
     prepare_project_intake,
 )
-from autoquant.mandates import PORTFOLIO_MANDATE, build_portfolio_mandate
-from autoquant.market_data_identity import snapshot_market_identity
-from autoquant.recorded_datasets import recorded_dataset_reads
-from autoquant.studies import hash_file, load_study
-from autoquant.workspace import (
+from autoquant.core.mandates import PORTFOLIO_MANDATE, build_portfolio_mandate
+from autoquant.data.market_data_identity import snapshot_market_identity
+from autoquant.data.recorded_datasets import recorded_dataset_reads
+from autoquant.core.studies import hash_file, load_study
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

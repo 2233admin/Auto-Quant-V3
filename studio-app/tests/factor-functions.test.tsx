@@ -112,7 +112,7 @@ test('after a draft restart the carried candidate differs from the leader, so Ru
 
 // ------------------------------------------------------------------ 2. family declaration inside the variant dialog (WP2b)
 
-// Core's refusal as autoquant/studio_variant.py variant_trial raises it before the target exists.
+// Core's refusal as autoquant/studio/studio_variant.py variant_trial raises it before the target exists.
 const DECLARE_REFUSAL = {
   code: 'trial-gate.family-declaration-required',
   message: 'This Study may repeat trial family tf-aaaaaaaaaaaaaaaa. First preview the same factor.variant with params.intakeOnly:true. …',
@@ -158,7 +158,7 @@ test('the declaration recovery previews intake only, confirms it with the second
   assert.match(dialog, /const intake = await reviewVariantIntake\(b, projectId, params, request\.signal\)/)
   assert.match(dialog, /else if \(relatedFamilies\(e\)\) declare = true/)
   assert.equal(TARGET_STUDY, 'ohlcv-factor-quality')
-  assert.match(readFileSync(resolve(process.cwd(), 'autoquant/templates.py'), 'utf8'), /^OHLCV_STUDY_ID = "ohlcv-factor-quality"$/m)
+  assert.match(readFileSync(resolve(process.cwd(), 'autoquant/core/templates.py'), 'utf8'), /^OHLCV_STUDY_ID = "ohlcv-factor-quality"$/m)
 })
 
 test('a failed intake job keeps the dialog in the intake step with the job reason', async t => {

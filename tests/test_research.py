@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.research import list_campaigns, load_campaign, run_campaign
-from autoquant.sessions import list_experiments, load_session, start_session
-from autoquant.studies import create_study, hash_file
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.desk.research import list_campaigns, load_campaign, run_campaign
+from autoquant.core.sessions import list_experiments, load_session, start_session
+from autoquant.core.studies import create_study, hash_file
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import (
     SUCCESS_JUDGE,
     make_project,

@@ -14,23 +14,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant import strategy_report_metrics as metrics
-from autoquant.local_research import LocalResearchPlan, campaign_report_summary
-from autoquant.research import run_campaign
-from autoquant.runs import load_run
-from autoquant.selection import ResearchFamily
-from autoquant.sessions import start_session
+import autoquant.portfolio.strategy_report_metrics as metrics
+from autoquant.desk.local_research import LocalResearchPlan, campaign_report_summary
+from autoquant.desk.research import run_campaign
+from autoquant.core.runs import load_run
+from autoquant.core.selection import ResearchFamily
+from autoquant.core.sessions import start_session
 import jsonschema
 
-from autoquant.cli import main
-from autoquant.strategy_report import (
+from autoquant.cli.cli import main
+from autoquant.portfolio.strategy_report import (
     STRATEGY_REPORT_JSON_SCHEMA,
     build_strategy_report,
     deflated_sharpe_block,
     report_summary,
 )
-from autoquant.studies import create_study, hash_file
-from autoquant.workspace import AutoQuantValidationError, load_project
+from autoquant.core.studies import create_study, hash_file
+from autoquant.core.workspace import AutoQuantValidationError, load_project
 from tests.study_helpers import SUCCESS_JUDGE, make_project, study_definition
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -395,7 +395,7 @@ class StrategyReportSampleDeskTests(unittest.TestCase):
         )
 
     def test_fabricated_benchmark_fails_closed(self) -> None:
-        from autoquant import strategy_report
+        import autoquant.portfolio.strategy_report as strategy_report
 
         original = strategy_report.load_portfolio_diagnostics
 
@@ -437,8 +437,8 @@ class StrategyReportSampleDeskTests(unittest.TestCase):
         from urllib.parse import urlencode
         from urllib.request import urlopen
 
-        from autoquant.cli import main
-        from autoquant.studio import create_studio_server
+        from autoquant.cli.cli import main
+        from autoquant.studio.studio import create_studio_server
 
         out = io.StringIO()
         with redirect_stdout(out), tempfile.TemporaryDirectory() as directory:
@@ -599,7 +599,9 @@ class CampaignFeedbackTests(unittest.TestCase):
                     dict(preset=preset, hypothesis="h", expected_effect="e")
                 ), "1" * 64
 
-            with patch("autoquant.local_research._model_json", side_effect=respond):
+            with patch(
+                "autoquant.desk.local_research._model_json", side_effect=respond
+            ):
                 run_campaign(
                     project,
                     session_id,

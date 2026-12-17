@@ -21,14 +21,14 @@ result never enters selection, a verdict, or a trial count.
 
 ## Authoritative locations
 
-- Search, forward summary, sources, JSON Schema: `autoquant/analogs.py`
+- Search, forward summary, sources, JSON Schema: `autoquant/factor/analogs.py`
   (`search_analogs`, `forward_summary`, `build_analog_search`,
   `ANALOG_SEARCH_JSON_SCHEMA`)
-- CLI: `aq analogs` in `autoquant/analog_commands.py`; schema through
+- CLI: `aq analogs` in `autoquant/cli/analog_commands.py`; schema through
   `aq schema analog-search`
 - Base-bars resolution shared with the price chart: `base_bars_key` in
-  `autoquant/run_chart.py`
-- Studio route: `GET /api/v1/run-analogs` in `autoquant/studio_charts.py`
+  `autoquant/evidence/run_chart.py`
+- Studio route: `GET /api/v1/run-analogs` in `autoquant/studio/studio_charts.py`
 - Studio view: `studio-app/src/pages/chart/analogs.ts` and `AnalogPanel.tsx`
   on the single-Run price chart (`?view=chart`)
 - Distance experiment: `examples/similar_pattern_analogs/distance_experiment.py`

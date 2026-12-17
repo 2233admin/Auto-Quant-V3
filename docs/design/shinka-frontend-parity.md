@@ -18,7 +18,7 @@ Related: [[plans/shinka-research-methods-and-frontend-merge]],
   (`shinka/research/skeptic.py`, `notebook.py`, `library.py`, `analysis.py`)
   only to learn what data each view shows.
 - Ours: `studio-app/src` (shell, Projects, Project, Event Study) and the
-  payload built by `autoquant/studio.py` (`/api/v1/health`, `snapshot`,
+  payload built by `autoquant/studio/studio.py` (`/api/v1/health`, `snapshot`,
   `workspace`, `project`; no other route exists).
 - Data shapes were checked, not assumed: `build_project_snapshot` was run on
   a real Project (`ctx-volspike-btc`, one Factor Study, two Runs, one Session

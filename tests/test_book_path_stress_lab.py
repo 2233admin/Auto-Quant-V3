@@ -9,20 +9,20 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.book_path_stress import (
+from autoquant.portfolio.book_path_stress import (
     BOOK_PATH_STRESS_POLICY,
     load_book_path_stress_policy,
 )
-from autoquant.book_path_stress_explorer import (
+from autoquant.portfolio.book_path_stress_explorer import (
     BOOK_PATH_STRESS_DIAGNOSTICS_JSON_SCHEMA,
     load_book_path_stress_diagnostics,
 )
-from autoquant.intake import load_project_intake, prepare_project_intake
-from autoquant.orientation import build_agent_work_brief
-from autoquant.runs import execute_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import BOOK_PATH_STRESS_STUDY_ID
-from autoquant.workspace import (
+from autoquant.data.intake import load_project_intake, prepare_project_intake
+from autoquant.desk.orientation import build_agent_work_brief
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import BOOK_PATH_STRESS_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

@@ -8,7 +8,7 @@ import pytest
 
 from autoquant.shinka_research import cli, project
 from autoquant.shinka_research.notebook import Notebook
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 @pytest.fixture

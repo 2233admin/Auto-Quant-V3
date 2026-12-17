@@ -7,8 +7,8 @@ import time
 import unittest
 from pathlib import Path
 
-from autoquant import runs
-from autoquant.studio_snapshot_cache import RevisionCache, _tree
+import autoquant.core.runs as runs
+from autoquant.studio.studio_snapshot_cache import RevisionCache, _tree
 
 
 class RevisionCacheTests(unittest.TestCase):

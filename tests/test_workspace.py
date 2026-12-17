@@ -6,8 +6,8 @@ import unittest
 from importlib import resources
 from pathlib import Path
 
-from autoquant.templates import PROJECT_TEMPLATE_IDS
-from autoquant.workspace import (
+from autoquant.core.templates import PROJECT_TEMPLATE_IDS
+from autoquant.core.workspace import (
     PROJECT_MANIFEST,
     WORKSPACE_LOCAL_MANIFEST,
     WORKSPACE_MANIFEST,

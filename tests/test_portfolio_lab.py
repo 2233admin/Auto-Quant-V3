@@ -30,25 +30,25 @@ from autoquant.project_templates.ohlcv_portfolio_lab.portfolio_core import (
     simulate_targets,
     translate_factor_scores,
 )
-from autoquant.factor_claims import build_factor_claim
-from autoquant.mandates import build_portfolio_mandate
-from autoquant.prediction_modes import (
+from autoquant.factor.factor_claims import build_factor_claim
+from autoquant.core.mandates import build_portfolio_mandate
+from autoquant.core.prediction_modes import (
     build_factor_population,
     resolve_prediction_population,
 )
-from autoquant.briefs import validate_research_request
-from autoquant.research import run_campaign
-from autoquant.runs import execute_study
-from autoquant.sessions import (
+from autoquant.desk.briefs import validate_research_request
+from autoquant.desk.research import run_campaign
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import (
     evaluate_experiment,
     load_session,
     session_snapshot,
     start_session,
 )
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import load_study
-from autoquant.templates import PORTFOLIO_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import load_study
+from autoquant.core.templates import PORTFOLIO_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 IMPROVED_FACTOR = """\

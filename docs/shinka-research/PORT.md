@@ -36,7 +36,7 @@ their file formats unchanged; only the root they are given changed (`autoquant/s
 - `research/` sits beside the Project brief `research.md`; the brief stays the caller-facing English research
   question, the notebook is the Shinka loop's machine state.
 - The library stays one per Workspace, as in Shinka (one library shared by every direction). It is not the Studio
-  Factor/Strategy library: those are cross-Project lists of verified Run evidence (`autoquant/studio_library.py`),
+  Factor/Strategy library: those are cross-Project lists of verified Run evidence (`autoquant/studio/studio_library.py`),
   this one is a knowledge base of sources and compiled pages. Studio shows it as a section of the Library area.
 - Experiment results (`programs.sqlite`, plots, `skeptic.md`) are research evidence like Runs; only `data/` and
   transient lock/lease/journal files are ignored.
@@ -112,7 +112,7 @@ were deleted with them.
 ## Studio
 
 Studio draws a Project's research direction and the Workspace library natively, in its own design, from read-only
-routes that reuse the snapshot builders (`autoquant/studio_research.py`):
+routes that reuse the snapshot builders (`autoquant/studio/studio_research.py`):
 
 | Route | Payload |
 |---|---|
@@ -124,7 +124,7 @@ Pages: `?view=research` (directions list), `?view=research&id=P` (direction page
 Research direction section on the Project page; see [[docs/STUDIO]].
 
 The fork's run analysis (`run/`, `runs/`, `compare/` pages over the engine's analysis server) is redrawn too
-(`autoquant/studio_evolution.py`, `studio-app/src/research/Evolution*`): `GET /api/v1/project/research/run`,
+(`autoquant/studio/studio_evolution.py`, `studio-app/src/research/Evolution*`): `GET /api/v1/project/research/run`,
 `.../program`, `.../prompt` and `.../meta` with `?id=P&h=H&e=E` replace `get_programs_summary`,
 `get_database_stats`, `get_program_details`, `get_system_prompts`, `get_meta_files` and `get_meta_content`. They read
 through the engine's read-only `ProgramDatabase`/`SystemPromptDatabase` (quoted `mode=ro` URIs) and `rundb.run_cost`,

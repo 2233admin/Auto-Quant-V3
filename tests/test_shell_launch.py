@@ -9,7 +9,7 @@ import time
 import unittest
 from pathlib import Path
 
-from autoquant.shell_launch import kill_process_tree, launch_shell_command
+from autoquant.cli.shell_launch import kill_process_tree, launch_shell_command
 from tests.study_helpers import python_command
 
 PARENT = """\

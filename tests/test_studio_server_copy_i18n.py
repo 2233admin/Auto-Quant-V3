@@ -21,8 +21,8 @@ CATALOG = ROOT / "studio-app" / "src" / "locales" / "zh-CN.json"
 
 # Python modules whose keyword arguments of these names reach the Studio UI.
 SOURCES = {
-    "autoquant/research_agenda.py": {"title", "hypothesis", "rationale"},
-    "autoquant/studio_ideas.py": {"writes"},
+    "autoquant/desk/research_agenda.py": {"title", "hypothesis", "rationale"},
+    "autoquant/studio/studio_ideas.py": {"writes"},
 }
 # Single server sentences that Studio renders through uiValue.
 SENTENCES = [

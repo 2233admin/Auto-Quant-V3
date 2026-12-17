@@ -91,8 +91,8 @@ gets its own issue and `plans/` entry before work starts.
 | A11 | Code editor | have | A textarea with a line-number gutter and Python highlighting drawn under its text (`studio-app/src/components/CodeField.tsx:24`), in the idea workbench and the factor editor; editing needs `--allow-actions` | |
 | A12 | Validation badge | have | `aq session check` behind a badge that tells passed, failed, did not finish and unreadable apart (`studio-app/src/pages/CheckBadge.tsx:58`); a verdict is shown only when a re-read sha256 proves the checked file is the text in the field (`studio-app/src/pages/candidateCheck.ts:49`) | |
 | A13 | Named versions | have | V1, V2 … numbered per Study in evaluation order, each with its KEEP / REVERT / CRASH decision (`studio-app/src/pages/factorVersionsData.ts:36`); display labels only, Core stores no version name | |
-| A14 | Roll back to a version | partial | Automatic restore to the leader only (`autoquant/sessions.py:2697`); the Versions tab is read-only and offers no restore to a chosen version (`studio-app/src/pages/FactorVersions.tsx:177`) | L |
-| A15 | Compare versions | have | Line diff of each changed file against the leader the version was judged against (a file over the size limit or not UTF-8 is withheld with its reason), from `GET /api/v1/experiment-sources` (`autoquant/studio_versions.py:90`, `studio-app/src/pages/VersionDiff.tsx:23`); line-ending changes are marked | |
+| A14 | Roll back to a version | partial | Automatic restore to the leader only (`autoquant/core/sessions.py:2697`); the Versions tab is read-only and offers no restore to a chosen version (`studio-app/src/pages/FactorVersions.tsx:177`) | L |
+| A15 | Compare versions | have | Line diff of each changed file against the leader the version was judged against (a file over the size limit or not UTF-8 is withheld with its reason), from `GET /api/v1/experiment-sources` (`autoquant/studio/studio_versions.py:90`, `studio-app/src/pages/VersionDiff.tsx:23`); line-ending changes are marked | |
 | A16 | Run history | partial | Lane tabs with counts, an asset-class filter and a Dataset column with the base interval (`studio-app/src/library/RunHistory.tsx:81`, `studio-app/src/library/RunFilters.tsx:29`), and a per-factor Analysis history tab (`studio-app/src/pages/FactorAnalysisHistory.tsx:12`); rows draw no thumbnail curve | L |
 | A17 | Run selector | have | `studio-app/src/pages/Factor.tsx:240` | |
 
@@ -118,11 +118,11 @@ gets its own issue and `plans/` entry before work starts.
 
 | Row | Reference capability | Status | AutoQuant today | Package |
 | --- | --- | --- | --- | --- |
-| C1 | Cumulative return by group | have | Every declared group's index in the tear sheet (`autoquant/factor_tearsheet.py:163`, `studio-app/src/pages/FactorTearSheet.tsx:73`). The hero chart draws the 5 or 10 groups a Study declares from the tear-sheet path (`studio-app/src/pages/GroupReturn.tsx:245`, `studio-app/src/pages/TearGroupHero.tsx:17`); a three-group Study keeps the tertile curve | |
+| C1 | Cumulative return by group | have | Every declared group's index in the tear sheet (`autoquant/factor/factor_tearsheet.py:163`, `studio-app/src/pages/FactorTearSheet.tsx:73`). The hero chart draws the 5 or 10 groups a Study declares from the tear-sheet path (`studio-app/src/pages/GroupReturn.tsx:245`, `studio-app/src/pages/TearGroupHero.tsx:17`); a three-group Study keeps the tertile curve | |
 | C2 | Long-short curve | have | Gross and cost-adjusted index in the tear sheet | |
-| C3 | Excess over the universe mean | have | `relativeCumulative` per path row and an `excess` block per group (mean, tracking error, information ratio, HAC t, hit rate, drawdown of the relative index) from `autoquant/factor_derived.py:313`; drawn as the relative-index figure (`studio-app/src/pages/FactorTearSheet.tsx:74`) and the excess columns of the statistics table (`studio-app/src/pages/TearGroupStats.tsx:45`) | |
+| C3 | Excess over the universe mean | have | `relativeCumulative` per path row and an `excess` block per group (mean, tracking error, information ratio, HAC t, hit rate, drawdown of the relative index) from `autoquant/factor/factor_derived.py:313`; drawn as the relative-index figure (`studio-app/src/pages/FactorTearSheet.tsx:74`) and the excess columns of the statistics table (`studio-app/src/pages/TearGroupStats.tsx:45`) | |
 | C4 | Factor return | have | Spread total return, validation split, gross | |
-| C5 | Long-short summary | have | Gross and net spread: total return, maximum drawdown, per-bar mean, volatility and Sharpe, HAC t, hit rate and monthly hit rate. Annualized return, volatility and Sharpe are published when the Study declares bars per year (`judge.periods_per_year`; `autoquant/factor_derived.py:309`, `autoquant/factor_explorer.py:3790`) and shown beside the per-bar figures (`studio-app/src/pages/GroupReturn.tsx:191`, `studio-app/src/pages/TearGroupStats.tsx:24`); per bar only otherwise. No risk-free rate is subtracted | |
+| C5 | Long-short summary | have | Gross and net spread: total return, maximum drawdown, per-bar mean, volatility and Sharpe, HAC t, hit rate and monthly hit rate. Annualized return, volatility and Sharpe are published when the Study declares bars per year (`judge.periods_per_year`; `autoquant/factor/factor_derived.py:309`, `autoquant/factor/factor_explorer.py:3790`) and shown beside the per-bar figures (`studio-app/src/pages/GroupReturn.tsx:191`, `studio-app/src/pages/TearGroupStats.tsx:24`); per bar only otherwise. No risk-free rate is subtracted | |
 | C6 | Pearson IC mean | have | Diagnostics summary | |
 | C7 | Rank IC mean | have | Diagnostics summary | |
 | C8 | IC standard deviation | have | Rank and Pearson, per split, in `icDistribution` | |
@@ -134,16 +134,16 @@ gets its own issue and `plans/` entry before work starts.
 | C14 | Statistics table by group | have | `derived.groups`, `derived.universe` and `derived.spread` | |
 | C15 | IC time series | have | `icPath`, rank IC | |
 | C16 | IC histogram | have | 20 bins symmetric about zero in `icDistribution` | |
-| C17 | Decay | have | Rank IC decay across horizons and across signal delay 0 to H, each with its bar count, per split (`autoquant/factor_tearsheet.py:268`; `studio-app/src/pages/FactorTearSheet.tsx:77`, `:79`) | |
+| C17 | Decay | have | Rank IC decay across horizons and across signal delay 0 to H, each with its bar count, per split (`autoquant/factor/factor_tearsheet.py:268`; `studio-app/src/pages/FactorTearSheet.tsx:77`, `:79`) | |
 | C18 | IC autocorrelation | have | Lags 1 to 5 in `icDistribution`. The tear sheet's rank autocorrelation is a different quantity and stays | |
 | C19 | Turnover | have | Mean rank turnover tile; mean turnover per group in the statistics table | |
 | C20 | Short-sample warning | have | Judge and read-side blocks both flag fewer than 20 bars | |
-| C21 | Latest cross-section, top names | have | Factor value, rank and group of every name on the last bar with a factor, at most 256 listed with the ranked count (`autoquant/factor_tearsheet.py:187`); Studio lists both ends and states the counts (`studio-app/src/pages/TearCrossSection.tsx:34`) | |
+| C21 | Latest cross-section, top names | have | Factor value, rank and group of every name on the last bar with a factor, at most 256 listed with the ranked count (`autoquant/factor/factor_tearsheet.py:187`); Studio lists both ends and states the counts (`studio-app/src/pages/TearCrossSection.tsx:34`) | |
 | C22 | Coverage | have | Per-asset coverage table | |
 | C23 | Metric help | have | `studio-app/src/components/MetricInfo.tsx` | |
 | C24 | Export as a document | have | JSON, and a print view saved as PDF from the browser's print dialog, headed with the Run, Study and hashes (`studio-app/src/components/PrintAction.tsx:10`, `studio-app/src/pages/Factor.tsx:340`, `studio-app/src/print.css:7`) | |
 | C25 | Split bands and verdict | have | Purged splits and the immutable verdict | |
-| C26 | Redundancy against other factors | have | `autoquant/factor_redundancy.py` | |
+| C26 | Redundancy against other factors | have | `autoquant/factor/factor_redundancy.py` | |
 | C27 | Trial count | have | Desk trial families | |
 
 Group-based evidence exists only for cross-sectional prediction universes. The

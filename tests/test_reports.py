@@ -7,17 +7,17 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-import autoquant.reports as report_module
+import autoquant.evidence.reports as report_module
 import jsonschema
-from autoquant.decision_support import sizing_anatomy_markdown_lines
-from autoquant.reports import (
+from autoquant.evidence.decision_support import sizing_anatomy_markdown_lines
+from autoquant.evidence.reports import (
     REPORT_ANALYSIS_JSON_SCHEMA,
     list_reports,
     load_report,
     publish_report,
 )
-from autoquant.research import run_campaign
-from autoquant.sessions import (
+from autoquant.desk.research import run_campaign
+from autoquant.core.sessions import (
     SESSION_COMPLETION_JSON_SCHEMA,
     complete_session,
     evaluate_experiment,
@@ -26,9 +26,9 @@ from autoquant.sessions import (
     session_snapshot,
     start_session,
 )
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import create_study, hash_file, hash_json
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import create_study, hash_file, hash_json
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import make_project, study_definition
 from tests.test_cli import json_output, run_cli
 
@@ -858,7 +858,7 @@ class ResearchHandoffTests(unittest.TestCase):
 
             with (
                 mock.patch(
-                    "autoquant.research.list_campaign_progress",
+                    "autoquant.desk.research.list_campaign_progress",
                     return_value=[{"phase": "researcher"}],
                 ),
                 self.assertRaisesRegex(

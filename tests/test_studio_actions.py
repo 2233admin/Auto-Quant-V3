@@ -15,18 +15,18 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from autoquant import studio_actions
-from autoquant.sessions import start_session
-from autoquant.studies import create_study
-from autoquant.studio import build_studio_snapshot, create_studio_server
-from autoquant.studio_actions import (
+import autoquant.studio.studio_actions as studio_actions
+from autoquant.core.sessions import start_session
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import build_studio_snapshot, create_studio_server
+from autoquant.studio.studio_actions import (
     ActionError,
     confine_workspace_path,
     default_spawn,
     is_loopback_host,
     scrubbed_environment,
 )
-from autoquant.workspace import create_project
+from autoquant.core.workspace import create_project
 from tests.study_helpers import make_project, study_definition
 
 
@@ -226,7 +226,7 @@ class StudioActionsTests(unittest.TestCase):
         self.fail("job did not finish")
 
     def test_declared_intake_preview_and_confirm_through_both_forms(self):
-        from autoquant.workspace import initialize_workspace
+        from autoquant.core.workspace import initialize_workspace
         from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
         from tests.test_intake_cross_section import caller_table
 
@@ -445,7 +445,7 @@ class StudioActionsTests(unittest.TestCase):
                     # still lists with its intake card.
                     for error in (ValueError("x"), OSError("x"), KeyError("x")):
                         with mock.patch(
-                            "autoquant.studio.bound_factor_parameters",
+                            "autoquant.studio.studio.bound_factor_parameters",
                             side_effect=error,
                         ):
                             wizard = next(
@@ -1437,7 +1437,7 @@ class StudioActionsTests(unittest.TestCase):
         )
 
     def test_restart_with_draft_refused_for_non_stale_session(self):
-        from autoquant.sessions import list_sessions
+        from autoquant.core.sessions import list_sessions
 
         with tempfile.TemporaryDirectory() as directory:
             ws, project, session = self._setup(directory)
@@ -1465,8 +1465,8 @@ class StudioActionsTests(unittest.TestCase):
             self.assertEqual(self._candidate_path(session).read_bytes(), before)
 
     def test_restart_carries_draft_after_reused_baseline(self):
-        from autoquant.runs import list_runs
-        from autoquant.sessions import load_session
+        from autoquant.core.runs import list_runs
+        from autoquant.core.sessions import load_session
 
         with tempfile.TemporaryDirectory() as directory:
             ws, project, old = self._setup(directory)
@@ -1512,11 +1512,11 @@ class StudioActionsTests(unittest.TestCase):
             self.assertEqual(self._candidate_path(old).read_bytes(), old_bytes)
 
     def test_session_start_rechecks_normalized_bytes_after_confirmation(self):
-        from autoquant.intake import prepare_project_intake
-        from autoquant.runs import list_runs
-        from autoquant.sessions import list_sessions
-        from autoquant.templates import OHLCV_STUDY_ID
-        from autoquant.workspace import initialize_workspace
+        from autoquant.data.intake import prepare_project_intake
+        from autoquant.core.runs import list_runs
+        from autoquant.core.sessions import list_sessions
+        from autoquant.core.templates import OHLCV_STUDY_ID
+        from autoquant.core.workspace import initialize_workspace
         from tests.intake_helpers import write_intake_inputs
 
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1562,7 +1562,7 @@ class StudioActionsTests(unittest.TestCase):
         self.assertEqual(list_runs(project), [])
 
     def test_session_start_measures_only_a_fresh_baseline_run(self):
-        from autoquant.runs import execute_study, list_runs
+        from autoquant.core.runs import execute_study, list_runs
 
         for reuse in (False, True):
             with self.subTest(reuse=reuse), tempfile.TemporaryDirectory() as directory:
@@ -1570,7 +1570,7 @@ class StudioActionsTests(unittest.TestCase):
                 judge = project.root_dir / "judges/evaluate.py"
                 with judge.open("a", encoding="utf-8") as script:
                     script.write(
-                        '\nfrom autoquant.progress import mark\nmark("tear-sheet-published")\n'
+                        '\nfrom autoquant.cli.progress import mark\nmark("tear-sheet-published")\n'
                     )
                 create_study(project, study_definition())
                 prior = execute_study(project, "factor-quality") if reuse else None
@@ -2239,7 +2239,7 @@ class StudioActionsTests(unittest.TestCase):
                 backup.rename(factors)
 
     def test_idea_project_create_preview_security_and_exact_argv(self) -> None:
-        from autoquant.workspace import initialize_workspace
+        from autoquant.core.workspace import initialize_workspace
 
         with tempfile.TemporaryDirectory() as directory:
             workspace = initialize_workspace(Path(directory) / "workspace")
@@ -2318,7 +2318,7 @@ class StudioActionsTests(unittest.TestCase):
 
     def test_idea_dataset_discovery_and_stale_data_confirmation(self) -> None:
         from tests.intake_helpers import write_intake_inputs
-        from autoquant.workspace import initialize_workspace
+        from autoquant.core.workspace import initialize_workspace
 
         with tempfile.TemporaryDirectory() as directory:
             workspace = initialize_workspace(Path(directory) / "workspace")
@@ -2379,7 +2379,7 @@ class StudioActionsTests(unittest.TestCase):
         self,
     ) -> None:
         from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
-        from autoquant.workspace import initialize_workspace
+        from autoquant.core.workspace import initialize_workspace
 
         with tempfile.TemporaryDirectory() as directory:
             workspace = initialize_workspace(Path(directory) / "workspace")
@@ -2502,7 +2502,7 @@ class StudioActionsTests(unittest.TestCase):
         self,
     ) -> None:
         from tests.intake_helpers import INTAKE_ASSETS, write_intake_inputs
-        from autoquant.workspace import initialize_workspace
+        from autoquant.core.workspace import initialize_workspace
 
         with tempfile.TemporaryDirectory() as directory:
             workspace = initialize_workspace(Path(directory) / "workspace")
@@ -2583,9 +2583,9 @@ class StudioActionsTests(unittest.TestCase):
             )
 
     def test_idea_first_candidate_compare_and_swap_then_run_freeze(self) -> None:
-        from autoquant.intake import prepare_project_intake
-        from autoquant.templates import OHLCV_STUDY_ID
-        from autoquant.workspace import initialize_workspace
+        from autoquant.data.intake import prepare_project_intake
+        from autoquant.core.templates import OHLCV_STUDY_ID
+        from autoquant.core.workspace import initialize_workspace
         from tests.intake_helpers import write_intake_inputs
 
         with tempfile.TemporaryDirectory() as directory:
@@ -2651,9 +2651,12 @@ class StudioActionsTests(unittest.TestCase):
             ):
                 with (
                     self.subTest(case=case),
-                    mock.patch("autoquant.studio_ideas.list_runs", return_value=runs),
                     mock.patch(
-                        "autoquant.studio_ideas.list_sessions", return_value=sessions
+                        "autoquant.studio.studio_ideas.list_runs", return_value=runs
+                    ),
+                    mock.patch(
+                        "autoquant.studio.studio_ideas.list_sessions",
+                        return_value=sessions,
                     ),
                 ):
                     status, refused = self._request(
@@ -2675,11 +2678,11 @@ class StudioActionsTests(unittest.TestCase):
             )
 
     def test_failed_first_factor_can_save_then_start_without_rewriting_failed_run(self):
-        from autoquant.intake import prepare_project_intake
-        from autoquant.runs import execute_study, list_runs, load_run
-        from autoquant.sessions import list_sessions
-        from autoquant.templates import OHLCV_STUDY_ID
-        from autoquant.workspace import initialize_workspace
+        from autoquant.data.intake import prepare_project_intake
+        from autoquant.core.runs import execute_study, list_runs, load_run
+        from autoquant.core.sessions import list_sessions
+        from autoquant.core.templates import OHLCV_STUDY_ID
+        from autoquant.core.workspace import initialize_workspace
         from tests.intake_helpers import write_intake_inputs
 
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -2799,7 +2802,7 @@ class StudioActionsTests(unittest.TestCase):
 
 class LibraryRecoveryTests(unittest.TestCase):
     def test_library_uses_lane_metric_and_never_borrows_an_older_success(self):
-        from autoquant.studio_library import library_projection
+        from autoquant.studio.studio_library import library_projection
 
         with tempfile.TemporaryDirectory() as directory:
             project = SimpleNamespace(
@@ -2842,13 +2845,13 @@ class LibraryRecoveryTests(unittest.TestCase):
                 },
             }
             with (
-                mock.patch("autoquant.studio_library.load_run"),
+                mock.patch("autoquant.studio.studio_library.load_run"),
                 mock.patch(
-                    "autoquant.studio_library.build_research_family",
+                    "autoquant.studio.studio_library.build_research_family",
                     return_value=SimpleNamespace(projection={"totalExecutions": 2}),
                 ),
                 mock.patch(
-                    "autoquant.studio_library.build_selection_adjustment",
+                    "autoquant.studio.studio_library.build_selection_adjustment",
                     return_value={"passes": True},
                 ),
             ):
@@ -2899,7 +2902,7 @@ class LibraryRecoveryTests(unittest.TestCase):
                 service._start_block(mock.Mock(), "factor")
 
     def test_library_sampling_gates_before_selection_and_keeps_endpoints(self):
-        from autoquant.factor_cards import factor_points
+        from autoquant.factor.factor_cards import factor_points
 
         def compact(rows, visible):
             explorer = {"quantilePath": {"cumulative": {"points": rows}}}

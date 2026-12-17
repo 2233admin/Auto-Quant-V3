@@ -6,8 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from autoquant.factor_run_roles import identify_factor_history
-from autoquant.studio_library import library_projection
+from autoquant.factor.factor_run_roles import identify_factor_history
+from autoquant.studio.studio_library import library_projection
 
 
 def explorer(run_id, mean):
@@ -83,23 +83,24 @@ class RunIdentityTests(unittest.TestCase):
             }
             with (
                 patch(
-                    "autoquant.studio_library.load_run",
+                    "autoquant.studio.studio_library.load_run",
                     return_value=SimpleNamespace(result={}),
                 ),
                 patch(
-                    "autoquant.studio_library.build_research_family",
+                    "autoquant.studio.studio_library.build_research_family",
                     return_value=SimpleNamespace(projection={"totalExecutions": 4}),
                 ),
                 patch(
-                    "autoquant.studio_library.build_selection_adjustment",
+                    "autoquant.studio.studio_library.build_selection_adjustment",
                     return_value={"passes": False},
                 ),
                 patch(
-                    "autoquant.factor_explorer.load_factor_diagnostics",
+                    "autoquant.factor.factor_explorer.load_factor_diagnostics",
                     return_value=explorer("leader", -0.25),
                 ),
                 patch(
-                    "autoquant.studio_strategy.observed_strategy_route", return_value={}
+                    "autoquant.studio.studio_strategy.observed_strategy_route",
+                    return_value={},
                 ),
             ):
                 card = library_projection(project, snapshot, directory)["factor"]

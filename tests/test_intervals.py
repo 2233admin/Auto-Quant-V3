@@ -5,7 +5,7 @@ import unittest
 
 import pandas as pd
 
-from autoquant.intervals import (
+from autoquant.data.intervals import (
     AGGREGATION_METHOD,
     IntervalContractError,
     aggregate_continuous_ohlcv,

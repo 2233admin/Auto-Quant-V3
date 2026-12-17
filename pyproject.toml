@@ -26,8 +26,8 @@ dev = [
 shinka-test = ["pytest>=8"]
 
 [project.scripts]
-aq = "autoquant.cli:main"
-aq-python = "autoquant.python_runner:main"
+aq = "autoquant.cli.cli:main"
+aq-python = "autoquant.core.python_runner:main"
 
 [build-system]
 requires = ["hatchling"]

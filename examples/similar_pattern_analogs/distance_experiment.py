@@ -3,7 +3,7 @@
 Compares three distances on z-normalized close windows:
 
 * ``znorm-euclidean``: sqrt(sum((a - b)^2));
-* ``lorentzian``: sum(ln(1 + |a - b|)) (Core stand-in, see autoquant.analogs);
+* ``lorentzian``: sum(ln(1 + |a - b|)) (Core stand-in, see autoquant.factor.analogs);
 * ``dtw``: dynamic time warping with a Sakoe-Chiba band of 10% of the window,
   squared-difference cost, prototyped here only.
 
@@ -35,7 +35,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from autoquant import analogs  # noqa: E402
+import autoquant.factor.analogs as analogs  # noqa: E402
 
 BARS = 35_000
 WINDOW = 32

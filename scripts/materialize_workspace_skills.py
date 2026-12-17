@@ -6,7 +6,7 @@ import argparse
 import shutil
 from pathlib import Path
 
-from autoquant.skill_bundle import (
+from autoquant.core.skill_bundle import (
     SKILL_DISCOVERY_ROOTS,
     WORKSPACE_SKILLS_MANIFEST,
     materialize_workspace_skills,

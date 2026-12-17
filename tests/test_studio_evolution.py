@@ -12,14 +12,14 @@ from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from autoquant.studio import create_studio_server
-from autoquant.studio_evolution import (
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_evolution import (
     build_meta,
     build_program,
     build_prompt,
     build_run,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.shinka_demo import build
 
 HAS_ENGINE = all(
@@ -109,7 +109,7 @@ class EvolutionReadModelTests(unittest.TestCase):
         from autoquant.shinka_research._engine import EngineNotInstalled
 
         with mock.patch(
-            "autoquant.studio_evolution._engine",
+            "autoquant.studio.studio_evolution._engine",
             side_effect=EngineNotInstalled("shinka.database: missing"),
         ):
             payload = build_run(self.workspace, RUN)
@@ -119,7 +119,7 @@ class EvolutionReadModelTests(unittest.TestCase):
         )
 
     def test_direction_payload_compares_experiments(self) -> None:
-        from autoquant.studio_research import build_project_research
+        from autoquant.studio.studio_research import build_project_research
 
         curves = build_project_research(self.workspace, "momentum-regimes")["research"][
             "experimentCurves"

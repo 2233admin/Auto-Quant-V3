@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant.runs import execute_study
-from autoquant.studies import hash_file, load_study
-from autoquant.templates import OHLCV_STUDY_ID
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import hash_file, load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
 from tests.test_factor_lab import make_factor_lab
 
 

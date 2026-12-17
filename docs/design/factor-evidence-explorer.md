@@ -146,7 +146,7 @@ evidence population.
 ### IC distribution
 
 `icDistribution` is computed from the complete reconciled daily rows, not from
-the sampled path, by `autoquant/factor_derived.py`. For each of the train,
+the sampled path, by `autoquant/factor/factor_derived.py`. For each of the train,
 validation and test splits, and for rank and Pearson IC at the primary
 horizon, it gives the observation count, mean, population standard deviation,
 the share of bars with IC above 0.02 and below -0.02, a 20-bin histogram on a

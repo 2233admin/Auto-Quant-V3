@@ -25,7 +25,7 @@ One release version must agree across:
 - `uv.lock` lock metadata;
 - repository-root `harness.json` product version (its independent
   `manifestVersion` belongs to the host capability protocol);
-- `autoquant/version.py` runtime reporting of installed package metadata (it
+- `autoquant/core/version.py` runtime reporting of installed package metadata (it
   has no separately edited version literal);
 - `hatch_build.py` embedded commit/dirty provenance for built distributions;
 - the README front matter and concise current-release pointer;

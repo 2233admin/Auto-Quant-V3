@@ -8,13 +8,13 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.briefs import (
+from autoquant.desk.briefs import (
     RESEARCH_REQUEST_JSON_SCHEMA,
     validate_research_request,
 )
-from autoquant.factor_claims import build_factor_claim
-from autoquant.mandates import build_portfolio_mandate
-from autoquant.prediction_modes import (
+from autoquant.factor.factor_claims import build_factor_claim
+from autoquant.core.mandates import build_portfolio_mandate
+from autoquant.core.prediction_modes import (
     FACTOR_POPULATION_JSON_SCHEMA,
     PredictionModeError,
     build_factor_population,
@@ -23,7 +23,7 @@ from autoquant.prediction_modes import (
     validate_factor_population,
     validate_population_mandate_compatibility,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 UNIVERSE = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "CONTEXT"]

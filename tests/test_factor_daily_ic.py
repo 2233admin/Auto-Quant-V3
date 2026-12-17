@@ -7,7 +7,10 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_daily_ic import daily_pearson_correlation, daily_rank_correlation
+from autoquant.factor.factor_daily_ic import (
+    daily_pearson_correlation,
+    daily_rank_correlation,
+)
 
 
 def original(left, right, *, rank, minimum_assets=4, constant_left_value=None):

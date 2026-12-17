@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from autoquant.intake import prepare_project_intake
-from autoquant.runs import execute_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.runs import execute_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.intake_helpers import write_multi_interval_inputs
 
 

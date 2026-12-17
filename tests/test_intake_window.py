@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.intake import load_project_intake, load_study_dataset_snapshot
-from autoquant.studies import load_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace, load_project
+from autoquant.data.intake import load_project_intake, load_study_dataset_snapshot
+from autoquant.core.studies import load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace, load_project
 from tests.intake_helpers import (
     INTAKE_ASSETS,
     write_configurable_continuous_inputs,

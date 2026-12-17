@@ -1388,12 +1388,12 @@ aq schema studio-snapshot --json
 ```
 
 The Python validators are authoritative executable behavior in
-`autoquant/workspace.py`, `autoquant/studies.py`, `autoquant/runs.py`,
-`autoquant/sessions.py`, `autoquant/checks.py`, `autoquant/research.py`,
-`autoquant/dossiers.py`, and `autoquant/studio.py`.
-Delegated request/Brief parsing is in `autoquant/briefs.py`; immutable Report
-publication and verification are in `autoquant/reports.py`; Project Dossier
-composition and verification are in `autoquant/dossiers.py`.
+`autoquant/core/workspace.py`, `autoquant/core/studies.py`, `autoquant/core/runs.py`,
+`autoquant/core/sessions.py`, `autoquant/core/checks.py`, `autoquant/desk/research.py`,
+`autoquant/evidence/dossiers.py`, and `autoquant/studio/studio.py`.
+Delegated request/Brief parsing is in `autoquant/desk/briefs.py`; immutable Report
+publication and verification are in `autoquant/evidence/reports.py`; Project Dossier
+composition and verification are in `autoquant/evidence/dossiers.py`.
 
 ## Repository boundary
 

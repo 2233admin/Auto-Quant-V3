@@ -10,7 +10,7 @@ Related: [[docs/design/desk-trial-families]], [[docs/design/studio-assistant]],
 Per-trial confirmation and a trial budget used to exist only inside the Studio
 Assistant. Hosted in OpenAlice, the Agent that actually runs research is
 OpenAlice's native Agent calling `aq` directly, so those safeguards bound
-nobody. They now live in `autoquant/trial_gate.py` and bind every caller of
+nobody. They now live in `autoquant/desk/trial_gate.py` and bind every caller of
 `aq`; Studio and the Assistant call the same functions.
 
 ## Gated commands

@@ -7,9 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from autoquant import studio_trials
-from autoquant.runs import load_run, run_read_memo
-from autoquant.workspace import load_project
+import autoquant.studio.studio_trials as studio_trials
+from autoquant.core.runs import load_run, run_read_memo
+from autoquant.core.workspace import load_project
 
 SAMPLE = Path(__file__).resolve().parents[1] / "projects" / "sample-research-desk"
 RUN_ID = "run-20260802T024637192531Z-c704a397cdb5"

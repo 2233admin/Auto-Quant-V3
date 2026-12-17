@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from autoquant.studies import (
+from autoquant.core.studies import (
     StudyDataset,
     StudyDefinition,
     StudyJudge,
@@ -16,7 +16,7 @@ from autoquant.studies import (
     StudyTimeRange,
     StudyUpstreamEvidence,
 )
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 SUCCESS_JUDGE = """\

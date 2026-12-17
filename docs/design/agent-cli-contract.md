@@ -33,10 +33,10 @@ Study/Run evaluation rules.
 
 ## Source of truth
 
-- Envelope constructors and schema version: `autoquant/cli_contract.py`
-- Capability descriptors: `autoquant/capabilities.py`
-- Verified Agent Work Brief projection: `autoquant/orientation.py`
-- Parser, dispatch, human rendering, and JSON rendering: `autoquant/cli.py`
+- Envelope constructors and schema version: `autoquant/cli/cli_contract.py`
+- Capability descriptors: `autoquant/cli/capabilities.py`
+- Verified Agent Work Brief projection: `autoquant/desk/orientation.py`
+- Parser, dispatch, human rendering, and JSON rendering: `autoquant/cli/cli.py`
 - Canonical command reference: [[docs/CLI]]
 - Contract tests: `tests/test_cli.py`
 

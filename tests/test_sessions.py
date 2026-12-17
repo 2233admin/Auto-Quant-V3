@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import autoquant.sessions as session_module
-from autoquant.runs import execute_study, list_runs
-from autoquant.sessions import (
+import autoquant.core.sessions as session_module
+from autoquant.core.runs import execute_study, list_runs
+from autoquant.core.sessions import (
     SESSION_WORKTREE_MARKER,
     evaluate_experiment,
     list_experiments,
@@ -21,12 +21,12 @@ from autoquant.sessions import (
     session_snapshot,
     start_session,
 )
-from autoquant.studies import (
+from autoquant.core.studies import (
     StudyResearchRequest,
     bind_upstream_evidence,
     create_study,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import (
     make_project,
     request_definition,
@@ -525,7 +525,7 @@ class GovernedResearchSessionTests(unittest.TestCase):
                 return original_atomic_write(path, value)
 
             with mock.patch(
-                "autoquant.sessions._atomic_write_json",
+                "autoquant.core.sessions._atomic_write_json",
                 side_effect=fail_once,
             ):
                 with self.assertRaisesRegex(OSError, "simulated"):

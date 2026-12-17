@@ -10,29 +10,29 @@ import jsonschema
 import numpy as np
 import pandas as pd
 
-from autoquant.allocation_explorer import (
+from autoquant.portfolio.allocation_explorer import (
     ALLOCATION_DIAGNOSTICS_JSON_SCHEMA,
     load_allocation_diagnostics,
 )
-from autoquant.allocation_policies import (
+from autoquant.portfolio.allocation_policies import (
     ALLOCATION_POLICY,
     load_allocation_contract,
 )
-from autoquant.briefs import validate_research_request
-from autoquant.intake import (
+from autoquant.desk.briefs import validate_research_request
+from autoquant.data.intake import (
     OHLCV_DATASET_PACKAGE_JSON_SCHEMA,
     load_project_intake,
     prepare_project_intake,
 )
-from autoquant.orientation import build_agent_work_brief
+from autoquant.desk.orientation import build_agent_work_brief
 from autoquant.project_templates.ohlcv_allocation_lab.allocation_core import (
     construct_erc_targets,
     solve_equal_risk_contribution,
 )
-from autoquant.runs import execute_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import ALLOCATION_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import ALLOCATION_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

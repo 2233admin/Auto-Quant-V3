@@ -28,7 +28,7 @@ from types import ModuleType
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_runtime import build_factor_panel, evaluate_factor
+from autoquant.factor.factor_runtime import build_factor_panel, evaluate_factor
 from autoquant.project_templates.ohlcv_factor_lab.factor_diagnostics import (
     forward_return_panels,
     hac_inference,

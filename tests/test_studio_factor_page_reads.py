@@ -9,10 +9,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from autoquant import runs
-from autoquant.studio import build_run_diagnostics
-from autoquant.factor_redundancy import _pairs
-from autoquant.workspace import AutoQuantValidationError
+import autoquant.core.runs as runs
+from autoquant.studio.studio import build_run_diagnostics
+from autoquant.factor.factor_redundancy import _pairs
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.test_factor_explorer import make_lab
 from tests.test_split_overlap import A, ASSETS, project, recorded
 

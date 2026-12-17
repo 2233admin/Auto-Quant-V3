@@ -1,7 +1,7 @@
 import unittest
 
-from autoquant.factor_cards import compact_evidence, factor_points
-from autoquant.run_set_compare import gated_factor
+from autoquant.factor.factor_cards import compact_evidence, factor_points
+from autoquant.evidence.run_set_compare import gated_factor
 
 
 class FactorCardTests(unittest.TestCase):

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant.progress import mark
+from autoquant.cli.progress import mark
 
 
 class ProgressTests(unittest.TestCase):

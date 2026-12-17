@@ -6,8 +6,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_rank_residual import cross_sectional_rank_residual
-from autoquant.factor_redundancy import pair_diagnostics
+from autoquant.factor.factor_rank_residual import cross_sectional_rank_residual
+from autoquant.factor.factor_redundancy import pair_diagnostics
 
 
 def scalar_diagnostics(target, peer):

@@ -10,9 +10,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from autoquant.studio_actions import ActionError
-from autoquant.studio_assistant import AssistantService, clean_result
-from autoquant.studio_assistant_bridge import dispatch
+from autoquant.studio.studio_actions import ActionError
+from autoquant.studio.studio_assistant import AssistantService, clean_result
+from autoquant.studio.studio_assistant_bridge import dispatch
 
 
 class FakeActions:
@@ -62,7 +62,7 @@ class AssistantTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.actions = FakeActions(self.root)
         self.guard = patch(
-            "autoquant.studio_assistant.has_holdout_binding",
+            "autoquant.studio.studio_assistant.has_holdout_binding",
             side_effect=lambda project: project.sealed,
         )
         self.guard.start()
@@ -277,7 +277,9 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual("assistant.declined", code)
 
     def test_expired_confirmation_is_released_for_the_rest_of_the_turn(self):
-        with patch("autoquant.studio_assistant.CONFIRMATION_TIMEOUT_SECONDS", 0.3):
+        with patch(
+            "autoquant.studio.studio_assistant.CONFIRMATION_TIMEOUT_SECONDS", 0.3
+        ):
             calls = []
 
             def answer(service, identity, action):
@@ -415,7 +417,7 @@ class AssistantHTTPTests(unittest.TestCase):
     def test_existing_http_gates_and_incremental_turn(self):
         import http.client
         import json
-        from autoquant.studio import create_studio_server
+        from autoquant.studio.studio import create_studio_server
         from tests.study_helpers import make_project
 
         with tempfile.TemporaryDirectory(prefix="aq-assistant-http-") as directory:
@@ -499,10 +501,10 @@ class AssistantHTTPTests(unittest.TestCase):
 
 class CandidateCommandTests(unittest.TestCase):
     def test_cli_candidate_save_conflicts_with_studio_project_lease(self):
-        from autoquant.candidate_commands import candidate_access
-        from autoquant.studio import create_studio_server
-        from autoquant.sessions import start_session
-        from autoquant.studies import create_study
+        from autoquant.cli.candidate_commands import candidate_access
+        from autoquant.studio.studio import create_studio_server
+        from autoquant.core.sessions import start_session
+        from autoquant.core.studies import create_study
         from tests.study_helpers import make_project, study_definition
 
         with tempfile.TemporaryDirectory(prefix="aq-candidate-lock-") as directory:
@@ -541,9 +543,9 @@ class CandidateCommandTests(unittest.TestCase):
         import io
         import json
         import sys
-        from autoquant.cli import main
-        from autoquant.sessions import start_session
-        from autoquant.studies import create_study
+        from autoquant.cli.cli import main
+        from autoquant.core.sessions import start_session
+        from autoquant.core.studies import create_study
         from tests.study_helpers import make_project, study_definition
 
         with tempfile.TemporaryDirectory(prefix="aq-candidate-cli-") as directory:

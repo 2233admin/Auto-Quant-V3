@@ -9,7 +9,7 @@ import exchange_calendars
 import numpy as np
 import pandas as pd
 
-from autoquant.intervals import (
+from autoquant.data.intervals import (
     IntervalContractError,
     aggregate_continuous_ohlcv,
     aggregate_xnys_session_ohlcv,

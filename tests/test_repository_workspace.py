@@ -4,13 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.runs import list_runs, load_run
-from autoquant.sessions import list_sessions
-from autoquant.skill_bundle import verify_materialized_workspace_skills
-from autoquant.studies import list_studies
-from autoquant.studio import build_studio_snapshot
-from autoquant.workspace import create_project, initialize_workspace, load_project
-from autoquant.version import current_version
+from autoquant.core.runs import list_runs, load_run
+from autoquant.core.sessions import list_sessions
+from autoquant.core.skill_bundle import verify_materialized_workspace_skills
+from autoquant.core.studies import list_studies
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.workspace import create_project, initialize_workspace, load_project
+from autoquant.core.version import current_version
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]

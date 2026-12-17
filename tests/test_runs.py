@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import jsonschema
 
-from autoquant.runs import (
+from autoquant.core.runs import (
     RUN_RESULT_JSON_SCHEMA,
     _harness_source_hash,
     execute_study,
@@ -20,14 +20,14 @@ from autoquant.runs import (
     load_run,
     same_harness_runtime,
 )
-from autoquant.studies import (
+from autoquant.core.studies import (
     StudyResearchRequest,
     bind_upstream_evidence,
     create_study,
     hash_file,
     hash_json,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import (
     FAILURE_JUDGE,
     MALFORMED_JUDGE,
@@ -52,8 +52,10 @@ class HarnessSourceCacheTests(unittest.TestCase):
                 return _harness_source_hash(root)
 
             with (
-                patch("autoquant.runs.hash_file", wraps=hash_file) as hash_source,
-                patch("autoquant.runs.hash_json", wraps=hash_json) as hash_inventory,
+                patch("autoquant.core.runs.hash_file", wraps=hash_file) as hash_source,
+                patch(
+                    "autoquant.core.runs.hash_json", wraps=hash_json
+                ) as hash_inventory,
                 ThreadPoolExecutor(max_workers=4) as pool,
             ):
                 futures = [pool.submit(read_digest) for _ in range(4)]

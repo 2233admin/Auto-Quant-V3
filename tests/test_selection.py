@@ -13,21 +13,21 @@ import pandas as pd
 from autoquant.project_templates.ohlcv_portfolio_lab.portfolio_core import (
     performance_metrics,
 )
-from autoquant.runs import RunContext
-from autoquant.selection import (
+from autoquant.core.runs import RunContext
+from autoquant.core.selection import (
     ResearchFamily,
     build_research_family,
     build_selection_adjustment,
     expected_maximum_sharpe,
     probabilistic_sharpe_probability,
 )
-from autoquant.sessions import (
+from autoquant.core.sessions import (
     evaluate_experiment,
     load_session,
     session_snapshot,
     start_session,
 )
-from autoquant.studies import create_study
+from autoquant.core.studies import create_study
 from tests.study_helpers import make_project, study_definition
 
 
@@ -289,15 +289,15 @@ class ResearchFamilyTests(unittest.TestCase):
 
         with (
             mock.patch(
-                "autoquant.selection.list_runs",
+                "autoquant.core.selection.list_runs",
                 return_value=summaries,
             ),
             mock.patch(
-                "autoquant.selection.load_run",
+                "autoquant.core.selection.load_run",
                 side_effect=lambda _project, run_id: runs[run_id],
             ),
             mock.patch(
-                "autoquant.selection.inheritance_projection",
+                "autoquant.core.selection.inheritance_projection",
                 return_value=None,
             ),
         ):

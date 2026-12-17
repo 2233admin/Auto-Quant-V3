@@ -7,17 +7,17 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.factor_explorer import (
+from autoquant.factor.factor_explorer import (
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
     load_factor_diagnostics,
 )
-from autoquant.factor_tearsheet import quantile_count
-from autoquant.intake import prepare_project_intake
-from autoquant.runs import execute_study
-from autoquant.studies import QUANTILE_CHOICES, load_study
-from autoquant.studio_factor_parameters import parameter_support
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import (
+from autoquant.factor.factor_tearsheet import quantile_count
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import QUANTILE_CHOICES, load_study
+from autoquant.studio.studio_factor_parameters import parameter_support
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

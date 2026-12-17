@@ -13,12 +13,12 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-import autoquant.studio_versions as versions
-from autoquant.sessions import evaluate_experiment, load_session, start_session
-from autoquant.studies import create_study, hash_file, hash_json
-from autoquant.studio import create_studio_server
-from autoquant.studio_versions import experiment_sources_payload
-from autoquant.workspace import AutoQuantValidationError
+import autoquant.studio.studio_versions as versions
+from autoquant.core.sessions import evaluate_experiment, load_session, start_session
+from autoquant.core.studies import create_study, hash_file, hash_json
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_versions import experiment_sources_payload
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import make_project, study_definition
 
 
@@ -100,7 +100,7 @@ class ExperimentSourcesTests(unittest.TestCase):
             self.assertEqual(payload["files"][0]["after"], after)
 
     def test_trial_rows_keep_reverted_and_crashed_sources(self):
-        from autoquant.studio_trials import resolve_trial, session_trials
+        from autoquant.studio.studio_trials import resolve_trial, session_trials
 
         keep = self._evaluate("SCORE = 2.0\n", "Increase the score.")
         revert = self._evaluate("SCORE = 1.0\n", "Try a weaker score.")

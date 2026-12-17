@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.cross_section_contract import canonical_table_bytes, table_issues
+from autoquant.data.cross_section_contract import canonical_table_bytes, table_issues
 
 
 ROOT = Path(__file__).resolve().parents[1]

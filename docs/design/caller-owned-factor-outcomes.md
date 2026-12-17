@@ -145,18 +145,18 @@ return-score bridge accidentally.
 ## Authoritative implementation
 
 - Request/Claim validation and outcome description:
-  `autoquant/factor_claims.py`, `autoquant/briefs.py`.
+  `autoquant/factor/factor_claims.py`, `autoquant/desk/briefs.py`.
 - Template routing and intake compatibility:
-  `autoquant/templates.py`, `autoquant/intake.py`.
+  `autoquant/core/templates.py`, `autoquant/data/intake.py`.
 - Target construction and fixed evaluation:
   `autoquant/project_templates/ohlcv_factor_lab/factor_diagnostics.py` and
   `judge.py`.
 - Independent reconciliation and bounded projection:
-  `autoquant/factor_explorer.py`.
+  `autoquant/factor/factor_explorer.py`.
 - Downstream refusal:
   Portfolio and RL template Judges plus research-program gates.
-- Human/Agent projection: `autoquant/cli.py`, `autoquant/studio.py`, Studio
-  assets, `autoquant/orientation.py`, Report/Dossier decision support, and the
+- Human/Agent projection: `autoquant/cli/cli.py`, `autoquant/studio/studio.py`, Studio
+  assets, `autoquant/desk/orientation.py`, Report/Dossier decision support, and the
   Factor template program.
 
 ## Change checklist

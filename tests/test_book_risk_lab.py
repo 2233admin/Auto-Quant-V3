@@ -11,33 +11,33 @@ from pathlib import Path
 import jsonschema
 import pandas as pd
 
-from autoquant.book_risk_explorer import (
+from autoquant.portfolio.book_risk_explorer import (
     BOOK_RISK_DIAGNOSTICS_JSON_SCHEMA,
     load_book_risk_diagnostics,
 )
 from autoquant.project_templates.ohlcv_book_risk_lab.judge import (
     _drawdown_analysis,
 )
-from autoquant.intake import (
+from autoquant.data.intake import (
     load_project_intake,
     load_study_dataset_snapshot,
     prepare_project_intake,
 )
-from autoquant.orientation import (
+from autoquant.desk.orientation import (
     AGENT_WORK_BRIEF_JSON_SCHEMA,
     build_agent_work_brief,
 )
-from autoquant.position_snapshots import (
+from autoquant.data.position_snapshots import (
     POSITION_SNAPSHOT,
     load_position_snapshot,
 )
-from autoquant.runs import execute_study
-from autoquant.run_reports import load_run_report, publish_run_report
-from autoquant.sessions import start_session
-from autoquant.studies import hash_file, load_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import BOOK_RISK_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.runs import execute_study
+from autoquant.evidence.run_reports import load_run_report, publish_run_report
+from autoquant.core.sessions import start_session
+from autoquant.core.studies import hash_file, load_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import BOOK_RISK_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

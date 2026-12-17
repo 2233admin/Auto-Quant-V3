@@ -11,19 +11,19 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from autoquant.run_compare import (
+from autoquant.evidence.run_compare import (
     FIELDS,
     compare_protocol_set,
     compare_protocols,
     compare_runs,
     protocol_of,
 )
-from autoquant.run_history import history_row
-from autoquant.run_set_compare import KIND, run_set_comparison
-from autoquant.runs import execute_study
-from autoquant.studies import create_study
-from autoquant.studio import create_studio_server
-from autoquant.studio_compare import comparison_payload
+from autoquant.evidence.run_history import history_row
+from autoquant.evidence.run_set_compare import KIND, run_set_comparison
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_compare import comparison_payload
 from tests.study_helpers import make_project, study_definition
 from tests.test_run_compare import example_run
 from tests.test_run_history import snapshot

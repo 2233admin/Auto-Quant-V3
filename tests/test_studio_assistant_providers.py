@@ -9,14 +9,14 @@ import threading
 import unittest
 from unittest.mock import Mock, call, patch
 
-from autoquant import studio_assistant_providers as providers
+import autoquant.studio.studio_assistant_providers as providers
 
 
 BRIDGE = {
     "mcpServers": {
         "aq": {
             "command": "aq-python",
-            "args": ["-m", "autoquant.studio_assistant_bridge"],
+            "args": ["-m", "autoquant.studio.studio_assistant_bridge"],
         }
     }
 }

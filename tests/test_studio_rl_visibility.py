@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.rl_explorer import load_rl_diagnostics
-from autoquant.sessions import start_session
-from autoquant.studio import build_project_snapshot
-from autoquant.templates import RL_STUDY_ID
+from autoquant.portfolio.rl_explorer import load_rl_diagnostics
+from autoquant.core.sessions import start_session
+from autoquant.studio.studio import build_project_snapshot
+from autoquant.core.templates import RL_STUDY_ID
 from tests.test_rl_explorer import make_lab, rehash_run
 
 

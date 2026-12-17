@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_rank_targets import RankTargets
+from autoquant.factor.factor_rank_targets import RankTargets
 from tests.test_factor_daily_ic import original
 
 

@@ -9,10 +9,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from autoquant.cross_section_contract import TABLE_PATH, canonical_table_bytes
-from autoquant.runs import execute_study
-from autoquant.studies import load_study
-from autoquant.templates import OHLCV_STUDY_ID
+from autoquant.data.cross_section_contract import TABLE_PATH, canonical_table_bytes
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
 from tests.test_factor_lab import make_factor_lab
 
 

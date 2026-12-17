@@ -4,14 +4,14 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 
-from autoquant.run_compare import (
+from autoquant.evidence.run_compare import (
     FIELDS,
     compare_protocols,
     compare_runs,
     protocol_of,
     cost_model_id,
 )
-from autoquant.runs import RunContext
+from autoquant.core.runs import RunContext
 
 
 def example_run():

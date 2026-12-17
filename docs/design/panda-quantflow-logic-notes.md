@@ -364,9 +364,9 @@ it becomes honest only if Core defines real stage boundaries.
 
 Our factor numbers are produced by the Judge
 (`autoquant/project_templates/ohlcv_factor_lab/judge.py` with
-`factor_diagnostics.py`) and republished by `autoquant/factor_explorer.py`.
+`factor_diagnostics.py`) and republished by `autoquant/factor/factor_explorer.py`.
 Portfolio numbers come from `ohlcv_portfolio_lab/portfolio_core.py` and
-`autoquant/portfolio_explorer.py`.
+`autoquant/portfolio/portfolio_explorer.py`.
 
 Legend: "Core" means a Judge or explorer change plus a published field and a
 test; "frontend" means data already published.
@@ -446,7 +446,7 @@ states the Core change; frontend work follows from the published field.
 Anything cumulative stays at h = 1 or a non-overlapping stride, labelled gross.
 
 1. **Full-resolution cumulative quantile curve (low, middle, high, spread).**
-   Core: in `autoquant/factor_explorer.py`, add a projection fed by the
+   Core: in `autoquant/factor/factor_explorer.py`, add a projection fed by the
    complete `factor-quantiles.csv` rows already parsed in `_parse_quantiles`
    (`:1176`), not the sampled path (`_paths`, `:3791`). New field
    `quantileCurve` per split and horizon with cumulative sums of the h = 1
@@ -461,7 +461,7 @@ Anything cumulative stays at h = 1 or a non-overlapping stride, labelled gross.
    hand-built series where each value is known; assert the block uses
    validation-split numbers for any verdict wording.
 3. **Calmar and expected shortfall in the portfolio projection.** Core:
-   `_project_performance` at `autoquant/portfolio_explorer.py:3321` passes
+   `_project_performance` at `autoquant/portfolio/portfolio_explorer.py:3321` passes
    through `calmar` (already reconciled at `:3278`) and
    `expected_shortfall_95`. Test: schema entry plus value equals the Judge's
    own output.
@@ -491,7 +491,7 @@ Anything cumulative stays at h = 1 or a non-overlapping stride, labelled gross.
    field, denominator = valid IC dates only. Test: NaN dates excluded.
    Secondary cell only, never a headline.
 9. **Complete dated series access with deterministic order.** Server, not
-   numerics: `autoquant/studio.py` serves the full daily IC and quantile
+   numerics: `autoquant/studio/studio.py` serves the full daily IC and quantile
    series for one Run by date range with a stated sort (their paged, unsorted
    lists are the anti-pattern). Test: ordering and range bounds.
 10. **Carry run inputs beside every result.** Frontend plus a small Core
@@ -515,5 +515,5 @@ pickled node outputs, tuning leaderboards with an apply button.
 - The "effective adjusted open is really adjusted close" reading follows from
   the arithmetic in `factor_func.py:34-54`; a real data run would confirm it.
 - Line numbers are from the checkouts named above on 2026-11-01. Our
-  `autoquant/studio.py` has uncommitted edits in the original tree, so its
+  `autoquant/studio/studio.py` has uncommitted edits in the original tree, so its
   numbers may drift by a few lines.

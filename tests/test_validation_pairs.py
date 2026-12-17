@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_redundancy import validation_pairs
+from autoquant.factor.factor_redundancy import validation_pairs
 
 
 def scalar_pairs(factors, outcomes, mask, horizon):

@@ -25,11 +25,15 @@ from pathlib import Path
 from time import perf_counter
 from urllib.request import urlopen
 
-from autoquant import intake, intervals, studio
-from autoquant.runs import execute_study
-from autoquant.studies import create_study
-from autoquant.studio_market_data import project_data_check
-from autoquant.workspace import create_project, initialize_workspace
+import autoquant.data.intake as intake
+
+import autoquant.data.intervals as intervals
+
+import autoquant.studio.studio as studio
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import create_study
+from autoquant.studio.studio_market_data import project_data_check
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.intake_helpers import write_multi_interval_inputs
 from tests.study_helpers import make_project, study_definition
 

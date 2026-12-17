@@ -2,7 +2,7 @@
 
 ## Factor tear-sheet formula references
 
-`autoquant/factor_tearsheet.py`, its numerical parity tests, and the Studio
+`autoquant/factor/factor_tearsheet.py`, its numerical parity tests, and the Studio
 metric catalogue use independently written implementations of the methods in
 [JoinQuant/jqfactor_analyzer](https://github.com/JoinQuant/jqfactor_analyzer)
 (`performance.py`, MIT) and [Alphalens / alphalens-reloaded](https://github.com/stefan-jansen/alphalens-reloaded)

@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_rank_residual import cross_sectional_rank_residual
+from autoquant.factor.factor_rank_residual import cross_sectional_rank_residual
 
 
 def _oracle(candidate, style, *, minimum_assets=4):

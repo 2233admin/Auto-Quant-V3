@@ -11,14 +11,14 @@ from pathlib import Path
 
 import jsonschema
 
-from autoquant.studies import (
+from autoquant.core.studies import (
     STUDY_JSON_SCHEMA,
     create_study,
     hash_json,
     load_study,
     parse_study_definition,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 from tests.study_helpers import make_project
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -248,7 +248,7 @@ class StudyCrossSectionTests(unittest.TestCase):
 
     def test_study_and_contract_module_level_imports(self):
         for name in ("studies", "cross_section_contract", "cross_section_table"):
-            path = ROOT / "autoquant" / f"{name}.py"
+            path = next((ROOT / "autoquant").glob(f"*/{name}.py"))
             for node in ast.parse(path.read_bytes()).body:
                 with self.subTest(module=name, line=node.lineno):
                     if isinstance(node, ast.Import):
@@ -257,10 +257,10 @@ class StudyCrossSectionTests(unittest.TestCase):
                                 alias.name.split(".")[0], sys.stdlib_module_names
                             )
                     elif isinstance(node, ast.ImportFrom):
-                        if node.level:
+                        if node.module.startswith("autoquant."):
                             self.assertEqual(
-                                (name, node.level, node.module),
-                                ("studies", 1, "workspace"),
+                                (name, node.module),
+                                ("studies", "autoquant.core.workspace"),
                             )
                         else:
                             self.assertIn(

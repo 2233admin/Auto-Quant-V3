@@ -9,15 +9,15 @@ from unittest.mock import patch
 
 import jsonschema
 
-from autoquant.rl_explorer import (
+from autoquant.portfolio.rl_explorer import (
     RL_DIAGNOSTICS_JSON_SCHEMA,
     load_rl_diagnostics,
 )
-from autoquant.runs import execute_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import hash_file
-from autoquant.templates import RL_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import hash_file
+from autoquant.core.templates import RL_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -380,7 +380,7 @@ class RlPolicyEvidenceExplorerTests(unittest.TestCase):
                 load_rl_diagnostics(project, run.result["id"], point_limit=39)
             with (
                 patch(
-                    "autoquant.rl_explorer.MAX_ARTIFACT_BYTES",
+                    "autoquant.portfolio.rl_explorer.MAX_ARTIFACT_BYTES",
                     1,
                 ),
                 self.assertRaisesRegex(

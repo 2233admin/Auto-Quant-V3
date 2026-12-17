@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import jsonschema
 
-from autoquant.portfolio_explorer import (
+from autoquant.portfolio.portfolio_explorer import (
     PORTFOLIO_DIAGNOSTICS_JSON_SCHEMA,
     ParsedDaily,
     _diversification_stress_projection,
@@ -18,11 +18,11 @@ from autoquant.portfolio_explorer import (
     _next_signal_triggers,
     load_portfolio_diagnostics,
 )
-from autoquant.runs import execute_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import hash_file
-from autoquant.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.runs import execute_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import hash_file
+from autoquant.core.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -1233,7 +1233,7 @@ class PortfolioDecisionExplorerTests(unittest.TestCase):
                 )
             with (
                 patch(
-                    "autoquant.portfolio_explorer.MAX_ARTIFACT_BYTES",
+                    "autoquant.portfolio.portfolio_explorer.MAX_ARTIFACT_BYTES",
                     1,
                 ),
                 self.assertRaisesRegex(

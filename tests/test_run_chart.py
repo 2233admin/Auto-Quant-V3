@@ -14,12 +14,16 @@ from pathlib import Path
 from unittest import mock
 from urllib.request import urlopen
 
-from autoquant.cli import main
-from autoquant.run_chart import base_bars_key, build_run_chart, build_run_chart_pair
-from autoquant.run_compare import compare_protocols, protocol_of
-from autoquant.runs import load_run
-from autoquant.studio import create_studio_server
-from autoquant.workspace import AutoQuantValidationError, load_project
+from autoquant.cli.cli import main
+from autoquant.evidence.run_chart import (
+    base_bars_key,
+    build_run_chart,
+    build_run_chart_pair,
+)
+from autoquant.evidence.run_compare import compare_protocols, protocol_of
+from autoquant.core.runs import load_run
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.workspace import AutoQuantValidationError, load_project
 
 SAMPLE = Path(__file__).resolve().parents[1] / "projects" / "sample-research-desk"
 PORTFOLIO = "run-20260731T162132298210Z-e541f48086ba"
@@ -113,7 +117,7 @@ class RunChartTest(unittest.TestCase):
         )
 
     def test_factor_run_draws_published_validation_factor_values(self) -> None:
-        from autoquant import run_chart
+        import autoquant.evidence.run_chart as run_chart
 
         original = run_chart._artifact
         with tempfile.TemporaryDirectory() as directory:
@@ -161,7 +165,9 @@ class RunChartTest(unittest.TestCase):
                     item if kind == "factor-validation-pairs" else original(run, kind)
                 )
 
-            with mock.patch("autoquant.run_chart._artifact", side_effect=artifact):
+            with mock.patch(
+                "autoquant.evidence.run_chart._artifact", side_effect=artifact
+            ):
                 chart = build_run_chart(self.project, FACTOR, asset="ALPHA")
         signal = chart["signal"]
         self.assertEqual(signal["status"], "published")
@@ -175,7 +181,9 @@ class RunChartTest(unittest.TestCase):
         self.assertEqual([s for s in signal["state"] if s is not None], [1, -1])
 
     def test_hidden_test_audit_withholds_test_split_evidence(self) -> None:
-        with mock.patch("autoquant.run_chart.test_audit_visible", return_value=False):
+        with mock.patch(
+            "autoquant.evidence.run_chart.test_audit_visible", return_value=False
+        ):
             chart = build_run_chart(self.project, PORTFOLIO, asset="ALPHA")
         self.assertFalse(chart["testVisible"])
         self.assertNotIn("test", [s["name"] for s in chart["splits"]])

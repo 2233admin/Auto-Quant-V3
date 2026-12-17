@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_tertiles import daily_quantile_outcomes
+from autoquant.factor.factor_tertiles import daily_quantile_outcomes
 
 
 def _legacy(factors, returns, *, minimum_assets=4):

@@ -9,10 +9,10 @@ import unittest
 
 import pandas as pd
 
-from autoquant.cli import main
-from autoquant.data_quality import quality_report
-from autoquant.data_sources import inspect_source
-from autoquant.ohlcv import normalize_ohlcv
+from autoquant.cli.cli import main
+from autoquant.data.data_quality import quality_report
+from autoquant.data.data_sources import inspect_source
+from autoquant.data.ohlcv import normalize_ohlcv
 from tests.intake_helpers import (
     write_intake_inputs,
     write_observed_intraday_inputs,

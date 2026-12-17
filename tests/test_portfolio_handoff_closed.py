@@ -9,19 +9,23 @@ import unittest
 
 import jsonschema
 
-from autoquant.factor_explorer import (
+from autoquant.factor.factor_explorer import (
     FACTOR_DIAGNOSTICS_JSON_SCHEMA,
     load_factor_diagnostics,
 )
-from autoquant.factor_redundancy import evaluation_basis, load_factor_redundancy
-from autoquant.handoff import RESEARCH_HANDOFF_JSON_SCHEMA, build_handoff, write_handoff
-from autoquant.research_agenda import factor_research_agenda
-from autoquant.research_program import (
+from autoquant.factor.factor_redundancy import evaluation_basis, load_factor_redundancy
+from autoquant.desk.handoff import (
+    RESEARCH_HANDOFF_JSON_SCHEMA,
+    build_handoff,
+    write_handoff,
+)
+from autoquant.desk.research_agenda import factor_research_agenda
+from autoquant.desk.research_program import (
     CANONICAL_LANES,
     _factor_to_portfolio_gate,
     _lane_state,
 )
-from autoquant.run_reports import publish_run_report
+from autoquant.evidence.run_reports import publish_run_report
 from tests.test_factor_conversion import ASSETS, build_transfer_sources
 from tests.test_research_agenda import factor_diagnostics
 from tests.test_run_reports import analysis

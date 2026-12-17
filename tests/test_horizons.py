@@ -5,14 +5,14 @@ import unittest
 
 import jsonschema
 
-from autoquant.briefs import validate_research_request
-from autoquant.horizons import (
+from autoquant.desk.briefs import validate_research_request
+from autoquant.core.horizons import (
     RESEARCH_HORIZON_JSON_SCHEMA,
     build_research_horizon,
     validate_horizon_capacity,
     validate_research_horizon,
 )
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.workspace import AutoQuantValidationError
 
 
 def request(

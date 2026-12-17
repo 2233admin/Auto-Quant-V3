@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 
 from tests.study_helpers import python_command
-from autoquant.briefs import validate_research_request
-from autoquant.mandates import build_portfolio_mandate
+from autoquant.desk.briefs import validate_research_request
+from autoquant.core.mandates import build_portfolio_mandate
 from autoquant.project_templates.ohlcv_rl_factor_lab import rl_core
 from autoquant.project_templates.ohlcv_portfolio_lab.portfolio_core import (
     construct_signal_policy,
@@ -33,18 +33,18 @@ from autoquant.project_templates.ohlcv_rl_factor_lab.rl_core import (
     rollout_policy,
     train_contextual_ridge,
 )
-from autoquant.research import run_campaign
-from autoquant.runs import execute_study
-from autoquant.sessions import (
+from autoquant.desk.research import run_campaign
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import (
     evaluate_experiment,
     load_session,
     session_snapshot,
     start_session,
 )
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import load_study
-from autoquant.templates import RL_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import load_study
+from autoquant.core.templates import RL_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 IMPROVED_ENCODER = """\

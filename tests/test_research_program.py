@@ -6,35 +6,35 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import autoquant.research_program as research_program_module
+import autoquant.desk.research_program as research_program_module
 import jsonschema
 
-from autoquant.intake import prepare_project_intake
-from autoquant.orientation import build_agent_work_brief
-from autoquant.research_agenda import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.desk.orientation import build_agent_work_brief
+from autoquant.desk.research_agenda import (
     RESEARCH_AGENDA_JSON_SCHEMA,
     build_research_agenda,
 )
-from autoquant.reports import publish_report
-from autoquant.research_program import (
+from autoquant.evidence.reports import publish_report
+from autoquant.desk.research_program import (
     RESEARCH_PROGRAM_STATUS_JSON_SCHEMA,
     load_research_program,
 )
-from autoquant.runs import execute_study
-from autoquant.sessions import (
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import (
     complete_session,
     evaluate_experiment,
     load_session,
     start_session,
 )
-from autoquant.studio import build_studio_snapshot
-from autoquant.studies import hash_json, load_study
-from autoquant.templates import (
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.studies import hash_json, load_study
+from autoquant.core.templates import (
     OHLCV_STUDY_ID,
     PORTFOLIO_STUDY_ID,
     RL_STUDY_ID,
 )
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.intake_helpers import write_intake_inputs
 
 

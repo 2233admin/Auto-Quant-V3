@@ -6,7 +6,7 @@ import unittest
 
 import jsonschema
 
-from autoquant.research_agenda import (
+from autoquant.desk.research_agenda import (
     RESEARCH_AGENDA_JSON_SCHEMA,
     build_research_agenda,
     factor_research_agenda,
@@ -14,8 +14,8 @@ from autoquant.research_agenda import (
     rl_research_agenda,
     waiting_research_agenda,
 )
-from autoquant.runs import execute_study
-from autoquant.studies import create_study
+from autoquant.core.runs import execute_study
+from autoquant.core.studies import create_study
 from tests.study_helpers import make_project, study_definition
 
 

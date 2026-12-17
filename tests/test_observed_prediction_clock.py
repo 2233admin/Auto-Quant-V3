@@ -3,14 +3,14 @@ import json
 import tempfile
 import unittest
 
-from autoquant.intake import (
+from autoquant.data.intake import (
     finalize_project_intake,
     load_project_intake,
     prepare_project_intake,
 )
-from autoquant.studies import hash_file, load_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import (
+from autoquant.core.studies import hash_file, load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,

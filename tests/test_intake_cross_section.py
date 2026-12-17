@@ -9,12 +9,13 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from autoquant import cross_section_contract as cs
-from autoquant import intake, templates
-from autoquant.cli import main
-from autoquant.studies import load_study
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import initialize_workspace, load_project
+import autoquant.data.cross_section_contract as cs
+import autoquant.data.intake as intake
+import autoquant.core.templates as templates
+from autoquant.cli.cli import main
+from autoquant.core.studies import load_study
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import initialize_workspace, load_project
 from tests.intake_helpers import (
     INTAKE_ASSETS,
     write_intake_inputs,
@@ -87,7 +88,7 @@ class DeclaredIntakeTests(unittest.TestCase):
         self.write_table()
         self.judge = root / "fixture_judge.py"
         self.judge.write_text(
-            "import autoquant.factor_cross_section\n", encoding="utf-8"
+            "import autoquant.factor.factor_cross_section\n", encoding="utf-8"
         )
         judge_source = patch.object(intake, "FACTOR_JUDGE_SOURCE", self.judge)
         judge_source.start()
@@ -522,7 +523,7 @@ class DeclaredIntakeTests(unittest.TestCase):
 
     def test_judge_requires_an_actual_import(self):
         self.judge.write_text(
-            "# import autoquant.factor_cross_section\n", encoding="utf-8"
+            "# import autoquant.factor.factor_cross_section\n", encoding="utf-8"
         )
         self.assertIn(
             "current template", self.refusal("judge", *self.universe)["message"]

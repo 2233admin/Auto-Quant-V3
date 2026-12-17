@@ -6,13 +6,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from autoquant import runs as runs_module
-from autoquant import trial_families
-from autoquant.runs import list_runs, load_run, run_read_memo
-from autoquant.sessions import evaluate_experiment, start_session
-from autoquant.studies import create_study
-from autoquant.studio import build_studio_snapshot
-from autoquant.workspace import initialize_workspace
+import autoquant.core.runs as runs_module
+import autoquant.desk.trial_families as trial_families
+from autoquant.core.runs import list_runs, load_run, run_read_memo
+from autoquant.core.sessions import evaluate_experiment, start_session
+from autoquant.core.studies import create_study
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.workspace import initialize_workspace
 from tests.study_helpers import make_project, study_definition
 
 

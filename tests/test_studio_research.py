@@ -11,13 +11,13 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from autoquant.studio import build_workspace_summary, create_studio_server
-from autoquant.studio_research import (
+from autoquant.studio.studio import build_workspace_summary, create_studio_server
+from autoquant.studio.studio_research import (
     build_project_research,
     build_research_library,
     ledger,
 )
-from autoquant.workspace import (
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -69,7 +69,10 @@ class ResearchSummaryTests(DemoWorkspace):
             import jsonschema
         except ImportError:
             self.skipTest("jsonschema is a dev dependency")
-        from autoquant.studio import STUDIO_SNAPSHOT_JSON_SCHEMA, build_studio_snapshot
+        from autoquant.studio.studio import (
+            STUDIO_SNAPSHOT_JSON_SCHEMA,
+            build_studio_snapshot,
+        )
 
         jsonschema.validate(
             build_studio_snapshot(self.workspace), STUDIO_SNAPSHOT_JSON_SCHEMA

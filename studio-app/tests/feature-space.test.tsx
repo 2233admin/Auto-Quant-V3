@@ -7,7 +7,7 @@ import {
   type CloudPalette, type FeatureSpacePublished,
 } from '../src/pages/features/cloudModel'
 import { NeighbourList } from '../src/pages/features/FeatureSpacePage'
-// Produced by Core (autoquant.feature_space.build_feature_space) from the test fixture; see the plan's Verification.
+// Produced by Core (autoquant.factor.feature_space.build_feature_space) from the test fixture; see the plan's Verification.
 import fixture from './feature-space.fixture.json'
 
 const space = fixture as unknown as FeatureSpacePublished

@@ -15,14 +15,17 @@ import threading
 import unittest
 from pathlib import Path
 
-from autoquant.factor_conversion import convert_factor_project, source_factor_evidence
-from autoquant.factor_lineage import FACTOR_LINEAGE, load_factor_lineage
-from autoquant.intake import prepare_project_intake
-from autoquant.runs import execute_study
-from autoquant.selection import build_research_family, build_selection_adjustment
-from autoquant.studies import load_study
-from autoquant.studio import create_studio_server
-from autoquant.workspace import (
+from autoquant.factor.factor_conversion import (
+    convert_factor_project,
+    source_factor_evidence,
+)
+from autoquant.factor.factor_lineage import FACTOR_LINEAGE, load_factor_lineage
+from autoquant.data.intake import prepare_project_intake
+from autoquant.core.runs import execute_study
+from autoquant.core.selection import build_research_family, build_selection_adjustment
+from autoquant.core.studies import load_study
+from autoquant.studio.studio import create_studio_server
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -334,7 +337,7 @@ class FactorConversionTests(unittest.TestCase):
         workspace = self.copy()
         source = load_project(workspace / "projects" / SOURCE)
         runs = sorted((source.root_dir / "runs").iterdir())
-        from autoquant.runs import load_run
+        from autoquant.core.runs import load_run
 
         family = build_research_family(
             source, load_run(source, runs[-1].name)
@@ -520,7 +523,7 @@ class FactorConversionTests(unittest.TestCase):
 
 
 def initialize_workspace_ctx(root: Path):
-    from autoquant.workspace import load_workspace
+    from autoquant.core.workspace import load_workspace
 
     return load_workspace(root)
 

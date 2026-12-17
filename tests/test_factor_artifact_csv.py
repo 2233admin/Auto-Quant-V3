@@ -7,8 +7,8 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_artifact_csv import write_factor_csvs
-from autoquant.intervals import timestamp_label
+from autoquant.factor.factor_artifact_csv import write_factor_csvs
+from autoquant.data.intervals import timestamp_label
 
 
 def reference_bytes(daily, quantiles, qualification, availability):

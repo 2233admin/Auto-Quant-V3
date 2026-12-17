@@ -8,7 +8,7 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from autoquant import factor_tearsheet as tear
+import autoquant.factor.factor_tearsheet as tear
 from tests import factor_tearsheet_oracle as oracle
 from tests.bench_factor_tearsheet import seeded
 

@@ -3,10 +3,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from autoquant.studio import create_studio_server
-from autoquant.studio_actions import ActionError
-from autoquant.studio_project_metadata import metadata_path
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.studio.studio import create_studio_server
+from autoquant.studio.studio_actions import ActionError
+from autoquant.studio.studio_project_metadata import metadata_path
+from autoquant.core.workspace import create_project, initialize_workspace
 
 
 class StudioMetadataGuardsTests(unittest.TestCase):

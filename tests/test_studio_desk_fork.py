@@ -9,17 +9,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autoquant.desk_fork import fork_desk, plan_desk_fork
-from autoquant.factor_conversion import convert_factor_project
-from autoquant.factor_lineage import load_factor_lineage
-from autoquant.runs import execute_study, list_runs, load_run
-from autoquant.selection import build_research_family
-from autoquant.sessions import evaluate_experiment, list_sessions, start_session
-from autoquant.studies import load_study
-from autoquant.studio import build_studio_snapshot, create_studio_server
-from autoquant.studio_actions import ActionError
-from autoquant.trial_family_ledger import register_project
-from autoquant.workspace import AutoQuantValidationError, load_project
+from autoquant.desk.desk_fork import fork_desk, plan_desk_fork
+from autoquant.factor.factor_conversion import convert_factor_project
+from autoquant.factor.factor_lineage import load_factor_lineage
+from autoquant.core.runs import execute_study, list_runs, load_run
+from autoquant.core.selection import build_research_family
+from autoquant.core.sessions import evaluate_experiment, list_sessions, start_session
+from autoquant.core.studies import load_study
+from autoquant.studio.studio import build_studio_snapshot, create_studio_server
+from autoquant.studio.studio_actions import ActionError
+from autoquant.desk.trial_family_ledger import register_project
+from autoquant.core.workspace import AutoQuantValidationError, load_project
 from tests.test_factor_conversion import CANDIDATE, SOURCE, build_source, mandate
 
 PARENT = "first-desk"

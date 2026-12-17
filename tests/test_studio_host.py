@@ -15,14 +15,14 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.request import urlopen
 
-from autoquant import cli
-from autoquant.studio import (
+import autoquant.cli.cli as cli
+from autoquant.studio.studio import (
     MANAGED_SNAPSHOT_HOST,
     STUDIO_SNAPSHOT_JSON_SCHEMA,
     build_studio_snapshot,
     create_studio_server,
 )
-from autoquant.workspace import initialize_workspace
+from autoquant.core.workspace import initialize_workspace
 
 MANAGED = {
     "HARNESS_CAPABILITY": "studio",

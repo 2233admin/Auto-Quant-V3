@@ -188,7 +188,7 @@ for both versions.
 ### Read-side derived statistics
 
 After a split's full path validates and before it is thinned,
-`autoquant/factor_derived.py` reduces those same rows to `derived`. It reads
+`autoquant/factor/factor_derived.py` reduces those same rows to `derived`. It reads
 no market data, runs no candidate and regroups nothing, so it needs no Judge
 change and applies to every Run that already publishes a tear sheet. Thinning
 the drawn path never changes a statistic.

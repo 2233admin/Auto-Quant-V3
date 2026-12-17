@@ -7,16 +7,16 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from autoquant.runs import execute_study, load_run
-from autoquant.sessions import evaluate_experiment, start_session
-from autoquant.studio_compare import comparison_payload
-from autoquant.studio import (
+from autoquant.core.runs import execute_study, load_run
+from autoquant.core.sessions import evaluate_experiment, start_session
+from autoquant.studio.studio_compare import comparison_payload
+from autoquant.studio.studio import (
     build_project_snapshot,
     build_run_diagnostics,
     create_studio_server,
 )
-from autoquant.studies import create_study
-from autoquant.templates import OHLCV_STUDY_ID
+from autoquant.core.studies import create_study
+from autoquant.core.templates import OHLCV_STUDY_ID
 from tests.study_helpers import make_project, study_definition
 from tests.test_factor_explorer import make_lab, rehash_run
 from tests.test_studio_trials import _hide_test_role

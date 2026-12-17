@@ -16,7 +16,7 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from autoquant.factor_tearsheet import compute_tearsheet
+from autoquant.factor.factor_tearsheet import compute_tearsheet
 from tests import factor_tearsheet_oracle as oracle
 
 

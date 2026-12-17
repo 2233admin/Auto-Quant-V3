@@ -16,15 +16,15 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from autoquant import briefs
-from autoquant.factor_conversion import (
+import autoquant.desk.briefs as briefs
+from autoquant.factor.factor_conversion import (
     MANDATE_KEYS,
     compose_request,
     validate_strategy_mandate,
 )
-from autoquant.mandates import DEFAULT_PORTFOLIO_POLICY, build_portfolio_mandate
-from autoquant.studio_strategy import NEW_ID
-from autoquant.workspace import AutoQuantValidationError
+from autoquant.core.mandates import DEFAULT_PORTFOLIO_POLICY, build_portfolio_mandate
+from autoquant.studio.studio_strategy import NEW_ID
+from autoquant.core.workspace import AutoQuantValidationError
 
 BOUNDS = json.loads(
     (

@@ -29,14 +29,14 @@ const noop = () => {}
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node)
 
 test('the basis preview carries exactly Core\'s comparability fields and required set', () => {
-  const source = readFileSync(resolve(process.cwd(), 'autoquant/run_compare.py'), 'utf8')
+  const source = readFileSync(resolve(process.cwd(), 'autoquant/evidence/run_compare.py'), 'utf8')
   const fields = [...(/^FIELDS = \(([\s\S]*?)\)/m.exec(source)?.[1] ?? '').matchAll(/"([A-Za-z]+)"/g)].map(m => m[1])
   assert.deepEqual([...BASIS_FIELDS], fields)
   assert.match(source, /^REQUIRED = set\(FIELDS\) - \{"costModel"\}$/m)
 })
 
 test('the lane tab order is Core\'s LANES order, each lane once', () => {
-  const source = readFileSync(resolve(process.cwd(), 'autoquant/run_compare.py'), 'utf8')
+  const source = readFileSync(resolve(process.cwd(), 'autoquant/evidence/run_compare.py'), 'utf8')
   const block = /^LANES = \{([\s\S]*?)^\}/m.exec(source)?.[1] ?? ''
   const lanes = [...new Set([...block.matchAll(/\(\s*"[^"]+",\s*"([^"]+)"\s*\)/g)].map(m => m[1]))]
   assert.deepEqual(LANE_ORDER, lanes)

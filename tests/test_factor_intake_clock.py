@@ -6,10 +6,10 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from autoquant.intake import RAGGED_PANEL_POLICY, prepare_project_intake
-from autoquant.studies import load_study
-from autoquant.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID, RL_STUDY_ID
-from autoquant.workspace import (
+from autoquant.data.intake import RAGGED_PANEL_POLICY, prepare_project_intake
+from autoquant.core.studies import load_study
+from autoquant.core.templates import OHLCV_STUDY_ID, PORTFOLIO_STUDY_ID, RL_STUDY_ID
+from autoquant.core.workspace import (
     AutoQuantValidationError,
     create_project,
     initialize_workspace,
@@ -90,7 +90,7 @@ class FactorIntakeClockTests(unittest.TestCase):
     def test_one_session_day_has_no_overnight_gap_to_read_a_clock_from(self):
         import pandas as pd
 
-        from autoquant.intervals import annualization_periods, spans_sessions
+        from autoquant.data.intervals import annualization_periods, spans_sessions
 
         day = pd.date_range("2026-03-02 14:31", periods=390, freq="min", tz="UTC")
         two = day.append(day + pd.Timedelta(days=1))

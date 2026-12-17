@@ -10,16 +10,20 @@ from time import perf_counter
 import numpy as np
 import pandas as pd
 
-from autoquant.cross_section_contract import METHOD, TABLE_PATH, canonical_table_bytes
-from autoquant.factor_claims import build_factor_claim
-from autoquant.factor_cross_section import (
+from autoquant.data.cross_section_contract import (
+    METHOD,
+    TABLE_PATH,
+    canonical_table_bytes,
+)
+from autoquant.factor.factor_claims import build_factor_claim
+from autoquant.factor.factor_cross_section import (
     declare_cross_section,
     mask_components,
     publish_cross_section,
     winsor_bounds,
 )
-from autoquant.factor_runtime import FactorRuntimeError
-from autoquant.factor_tearsheet import compute_tearsheet
+from autoquant.factor.factor_runtime import FactorRuntimeError
+from autoquant.factor.factor_tearsheet import compute_tearsheet
 
 
 MODE = "cross-sectional"

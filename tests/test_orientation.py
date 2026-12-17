@@ -10,29 +10,29 @@ from unittest.mock import patch
 
 import jsonschema
 
-from autoquant.intake import prepare_project_intake
-from autoquant.orientation import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.desk.orientation import (
     AGENT_WORK_BRIEF_JSON_SCHEMA,
     _factor_split_contrast,
     build_agent_work_brief,
 )
-from autoquant.reports import publish_report
-from autoquant.run_reports import publish_run_report
-from autoquant.runs import execute_study
-from autoquant.sessions import (
+from autoquant.evidence.reports import publish_report
+from autoquant.evidence.run_reports import publish_run_report
+from autoquant.core.runs import execute_study
+from autoquant.core.sessions import (
     complete_session,
     evaluate_experiment,
     promote_session,
     start_session,
 )
-from autoquant.studies import (
+from autoquant.core.studies import (
     StudyResearchRequest,
     bind_upstream_evidence,
     create_study,
 )
-from autoquant.studio import build_studio_snapshot
-from autoquant.templates import OHLCV_STUDY_ID
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.studio.studio import build_studio_snapshot
+from autoquant.core.templates import OHLCV_STUDY_ID
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.intake_helpers import (
     write_intake_inputs,
     write_multi_interval_inputs,
@@ -65,11 +65,11 @@ class AgentOrientationTests(unittest.TestCase):
 
             with (
                 patch(
-                    "autoquant.orientation.load_run",
+                    "autoquant.desk.orientation.load_run",
                     return_value=SimpleNamespace(result={"status": "succeeded"}),
                 ),
                 patch(
-                    "autoquant.orientation.load_factor_diagnostics",
+                    "autoquant.desk.orientation.load_factor_diagnostics",
                     return_value=diagnostics,
                 ),
             ):
@@ -90,7 +90,7 @@ class AgentOrientationTests(unittest.TestCase):
             self.assertEqual(contrast["authority"], "orientation-only-no-gate")
 
             with patch(
-                "autoquant.orientation._factor_split_contrast",
+                "autoquant.desk.orientation._factor_split_contrast",
                 return_value=contrast,
             ):
                 brief = build_agent_work_brief(project)
@@ -101,11 +101,11 @@ class AgentOrientationTests(unittest.TestCase):
             diagnostics["horizonProfile"][0]["train"]["meanRankIc"] = 0.50
             with (
                 patch(
-                    "autoquant.orientation.load_run",
+                    "autoquant.desk.orientation.load_run",
                     return_value=SimpleNamespace(result={"status": "succeeded"}),
                 ),
                 patch(
-                    "autoquant.orientation.load_factor_diagnostics",
+                    "autoquant.desk.orientation.load_factor_diagnostics",
                     return_value=diagnostics,
                 ),
             ):

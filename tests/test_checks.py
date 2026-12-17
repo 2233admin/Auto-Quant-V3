@@ -12,9 +12,9 @@ from unittest import mock
 
 import jsonschema
 
-import autoquant.checks as checks_module
-import autoquant.sessions as session_module
-from autoquant.checks import (
+import autoquant.core.checks as checks_module
+import autoquant.core.sessions as session_module
+from autoquant.core.checks import (
     CANDIDATE_CHECK_RESULT_JSON_SCHEMA,
     CHECK_OUTPUT_JSON_SCHEMA,
     PREFLIGHT_JSON_SCHEMA,
@@ -23,21 +23,21 @@ from autoquant.checks import (
     load_candidate_check,
     load_candidate_preflight,
 )
-from autoquant.intake import prepare_project_intake
-from autoquant.orientation import (
+from autoquant.data.intake import prepare_project_intake
+from autoquant.desk.orientation import (
     AGENT_WORK_BRIEF_JSON_SCHEMA,
     build_agent_work_brief,
 )
 from autoquant.project_templates.ohlcv_rl_factor_lab.rl_core import (
     POLICY_STATE_COLUMNS,
 )
-from autoquant.reports import publish_report
-from autoquant.sessions import evaluate_experiment, load_session, start_session
-from autoquant.sessions import complete_session
-from autoquant.studies import StudyJudge, create_study, load_study
-from autoquant.templates import TEMPLATE_STUDY_IDS
-from autoquant.workspace import AutoQuantValidationError
-from autoquant.workspace import create_project, initialize_workspace
+from autoquant.evidence.reports import publish_report
+from autoquant.core.sessions import evaluate_experiment, load_session, start_session
+from autoquant.core.sessions import complete_session
+from autoquant.core.studies import StudyJudge, create_study, load_study
+from autoquant.core.templates import TEMPLATE_STUDY_IDS
+from autoquant.core.workspace import AutoQuantValidationError
+from autoquant.core.workspace import create_project, initialize_workspace
 from tests.study_helpers import make_project, study_definition
 from tests.intake_helpers import write_intake_inputs
 
@@ -258,7 +258,7 @@ class CandidateCheckTests(unittest.TestCase):
             project, definition = self._project_with_preflight(directory)
             first = start_session(project, definition.id)
             with mock.patch(
-                "autoquant.checks.evaluate_project_candidate_preflight"
+                "autoquant.core.checks.evaluate_project_candidate_preflight"
             ) as guarded:
                 second = start_session(project, definition.id)
 
