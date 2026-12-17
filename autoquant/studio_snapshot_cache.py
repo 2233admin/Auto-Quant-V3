@@ -12,6 +12,8 @@ from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
+import pickle
+import tempfile
 import threading
 import time
 
@@ -35,28 +37,81 @@ from .workspace import (
 TREE_SKIP = {"__pycache__", ".git", "node_modules"}
 
 
+DISK_FORMAT = 1
+
+
+class DiskStore:
+    """Entries that outlive the server, one file per key.
+
+    An entry is only ever reused through the same revision, watched-stamp and
+    expiry proof as an in-memory one, so a stale or foreign file just misses.
+    Any I/O or decoding failure is a miss; the cache never fails a request.
+    The directory belongs to the local user, like the Workspace it describes.
+    """
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+
+    def _path(self, key):
+        return self.directory / (
+            hashlib.sha256(repr(key).encode()).hexdigest()[:32] + ".pkl"
+        )
+
+    def load(self, key):
+        try:
+            with open(self._path(key), "rb") as handle:
+                format_, stored_key, entry = pickle.load(handle)
+        except Exception:  # noqa: BLE001 - corrupt, truncated or missing
+            return None
+        if format_ != DISK_FORMAT or stored_key != key:
+            return None
+        return entry
+
+    def save(self, key, entry):
+        temporary = None
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                "wb", dir=self.directory, suffix=".tmp", delete=False
+            ) as handle:
+                temporary = handle.name
+                pickle.dump((DISK_FORMAT, key, entry), handle, pickle.HIGHEST_PROTOCOL)
+            os.replace(temporary, self._path(key))
+            temporary = None
+        except Exception:  # noqa: BLE001 - read-only disk, unpicklable value
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+
+
+def _fresh(entry, revision, runs):
+    old_revision, watched, inputs, _ = entry
+    return (
+        old_revision == revision
+        and time.time() <= inputs.valid_until
+        and all(runs.get(root) == stamp for root, stamp in watched.items())
+    )
+
+
 class RevisionCache:
     """Only active builds have flights. No lock is held across a builder call."""
 
-    def __init__(self, capacity):
+    def __init__(self, capacity, store=None):
         self.capacity = capacity
         self.entries = OrderedDict()
         self.flights = {}
         self.guard = threading.Lock()
+        self.store = store
 
     def get(self, key, revision, runs, build):
         with self.guard:
             entry = self.entries.get(key)
-            if entry is not None:
-                old_revision, watched, inputs, value = entry
-                if (
-                    old_revision == revision
-                    and time.time() <= inputs.valid_until
-                    and all(runs.get(root) == stamp for root, stamp in watched.items())
-                ):
-                    self.entries.move_to_end(key)
-                    include_inputs(inputs)
-                    return value
+            if entry is not None and _fresh(entry, revision, runs):
+                self.entries.move_to_end(key)
+                include_inputs(entry[2])
+                return entry[3]
             # Until the builder finishes we don't yet know which peers it reads.
             flight_key = key, revision, tuple(runs.items())
             # Without a revision nothing proves two requests see the same state.
@@ -68,15 +123,25 @@ class RevisionCache:
                     self.flights[flight_key] = future
         if owner:
             try:
-                with collect_inputs() as inputs:
-                    value = build()
-                watched = {root: runs.get(root) for root in inputs.run_owners}
+                stored = None
+                if revision is not None and self.store is not None:
+                    stored = self.store.load(key)
+                    if stored is not None and not _fresh(stored, revision, runs):
+                        stored = None
+                if stored is not None:
+                    _, watched, inputs, value = stored
+                else:
+                    with collect_inputs() as inputs:
+                        value = build()
+                    watched = {root: runs.get(root) for root in inputs.run_owners}
                 if revision is not None:
                     with self.guard:
                         self.entries[key] = revision, watched, inputs, value
                         self.entries.move_to_end(key)
                         if len(self.entries) > self.capacity:
                             self.entries.popitem(last=False)
+                    if stored is None and self.store is not None:
+                        self.store.save(key, (revision, watched, inputs, value))
                 future.set_result((inputs, value))
             except BaseException as error:
                 future.set_exception(error)

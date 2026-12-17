@@ -50,7 +50,7 @@ from .holdouts import load_holdout_status
 from .recorded_datasets import recorded_dataset_reads
 from .studio_market_data import project_data_check, recorded_market_data
 from .studio_run_evidence import declares_explorer, evidence_diagnostics, row_diagnostic
-from .studio_snapshot_cache import RevisionCache, snapshot_revisions
+from .studio_snapshot_cache import DiskStore, RevisionCache, snapshot_revisions
 from .studio_snapshot_visibility import AUDIT_WITHHELD, factor_page_visible
 from .orientation import build_agent_work_brief
 from .portfolio_explorer import (
@@ -2305,7 +2305,14 @@ class SnapshotCache:
     def __init__(self, directory: Path) -> None:
         self._directory = directory
         self._responses = RevisionCache(32)
-        self._projects = RevisionCache(64)
+        # A Workspace root sits outside every Project tree, so writing here
+        # cannot move a revision. A direct Project would be inside its own.
+        store = (
+            None
+            if (directory / PROJECT_MANIFEST).is_file()
+            else DiskStore(directory / ".autoquant" / "studio-cache")
+        )
+        self._projects = RevisionCache(64, store)
 
     def get(
         self,
