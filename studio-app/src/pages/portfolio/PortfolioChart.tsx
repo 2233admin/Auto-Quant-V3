@@ -6,6 +6,8 @@ import type { PathPoint } from './portfolioTypes'
 
 const m = { l: 60, r: 16, t: 28, b: 40 }
 const GAP = 22
+/** Shortest drawing that fits both panels at their minimum plot height; the plot box keeps at least this (portfolio.css). */
+const PLOT_MIN_H = m.t + m.b + GAP + 120
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 const g3 = (v: number | null | undefined) => {
   if (!finite(v)) return '—'
@@ -130,7 +132,7 @@ export function PortfolioChart({
   const hasExpo = points.some((p) => finite(p.grossExposure) || finite(p.netExposure))
   const showExpo = on.exposure && hasExpo
 
-  const H = Math.max(240, box.h || 360)
+  const H = Math.max(PLOT_MIN_H, box.h || 360)
   const panels = showExpo ? 3 : 2
   const plotH = Math.max(120, H - m.t - m.b - GAP * (panels - 1))
   const heights = showExpo ? { growth: plotH * 0.5, dd: plotH * 0.25, expo: plotH * 0.25 } : { growth: plotH * 0.66, dd: plotH * 0.34, expo: 0 }

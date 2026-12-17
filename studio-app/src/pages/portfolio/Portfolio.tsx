@@ -353,7 +353,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
         </div>
         <div className="rp-right">
           {points.length >= 2 ? (
-            <FigureCard label={uiText("FIG A")} subtitle={uiText("Published net growth and drawdown.")} caption={portfolioCaption(netSplit?.totalReturn, effective, testVisible)} development title={uiText("Growth and drawdown")} micro="EQUITY" info={<PortfolioChartInfo transitions={transitions.map((r) => r.timestamp)} note={hiddenNote} />} toggle={splitControl} minHeight={260}>
+            <FigureCard label={uiText("FIG A")} subtitle={uiText("Published net growth and drawdown.")} caption={portfolioCaption(netSplit?.totalReturn, effective, testVisible)} development title={uiText("Growth and drawdown")} micro="EQUITY" info={<PortfolioChartInfo transitions={transitions.map((r) => r.timestamp)} note={hiddenNote} />} toggle={splitControl} minHeight={340}>
               {() => <PortfolioChart points={points} windows={windows} transitions={transitions.map((r) => r.timestamp)} totalRows={pf.path?.totalRows} sampledRows={pf.path?.sampledRows} />}
             </FigureCard>
           ) : (
@@ -368,6 +368,7 @@ export function PortfolioPage({ project, go, embedded = false, provenance }: { p
         label={uiText("What was run")}
         locked
         variant="row"
+        fold
         facts={chips}
         more={more}
         info={

@@ -166,7 +166,8 @@ html[data-fx='0'] .wb-bar.is-indeterminate > span { animation: none; width: 100%
 .wb-fact dd { margin: 0; font: var(--type-small); overflow-wrap: anywhere; }
 .wb-fact dd.mono { font-family: var(--font-mono); }
 .is-compact .wb-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.is-compact .wb-fact { padding: var(--space-1) 0; min-height: 28px; align-content: center; }
+/* Three columns leave a cell ~107px wide: a side-by-side label (88px minimum) left the value 7px. Stack the label over the value. */
+.is-compact .wb-fact { grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--space-1) 0; min-height: 28px; align-content: center; }
 .is-compact .wb-fact dt { font: var(--type-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .is-compact .wb-fact dd { font: var(--type-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .is-compact .wb-fact dd.mono { font-family: var(--font-mono); font-size: var(--size-small); }
