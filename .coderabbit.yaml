@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Keep CodeRabbit to findings only: no "review skipped" status messages,
+# no summary, no poem. See #130 for the audit behind this.
+reviews:
+  review_status: false
+  high_level_summary: false
+  poem: false
