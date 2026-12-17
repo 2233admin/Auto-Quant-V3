@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ProjectSnapshot } from '../src/api'
 import { setLanguage } from '../src/i18n'
 import { METRIC_CATALOGUE } from '../src/metrics/catalogue'
-import { FactorAnalysisHistory } from '../src/pages/FactorAnalysisHistory'
+import { FactorAnalysisHistory, RunCurve } from '../src/pages/FactorAnalysisHistory'
+import type { HistoryRun } from '../src/library/runHistoryApi'
+import { runPoints } from '../src/library/runColumns'
 import { FactorVersions } from '../src/pages/FactorVersions'
 import { comparedWith, experimentSourcesUrl, factorRuns, factorVersions, otherFactorStudies, runHeadline, validationValue, valueColumn, versionOfRun, type ExperimentSources } from '../src/pages/factorVersionsData'
 import { endingNotes, foldUnchanged, lineDiff, MAX_LCS_CELLS, rowKey, splitLines } from '../src/pages/lineDiff'
@@ -455,4 +457,22 @@ test('the Factor page mounts both panels as tabs and the panels stay read-only',
     const source = readFileSync(resolve(SRC, 'pages', file), 'utf8')
     assert.doesNotMatch(source, /POST|postJson|useActions|method:/, file)
   }
+})
+
+test('the Analysis history draws the compact curve of each Run from this Project history, test points only when audited', () => {
+  setLanguage('en')
+  const html = renderToStaticMarkup(<FactorAnalysisHistory project={project()} shownRunId={R1} />)
+  assert.match(html.slice(html.indexOf('<thead>'), html.indexOf('</thead>')), /<th scope="col" class="fv-curve">Curve<\/th>/)
+  // Before the history answers, the cell stays empty rather than claiming there is no curve.
+  assert.match(html, /<td class="fv-curve"><\/td>/)
+  const growth = [{ split: 'train', value: 1 }, { split: 'validation', value: 1.02 }, { split: 'test', value: 0.9 }]
+  const row = (testAuditVisible: boolean) => ({ id: 'run-a', curveKind: 'long-short-growth', points: growth, testAuditVisible }) as unknown as HistoryRun
+  assert.match(renderToStaticMarkup(<RunCurve row={row(false)} loading={false} />), /<svg class="library-spark"[^>]*data-curve="long-short-growth"/)
+  assert.deepEqual([runPoints(row(false)).length, runPoints(row(true)).length], [2, 3])
+  assert.equal(renderToStaticMarkup(<RunCurve row={undefined} loading={false} />), '<span class="faint">—</span>')
+  assert.equal(renderToStaticMarkup(<RunCurve row={row(false)} loading />), '')
+  // The Project page asks Core for its own Runs only.
+  const source = readFileSync(resolve(SRC, 'library/runHistoryApi.ts'), 'utf8')
+  assert.match(source, /&project=\$\{encodeURIComponent\(project\)\}/)
+  assert.match(readFileSync(resolve(SRC, 'pages/FactorAnalysisHistory.tsx'), 'utf8'), /useHistory\([^)]*, project\.id\)/)
 })

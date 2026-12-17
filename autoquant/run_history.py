@@ -147,19 +147,22 @@ def history_row(run, *, intake=None):
     }
 
 
-def history_page(snapshot, offset=0, limit=200):
+def history_page(snapshot, offset=0, limit=200, project=None):
+    """One page of every Run, newest first; `project` keeps one Project's Runs and counts `total` over them."""
     if offset < 0 or not 1 <= limit <= 200:
         raise ValueError(
             "offset must be nonnegative and limit must be between 1 and 200"
         )
     rows = []
-    for project in snapshot["projects"]:
+    for entry in snapshot["projects"]:
+        if project is not None and entry["id"] != project:
+            continue
         verdicts = {
             e["runId"]: e["verdict"]
-            for s in project["sessions"]
+            for s in entry["sessions"]
             for e in s["experiments"]
         }
-        for run in project["runs"]:
+        for run in entry["runs"]:
             row = dict(run["history"])
             row["verdict"] = verdicts.get(row["id"], row["verdict"])
             rows.append(row)
@@ -171,5 +174,10 @@ def history_page(snapshot, offset=0, limit=200):
         "offset": offset,
         "limit": limit,
         "diagnostics": snapshot["diagnostics"]
-        + [d for p in snapshot["projects"] for d in p["diagnostics"]],
+        + [
+            d
+            for p in snapshot["projects"]
+            if project is None or p["id"] == project
+            for d in p["diagnostics"]
+        ],
     }

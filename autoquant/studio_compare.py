@@ -166,6 +166,7 @@ def serve_history(
                 snapshot(),
                 int(query.get("offset", ["0"])[0]),
                 int(query.get("limit", ["200"])[0]),
+                _one(query, "project") if "project" in query else None,
             )
             _history_curves(payload["rows"], directory, project_id)
         elif "run" in query:

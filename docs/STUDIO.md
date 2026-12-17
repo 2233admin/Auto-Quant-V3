@@ -1324,7 +1324,10 @@ path. Missing evidence yields no curve kind and absent or empty points.
 The Project snapshot includes compact history figures only for its selected
 Factor and Portfolio explorers. Use `/api/v1/runs?offset=…&limit=…` for older rows: only Runs
 on the requested page need their explorer evidence. An old Run without that
-evidence remains in history without a curve.
+evidence remains in history without a curve. Add `&project=<id>` to list one
+Project's Runs only; `total` and the Project diagnostics then count that Project
+alone, and an unknown id returns no rows. The Factor page's Analysis history
+tab reads its row curves this way, so it never reads another Project's evidence.
 
 ### Restart a stale Session with an editor draft
 
